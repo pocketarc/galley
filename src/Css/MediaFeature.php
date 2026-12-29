@@ -121,9 +121,8 @@ final readonly class MediaFeature
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
         $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
-        $size = Length::INITIAL_FONT_SIZE;
 
-        return $actual <=> $limit->resolve($size, Length::normalLineHeight($size), $font);
+        return $actual <=> $limit->resolveForMedia($font);
     }
 
     private static function matches(int $comparison, string $operator): bool

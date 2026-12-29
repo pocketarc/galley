@@ -27,12 +27,13 @@ final readonly class TextLine
         public ?Bookmark $bookmark = null,
         public ?Language $language = null,
         public Font $font = Font::Courier,
+        public int $baselineOffsetPx = 0,
     ) {}
 
     public function at(int|float $left, int|float $baseline): self
     {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx, $this->letterSpacingPx, $this->original,
-            $this->role, $this->bookmark, $this->language, $this->font);
+            $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx);
     }
 }

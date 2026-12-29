@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final readonly class TextIndent
@@ -40,13 +39,12 @@ final readonly class TextIndent
         return $length === null ? null : new self($length, $negative, $hanging, $eachLine);
     }
 
-    public function computed(int $fontSizePx, int $lineHeightPx, Font $font, Paper $paper, Font $rootFont): self
+    public function computed(ComputedFont $font, ComputedFont $root, Paper $paper): self
     {
         if (is_int($this->length) || $this->length->isPercentage()) {
             return $this;
         }
-        $pixels = $this->length->resolve($fontSizePx, paper: $paper, lineHeightPx: $lineHeightPx,
-            font: $font, rootFont: $rootFont);
+        $pixels = $font->pixels($this->length, $root, viewport: $paper);
 
         return new self($pixels, $this->negative, $this->hanging, $this->eachLine);
     }

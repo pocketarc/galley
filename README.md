@@ -32,6 +32,8 @@ Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
 
+Set `font-size` and `line-height` on `body`, a heading or any other content block. For example, with `body { font-size: 16px; line-height: 1.5 } h1 { font-size: 150% }`, each `h1` inherits the unitless line height of `1.5`. Galley multiplies each block's font size by `1.5`. The line height is 24 pixels for body text and 36 pixels for `h1` headings. To use a line height of 24 pixels for both, set `line-height: 24px` on `body` instead. Page headers and footers stay the same in both cases.
+
 `:heading` matches all HTML headings. `:heading(1, 2)` matches only headings at levels 1 and 2. To indent each paragraph that immediately follows a level 2 heading, use `:heading(2) + p { padding-left: 12px }`. Changing a heading's bookmark level doesn't affect which selectors it matches.
 
 Galley adds a PDF bookmark for each HTML heading with visible text. For example, `<h1>Orders</h1><h2>Returns</h2>` puts Returns under Orders in the bookmarks panel. Select a bookmark to jump to the heading's first line, even if the heading spans multiple pages. If you use CSS to change how a heading is capitalized in print, the bookmark label keeps the original capitalization.
@@ -197,7 +199,7 @@ Galley uses the page numbers printed in the margins as PDF page labels. Suppose 
 
 Use pixels (`px`), inches (`in`), centimeters (`cm`), millimeters (`mm`), quarter-millimeters (`Q`), points (`pt`), or picas (`pc`) for absolute lengths. Each length must equal a whole number of pixels. For example, `12pt` and `1pc` both equal `16px`. Galley accepts `12.7mm` (48 pixels) but rejects `10mm` (approximately 37.8 pixels).
 
-Set the document's default text size with `font-size` on `:root`. Galley uses that size for both `1em` and `1rem` in block dimensions. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. Galley calculates left and right margin percentages from the sheet width and top and bottom margin percentages from the sheet height.
+Set the document's default text size with `font-size` on `:root`. When you size a block, `1em` equals the block's font size and `1rem` equals the root element's font size. Use `@page { margin: 10px 20px 30px 40px }` to set the top, right, bottom and left margins in that order. If you specify page margins as percentages, Galley uses the sheet width for the left and right margins and the sheet height for the top and bottom margins.
 
 Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page margins and the text. The text starts 36 pixels from the left edge of the sheet. A header in `@top-left` still starts 24 pixels from that edge. Galley uses the same sheet dimensions to calculate percentages for page padding and margins.
 
@@ -209,7 +211,7 @@ Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the di
 
 `1rch` is the width of `0` in the root element's font. Suppose you set the root font to Times-Roman and the paragraph font to Courier, both at `16px`. In that paragraph, `10rch` equals `80px` and `10ch` equals `96px`.
 
-Use `ex` for the font's x-height and `cap` for the height of capital letters. With Times-Roman at `20px`, `padding-top: 1ex` is equivalent to `padding-top: 9px`. Use `rex` and `rcap` for the same measurements in the root font. The built-in fonts have no glyph for 水 (water), the ideograph used to measure `ic` and `ric`. In these fonts, `1ic` and `1ric` both equal `1em`.
+Use `ex` for the current font's x-height and `cap` for the height of its capital letters. Use `rex` and `rcap` for the same measurements in the root element's font. With Times-Roman at `20px`, `padding-top: 1ex` is equivalent to `padding-top: 9px`. Galley's built-in fonts have no glyph for 水 (water), the reference ideograph for `ic` and `ric`. In these fonts, `1ic` equals `1em` and `1ric` equals `1rem`.
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
@@ -267,7 +269,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 92 of its 155 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+For 92 of its 156 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -312,6 +314,8 @@ PHPUnit checks how Galley parses 27 WPT examples of `white-space` and `white-spa
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 
 In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/cascading-001.html), one rule sets `inline-size` and the other sets `width`. Proof checks that Galley uses the value from the rule with the ID selector, which has higher specificity than the class selector.
+
+PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 

@@ -115,7 +115,7 @@ final class SectionBlockTest extends TestCase
     }
 
     #[TestWith(['<section style="display:inline">Text</section>'])]
-    #[TestWith(['<article style="font-size:16px">Text</article>'])]
+    #[TestWith(['<article style="font-size:0px">Text</article>'])]
     #[TestWith(['<aside align="right">Text</aside>'])]
     #[TestWith(['<footer/>'])]
     #[TestWith(['<main><h7>Heading</h7></main>'])]

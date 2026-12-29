@@ -50,12 +50,14 @@ final readonly class LineBreaker
 
     public function withAlignment(TextAlignment $alignment): self
     {
+        $font = $alignment->font;
         $word = $alignment->wordSpacingPx;
         $letter = $alignment->letterSpacingPx;
 
-        return $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
-            && $alignment->anywhere === $this->anywhere && GlyphWidths::table($alignment->font) === $this->widths
-            ? $this : new self($alignment->font, $this->sizePx, $this->lineHeight, $word, $letter, $alignment->anywhere);
+        return $font->sizePx === $this->sizePx && $font->lineHeightPx === $this->lineHeight
+            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $alignment->anywhere === $this->anywhere && GlyphWidths::table($font->face) === $this->widths
+            ? $this : new self($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere);
     }
 
     public static function normalBaseline(int $sizePx): int

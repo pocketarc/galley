@@ -392,9 +392,9 @@ final class TextLayout
 
     private function earliestCoverBreak(array $page, Paper $next, int $minimum): int
     {
-        $lines = intdiv($next->printableHeightPx, $this->breaker->lineHeight);
-        $sheetColumns = $this->breaker->maxCharactersPerLine($next->printableWidthPx);
-        $perLine = $sheetColumns + 1;
+        $remaining = $next->printableHeightPx;
+        $lineHeight = $this->breaker->lineHeight;
+        $perLine = $this->breaker->maxCharactersPerLine($next->printableWidthPx) + 1;
         $overflow = 0;
         for ($index = count($page) - 1; $index >= $minimum; --$index) {
             $row = $page[$index];
@@ -409,14 +409,15 @@ final class TextLayout
             }
             // Galley consumes the space at a line break without counting its width.
             $capacity = $columns + 1;
-            if ($capacity !== $perLine) {
-                $lines -= intdiv($overflow, $perLine);
+            if ($capacity !== $perLine || $lineHeight !== $breaker->lineHeight) {
+                $remaining -= intdiv($overflow, $perLine) * $lineHeight;
+                $lineHeight = $breaker->lineHeight;
                 $overflow = 0;
                 $perLine = $capacity;
             }
             // Counting each cover row's first line here can hide deferred layout errors.
             $overflow += max(0, $row->progress() - $perLine);
-            if ($overflow > $lines * $perLine) {
+            if ($overflow > intdiv($remaining, $lineHeight) * $perLine) {
                 return $index + 1;
             }
         }
@@ -466,7 +467,7 @@ final class TextLayout
                     // Breaking a wider or narrower line can change the line count by more than one.
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
-                        $topInset = $row->line->baselinePx - $this->breaker->baseline - $row->top;
+                        $topInset = $row->line->baselinePx - $row->line->baselineOffsetPx - $row->top;
                         $extra = $topInset === 0 ? [] : [$index => -$topInset];
                         if ($row->softWrapAfter) {
                             // A break inside a rewrapped line can save at most one line.
@@ -969,11 +970,13 @@ final class TextLayout
         ?string $original = null,
     ): Row {
         $top = $this->cursor;
-        $this->cursor += $this->breaker->lineHeight;
-        $line = new TextLine($text, $left, $top + $this->breaker->baseline, $this->flow->fontSizePx,
+        $breaker = $parent->breaker ?? $this->breaker;
+        $font = $parent->alignment->font ?? $this->flow->rootAlignment->font;
+        $this->cursor += $breaker->lineHeight;
+        $line = new TextLine($text, $left, $top + $breaker->baseline, $font->sizePx,
             $this->paragraph, $spaceAfter, $parent->color ?? Color::BLACK, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $parent->alignment->font ?? $this->flow->font);
+            $font->face, $breaker->baseline);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

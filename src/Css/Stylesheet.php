@@ -67,7 +67,7 @@ final class Stylesheet
         foreach ($document->querySelectorAll('[style]') as $element) {
             $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse(str_replace("\v", ' ', $css), font: $font, strings: $strings);
+            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         $root = $document->documentElement;
@@ -76,7 +76,7 @@ final class Stylesheet
         // Other lengths use the element's font face after the cascade.
         $this->rootFont = ComputedFont::root($style, $font);
         $this->font = $this->rootFont->face;
-        $this->rootDefaults = new TextAlignment(font: $this->font, weight: $this->rootFont->weight);
+        $this->rootDefaults = new TextAlignment($this->rootFont);
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
@@ -133,7 +133,7 @@ final class Stylesheet
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
         $offset = $rules['outline-offset'][1] ?? null;
 
-        return [$color, $width, $offset?->resolveForPage($font, $this->rootFont) ?? 0];
+        return [$color, $width, $offset?->resolveForFont($font, $this->rootFont) ?? 0];
     }
 
     public function hidesSubtree(Element $element): bool
@@ -346,8 +346,8 @@ final class Stylesheet
             foreach ($spacing as $property => $inherited) {
                 // The font where spacing is declared determines the pixel value a margin box inherits.
                 $boxes[$box][$property] = match (true) {
-                    isset($rules[$prefix.$property]) => $rules[$prefix.$property][1]->resolveForPage($boxFont, $this->rootFont),
-                    isset($rules[$property]) => $rules[$property][1]->resolveForPage($font, $this->rootFont),
+                    isset($rules[$prefix.$property]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
+                    isset($rules[$property]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
                     default => $inherited,
                 };
             }
@@ -477,34 +477,32 @@ final class Stylesheet
         $properties = [];
         $style = $this->styles[$element] ?? [];
         $parent ??= $this->rootDefaults;
-        $font = $parent->font;
-        $weight = $parent->weight;
-        $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style']);
-        if ($setsFont && $element !== $this->document->documentElement) {
-            [$font, $weight] = ComputedFont::resolveFace($style, $font, $weight);
-        }
+        $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
+            || isset($style['font-size']) || isset($style['line-height']);
+        $font = $setsFont && $element !== $this->document->documentElement
+            ? $parent->font->child($style, $this->rootFont) : $parent->font;
         $solid = ($style['border-style'][1] ?? null) === 'solid';
         foreach ($style as $name => [, $value]) {
             if (!$solid && str_starts_with($name, 'border-')) {
                 continue;
             }
-            if ($name === 'line-height') {
-                $value = $this->lineHeightPx;
+            if ($name === 'font-size') {
+                $value = $font->sizePx;
+            } elseif ($name === 'line-height') {
+                $value = $font->lineHeightPx;
             } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
-                $value = $value->resolve($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
+                $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent) {
-                $value = $value->computed($this->fontSizePx, $this->lineHeightPx, $font, $paper, $this->font);
+                $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
-                $value = $value->resolve($this->fontSizePx, paper: $paper, lineHeightPx: $this->lineHeightPx,
-                    font: $font, rootFont: $this->font);
+                $value = $font->pixels($value, $this->rootFont, viewport: $paper);
             }
             $properties[$name] = $value;
         }
         if ($setsFont) {
-            $properties['font-family'] = $font;
-            $properties['font-weight'] = $weight;
+            $properties['font'] = $font;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
@@ -556,7 +554,7 @@ final class Stylesheet
             }
             $offset += strlen($block[0]);
 
-            $declarations = Declarations::parse($block[1], font: $initialFont, strings: $strings);
+            $declarations = Declarations::parse($block[1], strings: $strings);
             $selectors = substr($source, $start, strlen($rule[1]));
             foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
                 foreach ($selector->elements($document) as $element) {
@@ -650,8 +648,8 @@ final class Stylesheet
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break', 'font-family', 'font-weight',
-                'font-style' => $display === 'block',
-                'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
+                'font-style', 'font-size', 'line-height' => $display === 'block',
+                'print-color-adjust' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {

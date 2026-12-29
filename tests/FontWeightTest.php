@@ -198,7 +198,7 @@ final class FontWeightTest extends PaginationTestCase
         $flow = Flow::read($html, new Paper(marginPx: 0));
         [$page] = iterator_to_array(TextLayout::pages($flow));
 
-        self::assertSame('700', $flow->rootAlignment->weight);
+        self::assertSame('700', $flow->rootAlignment->font->weight);
         self::assertSame([Font::Helvetica, Font::HelveticaBold], array_column($page, 'font'));
         self::assertEquals([461, 461], array_column($page, 'wordSpacingPx'));
     }
