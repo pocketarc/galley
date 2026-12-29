@@ -10,16 +10,24 @@ final class LayoutTarget
     public private(set) bool $page = false;
     public private(set) bool $initial = false;
     public private(set) bool $pageInContent = false;
+    public private(set) bool $totalInContent = false;
     public private(set) bool $initialInContent = false;
     public int $topPx = 0;
     public int $bottomPx = 0;
 
     public function __construct(public readonly string $key) {}
 
-    public function requestPage(bool $inContent): void
+    public function requestPage(bool $inContent, bool $total = false): void
     {
         $this->page = true;
-        $this->pageInContent = $this->pageInContent || $inContent;
+        if (!$inContent) {
+            return;
+        }
+        if ($total) {
+            $this->totalInContent = true;
+        } else {
+            $this->pageInContent = true;
+        }
     }
 
     public function requestInitial(bool $inContent): void
