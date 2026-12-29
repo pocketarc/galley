@@ -132,6 +132,22 @@ final class TextDefaultsTest extends PaginationTestCase
         self::assertCount(1, Pdf::html($html)->papers);
     }
 
+    public function testInheritedLabelSpacingUsesTheRootFontAndFirstSheetWidthOnEveryPage(): void
+    {
+        $render = static fn (string $label) => Pdf::html('<style>'
+            .'html {font:20px Times; text-align:right; word-spacing:1ch; letter-spacing:1vw}'
+            .'body {word-spacing:initial; letter-spacing:initial; text-align:left}'
+            .'@page {size:400px 90px; margin:30px 0; font:10px Courier; word-spacing:4px; letter-spacing:6px}'
+            .'@page {word-spacing:inherit; letter-spacing:unset; @top-left {content:"A B"; font:20px Courier; '.$label.'}}'
+            .'@page Cover {size:200px 90px} p:first-child {page:Cover}</style><p>X</p><p>Y</p>');
+
+        $pdf = $render('text-align:inherit; word-spacing:unset; letter-spacing:inherit');
+        self::assertSame([200, 400], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame(2, substr_count($pdf->output(), '/Type /Pagination'));
+        $explicit = $render('text-align:right; word-spacing:10px; letter-spacing:2px');
+        self::assertSame($explicit->output(), $pdf->output());
+    }
+
     #[TestWith(['text-align:center', 42, 0, 0])]
     #[TestWith(['text-align:justify; text-align-last:end', 84, 0, 0])]
     #[TestWith(['text-align:justify-all', 0, 84, 0])]
