@@ -27,7 +27,7 @@ sources:
 
 Install the checkout's development dependencies with `composer install`. Install Poppler and make sure `pdftoppm` is on your `PATH`. Run the commands from the repository root.
 
-Save the case you want to test as `proof/fixtures/returns-print.html`. Proof discovers files ending in `-print.html` in that directory. It renders both files in Courier. To test Helvetica, put the pair in `proof/fixtures/helvetica` instead.
+Save the case you want to test as `proof/fixtures/returns-print.html`. Proof discovers files ending in `-print.html` in that directory. Proof starts both files with Courier. To start with Helvetica, put the pair in `proof/fixtures/helvetica` instead. To select a font in the HTML, set [`font-family` on the root element](/reference/html/#root-font-family).
 
 ```html title="proof/fixtures/returns-print.html"
 <!doctype html>

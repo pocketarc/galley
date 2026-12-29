@@ -35,6 +35,7 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
+    public readonly Font $font;
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
@@ -51,13 +52,13 @@ final class Stylesheet
     public function __construct(
         private readonly HTMLDocument $document,
         private readonly Paper $defaults,
-        public readonly Font $font = Font::Courier,
+        Font $font = Font::Courier,
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
-            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font));
+            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => ($style['border-style'][1] ?? null) === 'solid'));
@@ -69,6 +70,8 @@ final class Stylesheet
         }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
+        // Media queries and the root element's font-size use the initial font. Other lengths use the cascaded font-family.
+        $this->font = $style['font-family'][1] ?? $font;
         $this->fontSizePx = $style['font-size'][1] ?? Length::INITIAL_FONT_SIZE;
         // Because the root has no parent, lh and rlh in its line-height use the initial line height.
         $height = $style['line-height'][1] ?? null;
@@ -76,7 +79,7 @@ final class Stylesheet
             $this->fontSizePx,
             percentOf: $this->fontSizePx,
             lineHeightPx: Length::normalLineHeight(Length::INITIAL_FONT_SIZE),
-            font: $font,
+            font: $this->font,
         ) ?? Length::normalLineHeight($this->fontSizePx);
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         // On the root element, match-parent means start for both
@@ -466,7 +469,7 @@ final class Stylesheet
         return $properties;
     }
 
-    private function read(HTMLDocument $document, string $css, MediaMatch $media): void
+    private function read(HTMLDocument $document, string $css, MediaMatch $media, Font $initialFont): void
     {
         $strings = [];
         // Replacing a comment with a space can introduce a descendant combinator.
@@ -487,7 +490,7 @@ final class Stylesheet
             $prelude = trim($rule[1]);
             if (preg_match('/\A@media(?=\s|\(|\z)/i', $prelude)) {
                 $parents[] = $media;
-                $query = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults, $this->font);
+                $query = MediaMatch::evaluate(trim(substr($prelude, 6)), $this->defaults, $initialFont);
                 $media = $query->within($media);
                 continue;
             }
@@ -502,7 +505,7 @@ final class Stylesheet
             }
             $offset += strlen($block[0]);
 
-            $declarations = Declarations::parse($block[1], font: $this->font, strings: $strings);
+            $declarations = Declarations::parse($block[1], font: $initialFont, strings: $strings);
             $selectors = substr($source, $start, strlen($rule[1]));
             foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
                 foreach ($selector->elements($document) as $element) {
@@ -596,7 +599,7 @@ final class Stylesheet
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'page', 'color', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
-                'print-color-adjust', 'font-size', 'line-height' => $tag === 'html',
+                'print-color-adjust', 'font-family', 'font-size', 'line-height' => $tag === 'html',
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {
