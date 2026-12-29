@@ -69,6 +69,18 @@ final class TextExtractionTest extends TestCase
         self::assertSame([$expected], $this->extractPages($pdf));
     }
 
+    public function testCopyingTextWithFontSizeKeywordsKeepsTheFooterOnTheSecondPage(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/font-size-keywords-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html(str_replace('139px', '138px', $html))->output();
+
+        self::assertSame([
+            "Order 42\n0123456789\n0123456789\nPacking slip\n1",
+            "Ready to ship\nPacking slip\n2",
+        ], $this->extractPages($pdf));
+    }
+
     public function testCopyingAHeadingAcrossAnOptionalPageBreakPreservesTheOriginalWord(): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/word-breaks-print.html');
