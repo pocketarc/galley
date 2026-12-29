@@ -143,7 +143,9 @@ final class PdfWriter
                 $stream .= $overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
-                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($line->fontSizePx));
+                        $largestSize = $line->sizeChanges === [] ? $line->fontSizePx
+                            : max($line->fontSizePx, max($line->sizeChanges));
+                        $textTop = max(0, $line->baselinePx - LineBreaker::normalBaseline($largestSize));
                         $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
                         $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
                     }
