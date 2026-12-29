@@ -975,7 +975,8 @@ final class TextLayout
             $this->paragraph, $spaceAfter, $styles->color, $wordSpacing, $letterSpacing, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $styles->font, $breaker->baseline, colorChanges: $styles->colorChanges,
-            languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges);
+            languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
+            decorationChanges: $styles->decorationChanges);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

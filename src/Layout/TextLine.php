@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
@@ -31,6 +32,7 @@ final readonly class TextLine
         public array $colorChanges = [],
         public array $languageChanges = [],
         public array $fontChanges = [],
+        private array $decorationChanges = [],
     ) {}
 
     public function at(
@@ -43,6 +45,61 @@ final readonly class TextLine
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
-            $this->colorChanges, $this->languageChanges, $this->fontChanges);
+            $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges);
+    }
+
+    public function decorations(): array
+    {
+        if ($this->decorationChanges === []) {
+            return [];
+        }
+
+        $thickness = $this->fontSizePx / 20;
+        $offsets = ['underline' => 2, 'overline' => -16, 'line-through' => -6];
+        $font = $this->font;
+        $advance = $spaces = $i = 0;
+        $previous = null;
+        $starts = $layers = [];
+        // At a line wrap, the space must survive copying without affecting layout.
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $active) {
+            for (; $i < $at; ++$i) {
+                $font = $this->fontChanges[$i] ?? $font;
+                $advance += GlyphWidths::advance($font, $this->text[$i]);
+                if ($this->text[$i] === ' ') {
+                    ++$spaces;
+                }
+            }
+            $x = $this->leftPx + $advance * $this->fontSizePx / 1000
+                + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
+            // Extend decorations across a gap only if both characters share them.
+            $next = $active;
+            while ($previous !== $next) {
+                if ($next !== null && $next->depth > ($previous->depth ?? 0)) {
+                    $starts[$next->depth] = $x;
+                    $next = $next->parent;
+                    continue;
+                }
+                $start = $starts[$previous->depth];
+                $width = $x - $start - $this->letterSpacingPx;
+                if ($width > 0) {
+                    $top = $this->baselinePx + $offsets[$previous->kind] * $thickness;
+                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
+                    $layers[$previous->depth][] = [$previous->kind, $rectangle];
+                }
+                $previous = $previous->parent;
+            }
+            $previous = $active;
+        }
+
+        // Paint the parent line first even when it ends after its child.
+        ksort($layers);
+        $lines = [];
+        foreach ($layers as $layer) {
+            foreach ($layer as [$kind, $rectangle]) {
+                $lines[$kind][] = $rectangle;
+            }
+        }
+
+        return $lines;
     }
 }

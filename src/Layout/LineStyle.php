@@ -14,5 +14,6 @@ final readonly class LineStyle
         public array $colorChanges = [],
         public array $languageChanges = [],
         public array $fontChanges = [],
+        public array $decorationChanges = [],
     ) {}
 }

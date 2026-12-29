@@ -434,6 +434,11 @@ final class Stylesheet
         return $this->styles[$element]['text-transform'][1] ?? null;
     }
 
+    public function decoration(Element $element, string $color, ?TextDecoration $parent): ?TextDecoration
+    {
+        return TextDecoration::forElement($element->localName, $this->styles[$element] ?? [], $color, $parent);
+    }
+
     public function preservesBreaks(Element $element, bool $inherited): bool
     {
         if ($element->localName === 'body') {
@@ -651,6 +656,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-transform', 'color' => $display !== null,
+                'text-decoration-line', 'text-decoration-color', 'text-decoration-style', 'text-decoration-thickness' => $display !== null,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',

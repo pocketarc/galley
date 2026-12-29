@@ -135,6 +135,13 @@ final class TextExtractionTest extends TestCase
         self::assertStringContainsString("\n0 Tw\n0 Tc\n<".bin2hex('1 ')."> Tj\nET", $pdf);
     }
 
+    public function testCopyingUnderlinedWordsAcrossPagesPreservesTheOriginalCaseAndSpaces(): void
+    {
+        $html = '<style>@page {size:60px 25px; margin:0} p {font:20px/25px Courier; text-transform:uppercase}</style>'
+            .'<p><u>Ab cd Ef gh</u></p>';
+        self::assertSame(['Ab cd', 'Ef gh'], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     private function extractPages(string $pdf): array
     {
         $process = proc_open(['pdftotext', '-raw', '-eol', 'unix', '-', '-'], [
