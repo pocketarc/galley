@@ -34,6 +34,7 @@ final readonly class TextLine
         public array $fontChanges = [],
         private array $decorationChanges = [],
         public array $sizeChanges = [],
+        private ?int $blockFontSizePx = null,
         public array $riseChanges = [],
     ) {}
 
@@ -48,7 +49,7 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
     }
 
     public function decorations(): array
@@ -60,9 +61,10 @@ final readonly class TextLine
         $font = $this->font;
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
+        $previous = null;
         $starts = $layers = [];
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $active) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
@@ -73,31 +75,35 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            foreach ($starts as $depth => [$start, $decoration]) {
-                if (($active[$depth] ?? null) === $decoration) {
+            // Extend decorations across a gap only if both characters share them.
+            $next = $active;
+            while ($previous !== $next) {
+                if ($next !== null && $next->depth > ($previous->depth ?? 0)) {
+                    $starts[$next->depth] = $x;
+                    $next = $next->parent;
                     continue;
                 }
-                [$kind, $color, $offset, $thickness, $decorationSize, $rise] = $decoration;
-                $continues = ($active[$depth][0] ?? null) === $kind;
-                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
+                $start = $starts[$previous->depth];
+                $width = $x - $start - $this->letterSpacingPx;
                 if ($width > 0) {
-                    // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
-                    $thickness ??= $decorationSize / 20;
-                    $offset ??= match ($kind) {
+                    // Use the containing block's font size for block decorations even when the line starts with text of a different size.
+                    $decorationSize = $previous->inlineSizePx ?? $this->blockFontSizePx ?? $this->fontSizePx;
+                    $thickness = $previous->thicknessPx ?? $decorationSize / 20;
+                    $offset = $previous->offsetPx ?? match ($previous->kind) {
                         'overline' => -0.75 * $decorationSize - $thickness,
                         'line-through' => -0.275 * $decorationSize - $thickness / 2,
                         default => $decorationSize / 10,
                     };
-                    $top = $this->baselinePx - $rise + $offset;
-                    $layers[$depth][] = [$kind, new Rectangle($color, $start, $top, $width, $thickness)];
+                    $top = $this->baselinePx - $previous->risePx + $offset;
+                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
+                    $layers[$previous->layer][] = [$previous->kind, $rectangle];
                 }
-                unset($starts[$depth]);
+                $previous = $previous->parent;
             }
-            foreach ($active as $depth => $decoration) {
-                $starts[$depth] ??= [$x, $decoration];
-            }
+            $previous = $active;
         }
-        // Nested decorations must stay on top even when they end first.
+
+        // Paint the parent line first even when it ends after its child.
         ksort($layers);
         $lines = [];
         foreach ($layers as $layer) {

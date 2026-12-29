@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Html\Markup;
+
 final readonly class TextDecoration
 {
     private const array INITIAL = [
@@ -17,8 +19,10 @@ final readonly class TextDecoration
         private array $lines,
         private string $color,
         private Length|int|string $thickness,
-        private array|int|string $offset,
-        public array $active,
+        private SignedLength|int|string $offset,
+        private int $blockSizePx,
+        public ?DecorationLine $active,
+        private array $topByKind,
     ) {}
 
     public static function parse(string $name, string $value): array
@@ -85,7 +89,7 @@ final readonly class TextDecoration
         array $style,
         int $size,
         ?self $parent,
-        ?int $rise = null,
+        int $risePx = 0,
     ): ?self {
         $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
@@ -108,29 +112,36 @@ final readonly class TextDecoration
             $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = $parent->active ?? [];
-        if ($active !== [] && $rise === null) {
-            foreach ($active as $index => $line) {
-                $active[$index][4] = $size;
-                $active[$index][5] = 0;
-            }
-        }
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+        $active = $parent?->active;
+        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto'
+            && $offset === 'auto' && $active === null) {
             return null;
         }
+        $inline = Markup::isInlineText($tag);
+        $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
+        $topByKind = $parent->topByKind ?? [];
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
             }
+            $lineColor = Color::resolve($color, $style['color']);
             $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
-            $top = null;
+            $thicknessPx = is_int($width) ? max(1, $width) : null;
+            $offsetPx = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+                $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
-            $active[] = [$line, Color::resolve($color, $style['color']), $top,
-                is_int($width) ? max(1, $width) : null, $size, $rise ?? 0];
+            $previous = $topByKind[$line] ?? null;
+            if ($previous?->color === $lineColor && $previous->risePx === $risePx && $previous->thicknessPx === $thicknessPx
+                && $previous->offsetPx === $offsetPx && (($previous->inlineSizePx ?? $blockSizePx) === $size
+                    || ($thicknessPx !== null && $offsetPx !== null))) {
+                continue;
+            }
+            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
+                $inline ? $size : null, $risePx, $active, ($previous->layer ?? 0) + 1);
+            $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $thickness, $offset, $active);
+        return new self($lines, $color, $thickness, $offset, $blockSizePx, $active, $topByKind);
     }
 }

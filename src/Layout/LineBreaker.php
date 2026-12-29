@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 
@@ -14,6 +15,7 @@ final readonly class LineBreaker
 {
     public int $lineHeight;
     public int $baseline;
+    public int $minimumWidthPx;
     public InlineBox $base;
     private ?array $widths;
     private int $minimumAdvance;
@@ -23,24 +25,24 @@ final readonly class LineBreaker
         Font $font,
         int $sizePx,
         ?int $lineHeightPx = null,
-        private int $wordSpacingPx = 0,
-        private int $letterSpacingPx = 0,
+        public int $wordSpacingPx = 0,
+        public int $letterSpacingPx = 0,
         private bool $anywhere = false,
         private array $fonts = [],
     ) {
         $this->lineHeight = $lineHeightPx ?? Length::normalLineHeight($sizePx);
         $this->base = new InlineBox($font, $sizePx, $this->lineHeight);
         $this->baseline = $this->base->above;
-        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $this->widths = GlyphWidths::table($font);
+        // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $minimum = $sizePx * GlyphWidths::minimum($font);
         $space = $sizePx * GlyphWidths::advance($font, ' ');
-        // A narrower cover font can fit more text, so the estimate must
-        // account for every possible break on the next sheet.
+        // Ignoring a narrower inline font can underestimate how many characters fit on the next sheet.
         foreach ($fonts as $box) {
             $minimum = min($minimum, $box->sizePx * GlyphWidths::minimum($box->face));
             $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' '));
         }
+        $this->minimumWidthPx = intdiv($minimum + 999, 1000);
         $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
         $this->spaceAdvance = $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
         if ($this->minimumAdvance <= 0) {
@@ -49,6 +51,29 @@ final readonly class LineBreaker
         if ($this->spaceAdvance < 0) {
             throw new InvalidArgumentException('Increase the word spacing or letter spacing to keep the next word from moving backward.');
         }
+    }
+
+    public function withAlignment(TextAlignment $alignment): self
+    {
+        $font = $alignment->font;
+        $word = $alignment->wordSpacingPx;
+        $letter = $alignment->letterSpacingPx;
+
+        return $font->sizePx === $this->base->sizePx && $font->lineHeightPx === $this->lineHeight
+            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $alignment->anywhere === $this->anywhere && $font->face === $this->base->face
+            ? $this : new self($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere);
+    }
+
+    public function withFonts(array $fonts): self
+    {
+        return $fonts === $this->fonts ? $this : new self($this->base->face, $this->base->sizePx, $this->lineHeight,
+            $this->wordSpacingPx, $this->letterSpacingPx, $this->anywhere, $fonts);
+    }
+
+    public static function normalBaseline(int $sizePx): int
+    {
+        return intdiv(7 * $sizePx + 4, 8);
     }
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
@@ -80,7 +105,7 @@ final readonly class LineBreaker
 
     public function fitsCharacter(int $width): bool
     {
-        return $this->maxCharactersPerLine($width) > 0;
+        return $width >= $this->minimumWidthPx;
     }
 
     public function maxCharactersPerLine(int $width): int

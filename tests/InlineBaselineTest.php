@@ -113,8 +113,9 @@ final class InlineBaselineTest extends PaginationTestCase
         $html = '<h1 style="text-transform:uppercase">m<sup lang="fr">a</sup></h1><p>b</p>';
         $pdf = Pdf::html($html)->output();
         self::assertStringContainsString('/Title <6d61>', $pdf);
-        self::assertStringContainsString('/XYZ 0 756.00 null', $pdf);
-        self::assertStringContainsString("/Span << /Lang (fr) >> BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
+        self::assertStringContainsString('/XYZ 36.00 756.00 null', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
+        self::assertStringContainsString("/Span /L1 BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
         self::assertSame(1, substr_count($pdf, "0 Ts\n"));
     }
 
