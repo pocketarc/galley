@@ -16,12 +16,12 @@ final readonly class LineBreaker
     public int $lineHeight;
     public int $baseline;
     public int $minimumWidthPx;
-    private bool $monospace;
+    private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
 
     public function __construct(
-        private Font $font,
+        Font $font,
         private int $sizePx,
         ?int $lineHeightPx = null,
         public int $wordSpacingPx = 0,
@@ -29,7 +29,7 @@ final readonly class LineBreaker
         private bool $anywhere = false,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
-        $this->monospace = $font === Font::Courier || $font === Font::CourierBold;
+        $this->widths = GlyphWidths::table($font);
         // Widths are in thousandths of a CSS pixel so adding gaps requires no rounding of glyph widths.
         $minimum = $sizePx * GlyphWidths::minimum($font);
         $this->minimumWidthPx = intdiv($minimum + 999, 1000);
@@ -54,7 +54,7 @@ final readonly class LineBreaker
         $letter = $alignment->letterSpacingPx;
 
         return $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
-            && $alignment->anywhere === $this->anywhere && $alignment->font === $this->font
+            && $alignment->anywhere === $this->anywhere && GlyphWidths::table($alignment->font) === $this->widths
             ? $this : new self($alignment->font, $this->sizePx, $this->lineHeight, $word, $letter, $alignment->anywhere);
     }
 
@@ -65,14 +65,14 @@ final readonly class LineBreaker
 
     public function advanceIfFits(string $text, int $maxAdvance): ?int
     {
-        if ($this->monospace) {
+        if ($this->widths === null) {
             $length = strlen($text);
 
             return $length > intdiv($maxAdvance, GlyphWidths::COURIER) ? null : $length * GlyphWidths::COURIER;
         }
         $width = 0;
         for ($i = 0; $i < strlen($text); ++$i) {
-            $glyph = GlyphWidths::advance($this->font, $text[$i]);
+            $glyph = $this->widths[ord($text[$i])];
             if ($glyph > $maxAdvance - $width) {
                 return null;
             }
@@ -109,7 +109,7 @@ final readonly class LineBreaker
     private function advance(string $glyph): int
     {
         return $glyph === ' ' ? $this->spaceAdvance
-            : GlyphWidths::advance($this->font, $glyph) * $this->sizePx + $this->letterSpacingPx * 1000;
+            : ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER) * $this->sizePx + $this->letterSpacingPx * 1000;
     }
 
     public function wrap(
@@ -121,7 +121,7 @@ final readonly class LineBreaker
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        $lines = $this->monospace && $breaks === [] && $this->wordSpacingPx === 0 && !$this->anywhere
+        $lines = $this->widths === null && $breaks === [] && $this->wordSpacingPx === 0 && !$this->anywhere
             ? $this->courierLines($text, intdiv($first, $this->minimumAdvance), intdiv($limit, $this->minimumAdvance))
             : $this->measuredLines($text, $first, $limit, $breaks);
         $offset = 0;

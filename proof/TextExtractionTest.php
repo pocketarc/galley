@@ -30,6 +30,19 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["Order aBc\nBox dEf\nPaid gHi\nReceipt jKl"], $this->extractPages(Pdf::html($html)->output()));
     }
 
+    #[TestWith(['monospace'])]
+    #[TestWith(['sans-serif'])]
+    #[TestWith(['serif'])]
+    public function testCopyingTextAcrossUprightAndSlantedFacesPreservesCase(string $family): void
+    {
+        $html = '<style>html {font-family:'.$family.'; text-transform:uppercase; letter-spacing:1px}'
+            .'section {font-style:italic} h1 {font-weight:bold} footer {font-style:normal; font-weight:bold}</style>'
+            .'<p>Order aBc</p><section><p>Box dEf</p><h1>Paid gHi</h1><footer>Receipt jKl</footer></section>';
+        $pdf = Pdf::html($html)->output();
+
+        self::assertSame(["Order aBc\nBox dEf\nPaid gHi\nReceipt jKl"], $this->extractPages($pdf));
+    }
+
     #[TestWith([Font::Courier, 'none', "Wi\nii Wi\nii Wi\nii"])]
     #[TestWith([Font::Courier, 'lowercase', "Wi\nii Wi\nii Wi\nii"])]
     #[TestWith([Font::TimesRoman, 'none', "Wi ii\nWi ii Wi\nii"])]

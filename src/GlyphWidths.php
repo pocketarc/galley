@@ -40,26 +40,49 @@ final class GlyphWidths
         96 => 333, 500, 556, 444, 556, 444, 333, 500, 556, 278, 333, 556, 278, 833, 556, 500,
         112 => 556, 556, 444, 389, 333, 556, 500, 722, 500, 500, 444, 394, 220, 394, 520,
     ];
+    private const array TIMES_ITALIC_WINANSI = [
+        32 => 250, 333, 420, 500, 500, 833, 778, 214, 333, 333, 500, 675, 250, 333, 250, 278,
+        48 => 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 675, 675, 675, 500,
+        64 => 920, 611, 611, 667, 722, 611, 611, 722, 722, 333, 444, 667, 556, 833, 667, 722,
+        80 => 611, 722, 611, 500, 556, 722, 611, 833, 611, 556, 556, 389, 278, 389, 422, 500,
+        96 => 333, 500, 500, 444, 500, 444, 278, 500, 500, 278, 278, 444, 278, 722, 500, 500,
+        112 => 500, 500, 389, 389, 278, 500, 444, 667, 444, 444, 389, 400, 275, 400, 541,
+    ];
+    private const array TIMES_BOLD_ITALIC_WINANSI = [
+        32 => 250, 389, 555, 500, 500, 833, 778, 278, 333, 333, 500, 570, 250, 333, 250, 278,
+        48 => 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500,
+        64 => 832, 667, 667, 667, 722, 667, 667, 722, 778, 389, 500, 667, 611, 889, 722, 722,
+        80 => 611, 722, 667, 556, 611, 722, 667, 889, 667, 611, 611, 333, 278, 333, 570, 500,
+        96 => 333, 500, 500, 444, 500, 444, 333, 500, 556, 278, 278, 500, 278, 778, 556, 500,
+        112 => 500, 500, 389, 389, 278, 556, 444, 667, 500, 444, 389, 348, 220, 348, 570,
+    ];
+
+    public static function table(Font $font): ?array
+    {
+        // At the same weight, upright and oblique faces share character widths in Courier and Helvetica.
+        // In Times, italics change the width of some characters.
+        return match ($font) {
+            Font::Courier, Font::CourierBold, Font::CourierOblique, Font::CourierBoldOblique => null,
+            Font::Helvetica, Font::HelveticaOblique => self::HELVETICA_WINANSI,
+            Font::HelveticaBold, Font::HelveticaBoldOblique => self::HELVETICA_BOLD_WINANSI,
+            Font::TimesRoman => self::TIMES_ROMAN_WINANSI,
+            Font::TimesBold => self::TIMES_BOLD_WINANSI,
+            Font::TimesItalic => self::TIMES_ITALIC_WINANSI,
+            Font::TimesBoldItalic => self::TIMES_BOLD_ITALIC_WINANSI,
+        };
+    }
 
     public static function minimum(Font $font): int
     {
-        return match ($font) {
-            Font::Courier, Font::CourierBold => self::COURIER,
-            Font::Helvetica => min(self::HELVETICA_WINANSI),
-            Font::TimesRoman => min(self::TIMES_ROMAN_WINANSI),
-            Font::HelveticaBold => min(self::HELVETICA_BOLD_WINANSI),
-            Font::TimesBold => min(self::TIMES_BOLD_WINANSI),
-        };
+        $table = self::table($font);
+
+        return $table === null ? self::COURIER : min($table);
     }
 
     public static function advance(Font $font, string $glyph): int
     {
-        return match ($font) {
-            Font::Courier, Font::CourierBold => self::COURIER,
-            Font::Helvetica => self::HELVETICA_WINANSI[ord($glyph)],
-            Font::TimesRoman => self::TIMES_ROMAN_WINANSI[ord($glyph)],
-            Font::HelveticaBold => self::HELVETICA_BOLD_WINANSI[ord($glyph)],
-            Font::TimesBold => self::TIMES_BOLD_WINANSI[ord($glyph)],
-        };
+        $table = self::table($font);
+
+        return $table === null ? self::COURIER : $table[ord($glyph)];
     }
 }
