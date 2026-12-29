@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="media-features-ref.html">
+<style media="print and (overflow-block: paged) and (update: none)">
+  @media (resolution > 600dpi) and (color >= 8) {
+    @page { size: 4in 3in; margin: 24px; }
+    p { color: navy; }
+  }
+  @media (color-gamut: srgb) and (not (monochrome)) and (pointer: none) {
+    p + p { break-before: page; }
+  }
+  @media (overflow-inline) or (any-hover) or (grid) or (scan) {
+    p { display: none; }
+  }
+  @media (width > 0) and (color) {
+    @page { size: 6in !important; margin-left: 36px; }
+  }
+</style>
+<p>Order 17</p>
+<p>Paid</p>

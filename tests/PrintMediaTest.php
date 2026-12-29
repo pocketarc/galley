@@ -165,7 +165,7 @@ final class PrintMediaTest extends TestCase
         yield ['<style media="screen">html { border: 1px solid red }</style>'];
         yield ['<style>@media screen { p > + div { margin: 0 } }</style>'];
         yield ['<style>@media screen { @page { size: 1vw } }</style>'];
-        yield ['<style>@media print, (color) { }</style>'];
+        yield ['<style>@media print, (unknown) { }</style>'];
         yield ['<style>@media screen and (width: 1%) { }</style>'];
         yield ['<style>@media print and(width: 5in) { }</style>'];
         yield ['<style>@media print and screen { }</style>'];
