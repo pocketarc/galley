@@ -179,6 +179,10 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
+Use text and inline elements such as `<span>` and `<br>` inside a heading. Galley throws an `InvalidArgumentException` for a block element such as `<div>` inside a heading, even if a `<span>` wraps the block.
+
+A heading counts toward the [tag limit](/reference/html/#text) only on pages where it has text. For example, `<h1><br></h1>` leaves a blank line and adds no heading tag.
+
 Headings use the document font, [root font size](/reference/html/#root-font-size) and [line height](/reference/html/#root-line-height). Galley adds no bold weight or extra margins. Use block styles to distinguish headings on the page.
 
 ```html

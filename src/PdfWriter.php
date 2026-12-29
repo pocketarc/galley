@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -88,7 +89,7 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle) {
                     $stream .= self::drawRectangle($item, $paper);
-                } else {
+                } elseif ($item->text !== '' || $item->role === TextRole::P) {
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
