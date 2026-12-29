@@ -163,6 +163,11 @@ final readonly class Flow implements IteratorAggregate
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
     ): Generator {
+        $indent = $alignment->indent?->length;
+        if ($parent instanceof Element && $indent !== null && !$indent->isPercentage()) {
+            $indent->resolve($this->fontSizePx, paper: $this->paper, lineHeightPx: $this->lineHeightPx, font: $this->font);
+        }
+
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
