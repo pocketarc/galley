@@ -32,6 +32,11 @@ final class FontShorthandTest extends PaginationTestCase
     }
 
     #[TestWith(['16px serif', Font::TimesRoman, 20])]
+    #[TestWith(['700.0.5em serif', Font::TimesBold, 10, 8])]
+    #[TestWith(['7e2.5em serif', Font::TimesBold, 10, 8])]
+    #[TestWith(['+7E+2.5em/150%"Times"', Font::TimesBold, 12, 8])]
+    #[TestWith(['500.00000000000000001.5em/2 serif', Font::TimesBold, 16, 8])]
+    #[TestWith(['1.5em serif', Font::TimesRoman, 30, 24])]
     #[TestWith(['100%serif', Font::TimesRoman, 20])]
     #[TestWith(['12pt"Times Roman"', Font::TimesRoman, 20])]
     #[TestWith(['ITalic bOld 1em/1.5 "A/B, C", sans-serif', Font::HelveticaBoldOblique, 24])]
@@ -42,12 +47,12 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['500.00000000000000001 16px /1"Courier"', Font::CourierBold, 16])]
     #[TestWith(['16px/125%monospace', Font::Courier, 20])]
     #[TestWith(['16px "serif", "Hel\76 etica"', Font::Helvetica, 20])]
-    public function testRootFont(string $value, Font $face, int $height): void
+    public function testRootFont(string $value, Font $face, int $height, int $size = 16): void
     {
         $html = '<style>html {font:'.$value.'}</style>X';
         $flow = Flow::read($html, new Paper(), Font::CourierBoldOblique);
         self::assertSame($face, $flow->font);
-        self::assertSame(16, $flow->fontSizePx);
+        self::assertSame($size, $flow->fontSizePx);
         self::assertSame($height, $flow->lineHeightPx);
     }
 
@@ -101,6 +106,10 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['small-caps 12px serif'])]
     #[TestWith(['condensed 12px serif'])]
     #[TestWith(['1001 12px serif'])]
+    #[TestWith(['700..5em serif'])]
+    #[TestWith(['7e.5em serif'])]
+    #[TestWith(['700.0.5emTimes, serif'])]
+    #[TestWith(['12px/2-times, serif'])]
     #[TestWith(['12px Unknown'])]
     #[TestWith(['12px "serif"'])]
     #[TestWith(['12px Courier,'])]

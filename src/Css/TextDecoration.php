@@ -17,8 +17,8 @@ final readonly class TextDecoration
         private array $lines,
         private string $color,
         private Length|int|string $thickness,
-        private array|int|string $offset,
-        public array $active,
+        private SignedLength|int|string $offset,
+        public ?DecorationLine $active,
     ) {}
 
     public static function parse(string $name, string $value): array
@@ -103,8 +103,8 @@ final readonly class TextDecoration
             $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = $parent->active ?? [];
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+        $active = $parent?->active;
+        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === null) {
             return null;
         }
         foreach ($lines as $line) {
@@ -114,9 +114,10 @@ final readonly class TextDecoration
             $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
             $top = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+                $top = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
-            $active[] = [$line, Color::resolve($color, $style['color']), $top, is_int($width) ? max(1, $width) : null];
+            $active = new DecorationLine($line, Color::resolve($color, $style['color']), $top,
+                is_int($width) ? max(1, $width) : null, $active);
         }
 
         return new self($lines, $color, $thickness, $offset, $active);

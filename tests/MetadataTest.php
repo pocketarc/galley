@@ -8,7 +8,11 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\PdfWriter;
 
 final class MetadataTest extends TestCase
 {
@@ -144,6 +148,122 @@ final class MetadataTest extends TestCase
         $word = str_repeat('A', 65535);
         $html = '<meta name=keywords content="'.$word.', '.$word.'">';
         self::assertSame(['Keywords' => $word], $this->properties(Pdf::html($html)->output()));
+    }
+
+    public function testRepeatedAndEmptyKeywordsUseBoundedMemory(): void
+    {
+        $html = '<meta name=keywords content="Books,'.str_repeat('ink,,', 150000).'0">'
+            .'<meta name=keywords content="ink, Ink, 0, paper">';
+        $flow = Flow::read($html, new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $metadata = $flow->metadata();
+        $allocated = memory_get_peak_usage() - $before;
+
+        self::assertSame('Books, ink, 0, Ink, paper', $metadata['keywords']);
+        self::assertLessThan(4 * 1024 * 1024, $allocated);
+    }
+
+    public function testOversizedListsOfDistinctKeywordsFailWithBoundedMemory(): void
+    {
+        $list = '';
+        for ($i = 0; $i < 100000; ++$i) {
+            $list .= 'k'.$i.',';
+        }
+        $this->assertOversizedFieldUsesBoundedMemory('<meta name=keywords content="'.$list.'">', 'Keywords');
+    }
+
+    #[TestWith(['author', 'Author', 160, 32766])]
+    #[TestWith(['generator', 'Creator', 160, 32766])]
+    #[TestWith(['author', 'Author', 50000, 1])]
+    public function testOversizedRepeatedMetadataFailsWithBoundedMemory(
+        string $name,
+        string $field,
+        int $count,
+        int $length,
+    ): void {
+        $tag = '<meta name="'.$name.'" content="'.str_repeat('A', $length).'">';
+        $this->assertOversizedFieldUsesBoundedMemory(str_repeat($tag, $count), $field);
+    }
+
+    #[TestWith(['<title>', '</title>', 'Title'])]
+    #[TestWith(['<meta name=description content="', '">', 'Subject'])]
+    public function testOversizedUnicodeMetadataFailsWithBoundedMemory(string $start, string $end, string $field): void
+    {
+        $value = str_repeat('A', 2 * 1024 * 1024).'書';
+        $this->assertOversizedFieldUsesBoundedMemory($start.$value.$end, $field);
+    }
+
+    public function testOnlyTheFirstNonemptyDescriptionCountsTowardTheUnicodeLimit(): void
+    {
+        $value = str_repeat('書', 32766);
+        $prefix = '<meta name=description content=" "><meta name=description content="'.$value;
+        $html = $prefix.'"><meta name=description content="'.$value.'B">';
+        $properties = $this->properties(Pdf::html($html)->output());
+        self::assertSame("\xfe\xff".str_repeat("\x66\xf8", 32766), $properties['Subject']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Subject');
+        Pdf::html($prefix.'B">');
+    }
+
+    private function assertOversizedFieldUsesBoundedMemory(string $html, string $field): void
+    {
+        $flow = Flow::read($html, new Paper());
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            PdfWriter::write(TextLayout::sheets($flow), $flow);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            $allocated = memory_get_peak_usage() - $before;
+            self::assertStringContainsString($field, $error->getMessage());
+            self::assertLessThan(4 * 1024 * 1024, $allocated);
+        }
+    }
+
+    #[TestWith(['author', 'Author'])]
+    #[TestWith(['generator', 'Creator'])]
+    public function testRepeatedValuesAndSeparatorsCountTowardEachFieldsLimit(string $name, string $field): void
+    {
+        $value = str_repeat('A', 32765);
+        $tag = '<meta name="'.$name.'" content="'.$value.'">';
+        $prefix = $tag.'<meta name="'.$name.'" content=" ">'.$tag.'<meta name="'.$name.'" content="';
+        $flow = Flow::read($prefix.'0">', new Paper());
+        self::assertSame($value.', '.$value.', 0', $flow->metadata()[$name]);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($field);
+        Flow::read($prefix.'00">', new Paper())->metadata();
+    }
+
+    public function testAuthorsAndGeneratorsHaveIndependentUnicodeLimits(): void
+    {
+        $value = str_repeat('書', 16382);
+        $tags = '<meta name=author content="'.$value.'"><meta name=generator content="'.$value.'">';
+        $properties = $this->properties(Pdf::html($tags.$tags)->output());
+        $encoded = str_repeat("\x66\xf8", 16382);
+        $expected = "\xfe\xff".$encoded."\x00,\x00 ".$encoded;
+        self::assertSame(['Author' => $expected, 'Creator' => $expected], $properties);
+    }
+
+    public function testOnlyDistinctKeywordsNeedSeparatorsAcrossLists(): void
+    {
+        $word = str_repeat('A', 65532);
+        $prefix = '<meta name=keywords content="'.$word.'"><meta name=keywords content="'.$word.', , ';
+        $flow = Flow::read($prefix.'B">', new Paper());
+        self::assertSame($word.', B', $flow->metadata()['keywords']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Keywords');
+        Flow::read($prefix.'BC">', new Paper())->metadata();
+    }
+
+    public function testUnicodeKeywordsCanTakeFewerBytesInThePdfThanInHtml(): void
+    {
+        $prefix = '<meta name=keywords content="'.str_repeat('書', 32763).', ';
+        $properties = $this->properties(Pdf::html($prefix.'B">')->output());
+        self::assertSame(65534, strlen($properties['Keywords']));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Keywords');
+        Pdf::html($prefix.'BC">');
     }
 
     private function properties(string $pdf): array
