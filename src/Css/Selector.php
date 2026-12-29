@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use LogicException;
+use SplObjectStorage;
 
 final readonly class Selector
 {
@@ -16,6 +17,7 @@ final readonly class Selector
         private array $prefixes,
         private bool $needsTotals,
         public array $specificity,
+        private array $filters = [],
     ) {}
 
     public static function parse(string $selector): self
@@ -49,30 +51,64 @@ final readonly class Selector
 
     public static function unsupported(string $selector, array $strings): InvalidArgumentException
     {
-        $source = preg_replace_callback('/\x1f(\d+)\x1f/',
-            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-            str_replace("\v", '/**/', $selector));
+        $source = Tokenizer::restore($selector, $strings);
 
         return new InvalidArgumentException("Unsupported CSS selector: {$source}.");
     }
 
     public function elements(HTMLDocument $document): iterable
     {
+        $remaining = [];
+        $sets = [];
+        $this->countFilterUses($remaining);
+
+        return $this->matches($document, $remaining, $sets);
+    }
+
+    private function countFilterUses(array &$remaining): void
+    {
+        foreach ($this->filters as $axis => [$filter]) {
+            if (isset($remaining[$axis])) {
+                ++$remaining[$axis];
+            } else {
+                $remaining[$axis] = 1;
+                $filter->countFilterUses($remaining);
+            }
+        }
+    }
+
+    private function matches(HTMLDocument $document, array &$remaining, array &$sets): iterable
+    {
         if ($this->prefixes === [] && ($query = $this->subject->query()) !== null) {
             return $document->querySelectorAll($query);
         }
 
-        return $this->indexedMatches($document);
+        return $this->indexedMatches($document, $remaining, $sets);
     }
 
-    private function indexedMatches(HTMLDocument $document): iterable
+    private function indexedMatches(HTMLDocument $document, array &$remaining, array &$sets): iterable
     {
-        foreach ($this->descendants($document, [0 => true], []) as $element) {
+        $members = [];
+        foreach ($this->filters as $axis => [$filter, $reverse]) {
+            if (!isset($sets[$axis])) {
+                $set = new SplObjectStorage();
+                foreach ($filter->matches($document, $remaining, $sets) as $element) {
+                    $set[$element] = true;
+                }
+                $sets[$axis] = $set;
+            }
+            $members[$axis] = [$sets[$axis], $reverse];
+            // Caching matches until the query ends can retain a full set of elements per nesting level.
+            if (--$remaining[$axis] === 0) {
+                unset($sets[$axis]);
+            }
+        }
+        foreach ($this->descendants($document, [0 => true], [], $members) as $element) {
             yield $element;
         }
     }
 
-    private function descendants(HTMLDocument|Element $parent, array $inherited, array $direct): iterable
+    private function descendants(HTMLDocument|Element $parent, array $inherited, array $direct, array $members): iterable
     {
         $total = 0;
         $totals = [];
@@ -81,6 +117,11 @@ final readonly class Selector
                 ++$total;
                 $tag = $child->localName;
                 $totals[$tag] = ($totals[$tag] ?? 0) + 1;
+                foreach ($members as $axis => [$set, $reverse]) {
+                    if ($reverse && isset($set[$child])) {
+                        $totals[$axis] = ($totals[$axis] ?? 0) + 1;
+                    }
+                }
             }
         }
 
@@ -100,6 +141,15 @@ final readonly class Selector
                 'last-child' => $total - $index + 1,
                 'last-of-type' => ($totals[$tag] ?? 0) - $indices[$tag] + 1,
             ];
+            foreach ($members as $axis => [$set, $reverse]) {
+                if (isset($set[$child])) {
+                    $indices[$axis] = ($indices[$axis] ?? 0) + 1;
+                    $positions[$axis] = $indices[$axis];
+                    if ($reverse) {
+                        $positions[-$axis] = $totals[$axis] - $indices[$axis] + 1;
+                    }
+                }
+            }
             if ($this->subject->matches($child, $positions, $candidates)) {
                 yield $child;
             }
@@ -120,7 +170,7 @@ final readonly class Selector
                 }
             }
             if ($child->firstElementChild !== null) {
-                yield from $this->descendants($child, $below, $children);
+                yield from $this->descendants($child, $below, $children, $members);
             }
         }
     }

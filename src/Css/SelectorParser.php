@@ -11,11 +11,14 @@ final class SelectorParser
 {
     // Deeply nested functions can exhaust small PHP stacks during parsing or matching.
     private const int MAX_NESTING = 64;
+    private const string NTH = '/:nth-((?:last-)?(?:child|of-type))\(([^()]*?)(\)|\sof(?![a-z0-9_-]))/Ai';
 
     private int $offset = 0;
     private int $nextPrefix = 0;
     private array $prefixes = [];
     private bool $needsTotals = false;
+    private array $filterAxes = [];
+    private array $filters = [];
 
     public function __construct(private readonly string $source, private readonly array $strings) {}
 
@@ -27,7 +30,12 @@ final class SelectorParser
             throw Selector::unsupported($this->source, $this->strings);
         }
 
-        return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity);
+        return $this->selector($subject, $specificity);
+    }
+
+    private function selector(CompoundSelector $subject, array $specificity): Selector
+    {
+        return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity, $this->filters);
     }
 
     private function chain(array &$specificity, int $depth): CompoundSelector
@@ -94,7 +102,11 @@ final class SelectorParser
             if (preg_match('/:(is|where|not)\(/Ai', $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 $name = strtolower($token[1]);
-                $conditions[] = [$name === 'not', $this->arguments($name, $specificity, $depth + 1)];
+                [$options, $maximum] = $this->arguments($depth + 1);
+                $conditions[] = [$name === 'not', $options];
+                if ($name !== 'where') {
+                    self::addSpecificity($specificity, $maximum);
+                }
                 continue;
             }
             if (preg_match('/[.#][a-z_][a-z0-9_-]*/Ai', $selector, $token, 0, $this->offset)) {
@@ -121,10 +133,16 @@ final class SelectorParser
                     $positions['last-'.$axis][] = AnPlusB::first();
                 }
                 ++$specificity[2];
-            } elseif (preg_match('/:nth-((?:last-)?(?:child|of-type))\(([^()]*)\)/Ai', $selector, $token, 0, $this->offset)) {
-                $positions[strtolower($token[1])][] = AnPlusB::parse($token[2])
-                    ?? throw Selector::unsupported($selector, $this->strings);
+            } elseif (preg_match(self::NTH, $selector, $token, 0, $this->offset)) {
+                $this->offset += strlen($token[0]);
+                $axis = strtolower($token[1]);
+                $formula = AnPlusB::parse($token[2]) ?? throw Selector::unsupported($selector, $this->strings);
                 ++$specificity[2];
+                if ($token[3] !== ')') {
+                    $axis = $this->filteredAxis($axis, $specificity, $depth + 1);
+                }
+                $positions[$axis][] = $formula;
+                continue;
             } else {
                 break;
             }
@@ -161,7 +179,48 @@ final class SelectorParser
         return array_intersect_key(TextRole::HEADING_LEVELS, $tags);
     }
 
-    private function arguments(string $name, array &$specificity, int $depth): array
+    private function filteredAxis(string $axis, array &$specificity, int $depth): int
+    {
+        if ($axis !== 'child' && $axis !== 'last-child') {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
+
+        // Each filter needs its own prefix table for combinators because Galley scans the whole document once per filter.
+        $parser = new self($this->source, $this->strings);
+        $parser->offset = $this->offset;
+        $parser->filterAxes = &$this->filterAxes;
+        [$options, $maximum] = $parser->arguments($depth);
+        $source = trim(substr($this->source, $this->offset, $parser->offset - $this->offset - 1));
+        $key = Tokenizer::restore($source, $this->strings);
+        $this->offset = $parser->offset;
+        self::addSpecificity($specificity, $maximum);
+
+        $subject = count($options) === 1 ? $options[0] : new CompoundSelector(0, '', '', conditions: [[false, $options]]);
+        $reverse = $axis === 'last-child';
+        $this->needsTotals = $this->needsTotals || $reverse;
+
+        [$id, $filter] = $this->filterAxes[$key] ??= [
+            count($this->filterAxes) + 1,
+            $parser->selector($subject, $maximum),
+        ];
+        $this->filters[$id] ??= [$filter, false];
+        if ($reverse) {
+            $this->filters[$id][1] = true;
+
+            return -$id;
+        }
+
+        return $id;
+    }
+
+    private static function addSpecificity(array &$specificity, array $rank): void
+    {
+        foreach ($rank as $index => $value) {
+            $specificity[$index] += $value;
+        }
+    }
+
+    private function arguments(int $depth): array
     {
         if ($depth > self::MAX_NESTING) {
             throw Selector::unsupported($this->source, $this->strings);
@@ -184,12 +243,7 @@ final class SelectorParser
             }
             ++$this->offset;
         }
-        if ($name !== 'where') {
-            foreach ($maximum as $index => $value) {
-                $specificity[$index] += $value;
-            }
-        }
 
-        return $options;
+        return [$options, $maximum];
     }
 }
