@@ -7,9 +7,11 @@ sources:
   - proof/Reftest.php
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
+  - src/Css/AttributeSelector.php
   - src/Css/CompoundSelector.php
   - src/Css/Selector.php
   - src/Css/Stylesheet.php
+  - src/Css/Tokenizer.php
   - src/Css/Declarations.php
   - src/Css/Color.php
   - src/Css/HslDecimal.php
@@ -38,6 +40,7 @@ sources:
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
+  - tests/AttributeSelectorTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
@@ -82,7 +85,9 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 ## Elements and attributes
 
-Every supported element also accepts `id`, `class`, `title` and `data-*`. A stylesheet can select elements by `id` or `class`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+Every supported element also accepts `id`, `class`, `title` and `data-*`. The `title` attribute does not set the PDF title. Galley accepts `<!doctype html>` and ordinary HTML comments.
+
+An [attribute selector](/reference/html/#attribute-selectors) can match a supported attribute only if its name is an unescaped ASCII identifier. For example, Galley accepts `data-order.id` and `data-order:id` in HTML but rejects both names in selectors, even if you escape the punctuation. Use `data-order-id` to match the attribute with `[data-order-id]`.
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
@@ -112,9 +117,31 @@ Every supported element also accepts `id`, `class`, `title` and `data-*`. A styl
 <div class="returns">Returns</div>
 ```
 
-Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes and IDs, as in `p.note#total`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
+Selectors can combine a type (`html`, `body`, `p`, `div`, `span` or `br`) with classes, IDs and attribute selectors, as in `p.note#total[data-status]`. The type is optional. Class and ID names start with an ASCII letter or underscore and can also contain digits and hyphens after the first character. `:root` selects the `html` element. It can start a chain such as `:root > body`, but Galley rejects combinations on the same element such as `html:root`.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley counts IDs across the entire selector, then classes and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley counts IDs across the entire selector, then classes, attribute selectors and pseudo-classes, then types. Each pseudo-class counts once, so `p:only-child` has the same specificity as `p.note`. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Attribute selectors
+
+`p[data-status="paid" i]` matches both `<p data-status="paid">` and `<p data-status="Paid">`. Add another condition without a space to require both. For example, `p[data-status="paid" i][title]` also requires a `title` attribute.
+
+| Selector | What matches |
+| --- | --- |
+| `[title]` | Any element with a `title` attribute, even an empty one |
+| `[data-status=paid]` | The exact value `paid` |
+| `[data-items~=ink]` | The word `ink` in a list separated by ASCII whitespace, such as `books ink` |
+| `[lang\|=en]` | `en` or a value beginning with `en-`, such as `en-GB` |
+| `[data-order^="B-"]` | A value starting with `B-` |
+| `[data-order$="-18"]` | A value ending in `-18` |
+| `[title*="copy"]` | A value containing `copy` anywhere |
+
+Attribute names ignore ASCII case. Values are case-sensitive by default except for `charset`, `lang`, `media` and `rel` among the [supported attributes](/reference/html/#elements-and-attributes). Use `i` to ignore ASCII case or `s` to require an exact case match. For example, `[lang="en-GB" s]` excludes `en-gb`.
+
+Attribute names and unquoted values use unescaped ASCII identifiers. Start with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The rest can contain letters, digits, underscores and hyphens. Quote values such as `"18"` or `"office copy"`. Single and double quotes accept CSS escapes for printable ASCII and whitespace. Galley expands character references in HTML, so `[title="A & B"]` matches `title="A &amp; B"`.
+
+`[title=""]` matches an empty title. A missing attribute never matches. An empty search value never matches with `~=`, `^=`, `$=` or `*=`. A search value containing ASCII whitespace never matches with `~=`.
+
+Galley's HTML attributes have no namespace, so `[title]`, `[|title]` and `[*|title]` match the same elements. Galley rejects named namespace prefixes.
 
 ### Combinators
 
