@@ -267,7 +267,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Proof pairs WPT inputs with local references for 10 more comparisons. The remaining 40 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs WPT inputs with local references for 10 more comparisons. For the remaining 41, both the inputs and references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
