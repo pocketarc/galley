@@ -19,8 +19,13 @@ final class SelectorParser
     private bool $needsTotals = false;
     private array $filterAxes = [];
     private array $filters = [];
+    private array $relations = [];
 
-    public function __construct(private readonly string $source, private readonly array $strings) {}
+    public function __construct(
+        private readonly string $source,
+        private readonly array $strings,
+        private readonly bool $insideHas = false,
+    ) {}
 
     public function parse(): Selector
     {
@@ -35,7 +40,7 @@ final class SelectorParser
 
     private function selector(CompoundSelector $subject, array $specificity): Selector
     {
-        return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity, $this->filters);
+        return new Selector($subject, $this->prefixes, $this->needsTotals, $specificity, $this->filters, $this->relations);
     }
 
     private function chain(array &$specificity, int $depth): CompoundSelector
@@ -46,24 +51,55 @@ final class SelectorParser
         $prefix = 0;
         while (true) {
             $compound = $this->compound($prefix, $specificity, $depth);
-            $start = $this->offset;
-            $this->skipWhitespace();
-            $next = $this->source[$this->offset] ?? '';
-            if ($next === '' || $next === ',' || $next === ')') {
+            $combinator = $this->combinator();
+            if ($combinator === null) {
                 return $compound;
-            }
-            if ($next === '>' || $next === '+' || $next === '~') {
-                $combinator = $next;
-                ++$this->offset;
-                $this->skipWhitespace();
-            } elseif (strspn($this->source, "\v", $start) < $this->offset - $start) {
-                $combinator = ' ';
-            } else {
-                throw Selector::unsupported($this->source, $this->strings);
             }
             $this->prefixes[$prefix][++$this->nextPrefix] = [$compound, $combinator];
             $prefix = $this->nextPrefix;
         }
+    }
+
+    private function relative(array &$specificity, int $depth): RelativeSelector
+    {
+        $steps = [];
+        $combinator = $this->combinator(leading: true);
+        if ($combinator === null) {
+            throw Selector::unsupported($this->source, $this->strings);
+        }
+        do {
+            $parser = new self($this->source, $this->strings, insideHas: true);
+            $parser->offset = $this->offset;
+            $rank = [0, 0, 0, 0];
+            $subject = $parser->compound(0, $rank, $depth);
+            $this->offset = $parser->offset;
+            self::addSpecificity($specificity, $rank);
+            $steps[] = [$combinator, $parser->selector($subject, $rank)];
+            $combinator = $this->combinator();
+        } while ($combinator !== null);
+
+        return new RelativeSelector($steps);
+    }
+
+    private function combinator(bool $leading = false): ?string
+    {
+        $start = $this->offset;
+        $this->skipWhitespace();
+        $next = $this->source[$this->offset] ?? '';
+        if ($next === '' || $next === ',' || $next === ')') {
+            return null;
+        }
+        if ($next === '>' || $next === '+' || $next === '~') {
+            ++$this->offset;
+            $this->skipWhitespace();
+
+            return $next;
+        }
+        if ($leading || strspn($this->source, "\v", $start) < $this->offset - $start) {
+            return ' ';
+        }
+
+        throw Selector::unsupported($this->source, $this->strings);
     }
 
     private function skipWhitespace(): void
@@ -87,6 +123,7 @@ final class SelectorParser
             $this->offset += strlen($type[0]);
         }
 
+        $required = [$prefix];
         $qualifiers = '';
         $positions = [];
         $attributes = [];
@@ -99,11 +136,16 @@ final class SelectorParser
                 ++$specificity[2];
                 continue;
             }
-            if (preg_match('/:(is|where|not)\(/Ai', $selector, $token, 0, $this->offset)) {
+            if (preg_match('/:(is|where|not|has)\(/Ai', $selector, $token, 0, $this->offset)) {
                 $this->offset += strlen($token[0]);
                 $name = strtolower($token[1]);
-                [$options, $maximum] = $this->arguments($depth + 1);
-                $conditions[] = [$name === 'not', $options];
+                [$options, $maximum] = $this->arguments($depth + 1, $name === 'has');
+                if ($name === 'has') {
+                    $this->relations[++$this->nextPrefix] = $options;
+                    $required[] = $this->nextPrefix;
+                } else {
+                    $conditions[] = [$name === 'not', $options];
+                }
                 if ($name !== 'where') {
                     self::addSpecificity($specificity, $maximum);
                 }
@@ -155,7 +197,7 @@ final class SelectorParser
             $this->needsTotals = true;
         }
 
-        return new CompoundSelector($prefix, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags, $empty);
+        return new CompoundSelector($required, $tag, $qualifiers, $positions, $attributes, $conditions, $headingTags, $empty);
     }
 
     private function headingTags(?string $arguments): array
@@ -186,7 +228,7 @@ final class SelectorParser
         }
 
         // Each filter needs its own prefix table for combinators because Galley scans the whole document once per filter.
-        $parser = new self($this->source, $this->strings);
+        $parser = new self($this->source, $this->strings, $this->insideHas);
         $parser->offset = $this->offset;
         $parser->filterAxes = &$this->filterAxes;
         [$options, $maximum] = $parser->arguments($depth);
@@ -195,7 +237,7 @@ final class SelectorParser
         $this->offset = $parser->offset;
         self::addSpecificity($specificity, $maximum);
 
-        $subject = count($options) === 1 ? $options[0] : new CompoundSelector(0, '', '', conditions: [[false, $options]]);
+        $subject = count($options) === 1 ? $options[0] : new CompoundSelector([0], '', '', conditions: [[false, $options]]);
         $reverse = $axis === 'last-child';
         $this->needsTotals = $this->needsTotals || $reverse;
 
@@ -220,9 +262,9 @@ final class SelectorParser
         }
     }
 
-    private function arguments(int $depth): array
+    private function arguments(int $depth, bool $relative = false): array
     {
-        if ($depth > self::MAX_NESTING) {
+        if ($depth > self::MAX_NESTING || ($relative && $this->insideHas)) {
             throw Selector::unsupported($this->source, $this->strings);
         }
         // Skipping an unsupported entry in `:not()` can include elements meant to be excluded.
@@ -231,7 +273,7 @@ final class SelectorParser
         while (true) {
             $this->skipWhitespace();
             $rank = [0, 0, 0, 0];
-            $options[] = $this->chain($rank, $depth);
+            $options[] = $relative ? $this->relative($rank, $depth) : $this->chain($rank, $depth);
             $maximum = max($maximum, $rank);
             $delimiter = $this->source[$this->offset] ?? '';
             if ($delimiter === ')') {

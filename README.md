@@ -32,6 +32,8 @@ Use `p.note:empty { display: none }` to hide blank notes and their padding. A pa
 
 Use `p:is(.paid, .shipped):not(.draft) { color: green }` to print paid or shipped orders in green unless they're drafts. Replace `:is(.paid, .shipped)` with `:where(.paid, .shipped)` to match the same orders without counting either class toward specificity. Galley rejects the entire selector if any entry in the list is unsupported.
 
+Use `section:has(> p.refund) { break-before: page }` to start a section on a new sheet if one of its direct children is a refund paragraph. Use `h2:has(+ p.refund) { color: navy }` to color a heading navy if the next sibling element is a refund paragraph. Galley matches `:has()` against the HTML tree, including hidden elements.
+
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
@@ -205,7 +207,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified inputs and references from Web Platform Tests (WPT) for 92 of its 135 visual comparisons.
+For 92 of its 136 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -243,7 +245,7 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-For another 10 comparisons, Proof pairs WPT inputs with local references. For the remaining 33, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs WPT inputs with local references for another 10 comparisons. For the remaining 34, both the inputs and the references are local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 

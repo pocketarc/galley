@@ -89,6 +89,53 @@ final class LogicalSelectorWptTest extends TestCase
         ], ['button' => 'div', 'foo' => 'div', 'bar' => 'span', '~ c' => '~ article']);
     }
 
+    public function testRelationalSelectors(): void
+    {
+        $markup = '<html id=root><head id=head></head><body id=body>'
+            .'<section id=a class=a><div id=b class=b><p id=c class=c a=b><span id=d class=d></span></p>'
+            .'<p class=e id=e></p></div><p id=f class=c></p></section><p id=g class=a></p><p id=h class=b></p>';
+        self::checkSelectors('has', $markup, [
+            ['root', 'body', 'a', 'b'],
+            ['root', 'body'],
+            ['root', 'body'],
+            ['root', 'body', 'a', 'b'],
+            ['root', 'body', 'a', 'b'],
+            ['root', 'body', 'a', 'b'],
+            null,
+            ['root', 'body'],
+            ['a'],
+            ['a'],
+            ['a', 'g'],
+            ['g'],
+            ['c', 'f'],
+            ['b'],
+            ['b'],
+            ['e'],
+            [],
+            [],
+            ['g'],
+            ['a'],
+            ['a'],
+            null, null,
+            null, null, null, null, null, null,
+        ], [':has(a)' => ':has(p)']);
+    }
+
+    #[TestWith(['has-basic', 15])]
+    #[TestWith(['has-relative-argument', 35])]
+    public function testRelativeSelectorsAgainstUpstreamElementIds(string $file, int $count): void
+    {
+        $html = self::fixture($file);
+        $document = HTMLDocument::createFromString($html);
+        preg_match_all("/test_selector_all\\('([^']+)', \\[([^\\]]*)\\]/", $html, $cases, PREG_SET_ORDER);
+        self::assertCount($count, $cases);
+        foreach ($cases as [, $selector, $ids]) {
+            $expected = $ids === '' ? [] : explode(', ', $ids);
+            $actual = iterator_to_array(Selector::parse('main '.$selector)->elements($document));
+            self::assertSame($expected, array_column($actual, 'id'), $selector);
+        }
+    }
+
     public function testIsSpecificityUsesTheStrongestAlternativeEvenWhenItDoesNotMatch(): void
     {
         $html = str_replace('font-size: 10px;', '', self::fixture('is-specificity'), $removed);
@@ -103,10 +150,13 @@ final class LogicalSelectorWptTest extends TestCase
         self::assertSame(20, $properties['height']);
     }
 
-    public function testNegationSpecificityAcrossAllEightCompetingRulePairs(): void
+    #[TestWith(['not-specificity'])]
+    #[TestWith(['has-specificity'])]
+    public function testSpecificityAcrossAllEightCompetingRulePairs(string $file): void
     {
-        $html = self::fixture('not-specificity');
+        $html = self::fixture($file);
         self::assertSame(1, preg_match('~<main.*?</main>~s', $html, $main));
+        $markup = str_replace('<li></li></p>', '</p><article></article>', $main[0]);
         for ($i = 0; $i < 8; ++$i) {
             preg_match_all('/(main .+?) \{ --t'.$i.':(PASS|FAIL); \}/', $html, $rules, PREG_SET_ORDER);
             self::assertCount(2, $rules);
@@ -114,7 +164,7 @@ final class LogicalSelectorWptTest extends TestCase
             foreach ($rules as [, $selector, $value]) {
                 $css .= str_replace(', li,', ', article,', $selector).' {color:'.($value === 'PASS' ? 'green' : 'red').'}';
             }
-            $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style>'.$main[0]);
+            $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style>'.$markup);
             $paper = new Paper();
             $styles = new Stylesheet($document, $paper);
             $target = $document->getElementById('div');

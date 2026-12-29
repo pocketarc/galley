@@ -10,7 +10,7 @@ use Dom\Text;
 final readonly class CompoundSelector
 {
     public function __construct(
-        private int $prefix,
+        private array $requiredPrefixes,
         private string $tag,
         private string $qualifiers,
         private array $positions = [],
@@ -22,7 +22,7 @@ final readonly class CompoundSelector
 
     public function query(): ?string
     {
-        if ($this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
+        if ($this->requiredPrefixes !== [0] || $this->positions !== [] || $this->attributes !== [] || $this->conditions !== []
             || $this->headingTags !== null || $this->empty) {
             return null;
         }
@@ -32,7 +32,12 @@ final readonly class CompoundSelector
 
     public function matches(Element $element, array $positions, array $prefixes): bool
     {
-        if (!isset($prefixes[$this->prefix]) || ($this->tag !== '' && $this->tag !== $element->localName)) {
+        foreach ($this->requiredPrefixes as $prefix) {
+            if (!isset($prefixes[$prefix])) {
+                return false;
+            }
+        }
+        if ($this->tag !== '' && $this->tag !== $element->localName) {
             return false;
         }
         if ($this->headingTags !== null
