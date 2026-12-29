@@ -111,7 +111,8 @@ final readonly class Flow implements IteratorAggregate
             $values = $actual;
         }
 
-        if ($actual['initials'] !== []) {
+        // At the pass limit, the stylesheet still holds the input values for the last layout pass.
+        if ($styles->hasChangedInitial($actual['initials'])) {
             throw new InvalidArgumentException('Cross-references did not settle. Check whether the initial changes its source line.');
         }
 

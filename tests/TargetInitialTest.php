@@ -112,6 +112,38 @@ final class TargetInitialTest extends PaginationTestCase
         $this->assertPdfPages($rules, '<a href="#a">See</a><p id=a>Terms</p>', ['SeeT11', 'Terms']);
     }
 
+    #[TestWith(['p {string-set:t target-text("#x", first-letter)}'])]
+    #[TestWith(['p {bookmark-level:1; bookmark-label:target-text("#x", first-letter)}'])]
+    #[TestWith(['div::before {content:target-text("#x", first-letter)}'])]
+    public function testGalleyShowsThePageNumberHintWhenPageNumbersAlternateAndTheInitialStaysTheSame(
+        string $rule,
+    ): void {
+        $css = '@page {size:50px 20px; margin:0} @page:first {counter-set:page 10} @page:left {counter-set:page 2}'
+            .'p::after {content:" " counter(page)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
+        Pdf::html('<style>'.$css.$rule.'</style><p id=x>ABC</p><div></div>');
+    }
+
+    #[TestWith(['bookmark-level:1; bookmark-label:target-text("#x", first-letter)'])]
+    #[TestWith(['string-set:t target-text("#x", first-letter)'])]
+    public function testGalleyShowsThePageNumberHintWhenSheetCountsAlternateAndTheInitialAppearsOnlyInALabel(
+        string $declaration,
+    ): void {
+        $css = '@page {size:10px 20px; margin:0} p::before {content:counter(pages, symbols(cyclic "AB" "B"))}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Some page references kept changing between layout passes.');
+        Pdf::html('<style>'.$css.'p {'.$declaration.'}</style><p id=x></p>');
+    }
+
+    public function testGalleyShowsTheFirstLetterHintWhenAnInitialInBodyTextChangesAndPageReferencesStayTheSame(): void
+    {
+        $css = 'p::before {content:"(" target-text("#x", first-letter)} p::after {content:counter(page)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cross-references did not settle. Check whether the initial changes its source line.');
+        Pdf::html('<style>'.$css.'</style><p id=x>Apples</p>');
+    }
+
     public function testInitialsThatKeepChangingFail(): void
     {
         $this->expectException(InvalidArgumentException::class);
