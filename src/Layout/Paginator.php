@@ -31,12 +31,18 @@ final class Paginator
             throw self::sectionError($rows->current()->error ?? $failure);
         }
         $page = [];
+        $pending = [];
+        $previousCuts = [];
         $side = $resume === null ? 1 : 0;
         $height = null;
         $plan = null;
         $overLimit = false;
         while (($row = $rows->current()) !== null) {
             if ($row instanceof PageBreak) {
+                if ($pending !== []) {
+                    yield self::validated($pending);
+                    $pending = $previousCuts = [];
+                }
                 $page = self::validated($page);
                 if (($failure = $sections?->failureForEnd($side)) !== null) {
                     throw self::sectionError($failure);
@@ -67,7 +73,8 @@ final class Paginator
                 throw new InvalidArgumentException(self::NO_FIT);
             }
 
-            $next = $nextPaper($row->pageName, 1);
+            // The pending sheet counts toward the next sheet's number for @page :nth().
+            $next = $nextPaper($row->pageName, $pending === [] ? 1 : 2);
             $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
             if ($rewrap && $planFrom === null) {
                 throw new InvalidArgumentException(self::WIDTH_CHANGE);
@@ -100,6 +107,19 @@ final class Paginator
                 && ($resume !== null || $height !== $next->printableHeightPx || $endSide !== null);
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop,
                 $rewrap ? null : $next->printableHeightPx), $alternatives);
+            if ($pending !== []) {
+                if ($candidates === []) {
+                    foreach ($previousCuts as $later) {
+                        $move = $later - count($pending);
+                        if ($move > 0 && $row->requiredBottom() - $page[$move]->top <= $height) {
+                            array_push($pending, ...array_splice($page, 0, $move));
+                            continue 2;
+                        }
+                    }
+                }
+                yield self::validated($pending);
+                $pending = $previousCuts = [];
+            }
             if ($candidates === []) {
                 throw new InvalidArgumentException(self::NO_FIT);
             }
@@ -128,8 +148,13 @@ final class Paginator
                     $cut ??= max($candidates);
                 }
             }
-            // The caller can reject this trial if the first rewrapped page contains only cover text.
-            if (!$overLimit || $coverProgress !== null) {
+            // A later break on the preceding sheet can make room here for a block too tall for the next sheet. Keep
+            // alternatives in order of preference.
+            if ($planFrom === null && $cut < max($candidates)) {
+                $pending = array_splice($page, 0, $cut);
+                $previousCuts = $candidates;
+            } elseif (!$overLimit || $coverProgress !== null) {
+                // The caller can reject this trial if the first rewrapped page contains only cover text.
                 yield self::validated(array_splice($page, 0, $cut));
             }
             if ($overLimit) {
@@ -142,6 +167,9 @@ final class Paginator
             $height = $next->printableHeightPx;
         }
 
+        if ($pending !== []) {
+            yield self::validated($pending);
+        }
         yield self::validated($page);
     }
 

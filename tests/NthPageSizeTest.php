@@ -19,6 +19,10 @@ final class NthPageSizeTest extends PaginationTestCase
     private const string TALL = self::PAGES.'@page:nth(4) {height:40px}';
     private const string SHORT = self::PAGES.'@page {height:60px} @page:nth(4) {height:40px}';
     private const string THREE = 'A<br>B<br>C';
+    private const string FIVE = self::THREE.'<br>D<br>E';
+    private const string FIFTH = self::PAGES.'@page {height:40px} @page:nth(4) {height:60px}'
+        .'@page:nth(5) {height:20px} div {height:40px}';
+    private const string PAIR = '<p>X<br>Y</p><div>Z</div>';
     private const string EIGHT = self::THREE.'<br>D<br>E<br>F<br>G<br>H';
     private const string EDGE = self::NARROW.'@page:nth(4) {height:40px} @page:nth(3) {height:22px}'
         .'section {break-inside:avoid; border-bottom:2px solid red}';
@@ -221,6 +225,72 @@ final class NthPageSizeTest extends PaginationTestCase
     {
         $css = self::PAGES.'@page {height:40px} @page:nth(4) {height:20px} p {break-inside:avoid}';
         $this->assertPdfPages($css, self::THREE.'<br>D<br>E<p>X<br>Y</p>', ['AB', 'CD', 'EX', 'Y']);
+    }
+
+    #[TestWith(['break-inside:avoid'])]
+    #[TestWith(['widows:2'])]
+    #[TestWith(['orphans:2'])]
+    public function testAFixedHeightBlockFitsOnTheFourthSheetAfterALaterBreak(string $style): void
+    {
+        $this->assertPdfPages(self::FIFTH.'p {'.$style.'}', self::FIVE.self::PAIR, ['AB', 'CD', 'EX', 'YZ']);
+    }
+
+    #[TestWith(['p {break-before:avoid}'])]
+    #[TestWith(['section {break-after:avoid}'])]
+    public function testGalleyCanSeparateAdjacentBlocksToMakeRoomForATallerBlock(string $rule): void
+    {
+        $body = self::FIVE.'<section>X</section><p>Y</p><div>Z</div>';
+        $this->assertPdfPages(self::FIFTH.$rule, $body, ['AB', 'CD', 'EX', 'YZ']);
+    }
+
+    public function testGalleyKeepsThePreferredBreakWhenTheBlockFitsOnTheNextSheet(): void
+    {
+        $css = self::FIFTH.'@page:nth(5) {height:40px} p {break-inside:avoid}';
+        $this->assertPdfPages($css, self::FIVE.self::PAIR, ['AB', 'CD', 'E', 'XY', 'Z']);
+    }
+
+    public function testOtherParagraphsStayTogetherWhenOneMustSplit(): void
+    {
+        $body = 'A<p>B<br>C</p>E'.self::PAIR.'W<br>A<p>B<br>C</p>';
+        $this->assertPdfPages(self::FIFTH.'p {break-inside:avoid}', $body, ['A', 'BC', 'EX', 'YZ', 'W', 'A', 'BC']);
+    }
+
+    public function testGalleyCanAdjustMultipleBreaksInOneDocument(): void
+    {
+        $css = self::FIFTH.'@page:nth(8) {height:60px} @page:nth(9) {height:20px} p {break-inside:avoid}';
+        $body = self::FIVE.self::PAIR.'A<br>B<br>C<br>E'.self::PAIR;
+        $this->assertPdfPages($css, $body, ['AB', 'CD', 'EX', 'YZ', 'A', 'BC', 'EX', 'YZ']);
+    }
+
+    public function testSheetWidthCanChangeAtAForcedBreakAfterAnAdjustedBreak(): void
+    {
+        $css = self::FIFTH.'p {break-inside:avoid} @page Notes {width:20px} section {page:Notes}';
+        $body = self::FIVE.self::PAIR.'<section>ABCD</section>';
+        $this->assertPdfPages($css, $body, ['AB', 'CD', 'EX', 'YZ', 'AB', 'CD']);
+    }
+
+    public function testGalleyCannotMoveRowsBackAcrossAForcedBreak(): void
+    {
+        $css = self::FIFTH.'p {break-before:page}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::SIZE_ERROR);
+        Pdf::html('<style>'.$css.'</style>'.self::FIVE.self::PAIR);
+    }
+
+    public function testMovingOneLineBackStillLeavesTooLittleRoomForTheBlock(): void
+    {
+        $css = self::FIFTH.'p {break-inside:avoid} div {height:60px}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::SIZE_ERROR);
+        Pdf::html('<style>'.$css.'</style>'.self::FIVE.self::PAIR);
+    }
+
+    public function testGalleyRelaxesTheLineCountBeforeSplittingAnAdjacentPair(): void
+    {
+        $css = self::FIFTH.'@page:nth(3) {height:60px} @page:nth(4) {height:80px}'
+            .'p {orphans:2} section {break-before:avoid}';
+        $body = self::FIVE.'<p>X<br>Y</p><section>W</section><div>Z</div>';
+        $this->assertPdfPages($css, $body, ['AB', 'CD', 'EX', 'YWZ']);
     }
 
     public function testGalleyMovesAFixedHeightBlockToTheFourthSheet(): void
