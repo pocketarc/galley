@@ -127,6 +127,18 @@ final class PageFontSizeTest extends PaginationTestCase
         Pdf::html($html, new Paper(19, 60, 0));
     }
 
+    #[TestWith(['top-left', 23, 12])]
+    #[TestWith(['bottom-right-corner', 12, 23])]
+    public function testRowLabelsUseTheirOwnLineHeightAndMargin(string $box, int $top, int $bottom): void
+    {
+        $html = '<style>@page {line-height:30px; @'.$box.' {content:"A"; line-height:23px}}</style>X';
+        $pdf = Pdf::html($html, new Paper(120, 100, 20, marginTopPx: $top, marginBottomPx: $bottom));
+        self::assertSame(1, substr_count($pdf->output(), '/Type /Pagination'));
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(120, 100, 20, marginTopPx: $top - 1, marginBottomPx: $bottom - 1));
+    }
+
     public function testSideLabelsShareHeightInProportionToTheirLineHeights(): void
     {
         $html = '<style>@page {margin:0 20px; @left-top {content:"A";line-height:10px;vertical-align:bottom}'
