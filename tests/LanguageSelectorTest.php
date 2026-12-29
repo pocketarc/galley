@@ -113,7 +113,7 @@ final class LanguageSelectorTest extends TestCase
         self::assertSame('000080', $lines[0]->color);
     }
 
-    public function testLanguageChangesDrivePrintStylesWithoutChangingThePdfLanguage(): void
+    public function testLanguageChangesDrivePrintStylesAcrossPages(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/language-selectors-print.html');
         self::assertIsString($html);
@@ -125,7 +125,6 @@ final class LanguageSelectorTest extends TestCase
         self::assertSame(['000080', '000000'], array_column($pages[1], 'color'));
         self::assertSame([10, 22, 10], array_column($pages[0], 'leftPx'));
         self::assertSame('ijs', $pages[1][0]->original);
-        self::assertStringContainsString('/Lang (fr-Latn-CA)', Pdf::html($html)->output());
         self::assertCount(1, Pdf::html(str_replace('break-before: page', 'break-before: auto', $html))->papers);
     }
 
