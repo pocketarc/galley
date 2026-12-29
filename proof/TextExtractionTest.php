@@ -32,6 +32,14 @@ final class TextExtractionTest extends TestCase
         }
     }
 
+    public function testCopyingAHeadingAcrossAnOptionalPageBreakPreservesTheOriginalWord(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/word-breaks-print.html');
+        self::assertIsString($html);
+        $text = $this->extractText(Pdf::html($html)->output());
+        self::assertMatchesRegularExpression('/\Abook\n?shop sale\nBOX-123456\nNorth\nEast\z/', $text);
+    }
+
     private function extractText(string $pdf): string
     {
         $process = proc_open(['pdftotext', '-raw', '-nopgbrk', '-eol', 'unix', '-', '-'], [

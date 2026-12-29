@@ -7,4 +7,5 @@ namespace PocketArc\Galley\Html;
 enum BreakType
 {
     case Line;
+    case Opportunity;
 }
