@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  @page {
+    size: 320px 160px;
+    margin: 40px 20px;
+    @top-center { content: "Late fees, p. 7"; }
+    @bottom-center { content: counter(page) "/3"; }
+  }
+  @page Notes { counter-set: page 7; }
+  h2 { page: Notes; break-before: right; }
+</style>
+<h1>Index</h1>
+<h2 id="fees">Late fees</h2>

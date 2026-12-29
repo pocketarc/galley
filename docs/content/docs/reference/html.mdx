@@ -6,6 +6,8 @@ audience: developers checking whether a template will render
 sources:
   - README.md
   - proof/Reftest.php
+  - proof/fixtures/margin-targets-print.html
+  - proof/fixtures/margin-targets-ref.html
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
   - src/Css/AspectRatio.php
@@ -289,6 +291,7 @@ sources:
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
+  - tests/MarginTargetTest.php
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
   - tests/CascadeLayerTest.php
@@ -2264,7 +2267,7 @@ Galley follows [HTML fragment lookup](https://html.spec.whatwg.org/multipage/bro
 
 The text includes visible descendants. Spaces, line breaks and block boundaries collapse to a single space. Galley trims both ends and omits hidden elements and document metadata.
 
-You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). To print the result in a page margin, assign it with `string-set` and use `string()` in the margin box.
+You can use `target-text()` in [generated text](#generated-text), [list markers](#list-markers), [bookmark labels](#pdf-bookmarks) and [named strings](#running-headers-and-footers). With a literal fragment, you can also use it [directly in a margin box](#cross-references-in-page-margins). To read the fragment from an element's attribute, assign the result with `string-set` and use `string()` in the margin box.
 
 #### Variables in generated text
 
@@ -2397,7 +2400,7 @@ Use `target-counter(attr(href), pages)` for the total number of sheets in the do
 
 The link reads `Fees 1 / 3`. Galley inserts a blank left-hand sheet before the heading. The heading starts on the third sheet, where numbering restarts at 1.
 
-A longer page number or sheet count can wrap and move the destination. Galley recalculates both values until they match the layout. If the values alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the reference or put a forced page break before the destination.
+In the body, a longer page number or sheet count can wrap and move the destination. Galley recalculates both values until they match the layout. If the values alternate or still differ after 16 passes, Galley throws an `InvalidArgumentException`. Leave more room for the reference or put a forced page break before the destination.
 
 #### Leaders in a table of contents
 
@@ -4813,7 +4816,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
 | `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
 | [Border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
-| `content` | One or more quoted strings, [named strings](#running-headers-and-footers), [quotation keywords](#quotation-marks-in-page-margins) or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
+| `content` | One or more quoted strings, [named strings](#running-headers-and-footers), [quotation keywords](#quotation-marks-in-page-margins), [counters](/reference/html/#page-counters) or [cross-references](#cross-references-in-page-margins) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
@@ -4891,6 +4894,37 @@ On the first sheet the header reads `[Orders (1)]` and the footer reads `«Order
 In `content`, `open-quote` and `close-quote` insert the marks for the current pair. Use `no-open-quote` or `no-close-quote` to change the nesting level without printing a mark. A closing keyword at the outermost level has no effect. With `quotes: none`, the label keeps its text and omits the marks.
 
 Galley allows up to 65,535 bytes of generated quotation marks in each box before it collapses whitespace. Exceeding the limit raises `InvalidArgumentException`.
+
+### Cross-references in page margins
+
+Margin box `content` accepts `target-text()`, `target-counter()` and `target-counters()` directly, without `string-set`. The first argument must be a literal fragment such as `"#fees"`, `url(#fees)` or `url("#fees")`. The usual [fragment lookup](#cross-references) applies, including Unicode IDs such as `"#東京"` and [named anchors](#named-anchors). A missing or hidden destination or a URL outside the document contributes an empty string.
+
+A margin box has no originating element, so `target-text(attr(href))` and the `attr()` forms of both counter functions raise `InvalidArgumentException`. A [named string](#running-headers-and-footers) can still read the attribute on the element that sets it.
+
+```html
+<style>
+  @page {
+    size: 320px 160px;
+    margin: 40px 20px;
+    @top-center { content: target-text("#fees") ", p. " target-counter("#fees", page) }
+    @bottom-center { content: counter(page) "/" target-counter("#fees", pages) }
+  }
+  @page Notes { counter-set: page 7 }
+  h2 { page: Notes; break-before: right }
+</style>
+<h1>Index</h1>
+<h2 id="fees">Late fees</h2>
+```
+
+The header reads `Late fees, p. 7` on all three sheets, including the blank left-hand sheet. The heading starts on the third sheet, where numbering restarts at 7. Its footer reads `7/3`.
+
+`target-counter("#fees", page)` reads the destination's page number after page resets, increments and assignments. A counter change inside the margin box does not affect that number. `target-counter("#fees", pages)` counts all sheets, including blank ones, regardless of page numbering.
+
+`target-text("#fees")` copies the heading text. The optional second argument selects `content` (the default), the generated `before` or `after` text, or the [initial](#initials-in-cross-references) with `first-letter`. For [nested counters](#section-and-list-numbers), `target-counters("#fees", Part, ".")` joins the destination's `Part` values from outermost to innermost.
+
+[Page variables](#page-variables) in `@page` or a margin box can select a different fragment or function on each sheet. For example, `--ref: "#fees"` supplies the fragment in `target-counter(var(--ref), page)`. With `--ref: target-text("#fees")`, `content: var(--ref)` uses the whole function.
+
+Galley resolves margin box references after the final body layout. They do not change pagination.
 
 ### Running headers and footers
 

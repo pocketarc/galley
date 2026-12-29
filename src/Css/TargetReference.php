@@ -39,9 +39,14 @@ final readonly class TargetReference
         return $text.substr($value, $offset);
     }
 
-    public static function read(string $value, int &$offset, array $strings, array $styles): ?self
-    {
+    public static function read(
+        string $value, int &$offset, array $strings, array $styles, bool $marginBox = false,
+    ): ?self {
         if (!preg_match(self::PATTERN, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
+            return null;
+        }
+        // Page margin boxes have no originating element for attr().
+        if ($marginBox && $token['attribute'] !== null) {
             return null;
         }
         $index = $token['string'] ?? $token['quoted'];
@@ -81,7 +86,7 @@ final readonly class TargetReference
         return $this->counter !== null || $this->source === TextSource::FirstLetter;
     }
 
-    public function resolve(Element $source, Stylesheet $styles, bool $defer = false): string|CounterValue|TargetLabel
+    public function resolve(?Element $source, Stylesheet $styles, bool $defer = false): string|CounterValue|TargetLabel
     {
         $target = $this->element($source, $styles);
         if ($target === null) {
@@ -100,9 +105,9 @@ final readonly class TargetReference
         return $this->counter === null ? $styles->targetText($target) : $styles->targetCounter($target, $this->counter);
     }
 
-    public function element(Element $source, Stylesheet $styles): ?Element
+    public function element(?Element $source, Stylesheet $styles): ?Element
     {
-        $url = $this->attribute === null ? $this->url : $source->getAttribute($this->attribute) ?? '';
+        $url = $this->attribute === null ? $this->url : $source?->getAttribute($this->attribute) ?? '';
 
         return LocalLink::target($url, $styles);
     }

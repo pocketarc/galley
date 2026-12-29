@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="margin-targets-ref.html">
+<style>
+  @page {
+    size: 320px 160px;
+    margin: 40px 20px;
+    @top-center { content: target-text("#fees") ", p. " target-counter("#fees", page); }
+    @bottom-center { content: counter(page) "/" target-counter("#fees", pages); }
+  }
+  @page Notes { counter-set: page 7; }
+  h2 { page: Notes; break-before: right; }
+</style>
+<h1>Index</h1>
+<h2 id="fees">Late fees</h2>

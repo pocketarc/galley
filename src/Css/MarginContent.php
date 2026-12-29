@@ -13,11 +13,29 @@ final readonly class MarginContent
     private const string NAMED_STRING = '~(*UTF)string\(\s*('.Tokenizer::ESCAPABLE_IDENTIFIER.')\s*'
         .'(?:,\s*(first-except|first|last|start)\s*)?\)\s*~Air';
 
-    private function __construct(private array $parts, private array $quotes = QuoteMark::DEFAULT_PAIRS) {}
+    private function __construct(
+        private array $parts,
+        private array $quotes = QuoteMark::DEFAULT_PAIRS,
+        private array $targets = [],
+    ) {}
 
-    public function withQuotes(array $pairs): self
+    public function measurements(): array
     {
-        return $pairs === $this->quotes ? $this : new self($this->parts, $pairs);
+        return array_filter($this->targets, static fn (TargetReference $target) => $target->needsMeasurement());
+    }
+
+    public function resolve(Stylesheet $styles, array $pairs): self
+    {
+        if ($this->targets === []) {
+            return $pairs === $this->quotes ? $this : new self($this->parts, $pairs);
+        }
+
+        $parts = $this->parts;
+        foreach ($this->targets as $index => $target) {
+            $parts[$index] = ['target' => $target->resolve(null, $styles)];
+        }
+
+        return new self($parts, $pairs);
     }
 
     public static function parse(string $value, array $strings, array $styles = []): ?self
@@ -26,7 +44,7 @@ final readonly class MarginContent
             return null;
         }
 
-        $parts = [];
+        $parts = $targets = [];
         $literal = '';
         $offset = 0;
         while ($offset < strlen($value)) {
@@ -46,6 +64,9 @@ final readonly class MarginContent
                 }
                 $parts[] = ['string' => $name, 'position' => strtolower($token[2] ?? 'first')];
                 $offset += strlen($token[0]);
+            } elseif (($target = TargetReference::read($value, $offset, $strings, $styles, marginBox: true)) !== null) {
+                $targets[count($parts)] = $target;
+                $parts[] = $target;
             } else {
                 $parts[] = QuoteMark::read($value, $offset)
                     ?? CounterReference::read($value, $offset, $strings, $styles)
@@ -59,7 +80,7 @@ final readonly class MarginContent
             $parts[] = $literal;
         }
 
-        return new self($parts);
+        return new self($parts, targets: $targets);
     }
 
     public function pageStyles(): iterable
@@ -89,7 +110,16 @@ final readonly class MarginContent
                 }
                 $text .= $mark;
             } elseif (is_array($part)) {
-                foreach ($strings?->fragments($part['string'], $part['position']) ?? [] as $fragment) {
+                if (isset($part['target'])) {
+                    $value = $part['target'];
+                    $fragments = $value instanceof CounterValue ? $value->fragments() : [$value];
+                } else {
+                    $fragments = $strings?->fragments($part['string'], $part['position']) ?? [];
+                }
+                foreach ($fragments as $fragment) {
+                    if (isset($part['target'])) {
+                        $fragment = self::collapse($fragment);
+                    }
                     if (str_ends_with($text, ' ')) {
                         $fragment = ltrim($fragment);
                     }
