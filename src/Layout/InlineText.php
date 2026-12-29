@@ -15,6 +15,7 @@ final class InlineText
     public private(set) int $start = 0;
     private ?string $original = null;
     private bool $pendingBreak = false;
+    private ?array $pendingStrut = null;
     private array $styles = [];
     private array $fonts = [];
     private string $activeColor;
@@ -38,12 +39,38 @@ final class InlineText
         $this->pendingBreak = $this->text !== '' && !str_ends_with($this->text, ' ');
     }
 
-    private function strut(InlineBox $box): void
+    private function extendStrut(?array $strut, int $above, int $below): array
     {
-        // A zero-width box after a soft break belongs on the same line as the next character.
-        $at = strlen($this->text) + ($this->pendingBreak ? 1 : 0);
-        [$above, $below] = $this->struts[$at] ?? [$this->baseFont->above, $this->baseFont->below];
-        $this->struts[$at] = [max($above, $box->above), max($below, $box->below)];
+        [$top, $bottom] = $strut ?? [$this->baseFont->above, $this->baseFont->below];
+
+        return [max($top, $above), max($bottom, $below)];
+    }
+
+    private function emptyBox(InlineBox $box): void
+    {
+        // Empty boxes must stay separate until the next text run determines
+        // whether to keep the soft break or collapse more spaces.
+        if ($this->pendingBreak || str_ends_with($this->text, ' ')) {
+            $this->pendingStrut = $this->extendStrut($this->pendingStrut, $box->above, $box->below);
+        } else {
+            $at = strlen($this->text);
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, $box->above, $box->below);
+        }
+    }
+
+    private function finishBreak(bool $beforeWord): void
+    {
+        $at = strlen($this->text);
+        if ($this->pendingBreak && $beforeWord) {
+            $this->breaks[$at] = true;
+            // A zero-width box after a soft break belongs on the same line as the next character.
+            ++$at;
+        }
+        if ($this->pendingStrut !== null) {
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, ...$this->pendingStrut);
+            $this->pendingStrut = null;
+        }
+        $this->pendingBreak = false;
     }
 
     public function append(string|TextRun|InlineBox $part): void
@@ -53,7 +80,7 @@ final class InlineText
         $this->variableHeight = $this->variableHeight || $addsHeight;
         if ($part instanceof InlineBox) {
             if ($addsHeight) {
-                $this->strut($font);
+                $this->emptyBox($font);
             }
             return;
         }
@@ -62,22 +89,28 @@ final class InlineText
             : $this->styles[array_key_last($this->styles)];
         $display = is_string($part) ? $part
             : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
-        $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = self::collapse($display, $trim);
-        // A trailing space's inline box still contributes to line height when the space is trimmed to zero width.
-        if ($addsHeight && ($piece === '' || $piece === ' ')) {
-            $this->strut($font);
+        $offset = strlen($this->text);
+        $afterSpace = str_ends_with($this->text, ' ');
+        $piece = self::collapse($display);
+        $leadingSpace = str_starts_with($piece, ' ');
+        // When a line ends at a collapsed space, each inline box that contributed
+        // a space still counts toward the line height.
+        if ($addsHeight && $leadingSpace) {
+            $at = $afterSpace ? $offset - 1 : $offset;
+            $this->struts[$at] = $this->extendStrut($this->struts[$at] ?? null, $font->above, $font->below);
+        }
+        $trim = $leadingSpace && ($offset === 0 || $afterSpace);
+        if ($trim) {
+            $piece = substr($piece, 1);
         }
         if ($piece === '') {
             return;
         }
 
-        // Style offsets refer to text after whitespace collapses across inline elements.
-        $offset = strlen($this->text);
-        if ($this->pendingBreak && $piece[0] !== ' ') {
-            $this->breaks[$offset] = true;
+        if ($this->pendingBreak || $this->pendingStrut !== null) {
+            $this->finishBreak(beforeWord: !$leadingSpace);
         }
-        $this->pendingBreak = false;
+        // Style offsets refer to text after whitespace collapses across inline elements.
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
         if ($font != $previousFont) {
             $this->fonts[$offset] = $font;
@@ -100,7 +133,7 @@ final class InlineText
         $this->text .= $piece;
     }
 
-    private static function collapse(string $text, bool $trim): string
+    private static function collapse(string $text, bool $trim = false): string
     {
         $collapsed = preg_replace('/\s+/', ' ', $text);
 
@@ -109,6 +142,7 @@ final class InlineText
 
     public function trimEnd(): void
     {
+        $this->finishBreak(beforeWord: false);
         $this->text = rtrim($this->text, ' ');
     }
 

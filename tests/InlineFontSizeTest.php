@@ -49,6 +49,7 @@ final class InlineFontSizeTest extends PaginationTestCase
 
     #[TestWith(['<span><i>A</i></span>'])]
     #[TestWith(['A<span></span>'])]
+    #[TestWith(['A<wbr><span></span>'])]
     #[TestWith(['<span><br></span>'])]
     #[TestWith(["<span>\n</span>"])]
     public function testAnInlineBoxCanContributeHeightWithoutItsOwnGlyphs(string $body): void
@@ -71,6 +72,50 @@ final class InlineFontSizeTest extends PaginationTestCase
         $this->assertPdfPages($css, $body, ['A', 'C']);
     }
 
+    #[TestWith(['A<span> B</span>'])]
+    #[TestWith(['A<span> <span>B</span></span>'])]
+    #[TestWith(['A <span> B</span>'])]
+    #[TestWith(['A<wbr><span> B</span>'])]
+    #[TestWith(["A<span>\t \nB</span>"])]
+    public function testAWrappedLeadingSpaceKeepsTheHeightOfItsRun(string $body): void
+    {
+        foreach (['auto', 'anywhere'] as $mode) {
+            $css = '@page {size:10px 60px; margin:0} span {line-height:40px} p {line-break:'.$mode.'}';
+            $html = '<p>'.$body.'</p>';
+            $pages = $this->pages($html, $css, '');
+            self::assertSame([[['A', 0, 24]], [['B', 0, 24]]], $this->lines($pages), $mode);
+            self::assertTrue($pages[0][0]->spaceAfter);
+            $this->assertPdfPages($css, $html, ['A', 'B']);
+        }
+    }
+
+    #[TestWith(['A<wbr><span> </span>B'])]
+    #[TestWith(['A<span> <span> </span></span>B'])]
+    #[TestWith(['A<span> <span><wbr> </span></span>B'])]
+    #[TestWith(['A<wbr><span></span> B'])]
+    #[TestWith(['A<wbr><span></span><wbr><i></i> B'])]
+    #[TestWith(['A<i></i><wbr><span></span> B'])]
+    public function testCollapsedSpacesKeepTheirHeightWithOrWithoutSoftBreaks(string $body): void
+    {
+        foreach (['auto', 'anywhere'] as $mode) {
+            $css = '@page {size:10px 60px; margin:0} span {line-height:40px} i {line-height:30px}'
+                .'p {line-break:'.$mode.'}';
+            $html = '<p>'.$body.'</p>';
+            self::assertSame([[['A', 0, 24], ['B', 0, 54]]], $this->lines($this->pages($html, $css, '')), $mode);
+            $style = '<style>'.$css.'</style>';
+            self::assertSame(Pdf::html($style.'<p>A<span> </span>B</p>')->output(), Pdf::html($style.$html)->output());
+        }
+    }
+
+    #[TestWith(['', 14, 48])]
+    #[TestWith([' ', 28, 58])]
+    public function testEmptyBoxesAfterASoftBreakKeepBothVerticalExtents(string $space, int $first, int $second): void
+    {
+        $css = '@page {size:10px 64px; margin:0} span, i {line-height:40px} i {font-size:32px}';
+        $html = '<p>A<wbr><span></span><i></i>'.$space.'B</p>';
+        self::assertSame([[['A', 0, $first], ['B', 0, $second]]], $this->lines($this->pages($html, $css, '')));
+    }
+
     #[TestWith(['A<wbr><span><i></i>B</span>', 14, 44])]
     #[TestWith(['A<wbr><span></span>B', 14, 44])]
     #[TestWith(['A<span></span><wbr>B', 24, 54])]
@@ -83,10 +128,12 @@ final class InlineFontSizeTest extends PaginationTestCase
         }
     }
 
-    public function testEmptyBoxesOnBothSidesOfOneBreakEachContributeHeight(): void
+    #[TestWith(['A<span></span><wbr><i></i>B'])]
+    #[TestWith(['A <i></i><span> </span>B'])]
+    public function testEmptyBoxesOnBothSidesOfOneBreakEachContributeHeight(string $body): void
     {
         $css = '@page {size:10px 60px; margin:0} span {line-height:40px} i {line-height:30px}';
-        $html = '<p>A<span></span><wbr><i></i>B</p>';
+        $html = '<p>'.$body.'</p>';
         self::assertSame([[['A', 0, 24]], [['B', 0, 19]]], $this->lines($this->pages($html, $css, '')));
         $this->assertPdfPages($css, $html, ['A', 'B']);
     }
