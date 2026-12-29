@@ -988,6 +988,13 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
+    public function pageCountersFor(?string $name, int $index): array
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+
+        return self::pageCounters($rules);
+    }
+
     public function marginsFor(?string $name, int $index, ?Paper $viewport = null): array
     {
         [, , $rules, $font] = $this->pageStyle($name, $index);
@@ -1062,7 +1069,13 @@ final class Stylesheet
             }
         }
 
-        // Only the page gets the automatic increment. Margin boxes can inherit increments declared explicitly on the page.
+        return self::pageCounters($rules) + ['boxes' => $boxes];
+    }
+
+    private static function pageCounters(array $rules): array
+    {
+        // The automatic increment applies only to the page.
+        // Margin boxes can inherit explicit increments from the page.
         $increments = $rules['counter-increment'][1] ?? [];
         if (!in_array('page', array_column($increments, 0), true)) {
             $increments[] = ['page', 1];
@@ -1072,7 +1085,6 @@ final class Stylesheet
             'reset' => $rules['counter-reset'][1] ?? [],
             'increment' => $increments,
             'set' => $rules['counter-set'][1] ?? [],
-            'boxes' => $boxes,
         ];
     }
 

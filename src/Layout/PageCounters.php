@@ -29,7 +29,8 @@ final class PageCounters
                 throw new PageLimitExceeded();
             }
             $total = $index + 1;
-            $counters = $sequence->advance($flow->marginsFor($name, $index));
+            // Page references depend only on page counters.
+            $counters = $sequence->advance($flow->pageCountersFor($name, $index));
             foreach ($items as $item) {
                 if ($item instanceof TextLine) {
                     // Count a blank first line even when the block continues on the next sheet.

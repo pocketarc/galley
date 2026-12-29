@@ -7,11 +7,73 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\PageCounters;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class MarginBoxCounterTest extends TestCase
 {
+    public function testPageCounterRulesMatchDuringMeasurementAndRendering(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { --step: Part 2; counter-increment: var(--step); @top-left { content: counter(page) } }
+              @page :first { counter-reset: Part 5 }
+              @page :blank { --step: page 0 }
+              @page :nth(3) { --step: page 3 Part }
+              @page Notes { counter-set: page 7 }
+            </style>
+            A<p style="page:Notes;break-before:right">B</p>
+            HTML;
+        $flow = Flow::read($html, new Paper());
+        $sequence = new PageCounters($flow->initialCounters());
+        $values = [];
+        foreach (['', null, 'Notes'] as $index => $name) {
+            $rules = $flow->pageCountersFor($name, $index);
+            $margins = $flow->marginsFor($name, $index);
+            unset($margins['boxes']);
+            self::assertSame($margins, $rules);
+            $values[] = $sequence->advance($rules);
+        }
+        self::assertSame([1, 1, 7], array_column($values, 'page'));
+        self::assertSame([7, 7, 8], array_column($values, 'Part'));
+    }
+
+    public function testMarginBoxCounterChangesDoNotAffectPageReferences(): void
+    {
+        $css = '@page { @top-left {counter-increment:page 2; content:counter(page) "/" counter(pages)}'
+            .' @bottom-right {counter-increment:page 4; content:counter(page) "/" counter(pages)} }'
+            .'@page Notes {counter-set:page 7} p {page:Notes; break-before:right}';
+        $numbers = 'a::after {content:counter(page) "/" target-counter(attr(href), page)}'
+            .'p::before {content:counter(page) "/" counter(pages)}';
+        $pdf = Pdf::html('<style>'.$css.$numbers.'</style><a href="#x">A</a><p id=x>B</p>');
+        $fixed = Pdf::html('<style>'.$css.'</style><a href="#x">A1/7</a><p id=x>7/3B</p>');
+        self::assertSame($fixed->output(), $pdf->output());
+        self::assertSame(['3/3', '5/3', '4/3', '6/3', '9/3', '11/3'], $this->labels($pdf));
+    }
+
+    public function testGalleyAppliesTheAutomaticIncrementOnlyToThePage(): void
+    {
+        $html = '<style>@page {counter-increment:Part 2; @top-left {counter-increment:inherit; content:counter(page)}}'
+            .'p::after {content:counter(page)} p {break-before:page}</style><p>A</p><p>B</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame([['Part', 2], ['page', 1]], $flow->pageCountersFor('', 0)['increment']);
+        self::assertSame([['Part', 2]], $flow->marginsFor('', 0)['boxes']['top-left']['counter-increment']);
+        self::assertSame(['1', '2'], $this->labels(Pdf::html($html)));
+    }
+
+    public function testGalleyValidatesMarginBoxesWhenItWritesThePdf(): void
+    {
+        $html = '<style>@page {@top-left {content:counter(page); font-size:12px; letter-spacing:0.1em}}'
+            .'p::before {content:counter(page)}</style><p>A</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame([['page', 1]], $flow->pageCountersFor('', 0)['increment']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Each CSS length must resolve to a whole number of pixels');
+        Pdf::html($html);
+    }
+
     public function testCounterChangesInOneMarginBoxLeaveThePageAndOtherBoxesUnchanged(): void
     {
         $html = <<<'HTML'

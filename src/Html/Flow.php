@@ -354,6 +354,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->initialCounters();
     }
 
+    public function pageCountersFor(?string $name, int $index): array
+    {
+        return $this->styles->pageCountersFor($name, $index);
+    }
+
     public function marginsFor(?string $name, int $index): array
     {
         return $this->styles->marginsFor($name, $index, $this->paper);
