@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="match" href="viewport-sides-ref.html">
+<style>
+  @page { size: 200px 340px; margin: 20px; }
+  @page :first { size: 260px 160px; margin: 30px; }
+  section {
+    width: 50lvmax;
+    min-height: 40svmin;
+    margin-left: 10vi;
+    padding: 5svb 0 0 5dvi;
+    border: 2dvmin solid navy;
+    background: #eef;
+  }
+  section + section { break-before: page; }
+</style>
+<section>Books</section>
+<section>Paper</section>

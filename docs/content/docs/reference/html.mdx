@@ -74,6 +74,7 @@ sources:
   - tests/TextLayoutTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
+  - tests/ViewportUnitTest.php
 ---
 
 ## Text
@@ -233,7 +234,22 @@ The available relative units depend on where the length appears.
 | Media query width or height | 16 pixels | None |
 | `@page` size | Root font size | None |
 | `@page` margins, width and height | Root font size | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Root font size | `100vw` and `100vh` use the first sheet's printable width and height throughout the document. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+| Block dimensions, spacing and borders | Root font size | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+
+### Viewport units
+
+One viewport unit equals 1% of a dimension of the first sheet's printable area, after Galley applies the page size and margins. The same dimensions apply throughout the document, even if a later sheet has a different size or orientation.
+
+| Dimension | Units | Example for a 200 by 100 pixel printable area |
+| --- | --- | --- |
+| Width | `vw`, `vi` | `50vi` is 100 pixels |
+| Height | `vh`, `vb` | `50vb` is 50 pixels |
+| Shorter side | `vmin` | `40vmin` is 40 pixels |
+| Longer side | `vmax` | `40vmax` is 80 pixels |
+
+Galley lays out text horizontally, so the inline axis (`vi`) runs across the page and the block axis (`vb`) runs down it. Each unit also accepts the [small, large and dynamic prefixes](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) `s`, `l` and `d`. All four forms of a unit give the same length in print. For example, `40vmin`, `40svmin`, `40lvmin` and `40dvmin` are equal.
+
+In a parent 120 pixels wide on that first sheet, `width: 50%` gives 60 pixels and `width: 50vi` gives 100 pixels. Both lengths must resolve to whole pixels. Galley rejects viewport units in the root font size, media queries and `@page` declarations.
 
 ## Root font size
 
@@ -256,7 +272,7 @@ Galley tests the full [Paper](/reference/php/#paper) passed to `Pdf::html()`, in
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for `vw` and `vh`.
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -514,7 +530,7 @@ If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentExc
 
 ## Block layout
 
-These declarations apply to `body` and [content blocks](/reference/html/#content-blocks). Block [lengths](/reference/html/#lengths) accept `vw` and `vh`.
+These declarations apply to `body` and [content blocks](/reference/html/#content-blocks). Block [lengths](/reference/html/#lengths) accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
