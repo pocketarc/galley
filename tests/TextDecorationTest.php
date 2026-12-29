@@ -182,6 +182,57 @@ final class TextDecorationTest extends TestCase
         ], $line->decorations()['underline']);
     }
 
+    public function testDecorationKeywordOrderDoesNotChangeTheGapBetweenSiblings(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; letter-spacing:5px}</style>'
+            .'<p><span style="text-decoration:overline underline">A</span><u>B</u></p>';
+        $reordered = str_replace('overline underline', 'underline overline', $html);
+        foreach ([$html, $reordered] as $markup) {
+            [[$line]] = $this->pages($markup);
+            self::assertEquals([
+                'underline' => [
+                    new Rectangle('000000', 0, 20, 12, 1),
+                    new Rectangle('000000', 17, 20, 12, 1),
+                ],
+                'overline' => [new Rectangle('000000', 0, 2, 12, 1)],
+            ], $line->decorations());
+        }
+        self::assertSame(Pdf::html($html)->output(), Pdf::html($reordered)->output());
+    }
+
+    public function testIdenticalNestedUnderlinesPaintOnce(): void
+    {
+        $html = '<p>'.str_repeat('<u>', 100).'A'.str_repeat('</u>', 100).'</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, ' re f'));
+        self::assertSame(Pdf::html('<p><u>A</u></p>')->output(), $pdf);
+
+        $overline = '<span style="text-decoration:overline">';
+        self::assertSame(Pdf::html('<p><u>'.$overline.'A</span></u></p>')->output(),
+            Pdf::html('<p><u>'.$overline.'<u>A</u></span></u></p>')->output());
+    }
+
+    public function testAnInterveningUnderlineCanChangeThePaintOrder(): void
+    {
+        $red = '<u style="text-decoration-color:red">';
+        $html = '<p>'.$red.'<u style="text-decoration-color:blue">'.$red.'A</u></u></u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame(['ff0000', '0000ff', 'ff0000'], array_column($line->decorations()['underline'], 'color'));
+    }
+
+    public function testNestedUnderlinesWithDifferentMetricsRemainDistinct(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; text-decoration:underline 2px;'
+            .'text-underline-offset:3px}</style><p><u style="text-decoration-thickness:4px">'
+            .'<u style="text-decoration-thickness:4px; text-underline-offset:5px">A</u></u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 21, 12, 2),
+            new Rectangle('000000', 0, 21, 12, 4),
+            new Rectangle('000000', 0, 23, 12, 4),
+        ], $line->decorations()['underline']);
+    }
+
     public function testTheWrapSpaceSurvivesInThePdfButAddsNoUnderline(): void
     {
         $html = '<style>@page {size:60px 25px; margin:0} p {font:20px/25px Courier}</style>'

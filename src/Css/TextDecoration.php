@@ -19,6 +19,7 @@ final readonly class TextDecoration
         private Length|int|string $thickness,
         private SignedLength|int|string $offset,
         public ?DecorationLine $active,
+        private array $topByKind,
     ) {}
 
     public static function parse(string $name, string $value): array
@@ -104,22 +105,31 @@ final readonly class TextDecoration
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent?->active;
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto' && $offset === 'auto' && $active === null) {
+        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto'
+            && $offset === 'auto' && $active === null) {
             return null;
         }
+        $topByKind = $parent->topByKind ?? [];
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
             }
+            $lineColor = Color::resolve($color, $style['color']);
             $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
-            $top = null;
+            $thicknessPx = is_int($width) ? max(1, $width) : null;
+            $offsetPx = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $top = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
+                $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
-            $active = new DecorationLine($line, Color::resolve($color, $style['color']), $top,
-                is_int($width) ? max(1, $width) : null, $active);
+            $previous = $topByKind[$line] ?? null;
+            if ($previous?->color === $lineColor && $previous->thicknessPx === $thicknessPx
+                && $previous->offsetPx === $offsetPx) {
+                continue;
+            }
+            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx, $active, ($previous->layer ?? 0) + 1);
+            $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $thickness, $offset, $active);
+        return new self($lines, $color, $thickness, $offset, $active, $topByKind);
     }
 }

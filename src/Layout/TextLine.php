@@ -87,7 +87,7 @@ final readonly class TextLine
                         default => $this->fontSizePx / 10,
                     };
                     $rectangle = new Rectangle($previous->color, $start, $this->baselinePx + $offset, $width, $thickness);
-                    $layers[$previous->depth][] = [$previous->kind, $rectangle];
+                    $layers[$previous->layer][] = [$previous->kind, $rectangle];
                 }
                 $previous = $previous->parent;
             }
