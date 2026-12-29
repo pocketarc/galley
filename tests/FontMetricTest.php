@@ -16,25 +16,31 @@ use PocketArc\Galley\Pdf;
 
 final class FontMetricTest extends PaginationTestCase
 {
-    #[TestWith(['rex', 426, 450, 523])]
-    #[TestWith(['rcap', 562, 662, 718])]
+    #[TestWith([Font::Courier, 426, 562])]
+    #[TestWith([Font::CourierBold, 439, 562])]
+    #[TestWith([Font::CourierOblique, 426, 562])]
+    #[TestWith([Font::CourierBoldOblique, 439, 562])]
+    #[TestWith([Font::TimesRoman, 450, 662])]
+    #[TestWith([Font::TimesBold, 461, 676])]
+    #[TestWith([Font::TimesItalic, 441, 653])]
+    #[TestWith([Font::TimesBoldItalic, 462, 669])]
+    #[TestWith([Font::Helvetica, 523, 718])]
+    #[TestWith([Font::HelveticaBold, 532, 718])]
+    #[TestWith([Font::HelveticaOblique, 523, 718])]
+    #[TestWith([Font::HelveticaBoldOblique, 532, 718])]
     public function testUpstreamRootMeasurementsChangeWithTheFont(
-        string $unit,
-        int $courier,
-        int $times,
-        int $helvetica,
+        Font $font,
+        int $xHeight,
+        int $capHeight,
     ): void {
-        $html = $this->upstream($unit);
-        self::assertSame(1, preg_match('/height: 10'.$unit.';\s+width: 10'.$unit.';/', $html, $size));
-        // At a font size of 100px, ten units resolve to whole pixels in all three fonts.
-        $input = '<style>html {font-size:100px} div {'.$size[0].' background:green}</style><div></div>';
-        foreach ([
-            [Font::Courier, $courier],
-            [Font::TimesRoman, $times],
-            [Font::Helvetica, $helvetica],
-        ] as [$font, $side]) {
+        // At a 100px root font size, 10rex and 10rcap match Adobe's x-height and cap height values in whole pixels.
+        foreach (['rex' => $xHeight, 'rcap' => $capHeight] as $unit => $side) {
+            $html = $this->upstream($unit);
+            self::assertSame(1, preg_match('/height: 10'.$unit.';\s+width: 10'.$unit.';/', $html, $size));
+            $input = '<style>html {font-size:100px} body {font-family:monospace}'
+                .'div {'.$size[0].' background:green}</style><div></div>';
             $pages = iterator_to_array(TextLayout::pages(Flow::read($input, new Paper(), $font)));
-            self::assertEquals([[new Rectangle('008000', 48, 48, $side, $side)]], $pages);
+            self::assertEquals([[new Rectangle('008000', 48, 48, $side, $side)]], $pages, $font->value.' 10'.$unit);
         }
     }
 
@@ -64,18 +70,20 @@ final class FontMetricTest extends PaginationTestCase
         self::assertSame([[['Order 17', 137, 38], ['Paid', 20, 138]]], $this->lines($pages));
     }
 
-    #[TestWith(['31.25ex', '31.25rcap', '25REX', '25Cap'])]
-    #[TestWith(['31.25REX', '31.25CAP', '25ex', '25rcap'])]
+    #[TestWith(['62.5ex', '62.5rcap', '25REX', '25Cap'])]
+    #[TestWith(['62.5REX', '62.5CAP', '25ex', '25rcap'])]
     public function testMediaUsesInitialMetricsAndThePageUsesComputedMetrics(
         string $width,
         string $height,
         string $pageWidth,
         string $pageHeight,
     ): void {
-        $html = '<html style="font-size:1.25ic"><style media="(width:'.$width.')">@media (height:'.$height.') {'
-            .'@page {size:'.$pageWidth.' '.$pageHeight.'; margin:1ric 1ic} }</style>'
-            .'<p>X</p>';
-        self::assertEquals([new Paper(213, 281, 20)], Pdf::html($html, new Paper(213, 281, 0))->papers);
+        $html = '<html style="font-size:1.25ic"><style>@page {size:'.$pageWidth.' '.$pageHeight.'}</style>'
+            .'<style media="(width:'.$width.')">@media (height:'.$height.') {'
+            .'@page {margin:1ric 1ic} }</style><p>X</p>';
+        self::assertEquals([new Paper(213, 281, 20)], Pdf::html($html, new Paper(426, 562, 0))->papers);
+        self::assertEquals([new Paper(213, 281, 0)], Pdf::html($html, new Paper(425, 562, 0))->papers);
+        self::assertEquals([new Paper(213, 281, 0)], Pdf::html($html, new Paper(426, 561, 0))->papers);
     }
 
     #[TestWith(['5ex', '5rex'])]

@@ -49,6 +49,7 @@ jobs:
             - run: sudo apt-get update
             - run: sudo apt-get install --yes --no-install-recommends poppler-utils ghostscript
             - run: composer install --no-interaction --no-progress
+            - run: vendor/bin/phpunit proof/TextExtractionTest.php
             - run: composer analyse
             - run: composer proof
             - run: php proof/run.php --ghostscript
