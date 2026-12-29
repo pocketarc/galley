@@ -53,6 +53,7 @@ final class PdfWriter
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
+        $paragraphsByLanguage = [];
         $parts = [];
         $needsPageNumbers = $flow->needsPageNumbers();
         $caseMapping = false;
@@ -106,8 +107,10 @@ final class PdfWriter
                     // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
                     // can't inherit a section's language.
                     $tag = $lines[0]->language?->tag;
-                    $language = $tag !== null && strcasecmp($tag, $defaultLanguage) !== 0 ? " /Lang ({$tag})" : '';
-                    $parts[$id] = ['role' => $role, 'language' => $language, 'fragments' => []];
+                    if ($tag !== null && strcasecmp($tag, $defaultLanguage) !== 0) {
+                        $paragraphsByLanguage[$tag][] = $id;
+                    }
+                    $parts[$id] = ['role' => $role, 'language' => '', 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
@@ -177,6 +180,12 @@ final class PdfWriter
         }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
             ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >> >> >>";
+        foreach ($paragraphsByLanguage as $tag => $ids) {
+            $entry = self::languageEntry($objects, $tag, count($ids));
+            foreach ($ids as $id) {
+                $parts[$id]['language'] = $entry;
+            }
+        }
         $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
         $objects[6] = self::parentTree($objects, $parentTree);
         $outlineEntry = $bookmarks->write($objects);
@@ -218,6 +227,23 @@ final class PdfWriter
     private static function mediaBox(Paper $paper): string
     {
         return sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
+    }
+
+    private static function languageEntry(array &$objects, string $tag, int $uses): string
+    {
+        $literal = "({$tag})";
+        $id = count($objects) + 1;
+        $reference = "{$id} 0 R";
+        $savings = $uses * (strlen($literal) - strlen($reference));
+        // Each indirect object adds a 20-byte cross-reference entry.
+        $cost = strlen("{$id} 0 obj\n\nendobj\n") + strlen($literal) + 20;
+        if ($savings <= $cost) {
+            return " /Lang {$literal}";
+        }
+
+        $objects[] = $literal;
+
+        return " /Lang {$reference}";
     }
 
     private static function documentKids(array &$objects, array $parts): string
