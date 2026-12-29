@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class BlockSpacingTest extends TestCase
+{
+    #[TestWith(['margin', 'valid', 15])]
+    #[TestWith(['margin', 'invalid', 7])]
+    #[TestWith(['padding', 'valid', 11])]
+    #[TestWith(['padding', 'invalid', 10])]
+    public function testUpstreamSpacingValues(string $property, string $kind, int $count): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-box/parsing/'.$property.'-'.$kind.'.html';
+        $html = file_get_contents($path);
+        self::assertIsString($html);
+        preg_match_all('/test_'.$kind.'_value\("([^"]+)", "([^"]+)"/', $html, $matches, PREG_SET_ORDER);
+        self::assertCount($count, $matches);
+
+        $supported = [
+            'margin:auto' => ['margin-top' => null, 'margin-right' => null, 'margin-bottom' => null, 'margin-left' => null],
+            'margin-right:20%' => ['margin-right' => 60],
+            'margin-left:auto' => ['margin-left' => null],
+            'padding-right:20px' => ['padding-right' => 20],
+            'padding-left:40px' => ['padding-left' => 40],
+            'padding-right:20%' => ['padding-right' => 60],
+        ];
+        $accepted = 0;
+        foreach ($matches as [, $name, $value]) {
+            $css = $name.':'.$value;
+            if ($kind === 'valid' && isset($supported[$css])) {
+                $sides = [];
+                foreach (Declarations::parse($css) as [$side, $length]) {
+                    $sides[$side] = $length instanceof Length ? $length->resolve(percentOf: 300) : $length;
+                }
+                self::assertSame($supported[$css], $sides);
+                ++$accepted;
+                continue;
+            }
+            try {
+                Declarations::parse($css);
+                self::fail($css);
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString($css, $error->getMessage());
+            }
+        }
+        self::assertSame($kind === 'valid' ? 3 : 0, $accepted);
+    }
+
+    public function testNestedBlocksMoveAndRewrapAcrossSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/block-spacing-print.html');
+        self::assertIsString($html);
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['Order 17'], array_column($pages[0], 'text'));
+        self::assertSame(['paid in full'], array_column($pages[1], 'text'));
+        self::assertSame([30, 62, 70], array_column($pages[0], 'leftPx'));
+        self::assertSame([40, 88, 100], array_column($pages[1], 'leftPx'));
+        self::assertSame([160, 120], array_column($pages[0], 'widthPx'));
+        self::assertSame([240, 180], array_column($pages[1], 'widthPx'));
+        self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
+    }
+
+    #[TestWith(['margin:auto', 0, 166])]
+    #[TestWith(['margin:0 10% 0', 20, 126])]
+    #[TestWith(['margin:auto 5% 0 auto', 0, 156])]
+    #[TestWith(['margin:0 auto; width:50%', 33, 100])]
+    #[TestWith(['margin:0 auto; max-width:50%', 33, 100])]
+    #[TestWith(['margin:auto; width:10px; min-width:50%', 33, 100])]
+    #[TestWith(['margin:auto; max-width:50%; box-sizing:border-box', 50, 66])]
+    #[TestWith(['margin-left:auto; width:50%', 66, 100])]
+    #[TestWith(['margin:0 10% 0 auto; width:50%', 46, 100])]
+    #[TestWith(['margin:0 auto 0 5%; width:50%', 10, 100])]
+    #[TestWith(['margin:0 auto; margin-left:0; width:50%', 0, 100])]
+    public function testMarginsUseSpaceLeftAfterSizing(string $css, int $left, int $width): void
+    {
+        $paper = new Paper(220, 120, 10);
+        $html = static fn (string $style) => '<p style="border:2px solid; background:yellow; text-align:right; '
+            .$style.'">123456789012345</p>';
+        $fixed = 'margin-left:'.$left.'px; width:'.$width.'px; padding-left:20px; padding-right:10px';
+        $expected = Pdf::html($html($fixed), $paper)->output();
+        self::assertSame($expected, Pdf::html($html('padding:0 5% 0 10%; '.$css), $paper)->output());
+    }
+
+    public function testShorthandAndLonghandCascadeIndependentlyThroughUnpaintedAncestors(): void
+    {
+        $html = '<style>body { margin:0 10% } div { width:100px; margin:AUTO !important }'
+            .'p { padding-left:10% !important; margin-left:auto; margin-right:20px }</style>'
+            .'<div style="margin-left:0"><p style="margin:0; padding:0% 5% 0; padding-bottom:0px; '
+            .'margin-bottom:auto; background:red">123456789</p></div>';
+        $fixed = '<p style="margin-left:50px; width:85px; padding-left:10px; padding-right:5px; background:red">'
+            .'123456789</p>';
+        $paper = new Paper(200, 100, 0);
+        self::assertSame(Pdf::html($fixed, $paper)->output(), Pdf::html($html, $paper)->output());
+    }
+
+    public function testOddFreeSpaceKeepsTheHalfPixelInTheBackgroundAndText(): void
+    {
+        $html = '<p style="margin:0 auto; width:60px; background:yellow">X</p>';
+        $paper = new Paper(101, 40, 0);
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, $paper)));
+        self::assertContainsEquals(new Rectangle('ffff00', 20.5, 0, 60, 20), $page);
+        self::assertSame([20.5, 20.5], array_column($page, 'leftPx'));
+        $pdf = Pdf::html($html, $paper)->output();
+        self::assertStringContainsString('15.38 15.00 45.00 15.00 re f', $pdf);
+        self::assertStringContainsString('1 0 0 1 15.38 19.50 Tm', $pdf);
+    }
+
+    public function testPageMarginsShiftTheSameCenteredBlockOnEqualPrintableWidths(): void
+    {
+        $html = '<style>@page {size:120px 20px; margin:0 15px 0 5px} @page :left {margin:0 5px 0 15px}</style>'
+            .'<div style="width:80%; margin:auto"><p style="padding:0 25%; background:red">A<br>B<br>C</p></div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[15, 35], [25, 45], [15, 35]], array_map(
+            static fn (array $page) => array_column($page, 'leftPx'), $pages,
+        ));
+    }
+
+    public function testFractionalSpacingOnTheCoverCanResolveOnTheNextSheet(): void
+    {
+        $html = '<style>@page {size:100px 40px; margin:0} @page :first {size:51px 20px}</style>'
+            .'A<div><p style="padding-left:10%"></p><p style="margin-left:20%">B</p></div>';
+        [$first, $second] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame(['A'], array_column($first, 'text'));
+        self::assertSame(['B'], array_column($second, 'text'));
+        self::assertSame([20], array_column($second, 'leftPx'));
+    }
+
+    #[TestWith(['margin-left:90%', 'margin-left:80%'])]
+    #[TestWith(['margin-right:90%', 'margin-right:auto'])]
+    #[TestWith(['padding-right:90%', 'padding-right:80%'])]
+    #[TestWith(['padding-left:90%', 'padding-left:9px'])]
+    #[TestWith([
+        'padding-left:10%; width:10px; box-sizing:border-box',
+        'margin-left:10%; width:10px; box-sizing:border-box',
+    ])]
+    public function testEmptyChildrenKeepDistinctSpacingConstraints(string $invalid, string $valid): void
+    {
+        $html = '<style>@page {size:50px 40px; margin:0} @page :first {size:100px 20px}</style>'
+            .'A<div style="break-before:page"><p style="'.$invalid.'"></p><p style="'.$valid.'"></p>B</div>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('wide enough for at least one character');
+        Pdf::html($html);
+    }
+
+    #[TestWith(['width:100%; margin:0 auto; padding-left:1%'])]
+    #[TestWith(['margin:0 5% 0 auto; min-width:96%'])]
+    #[TestWith(['padding-right:0.5%'])]
+    #[TestWith(['margin:0 auto 1px'])]
+    #[TestWith(['padding:0 0 0 auto'])]
+    #[TestWith(['margin:0 0 0 0 0'])]
+    #[TestWith(['padding:0 0 0 0 0'])]
+    #[TestWith(['padding-top:1%'])]
+    #[TestWith(['margin-left:-10%'])]
+    #[TestWith(['margin:auto; margin-bottom:1px'])]
+    public function testRejectsUnsupportedOrUnusableSpacing(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="'.$css.'">X</p>', new Paper(100, 80, 0));
+    }
+
+    public function testPageMarginsStillRequireLengths(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page {margin:0 auto}</style>X');
+    }
+}

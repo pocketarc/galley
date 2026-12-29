@@ -15,10 +15,9 @@ final class BlockBox
     public readonly BlockWidth $constraint;
     public string $color { get => $this->block->color; }
     public TextAlign $textAlign { get => $this->block->textAlign; }
-    public private(set) int $contentLeft;
+    public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
-    private readonly int $offset;
-    private int $left;
+    private int|float $left;
     private int $width;
 
     public function __construct(
@@ -27,17 +26,15 @@ final class BlockBox
         private readonly int $top,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint);
-        $this->offset = ($parent->offset ?? 0) + $block->marginLeft + $block->borderWidth + $block->paddingLeft;
     }
 
     public function measure(Paper $paper, LineBreaker $breaker): ?string
     {
         $error = $this->constraint->measure($paper->printableWidthPx, $breaker);
-        $block = $this->block;
-        $this->contentLeft = $paper->marginLeftPx + $this->offset;
+        $this->contentLeft = $paper->marginLeftPx + $this->constraint->contentOffset;
         $this->contentWidth = $this->constraint->content;
-        $this->left = $this->contentLeft - $block->borderWidth - $block->paddingLeft;
-        $this->width = $this->contentWidth + $block->paddingLeft + $block->paddingRight + 2 * $block->borderWidth;
+        $this->left = $paper->marginLeftPx + $this->constraint->borderOffset;
+        $this->width = $this->constraint->outerWidth;
 
         return $error;
     }

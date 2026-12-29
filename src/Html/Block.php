@@ -11,10 +11,10 @@ use PocketArc\Galley\Css\TextAlign;
 
 final readonly class Block
 {
-    public int $marginLeft;
-    public int $marginRight;
-    public int $paddingLeft;
-    public int $paddingRight;
+    public int|Length|null $marginLeft;
+    public int|Length|null $marginRight;
+    public int|Length $paddingLeft;
+    public int|Length $paddingRight;
     public int $borderWidth;
     public ?string $borderColor;
     public string $color;
@@ -33,8 +33,8 @@ final readonly class Block
 
     public function __construct(array $style, public iterable $children, public string $pageName)
     {
-        $this->marginLeft = $style['margin-left'] ?? 0;
-        $this->marginRight = $style['margin-right'] ?? 0;
+        $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
+        $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;
         $this->paddingLeft = $style['padding-left'] ?? 0;
         $this->paddingRight = $style['padding-right'] ?? 0;
         $this->borderWidth = $style['border'][0] ?? 0;
