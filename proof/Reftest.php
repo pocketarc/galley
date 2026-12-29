@@ -12,7 +12,7 @@ use RuntimeException;
 
 final class Reftest
 {
-    public static function run(string $path, Font $font = Font::Courier): void
+    public static function run(string $path, Font $font = Font::Courier, ?Paper $paper = null): void
     {
         $html = self::read($path);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
@@ -28,7 +28,7 @@ final class Reftest
             throw new RuntimeException('Specify exactly one local HTML reference with rel="match" or rel="mismatch".');
         }
 
-        $paper = new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
+        $paper ??= new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
         $test = Pdf::html($html, $paper, $font);
         $referenceHtml = self::read($reference);
         $referenceDocument = HTMLDocument::createFromString($referenceHtml, LIBXML_NOERROR, 'UTF-8');

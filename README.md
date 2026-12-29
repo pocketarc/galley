@@ -4,7 +4,11 @@
 
 Galley wraps printable ASCII text on US Letter pages by default. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. Galley uses Courier by default. For proportionally spaced text, pass `font: Font::TimesRoman` to `Pdf::html()`.
 
-Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks, as well as solid borders and background colors on `p` and `div` elements. Apply them in `<style>` or in a block's `style` attribute.
+Set the paper size and margins with `@page` in a `<style>` element. Galley supports CSS for text wrapping, spacing and page breaks. Apply them in `<style>` or in a block's `style` attribute.
+
+You can set the background color of `body`, `p` and `div`. On `p` and `div`, you can also set the color of solid borders.
+
+Use any of the 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors) or a three- or six-digit hex value. Four- and eight-digit hex values also work if the alpha channel is fully opaque. For example, `rebeccapurple`, `#639`, `#639f`, `#663399` and `#663399ff` all give the same purple.
 
 Use `@page { size: legal landscape }` to print on 14-by-8.5-inch paper. Galley supports `letter`, `legal`, and `ledger`. All three default to portrait. You can put `portrait` or `landscape` before or after the size name.
 
@@ -87,7 +91,18 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 37 unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page). Fifteen cover named pages, five cover pagination, and nine cover page sizes. Three check which page rules apply after the first page. Four check how the root font size affects page margins. One covers print media queries. The tests and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The results apply only to these 37 tests.
+Proof runs 42 unmodified visual tests from the Web Platform Tests (WPT) suite. Proof uses its default print settings for the 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page).
+
+- 15 cover named pages.
+- 5 cover pagination.
+- 9 cover page sizes.
+- 3 check which page rules apply after the first page.
+- 4 check how the root font size affects page margins.
+- 1 covers print media queries.
+
+The five [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) check `rebeccapurple` and the four hex formats against six-digit hex references. For these tests only, Proof uses 5-by-4-inch sheets so that the instructions and the colored square fit on one page.
+
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. The visual results apply only to the 42 unmodified tests. Separately, Proof checks six more WPT inputs against local references and runs seven local fixtures.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

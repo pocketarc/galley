@@ -21,6 +21,15 @@ sources:
   - proof/fixtures/variable-height-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
+  - proof/wpt/css/css-color/greensquare-ref.html
+  - proof/wpt/css/css-color/hex-001.html
+  - proof/wpt/css/css-color/hex-002.html
+  - proof/wpt/css/css-color/hex-003-ref.html
+  - proof/wpt/css/css-color/hex-003.html
+  - proof/wpt/css/css-color/hex-004.html
+  - proof/wpt/css/css-color/named-001.html
+  - proof/wpt/css/css-color/parsing/color-computed-named-color.html
+  - proof/wpt/css/css-color/rebeccapurple-ref.html
   - proof/wpt/css/css-page/basic-pagination-001-print.html
   - proof/wpt/css/css-page/basic-pagination-001-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-002-print.html
@@ -95,6 +104,7 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
+  - src/Css/Color.php
   - src/Css/CounterStyle.php
   - src/Css/Declarations.php
   - src/Css/Length.php
@@ -115,6 +125,7 @@ sources:
   - src/Pdf.php
   - src/PdfWriter.php
   - tests/AbsoluteLengthTest.php
+  - tests/ColorTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxTest.php
@@ -168,9 +179,11 @@ At `15pt`, each Courier character takes 12 pixels. The 16 characters in `Invoice
 
 ## What the upstream cases check
 
-Proof runs 50 comparisons. Seven use [local fixtures](/how-to/visual-test/) and 37 use unmodified [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) (WPT). Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+Proof runs 55 comparisons. In 42 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). These include 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs and five [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs.
 
-Of the 37 unmodified cases, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
+Seven comparisons use [local fixtures](/how-to/visual-test/) and local references. Six pair unchanged WPT inputs with local references. Five of those check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references) and one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference).
+
+Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
 ### Named pages
 
@@ -242,6 +255,22 @@ The images can still differ because the test limits the body to `4in` (384 pixel
 
 Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The seven local fixtures and their references use Courier.
 
+## Why the CSS Color tests need a taller sheet
+
+The four hex tests each stack two paragraphs 192 pixels wide and 96 pixels high. The upper paragraph has a green background. The lower one starts red, then a later rule sets it to the same green. With [zero margins](/reference/html/#block-layout) where the paragraphs meet, the result should match a single 192-pixel square.
+
+Proof's default sheet leaves exactly 192 pixels of printable height. The instructions above the square take another 20 pixels. On that sheet, the first half fits below the instructions and the second moves to page two. The reference square moves to page two intact. The images would differ even if Galley got the colors right.
+
+Only the five CSS Color pairs start with a 5-by-4-inch sheet (480 by 384 pixels). Proof keeps the 48-pixel margins and Times-Roman font it uses for CSS Page. The taller sheet leaves 288 pixels of printable height, enough for the instructions and the whole square.
+
+In `hex-001`, both halves and the reference use `#008000`. The test can still fail if the earlier red background wins or a gap separates the halves. In `hex-002`, the lower half adds a fully opaque alpha channel (`#008000FF`). In `hex-003` and `hex-004`, the short forms `#070` and `#070F` must match the darker green `#007700`.
+
+The fifth test, `named-001`, puts a 160-pixel square filled with `rebeccapurple` inside a red square of the same size. The reference draws just one square in `#663399`. If Galley paints the parent last, the square turns red. If it omits the red square entirely, the images can still match. `ColorTest.php` checks the colors, positions and sizes of the rectangles in each PDF, including the red square hidden under the purple one.
+
+### How PHP checks the other 147 color names
+
+The five tests, their three references and `parsing/color-computed-named-color.html` all come unchanged from the same WPT revision. Only `rebeccapurple` has a visual test in this set. For the other 147 [color names](/reference/html/#color), `ColorTest.php` reads the parsing file as text and extracts the expected RGB values. It checks each value against the result of parsing the lowercase name in a background and the uppercase name in a solid border. This PHP check runs separately from Proof and never executes the WPT JavaScript.
+
 ## Why page counters use local references
 
 The upstream references for five [margin box inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) use CSS Grid, which Galley doesn't support. Proof keeps the inputs unchanged and compares them with local documents that put literal labels in fixed-height blocks.
@@ -259,7 +288,7 @@ Pixels alone cannot tell a generated label from a paragraph in the same position
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
 
-The upstream reference uses `overflow: clip`, vertical block margins and `:nth-child()`. Galley supports none of the three. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
+The upstream reference uses `overflow: clip` and `:nth-child()`, which Galley doesn't support. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
 
 The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
 
@@ -273,4 +302,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 37 unmodified cases measure agreement with upstream WPT references. Galley renders both sides of all 50 comparisons. Proof makes no comparison with a browser.
+Only the 42 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 55 comparisons. Proof makes no comparison with a browser.
