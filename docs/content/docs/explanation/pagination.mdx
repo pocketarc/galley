@@ -34,6 +34,7 @@ sources:
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
+  - tests/HelveticaTest.php
   - tests/LineBreakTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
@@ -60,7 +61,9 @@ The slip measures 288 by 144 pixels. Its 32-pixel margins leave a [printable are
 
 In the default 16-pixel Courier, every character takes 9.6 pixels. That gives the slip 23 columns. Suppose the third book is `The Merchant of Venice`. Its 22 characters fit on one line. Adding `padding: 0 16px` to the list leaves 192 pixels, or 20 columns. Now `Venice` starts a new line on page two.
 
-With Times-Roman, Galley adds up the widths of the individual characters, including spaces. The same title fits on one line even with the padding, so only `Macbeth` moves to page two. By default, both fonts keep a word together if it fits on a fresh line and contains no [optional break](/reference/html/#optional-line-breaks). A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
+With Times-Roman or Helvetica, Galley adds up the widths of the individual characters, including spaces. The title fits on one line in either font, so only `Macbeth` moves to page two. In Helvetica it measures 169.856 pixels, well within the 192 pixels left after padding.
+
+By default, Galley keeps a word together if it fits on a fresh line and contains no [optional break](/reference/html/#optional-line-breaks). A word wider than the entire line splits. A `<span>` inside a word leaves it intact for wrapping.
 
 With [`line-break: anywhere`](/reference/html/#wrapping-between-characters), the 20 Courier columns fit `The Merchant of Veni`. The last two letters of `Venice` start the next line. The paragraph still needs two lines for that title, but the second line has room for more text.
 
@@ -127,7 +130,7 @@ Galley keeps track of how much text the first sheet used. It wraps the rest at t
 
 The choice of unit matters here. A width of `50vw` would stay at 50 pixels on both sheets because [viewport units](/reference/html/#lengths) use the first sheet's printable area.
 
-With [`width: 5ch`](/reference/html/#character-width-units), the paragraph stays five digits wide even as the sheet gets wider. It measures 48 pixels in Courier and 40 in Times-Roman. In either font, page two now has two lines of digits, `67890` and `12345`.
+With [`width: 5ch`](/reference/html/#character-width-units), the paragraph stays five digits wide even as the sheet gets wider. It measures 48 pixels in Courier and 40 in Times-Roman. In either font, page two now has two lines of digits, `67890` and `12345`. At the same font size in Helvetica, `5ch` measures 44.48 pixels. Galley rejects the fractional width.
 
 ## How mirrored margins move a paragraph
 

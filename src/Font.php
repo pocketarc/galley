@@ -8,4 +8,5 @@ enum Font: string
 {
     case Courier = 'Courier';
     case TimesRoman = 'Times-Roman';
+    case Helvetica = 'Helvetica';
 }

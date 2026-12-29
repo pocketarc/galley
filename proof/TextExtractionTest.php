@@ -13,6 +13,7 @@ final class TextExtractionTest extends TestCase
 {
     #[TestWith([Font::Courier])]
     #[TestWith([Font::TimesRoman])]
+    #[TestWith([Font::Helvetica])]
     public function testCopyingTransformedTextPreservesTheOriginalCase(Font $font): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/text-transform-print.html');
@@ -20,16 +21,21 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["order id\nbookshop sale\nTOTAL"], $this->extractPages(Pdf::html($html, font: $font)->output()));
     }
 
-    #[TestWith([Font::Courier, "Wi\nii Wi\nii Wi\nii"])]
-    #[TestWith([Font::TimesRoman, "Wi ii\nWi ii Wi\nii"])]
-    public function testCopyingIndentedJustifiedTextPreservesWordsAcrossLines(Font $font, string $expected): void
-    {
-        foreach (['none', 'lowercase'] as $transform) {
-            $html = '<html style="font-size:20px;text-transform:'.$transform.'">'
-                .'<p style="width:70px;text-indent:12px;text-align:justify">Wi ii Wi ii Wi ii</p>';
-            $pdf = Pdf::html($html, font: $font)->output();
-            self::assertSame([$expected], $this->extractPages($pdf), $transform);
-        }
+    #[TestWith([Font::Courier, 'none', "Wi\nii Wi\nii Wi\nii"])]
+    #[TestWith([Font::Courier, 'lowercase', "Wi\nii Wi\nii Wi\nii"])]
+    #[TestWith([Font::TimesRoman, 'none', "Wi ii\nWi ii Wi\nii"])]
+    #[TestWith([Font::TimesRoman, 'lowercase', "Wi ii\nWi ii Wi\nii"])]
+    #[TestWith([Font::Helvetica, 'none', "Wi ii\nWi ii Wi\nii"])]
+    #[TestWith([Font::Helvetica, 'lowercase', "Wi ii Wi\nii Wi ii"])]
+    public function testCopyingIndentedJustifiedTextPreservesWordsAcrossLines(
+        Font $font,
+        string $transform,
+        string $expected,
+    ): void {
+        $html = '<html style="font-size:20px;text-transform:'.$transform.'">'
+            .'<p style="width:70px;text-indent:12px;text-align:justify">Wi ii Wi ii Wi ii</p>';
+        $pdf = Pdf::html($html, font: $font)->output();
+        self::assertSame([$expected], $this->extractPages($pdf));
     }
 
     public function testCopyingAHeadingAcrossAnOptionalPageBreakPreservesTheOriginalWord(): void
@@ -50,6 +56,7 @@ final class TextExtractionTest extends TestCase
 
     #[TestWith([Font::Courier])]
     #[TestWith([Font::TimesRoman])]
+    #[TestWith([Font::Helvetica])]
     public function testLetterAndWordSpacingPreserveOriginalCaseAndSpaces(Font $font): void
     {
         $html = '<html style="font-size:20px"><h1 style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'
@@ -59,6 +66,7 @@ final class TextExtractionTest extends TestCase
 
     #[TestWith([Font::Courier])]
     #[TestWith([Font::TimesRoman])]
+    #[TestWith([Font::Helvetica])]
     public function testSpacedTextBreaksAcrossPagesAtASpaceAndWithinAWord(Font $font): void
     {
         $html = '<style>@page {size:72px 25px; margin:0} html {font-size:20px; text-transform:uppercase;'

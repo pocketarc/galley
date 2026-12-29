@@ -126,7 +126,7 @@ final class PageGeometryTest extends TestCase
         self::assertStringContainsString('0.00 24.00 Tm <31>', $pdf->output());
     }
 
-    public function testRelativeRootSizesUseTheInitialSizeForBothFonts(): void
+    public function testRelativeRootSizesUseTheInitialSizeForEveryFont(): void
     {
         foreach (Font::cases() as $font) {
             $render = static fn (string $size) => Pdf::html('<style>@page { size: 6em 3rem; margin: .25em }'
