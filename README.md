@@ -24,7 +24,7 @@ For example, `<p style="text-align: right">Total 42</p>` places the total at the
 
 Galley lays out text from left to right, so `start` means `left` and `end` means `right`.
 
-You can give `body` and any block inside it a background color. You can also add solid borders to blocks inside `body`.
+Use `@page :first { background: #eef }` to shade the entire first sheet, including its margins. Galley paints the `body` background over the printable area of each sheet. The page background remains visible in the margins. You can also set a background color and a solid border on individual blocks inside `body`.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
@@ -175,7 +175,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 117 visual comparisons. For 84 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+Proof runs 118 visual comparisons. For 84 of them, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -202,7 +202,7 @@ In the [CSS Logical Properties test](https://github.com/web-platform-tests/wpt/b
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
 
-For another 8 comparisons, Proof uses WPT inputs and local references. For the remaining 25, Proof uses local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For 9 more, Proof uses WPT inputs and local references. The remaining 25 use local inputs and references. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier.
 
@@ -211,6 +211,8 @@ PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform T
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 
 Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
+
+In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. The upstream reference uses vertical margins with `display: flow-root`. Galley doesn't support that combination. In the local reference, each yellow block has 50 pixels of padding around it.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 
