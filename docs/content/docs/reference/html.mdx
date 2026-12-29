@@ -6,6 +6,10 @@ audience: developers checking whether a template will render
 sources:
   - README.md
   - proof/Reftest.php
+  - proof/fixtures/generated-leaders-print.html
+  - proof/fixtures/leaders-ref.html
+  - proof/fixtures/margin-leaders-print.html
+  - proof/fixtures/margin-leaders-ref.html
   - proof/fixtures/margin-targets-print.html
   - proof/fixtures/margin-targets-ref.html
   - proof/fixtures/variable-height-print.html
@@ -25,6 +29,7 @@ sources:
   - src/Css/Supports.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/LeaderPattern.php
   - src/Css/TargetLabel.php
   - src/Css/TargetReference.php
   - src/Css/QuoteMark.php
@@ -291,6 +296,7 @@ sources:
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
+  - tests/MarginLeaderTest.php
   - tests/MarginTargetTest.php
   - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
@@ -344,6 +350,7 @@ sources:
   - tests/GeneratedContainmentTest.php
   - tests/GeneratedVisibilityTest.php
   - tests/GeneratedTargetTest.php
+  - tests/GeneratedLeaderTest.php
   - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/TargetCounterTest.php
@@ -2127,7 +2134,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [cross-references](#cross-references), [quotation marks](#inline-quotations), [element counters](#element-counters), [page numbers](#page-numbers-in-generated-text) or the [sheet count](#sheet-count-in-generated-text) in any order. `none` and `normal` each suppress the text. |
+| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [cross-references](#cross-references), [quotation marks](#inline-quotations), [element counters](#element-counters), [page numbers](#page-numbers-in-generated-text) or the [sheet count](#sheet-count-in-generated-text) in any order. An inline `::after` also accepts one [leader](#leaders-in-a-table-of-contents). `none` and `normal` each suppress the text. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
 | [`contain`](#style-containment) | The same values as on the originating element. `inherit` copies that element’s computed `contain` value. |
@@ -2137,7 +2144,7 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | [`content-visibility`](#hidden-contents) and [intrinsic size](#intrinsic-size-of-hidden-contents) | With block display, the same values as on a content block. |
 | Text styles | The same [fonts](#inline-fonts), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
-Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute. Its fallback accepts the same parts as generated text, including nested attributes, quotation marks and element counters. For example, `li::marker { content: attr(data-code, counter(list-item) ")") " " }` prints the item number followed by a closing parenthesis when `data-code` is missing. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
+Galley joins the parts without adding spaces. In this context, `attr()` reads the element's own attribute. Its fallback accepts nested attributes, quotation marks, counters, strings and cross-references. For example, `li::marker { content: attr(data-code, counter(list-item) ")") " " }` prints the item number followed by a closing parenthesis when `data-code` is missing. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. Each side can produce up to 65,535 bytes after expansion.
 
 Generated text inherits text styles from its element. Each side has its own [cascade](#css-rules). Selectors such as `:empty` and `:has(span)` see only the source HTML. A hidden element prints neither prefix nor suffix.
 
@@ -2404,17 +2411,17 @@ In the body, a longer page number or sheet count can wrap and move the destinati
 
 #### Leaders in a table of contents
 
-Use [`leader()`](https://www.w3.org/TR/css-content-3/#leaders) at the start of the `content` value for an inline `::after`. Follow it with the page number or another label. Put each entry on its own line.
+In an inline `::after`, [`leader()`](https://www.w3.org/TR/css-content-3/#leaders) fills the gap between an entry and its page number or another label. Put each entry on its own line. If the link already contains the title, start `content` with `leader()`. For an empty link, put `target-text(attr(href))` before the leader to read the title from the destination.
 
 ```html
 <style>
   @page { size: 280px 160px; margin: 20px }
   @page :first { counter-set: page 8 }
   body { font: 20px/25px Courier }
-  nav a::after { content: leader(dotted) target-counter(attr(href), page) }
+  nav a::after { content: target-text(attr(href)) leader(dotted) target-counter(attr(href), page) }
   h2 { break-before: page }
 </style>
-<nav><a href="#terms">Terms</a><br><a href="#fees">Late fees</a></nav>
+<nav><a href="#terms"></a><br><a href="#fees"></a></nav>
 <h2 id="terms">Terms</h2>
 <h2 id="fees">Late fees</h2>
 ```
@@ -2433,11 +2440,13 @@ Late fees.........10
 | `leader(space)` | A space |
 | `leader(".-")` | A period followed by a hyphen |
 
-A quoted pattern can contain [CSS string escapes](#css-strings). Galley drops line breaks, collapses runs of ordinary whitespace and repeats only complete copies. The pattern must have a positive width. The repeated text can contain up to 65,535 bytes.
+A quoted pattern can contain [CSS string escapes](#css-strings). Galley drops line breaks, collapses runs of ordinary whitespace and repeats only complete copies. The pattern must have a positive width. The repeated pattern and the rest of the generated suffix each have a separate limit of 65,535 bytes.
 
 The text before the leader wraps first. When the last line has too little room for a complete pattern and the label, Galley moves them together to the next line if wrapping is allowed. The leader uses the width available on that sheet. An empty label, such as a missing page reference, leaves no dots.
 
-Use one leader between the entry and the label. All text from the leader to the next forced break must fit on one line. Preserved tabs in the label, leaders in markers and leaders on generated blocks are unsupported.
+Use one leader per line and keep `leader()` outside any `attr()` fallback. All text from the leader to the next forced break must fit on one line. Preserved tabs in the label, leaders in `::before`, leaders in markers and leaders on generated blocks are unsupported.
+
+When [`content(after)`](#generated-text) or [`target-text("#entry", after)`](#cross-references) reads a generated entry, it joins the text on either side of the leader without the pattern. For example, `"Terms" leader(dotted) "9"` gives `Terms9`. Include a space in one of the strings if the copied text needs a separator.
 
 With [alternating printable widths](#alternating-printable-widths), the last line of an entry can have less room than the preceding line.
 
@@ -4816,7 +4825,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
 | `background-clip` | `border-box` includes the border and padding. `padding-box` excludes the border. `content-box` excludes both. | `border-box` |
 | [Border properties](/reference/html/#margin-box-borders) | `border`, `border-width`, `border-style`, `border-color` and their per-side forms | `medium none currentColor` |
-| `content` | One or more quoted strings, [named strings](#running-headers-and-footers), [quotation keywords](#quotation-marks-in-page-margins), [counters](/reference/html/#page-counters) or [cross-references](#cross-references-in-page-margins) in any order, or the single keyword `none` or `normal` | No box |
+| `content` | One or more quoted strings, [named strings](#running-headers-and-footers), [quotation keywords](#quotation-marks-in-page-margins), [counters](/reference/html/#page-counters) or [cross-references](#cross-references-in-page-margins) in any order, with an optional [leader](#leaders-in-page-margins) between parts. The single keyword `none` or `normal` suppresses the box. | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
@@ -4894,6 +4903,31 @@ On the first sheet the header reads `[Orders (1)]` and the footer reads `«Order
 In `content`, `open-quote` and `close-quote` insert the marks for the current pair. Use `no-open-quote` or `no-close-quote` to change the nesting level without printing a mark. A closing keyword at the outermost level has no effect. With `quotes: none`, the label keeps its text and omits the marks.
 
 Galley allows up to 65,535 bytes of generated quotation marks in each box before it collapses whitespace. Exceeding the limit raises `InvalidArgumentException`.
+
+### Leaders in page margins
+
+All 16 margin boxes accept one `leader()` between two parts of `content`. The [pattern choices](#leaders-in-a-table-of-contents) are the same as in a table of contents. If either side has no text on a sheet, Galley omits the leader and aligns the remaining text as usual.
+
+```html
+<style>
+  @page {
+    size: 280px 160px;
+    margin: 40px 20px;
+    font: 20px/25px Courier;
+    @top-center { content: string(Title) leader(dotted) counter(page) }
+    @bottom-center { content: target-text("#fees") leader(solid) target-counter("#fees", page, lower-roman) }
+  }
+  @page Notes { counter-set: page 7 }
+  h1, h2 { string-set: Title content() }
+  h2 { page: Notes; break-before: right }
+</style>
+<h1>Index</h1>
+<h2 id="fees">Late fees</h2>
+```
+
+The header reads `Index..............1` on the first sheet, `Index..............2` on the blank sheet and `Late fees..........7` on the third. The footer reads `Late fees________vii` on all three sheets.
+
+Galley measures both labels and one complete copy of the pattern when [sizing the box](#margin-box-dimensions). With `width: max-content`, no minimum width and no indentation, the box holds just one copy. Once adjacent boxes have their widths, the leader fills the space left after borders, padding and indentation. The second label ends at the right edge of the content area. If both labels and one complete pattern cannot fit on one line, Galley throws `InvalidArgumentException`.
 
 ### Cross-references in page margins
 

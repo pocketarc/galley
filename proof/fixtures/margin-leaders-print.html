@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="margin-leaders-ref.html">
+<style>
+  @page {
+    size: 280px 160px;
+    margin: 40px 20px;
+    font: 20px/25px Courier;
+    @top-center { content: string(Title) leader(dotted) counter(page); }
+    @bottom-center { content: target-text("#fees") leader(solid) target-counter("#fees", page, lower-roman); }
+  }
+  @page Notes { counter-set: page 7; }
+  h1, h2 { string-set: Title content(); }
+  h2 { page: Notes; break-before: right; }
+</style>
+<h1>Index</h1>
+<h2 id="fees">Late fees</h2>

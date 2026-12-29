@@ -412,6 +412,14 @@ final readonly class Flow implements IteratorAggregate
                     throw new InvalidArgumentException('Body text contains a character outside Galley\'s supported text range.');
                 }
 
+                if (isset($parentStyle['leader']) && $node === $parent->lastChild) {
+                    $label = $collapse === 'collapse' ? $text : explode("\n", $text, 2)[0];
+                    if (MarginContent::normalize($label) !== '') {
+                        $pattern = str_replace(' ', "\u{00a0}", $parentStyle['leader']);
+                        yield new TextRun(WinAnsi::encode($pattern), $transform, $color, $inlineLanguage,
+                            $inline, $decoration->active ?? [], $wrapping, leader: true, link: $link);
+                    }
+                }
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
                 $markers = self::ZERO_WIDTH_SPACE.'|'.TextRun::SOFT_HYPHEN;
@@ -520,17 +528,6 @@ final readonly class Flow implements IteratorAggregate
                     if ($target !== null || (($style['string-set'] ?? []) !== [] && $this->styles->needsPageNumbers)) {
                         yield new ElementStrings($style['string-set'] ?? [], $node, $this->styles,
                             inline: true, collapse: $childCollapse, target: $target);
-                    }
-                    if (isset($style['leader'])) {
-                        $label = SpaceMode::convert($node->textContent, $childCollapse);
-                        if ($childCollapse !== 'collapse') {
-                            $label = explode("\n", $label, 2)[0];
-                        }
-                        if (MarginContent::normalize($label) !== '') {
-                            $pattern = str_replace(' ', "\u{00a0}", $style['leader']);
-                            yield new TextRun(WinAnsi::encode($pattern), $style['text-transform'] ?? $transform, $style['color'],
-                                $language, $box, $childDecoration->active ?? [], $childWrapping, leader: true, link: $childLink);
-                        }
                     }
                     yield from $this->children($node, $name, $style, $childAlignment,
                         $childCollapse, $style['text-transform'] ?? $transform,

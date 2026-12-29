@@ -1106,12 +1106,13 @@ final class PdfWriter
         TextLine $line, Paper $paper, array &$fontIds, array &$mapped, bool $endOfBlock = false, array $tags = [],
     ): string {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
+        $baseline = self::points($paper->heightPx - $line->baselinePx);
         $stream = sprintf(
             '/F%d %.2F Tf 1 0 0 1 %s %s Tm ',
             $fontId,
             $line->fontSizePx * self::POINTS_PER_PX,
             self::points($line->leftPx),
-            self::points($paper->heightPx - $line->baselinePx),
+            $baseline,
         );
         if ($line->wordSpacingPx !== 0.0 && !isset($line->spacingChanges[0])) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);
@@ -1119,7 +1120,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0 && !isset($line->spacingChanges[0])) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
-        $stream .= self::showText($line, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock, $tags);
+        $stream .= self::showText($line, $baseline, $fontId, $fontIds, $mapped, $line->spaceAfter || $endOfBlock, $tags);
         if ($line->color !== Color::BLACK) {
             $stream = self::colorOperator($line->color).$stream;
         }
@@ -1143,7 +1144,7 @@ final class PdfWriter
     }
 
     private static function showText(
-        TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts, bool $spaceAfter, array $tags,
+        TextLine $line, string $baseline, int $fontId, array &$fontIds, array &$mappedFonts, bool $spaceAfter, array $tags,
     ): string {
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
@@ -1156,6 +1157,8 @@ final class PdfWriter
         $sizes = $line->sizeChanges;
         $rises = $line->riseChanges;
         $tabs = $line->tabAdjustments;
+        $leaderPositions = $line->leaderPositions();
+        $tabs += $leaderPositions;
         $spacing = $line->spacingChanges;
         $hasSpaces = $spacing !== [] && str_contains($text, ' ');
         $rise = 0;
@@ -1297,7 +1300,10 @@ final class PdfWriter
                 $stream .= "EMC\n";
             }
             if ($tab === $end - 1) {
-                $stream .= sprintf("[%.6F] TJ\n", -1000 * $tabs[$end - 1] / $fontSizePx);
+                // Rounding the relative gap width can shift the page number after a leader across a pixel boundary.
+                $stream .= isset($leaderPositions[$tab])
+                    ? sprintf("1 0 0 1 %s %s Tm\n", self::points($leaderPositions[$tab]), $baseline)
+                    : sprintf("[%.6F] TJ\n", -1000 * $tabs[$tab] / $fontSizePx);
                 next($tabs);
             }
             $offset = $end;

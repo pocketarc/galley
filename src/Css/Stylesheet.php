@@ -1781,7 +1781,7 @@ final class Stylesheet
         }
         if ($content->leader !== null) {
             if ($item || in_array($rules['display'][1] ?? null, self::BLOCK_DISPLAYS, true)) {
-                throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
+                throw new InvalidArgumentException('Use leader() in an inline ::after pseudo-element. Put a label after leader().');
             }
             $rules['leader'] = [[], $content->leader];
         }
@@ -1794,15 +1794,22 @@ final class Stylesheet
         return is_array($text) ? [$text, $rules, $target] : $this->makeSide($text, $rules, $target);
     }
 
-    private function makeSide(string $text, array $rules, ?LayoutTarget $target): string|Element|null
-    {
+    private function makeSide(
+        string $text, array $rules, ?LayoutTarget $target, int $leaderAt = 0,
+    ): string|Element|null {
         // Even an unstyled inline suffix can start on a later sheet than its originating element.
         if ($rules === [] && $target === null) {
             return $text === '' ? null : $text;
         }
         // CSS selectors for document elements must never match the generated span.
         $span = $this->document->createElement('span');
-        $span->textContent = $text;
+        if ($leaderAt > 0) {
+            // Separate text nodes let references include the label without the repeated pattern.
+            $span->appendChild($this->document->createTextNode(substr($text, 0, $leaderAt)));
+            $span->appendChild($this->document->createTextNode(substr($text, $leaderAt)));
+        } else {
+            $span->textContent = $text;
+        }
         $this->styles[$span] = $rules;
         if ($target !== null) {
             $this->layoutTargets[$span] = $target;
@@ -1821,10 +1828,14 @@ final class Stylesheet
         return $this->targetLabels[$label->key] = MarginContent::normalize(is_string($side) ? $side : $side->textContent);
     }
 
-    private function labelText(array $parts): string
+    private function labelText(array $parts, ?int &$leaderAt = null): string
     {
         $text = '';
         foreach ($parts as $part) {
+            if ($part instanceof LeaderPattern) {
+                $leaderAt = strlen($text);
+                continue;
+            }
             $fragment = is_string($part) ? $part : $this->targetLabel($part);
             GeneratedText::checkLength(strlen($text) + strlen($fragment));
             $text .= $fragment;
@@ -1852,7 +1863,9 @@ final class Stylesheet
                 $stack[$part->key] = 0;
                 continue 2;
             }
-            $side = $this->makeSide($this->labelText($parts), $rules, $target);
+            $leaderAt = 0;
+            $text = $this->labelText($parts, $leaderAt);
+            $side = $this->makeSide($text, $rules, $target, $leaderAt);
             if ($side !== null) {
                 $sides = $this->generated[$label->element];
                 $sides[$label->side] = $side;

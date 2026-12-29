@@ -58,22 +58,7 @@ final readonly class GeneratedText
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
         $offset = 0;
-        $leader = null;
-        if ($pseudo && preg_match('/\Aleader\(\s*(?:(dotted|solid|space)|\x1f(\d++)\x1f)\s*\)\s*/i', $value, $match)) {
-            $leader = match (strtolower($match[1])) {
-                'dotted' => '.',
-                'solid' => '_',
-                'space' => ' ',
-                default => $strings[$match[2]] ?? '',
-            };
-            $leader = self::normalize(str_replace(["\n", "\r", "\f"], '', $leader), true);
-            if ($leader === '') {
-                return null;
-            }
-            self::checkLength(strlen($leader));
-            $offset = strlen($match[0]);
-        }
-        $text = self::read($value, $strings, $offset, $styles, false, $pseudo, $leader);
+        $text = self::read($value, $strings, $offset, $styles, false, $pseudo);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -81,7 +66,7 @@ final readonly class GeneratedText
     public function validateLeader(string $side): void
     {
         if ($side !== 'after' && $this->leader !== null) {
-            throw new InvalidArgumentException('The content value for an inline ::after must start with leader() and be followed by a label.');
+            throw new InvalidArgumentException('Use leader() in an inline ::after pseudo-element. Put a label after leader().');
         }
     }
 
@@ -117,9 +102,9 @@ final readonly class GeneratedText
 
     private static function read(
         string $value, array $strings, int &$offset, array $styles, bool $named, bool $pseudo = false,
-        ?string $leader = null,
     ): ?self {
         $parts = [];
+        $leader = null;
         // Counter capture depends on a flat fallback list and the last fallback index to skip unused values in nested attributes.
         $fallbacks = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
@@ -136,6 +121,17 @@ final readonly class GeneratedText
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $text = $strings[$token[1]];
                 $parts[] = $pseudo ? $text : ($named ? self::normalize($text, true) : self::bookmarkText($text));
+            } elseif ($pseudo && $fallbacks === [] && $leader === null
+                && ($pattern = LeaderPattern::read($value, $offset, $strings)) !== null) {
+                if ($offset === strlen($value)) {
+                    return null;
+                }
+                $leader = $pattern->text;
+                self::checkLength(strlen($leader));
+                if ($parts !== []) {
+                    $parts[] = $pattern;
+                }
+                continue;
             } elseif ($pseudo && ($mark = QuoteMark::read($value, $offset)) !== null) {
                 $parts[] = $mark;
                 continue;
@@ -218,7 +214,7 @@ final readonly class GeneratedText
         $length = 0;
         // Capture counters and quotation marks in document order, even when a label refers to a later element.
         foreach ($parts as $part) {
-            if ($part instanceof TargetLabel) {
+            if ($part instanceof TargetLabel || $part instanceof LeaderPattern) {
                 if ($text !== '') {
                     $deferred[] = $text;
                     $text = '';

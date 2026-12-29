@@ -55,7 +55,7 @@ final class MarginLayout
         ];
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
-        $lines = $advances = $insets = [];
+        $lines = $insets = [];
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
             $font = $box['font'];
@@ -66,15 +66,11 @@ final class MarginLayout
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
             $boxCounters = $box['counters'] ?? PageCounters::forBox($counters + ['page' => $page], $box);
             // A word can span several strings and counter values.
-            $original = $box['content']->text($boxCounters['page'], $pages, $boxCounters, $this->strings,
+            $segments = $box['content']->segments($boxCounters['page'], $pages, $boxCounters, $this->strings,
                 $breaker->maxCharactersPerLine($paper->widthPx) + 2)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-            if (preg_match(WinAnsi::NONPRINTING, $original) !== 0) {
-                throw new InvalidArgumentException("The page margin text contains a character that Galley's built-in fonts cannot display.");
-            }
-            $original = WinAnsi::encode($original);
-            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
-            $text = $run->display('', $this->language);
+            // Adjacent margin boxes share only the width left after reserving one full copy of each leader pattern.
+            [$text, $source, $advance, $leader] = $this->measure($segments, $box, $breaker, $paper->widthPx * 1000);
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
@@ -83,13 +79,9 @@ final class MarginLayout
             foreach ($box['padding'] as $i => $padding) {
                 $insets[$name][$i] += max(0, self::pixels($padding, $i % 2 === 0 ? $height : $width));
             }
-            // With negative margins, a label's advance can reach the full sheet width.
-            $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
-                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-            $advances[$name] = max(0, $advance);
             // A percentage contributes zero to the intrinsic width, so use only the fixed part of the indent when dividing space between labels.
             $indent = $box['text-align']->indent?->offsets($box['text-indent']->pixels(null), true, false)[0] ?? 0;
-            $measured = $text === '' ? 0 : max(0, $advances[$name] + $indent * 1000);
+            $measured = $text === '' ? 0 : max(0, $advance + $indent * 1000);
             $x = self::dimension($box, 'width', $width, $insets[$name], $measured);
             $y = self::dimension($box, 'height', $height, $insets[$name], $text === '' ? 0 : $box['line-height'] * 1000);
             if (isset($columns[$column])) {
@@ -103,11 +95,7 @@ final class MarginLayout
                 $heights[$name] = $y;
             }
             if ($text !== '') {
-                $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
-                    color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
-                    letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $run->sourceFor($text),
-                    font: $font, baselineOffsetPx: $breaker->baseline,
-                    decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']]);
+                $lines[$name] = [$text, $source, $advance, $leader, $breaker->baseline];
             }
         }
 
@@ -147,7 +135,7 @@ final class MarginLayout
                 }
             }
             if (isset($lines[$name])) {
-                $line = $lines[$name];
+                [$text, $source, $advance, $leader, $baseline] = $lines[$name];
                 [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
                 $spare = $height - $insetTop - $insetBottom - $box['line-height'];
                 if ($spare < 0) {
@@ -157,14 +145,21 @@ final class MarginLayout
                 $indent = $box['text-align']->indent?->offsets(
                     $box['text-indent']->pixels($content, 1000 * $scale), true, false,
                 )[0] ?? 0;
-                $remaining = $content - ($indent * 1000 + $advances[$name]) * $scale;
+                $remaining = $content - ($indent * 1000 + $advance) * $scale;
                 if ($remaining < 0) {
                     throw new InvalidArgumentException(self::WIDTH_ERROR);
                 }
+                $filled = null;
+                if ($leader !== null) {
+                    [$at, $length, $period, $tail] = $leader;
+                    [$text, $source, , $filled] = Leader::fill(
+                        [$at, $length, $remaining, $period, $tail], $text, $source, scale: $scale);
+                    $remaining = 0;
+                }
                 $space = $remaining / ($scale * 1000);
                 // Margin labels occupy one line, so text-align-last always applies.
-                [$shift, $word, $letter] = $box['text-align']->offsets($line->text, $space, wraps: false);
-                $y = $top + $insetTop + $line->baselinePx + match ($box['vertical-align']) {
+                [$shift, $word, $letter] = $box['text-align']->offsets($text, $space, wraps: false);
+                $y = $top + $insetTop + $baseline + match ($box['vertical-align']) {
                     'top' => 0,
                     'middle' => $spare / 2,
                     'bottom' => $spare,
@@ -174,7 +169,12 @@ final class MarginLayout
                 if (round($x, 9) < 0) {
                     throw new InvalidArgumentException(self::WIDTH_ERROR);
                 }
-                $items[] = $line->at($x, $y, $word, $letter);
+                $items[] = new TextLine($text, $x, $y, $box['font-size'], color: $box['color'] ?? Color::BLACK,
+                    wordSpacingPx: $word + (str_contains($text, ' ') ? $box['word-spacing'] : 0),
+                    letterSpacingPx: $letter + (strlen($text) > 1 ? $box['letter-spacing'] : 0),
+                    original: $source, font: $box['font'], baselineOffsetPx: $baseline,
+                    decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']],
+                    tabAdjustments: $filled->gaps ?? [], leader: $filled);
             }
             if (isset($box['outline'])) {
                 $items[] = new Outline($left, $top, $width, $height, ...$box['outline']);
@@ -183,6 +183,34 @@ final class MarginLayout
                 yield [$box['z-index'], $items];
             }
         }
+    }
+
+    private function measure(array $segments, array $box, LineBreaker $breaker, int $limit): array
+    {
+        $source = '';
+        $widths = [];
+        foreach ($segments as $index => $original) {
+            if (preg_match(WinAnsi::NONPRINTING, $original) !== 0) {
+                throw new InvalidArgumentException("The page margin text contains a character that Galley's built-in fonts cannot display.");
+            }
+            $run = new TextRun(WinAnsi::encode($original), $box['text-transform'], $box['color'] ?? Color::BLACK);
+            $display = $run->display($source, $this->language);
+            $source .= $run->sourceFor($display);
+            $segments[$index] = $display;
+            $width = $breaker->advanceIfFits($display, $limit)
+                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $widths[] = $width + ($index === 0 ? 0 : $box['letter-spacing'] * 1000);
+        }
+        $advance = array_sum($widths);
+        if ($advance > $limit) {
+            throw new InvalidArgumentException(self::WIDTH_ERROR);
+        }
+
+        // Case conversion can expand one character into two glyphs, shifting both pattern boundaries.
+        $leader = isset($segments[1]) ? [strlen($segments[0]), strlen($segments[1]), $widths[1], $widths[2]] : null;
+        $text = implode($segments);
+
+        return [$text, $source === $text ? null : $source, max(0, $advance), $leader];
     }
 
     private static function dimension(array $box, string $axis, int $basis, array $insets, int $measured): MarginDimension
