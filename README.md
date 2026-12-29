@@ -864,9 +864,9 @@ See the [CSS draft](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) f
 
 You can select pages by position only within the whole document. Galley rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
 
-Use `@page :nth(4) { width: 240px }` to narrow only sheet 4. Galley lays out each sheet separately if the printable width or height on sheet 4 or any later sheet differs from the usual value for that side. The same restrictions apply as for automatic breaks between facing pages of different widths. For per-sheet layout, do not use `avoid` or set `widows` or `orphans` above 1. Leave `height` and `min-height` unset on nonempty blocks.
+Use `@page :nth(4) { height: 240px }` to set the printable height of sheet 4. If the printable width stays the same at every automatic break, Galley can keep the existing line breaks. Galley uses each sheet's printable height and your break preferences to place page breaks. You can use `avoid`, `widows` and `orphans` and set a fixed or minimum height for each block. The printable width can change at a forced break or when the page name changes.
 
-The regular break planner checks the printable width and height of each sheet after sheet 3. Even sheets must match sheet 2 and odd sheets must match sheet 3. Galley calculates both reference sizes using the current sheet's page name, even if sheets 2 and 3 had different names. Inserted blank sheets can have their own dimensions.
+Use `@page :nth(4) { width: 240px }` to set the printable width of sheet 4. If the printable width changes at an automatic break, Galley must rewrap the text in a separate layout pass. The same restrictions apply as for alternating widths. Leave `height` and `min-height` unset on nonempty blocks. Omit `avoid` and keep `widows` and `orphans` at 1.
 
 Use `break-before: p\61 ge` to start a new page. In `@page :\66 irst`, the escape supplies the `f` in `:first`. Keep the colon literal.
 

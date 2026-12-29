@@ -17,7 +17,14 @@ final class NthPageSizeTest extends PaginationTestCase
     private const string PAGES = '@page {size:40px 20px; margin:0}';
     private const string NARROW = self::PAGES.'@page:nth(4) {width:20px}';
     private const string TALL = self::PAGES.'@page:nth(4) {height:40px}';
+    private const string SHORT = self::PAGES.'@page {height:60px} @page:nth(4) {height:40px}';
     private const string THREE = 'A<br>B<br>C';
+    private const string EIGHT = self::THREE.'<br>D<br>E<br>F<br>G<br>H';
+    private const string EDGE = self::NARROW.'@page:nth(4) {height:40px} @page:nth(3) {height:22px}'
+        .'section {break-inside:avoid; border-bottom:2px solid red}';
+    private const string EMPTY = 'A<br>B<section>C<div></div></section>';
+    private const string GAIN = 'div {break-before:page; padding-top:calc(10px - 25%); background:lime}';
+    private const string LOSE = 'div {break-before:page; padding-top:calc(25% - 5px); background:lime}';
     private const string TEXT = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     private const array BREAKS = ['ABCD', 'EFGH', 'IJKL', 'MN', 'OPQR', 'STUV', 'WXYZ'];
     private const string SIZE_ERROR = 'A :nth() rule changes the printable width or height';
@@ -164,11 +171,148 @@ final class NthPageSizeTest extends PaginationTestCase
     #[TestWith(['widows:2'])]
     #[TestWith(['height:20px'])]
     #[TestWith(['min-height:20px'])]
-    public function testTheBreakPlannerRejectsSizesThatDoNotRepeatBySide(string $style): void
+    public function testTheFourthSheetCanHaveADifferentHeightWithBreakRestrictions(string $style): void
+    {
+        $this->assertPdfPages(self::TALL.'p {'.$style.'}', '<p>A</p>'.self::TEXT,
+            ['A', 'ABCD', 'EFGH', 'IJKLMNOP', 'QRST', 'UVWX', 'YZ']);
+    }
+
+    #[TestWith(['break-inside:avoid'])]
+    #[TestWith(['break-before:avoid'])]
+    #[TestWith(['break-after:avoid'])]
+    #[TestWith(['orphans:2'])]
+    #[TestWith(['widows:2'])]
+    #[TestWith(['height:20px'])]
+    #[TestWith(['min-height:20px'])]
+    public function testWidthMustStayConstantAtAutomaticBreaksWithBreakRestrictions(string $style): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(self::SIZE_ERROR);
-        Pdf::html('<style>'.self::TALL.'p {'.$style.'}</style><p>A</p>'.self::TEXT);
+        Pdf::html('<style>'.self::NARROW.'p {'.$style.'}</style><p>A</p>'.self::TEXT);
+    }
+
+    public function testGalleyMovesBothLinesToTheShorterFourthSheetWithAvoid(): void
+    {
+        $this->assertPdfPages(self::SHORT.'p {break-inside:avoid}', self::EIGHT.'<p>X<br>Y</p>',
+            ['ABC', 'DEF', 'GH', 'XY']);
+    }
+
+    public function testGalleyMovesTheLastTwoLinesTogetherToTheFourthSheetForWidows(): void
+    {
+        $this->assertPdfPages(self::SHORT.'p {widows:2}', self::THREE.'<br>D<br>E<br>F<br>G<p>X<br>Y<br>Z</p>',
+            ['ABC', 'DEF', 'GX', 'YZ']);
+    }
+
+    public function testGalleyMovesTheFirstTwoLinesTogetherToTheFourthSheetForOrphans(): void
+    {
+        $this->assertPdfPages(self::SHORT.'p {orphans:2}', self::EIGHT.'<p>X<br>Y<br>Z</p>',
+            ['ABC', 'DEF', 'GH', 'XY', 'Z']);
+    }
+
+    #[TestWith(['div {break-after:avoid}'])]
+    #[TestWith(['p {break-before:avoid}'])]
+    public function testAdjacentBlocksStayTogetherWhenTheFourthSheetIsShorter(string $rule): void
+    {
+        $this->assertPdfPages(self::SHORT.$rule, self::EIGHT.'<div>I</div><p>X</p>',
+            ['ABC', 'DEF', 'GH', 'IX']);
+    }
+
+    public function testTwoLinesCannotFitOnAFourthSheetWithRoomForOne(): void
+    {
+        $css = self::PAGES.'@page {height:40px} @page:nth(4) {height:20px} p {break-inside:avoid}';
+        $this->assertPdfPages($css, self::THREE.'<br>D<br>E<p>X<br>Y</p>', ['AB', 'CD', 'EX', 'Y']);
+    }
+
+    public function testGalleyMovesAFixedHeightBlockToTheFourthSheet(): void
+    {
+        $this->assertPdfPages(self::SHORT.'p {height:40px}', self::EIGHT.'<p>X<br>Y</p>',
+            ['ABC', 'DEF', 'GH', 'XY']);
+    }
+
+    public function testGalleyReservesTheMinimumBlockHeightOnTheFourthSheet(): void
+    {
+        $css = 'p {min-height:40px; background:lime}';
+        $pages = $this->pages(self::THREE.'<p>X</p>Z', $css, self::TALL);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 40, 40), $pages[3][0]);
+        self::assertSame([[['X', 0, 14]], [['Z', 0, 14]]], $this->lines(array_slice($pages, 3)));
+    }
+
+    public function testTheFourthSheetCanHaveADifferentHeightInANamedSection(): void
+    {
+        $css = self::TALL.'@page Notes {width:20px} p {page:Notes; widows:2}';
+        $this->assertPdfPages($css, 'A<p>ABCDEFGHIJKL</p>Z', ['A', 'AB', 'CD', 'EFGH', 'IJ', 'KL', 'Z']);
+    }
+
+    public function testABlankSheetCountsTowardThePositionOfTheTallerSheet(): void
+    {
+        $css = self::TALL.'p {page:Notes; break-before:right; widows:2}';
+        $this->assertPdfPages($css, 'A<p>ABCDEFGHIJKL</p>Z', ['A', '', 'ABCD', 'EFGHIJKL', 'Z']);
+    }
+
+    public function testSheetHeightCanVaryByPositionAtAForcedBreak(): void
+    {
+        $css = self::TALL.'p {break-before:page; break-inside:avoid}';
+        $this->assertPdfPages($css, self::THREE.'<p>X<br>Y</p>', ['A', 'B', 'C', 'XY']);
+    }
+
+    public function testGalleyMustRewrapTextWhenWidthChangesAtAnAutomaticBreakAfterAHeightChange(): void
+    {
+        $css = self::SHORT.'@page:nth(5) {width:20px} p {orphans:2}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::SIZE_ERROR);
+        Pdf::html('<style>'.$css.'</style>'.self::EIGHT.'<p>X<br>Y<br>Z</p>');
+    }
+
+    public function testThePageReferenceAccountsForTheBreakBeforeATallerSheet(): void
+    {
+        $css = self::TALL.'p {break-inside:avoid} nav::before {content:target-counter("#t",page)}';
+        $this->assertPdfPages($css, '<nav></nav>B<br>C<p id=t>X<br>Y</p>', ['4', 'B', 'C', 'XY']);
+    }
+
+    public function testThePageLimitAppliesWithBreakRestrictions(): void
+    {
+        $css = self::TALL.'@page {width:10px} p {widows:2}';
+        $this->expectException(PageLimitExceeded::class);
+        Pdf::html('<style>'.$css.'</style><p>'.str_repeat('A', 8193).'</p>');
+    }
+
+    public function testAnEmptyChildCanOccupyItsOwnRowAtTheNewSheetWidthAfterAForcedBreak(): void
+    {
+        $pages = $this->pages(self::EMPTY.'DE', self::GAIN, self::EDGE);
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 2), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 20, 5), $pages[3][1]);
+        self::assertSame([['DE', 0, 21]], $this->lines($pages)[3]);
+    }
+
+    public function testAnEmptyChildCanTakeUpNoSpaceAtTheNewSheetWidthAfterAForcedBreak(): void
+    {
+        $pages = $this->pages(self::EMPTY.'DE', self::LOSE, self::EDGE);
+        self::assertEquals(new Rectangle('ff0000', 0, 20, 40, 2), $pages[2][0]);
+        self::assertSame([['DE', 0, 14]], $this->lines($pages)[3]);
+    }
+
+    public function testTheNextSheetWidthCanAffectTheInnerMarginOfAnEmptyFlowRoot(): void
+    {
+        $css = 'div {display:flow-root; break-before:page; background:lime} p {margin-top:calc(10px - 25%)}';
+        $pages = $this->pages('A<br>B<section>C<div><p></p></div></section>DE', $css, self::EDGE);
+        self::assertEquals(new Rectangle('ff0000', 0, 5, 20, 2), $pages[3][0]);
+        self::assertEquals(new Rectangle('00ff00', 0, 0, 20, 5), $pages[3][1]);
+        self::assertSame([['DE', 0, 21]], $this->lines($pages)[3]);
+    }
+
+    public function testANamedSectionStartsAtTheWidthOfTheSheetAfterAnInsertedBlankSheet(): void
+    {
+        $css = self::GAIN.'@page:nth(2) {height:22px} div {break-before:left; page:Notes}';
+        $pages = $this->pages('A<section>B<div></div></section>DE', $css, self::EDGE);
+        self::assertSame([], $pages[2]);
+        self::assertEquals([new Rectangle('ff0000', 0, 5, 20, 2), new Rectangle('00ff00', 0, 0, 20, 5)], $pages[3]);
+        self::assertSame([['DE', 0, 14]], $this->lines($pages)[4]);
+    }
+
+    public function testTheNextSheetWidthCanAffectTheHeightOfAnEmptyChildAtTheEndOfTheDocument(): void
+    {
+        $this->assertPdfPages(self::EDGE.self::GAIN, self::EMPTY, ['A', 'B', 'C', '']);
+        $this->assertPdfPages(self::EDGE.self::LOSE, self::EMPTY, ['A', 'B', 'C']);
     }
 
     public function testAForcedBreakCanPrecedeANarrowerFourthSheet(): void

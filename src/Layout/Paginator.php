@@ -20,7 +20,7 @@ final class Paginator
     public static function groups(
         Generator $rows,
         Closure $nextPaper,
-        Closure $planFrom,
+        ?Closure $planFrom,
         ?Closure $resume,
         ?int $coverProgress,
         ?SectionPlan $sections,
@@ -69,6 +69,9 @@ final class Paginator
 
             $next = $nextPaper($row->pageName, 1);
             $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
+            if ($rewrap && $planFrom === null) {
+                throw new InvalidArgumentException(self::WIDTH_CHANGE);
+            }
             if ($rewrap && $resume === null) {
                 if ($wrapPerSheet === null) {
                     throw new InvalidArgumentException(self::WIDTH_CHANGE);
@@ -91,7 +94,10 @@ final class Paginator
                 }
             }
             $endSide = $sections?->endSide();
-            $alternatives = $resume !== null || $height !== $next->printableHeightPx || $endSide !== null;
+            // The regular planner reuses heights by side. When heights vary by position, the next sheet's actual
+            // height is valid only for this break.
+            $alternatives = $planFrom !== null
+                && ($resume !== null || $height !== $next->printableHeightPx || $endSide !== null);
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop,
                 $rewrap ? null : $next->printableHeightPx), $alternatives);
             if ($candidates === []) {
