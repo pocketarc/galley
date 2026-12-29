@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use PocketArc\Galley\Css\DecorationLine;
+use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 
@@ -20,7 +20,7 @@ final class InlineText
     private array $fonts = [];
     private string $activeColor;
     private ?Language $activeLanguage = null;
-    private ?DecorationLine $activeDecoration = null;
+    private ?TextDecoration $activeDecoration = null;
     private InlineBox $activeFont;
     private array $struts = [];
     public private(set) bool $variableHeight = false;
@@ -121,7 +121,9 @@ final class InlineText
             $language = null;
         }
         $decoration = $part instanceof TextRun ? $part->decoration : null;
-        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag || $decoration !== $previousDecoration) {
+        if ($color !== $previous || $language?->tag !== $previousLanguage?->tag
+            || $decoration?->active !== $previousDecoration?->active
+            || $decoration?->background !== $previousDecoration?->background) {
             $this->styles[$offset] = [$color, $language, $decoration];
         }
         if ($display !== $raw) {

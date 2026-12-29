@@ -220,6 +220,18 @@ final class TextDecorationTest extends TestCase
         self::assertSame(['ff0000', '0000ff', 'ff0000'], array_column($line->decorations()['underline'], 'color'));
     }
 
+    public function testALaterUnderlinePaintsOverAnEarlierNestedUnderline(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px Courier; letter-spacing:-4px}</style>'
+            .'<p><u><u style="text-decoration-color:red">A</u></u><u style="text-decoration-color:blue">B</u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 20, 12, 1),
+            new Rectangle('ff0000', 0, 20, 12, 1),
+            new Rectangle('0000ff', 8, 20, 12, 1),
+        ], $line->decorations()['underline']);
+    }
+
     public function testNestedUnderlinesWithDifferentMetricsRemainDistinct(): void
     {
         $html = '<style>@page {margin:0} p {font:20px/25px Courier; text-decoration:underline 2px;'

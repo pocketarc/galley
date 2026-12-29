@@ -85,10 +85,11 @@ final readonly class TextLine
         $font = $this->font;
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
-        $previous = null;
-        $starts = $layers = [];
+        $blockSize = $this->blockFontSizePx ?? $this->fontSizePx;
+        $backgrounds = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
+        $lines = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $active) {
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $style) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
@@ -99,43 +100,10 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            // Extend decorations across a gap only if both characters share them.
-            $next = $active;
-            while ($previous !== $next) {
-                if ($next !== null && $next->depth > ($previous->depth ?? 0)) {
-                    $starts[$next->depth] = $x;
-                    $next = $next->parent;
-                    continue;
-                }
-                $start = $starts[$previous->depth];
-                $width = $x - $start - $this->letterSpacingPx;
-                if ($width > 0) {
-                    // Use the containing block's font size for block decorations even when the line starts with text of a different size.
-                    $decorationSize = $previous->inlineSizePx ?? $this->blockFontSizePx ?? $this->fontSizePx;
-                    $thickness = $previous->thicknessPx ?? $decorationSize / 20;
-                    $offset = $previous->offsetPx ?? match ($previous->kind) {
-                        'overline' => -0.75 * $decorationSize - $thickness,
-                        'line-through' => -0.275 * $decorationSize - $thickness / 2,
-                        default => $decorationSize / 10,
-                    };
-                    $top = $this->baselinePx - $previous->risePx + $offset;
-                    $rectangle = new Rectangle($previous->color, $start, $top, $width, $thickness);
-                    $layers[$previous->layer][] = [$previous->kind, $rectangle];
-                }
-                $previous = $previous->parent;
-            }
-            $previous = $active;
+            $backgrounds->change($style?->background, $x);
+            $lines->change($style?->active, $x);
         }
 
-        // Paint the parent line first even when it ends after its child.
-        ksort($layers);
-        $lines = [];
-        foreach ($layers as $layer) {
-            foreach ($layer as [$kind, $rectangle]) {
-                $lines[$kind][] = $rectangle;
-            }
-        }
-
-        return $lines;
+        return $backgrounds->rectangles() + $lines->rectangles();
     }
 }

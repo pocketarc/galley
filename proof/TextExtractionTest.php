@@ -45,6 +45,13 @@ final class TextExtractionTest extends TestCase
         self::assertSame(['za', "bcDe\nfgab", 'Cd'], $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingAHighlightedNumberKeepsAllTenDigitsAcrossPages(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/inline-backgrounds-print.html');
+        self::assertIsString($html);
+        self::assertSame(["Order\n01234", "56789\nready"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingTextKeepsTheEnlargedLetterOnTheCover(): void
     {
         $html = '<style>@page {size:80px 20px; margin:0} @page:first {size:20px 80px}'
