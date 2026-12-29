@@ -88,14 +88,8 @@ final class Stylesheet
         if ($root === null || $this->hidesSubtree($root)) {
             return $this->rootDefaults;
         }
-        $style = $this->properties($root, $paper);
-        // On the root element, match-parent means start for both
-        // text-align-all and text-align-last.
-        if (array_key_exists('text-align-last', $style)) {
-            $style['text-align-last'] ??= TextAlign::Left;
-        }
 
-        return $this->rootDefaults->forChild($style);
+        return $this->rootDefaults->forChild($this->properties($root, $paper));
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -338,7 +332,8 @@ final class Stylesheet
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $rules[$prefix.'text-align'][1] ?? $horizontal,
+                'text-align' => isset($rules[$prefix.'text-align'])
+                    ? ($rules[$prefix.'text-align'][1] ?? $rootAlignment) : $horizontal,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
@@ -346,8 +341,8 @@ final class Stylesheet
             foreach ($spacing as $property => $inherited) {
                 // The font where spacing is declared determines the pixel value a margin box inherits.
                 $boxes[$box][$property] = match (true) {
-                    isset($rules[$prefix.$property]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
-                    isset($rules[$property]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
+                    isset($rules[$prefix.$property][1]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
+                    isset($rules[$property][1]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
                     default => $inherited,
                 };
             }
@@ -498,8 +493,11 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($name === 'text-align-last' && $value === 'match-parent') {
+                // For text-align-last on the root element, match-parent computes to start and inherit to auto.
+                $value = $element === $this->document->documentElement ? TextAlign::Left : null;
             } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
-                $value = $value->resolveForFont($font, $this->rootFont, $paper);
+                $value = $value?->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent) {
                 $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($value instanceof Length && $value->isZero()) {

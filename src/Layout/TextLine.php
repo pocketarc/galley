@@ -33,10 +33,15 @@ final readonly class TextLine
         public array $fontChanges = [],
     ) {}
 
-    public function at(int|float $left, int|float $baseline): self
-    {
+    public function at(
+        int|float $left,
+        int|float $baseline,
+        float $extraWordSpacing = 0,
+        float $extraLetterSpacing = 0,
+    ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
-            $this->spaceAfter, $this->color, $this->wordSpacingPx, $this->letterSpacingPx, $this->original,
+            $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
+            $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges);
     }
