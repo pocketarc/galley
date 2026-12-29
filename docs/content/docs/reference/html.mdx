@@ -24,6 +24,7 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/TextAlign.php
   - src/Font.php
+  - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Markup.php
   - src/Html/Flow.php
@@ -45,6 +46,7 @@ sources:
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BoxSizingTest.php
+  - tests/CharacterWidthTest.php
   - tests/ColorTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
@@ -228,9 +230,9 @@ Galley accepts all seven absolute units wherever a length is allowed. Unit names
 
 Galley accepts `12.7mm` (48 pixels) and `12pt` (16 pixels). It rejects `10mm` and `10pt` because both give fractional pixels. Galley never rounds a length to the nearest pixel.
 
-The available relative units depend on where the length appears.
+The available relative units depend on where the length appears. Galley measures `ch` and `rch` at the font size in the second column.
 
-| Context | `1em` and `1rem` | `1lh` and `1rlh` | Other relative units |
+| Context | Font size (`1em` and `1rem`) | `1lh` and `1rlh` | Other relative units |
 | --- | --- | --- | --- |
 | Root `font-size` | 16 pixels | 20 pixels | `%` of 16 pixels |
 | Root `line-height` | Root font size | 20 pixels | `%` of the root font size |
@@ -238,6 +240,14 @@ The available relative units depend on where the length appears.
 | `@page` size | Root font size | Root line height | None |
 | `@page` margins, width and height | Root font size | Root line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Root font size | Root line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+
+### Character width units
+
+`1ch` is the width of the digit zero in the element's font. `1rch` uses the root element's font. Galley uses one [font](/reference/php/#font) and one font size throughout the document, so both units give the same length.
+
+In Courier, a zero takes up 60% of the font size. In Times-Roman, it takes up 50%. Galley checks for whole pixels after multiplying by the number of units. At 16 pixels in Courier, Galley rejects `1ch` (9.6 pixels) but accepts `1.25ch` (12 pixels) and `10ch` (96 pixels).
+
+Media queries and the root element's `font-size` use the selected font at the initial size of 16 pixels. With `:root { font-size: 20px }` in Courier, `(min-width: 10ch)` still tests for a sheet at least 96 pixels wide. A block with `width: 10ch` now measures 120 pixels across.
 
 ### Line height units
 

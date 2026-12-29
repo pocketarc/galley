@@ -80,7 +80,7 @@ final class ViewportUnitTest extends TestCase
         $html = file_get_contents($path);
         self::assertIsString($html);
         $paper = new Paper(480, 288, 48);
-        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, $paper), Font::TimesRoman));
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, $paper, Font::TimesRoman)));
         self::assertCount(1, $pages);
         self::assertCount(5, $pages[0]);
         self::assertEquals([

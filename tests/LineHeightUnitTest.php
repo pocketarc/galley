@@ -43,7 +43,7 @@ final class LineHeightUnitTest extends TestCase
         $input = '<style>html {'.$size[0].'} #lh {'.$width[0].' background:green}</style>'.$block[0];
 
         foreach (Font::cases() as $font) {
-            $pages = iterator_to_array(TextLayout::pages(Flow::read($input, new Paper()), $font));
+            $pages = iterator_to_array(TextLayout::pages(Flow::read($input, new Paper(), $font)));
             self::assertCount(1, $pages);
             self::assertEquals(new Rectangle('008000', 48, 48, 250, 250), $pages[0][0]);
             self::assertSame(array_fill(0, 10, 'X'), array_column($pages[0], 'text'));

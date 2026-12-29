@@ -14,6 +14,7 @@ sources:
   - src/Css/PageBreak.php
   - src/Css/Stylesheet.php
   - src/Font.php
+  - src/GlyphWidths.php
   - src/Html/Block.php
   - src/Html/Flow.php
   - src/Layout/BreakPlan.php
@@ -29,6 +30,7 @@ sources:
   - src/Paper.php
   - src/Pdf.php
   - src/PdfWriter.php
+  - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
   - tests/MarginBoxCssTest.php
@@ -115,6 +117,8 @@ The side borders leave 96 pixels inside the `<div>` on page one. Half of that is
 Galley keeps track of how much text the first sheet used. It wraps the rest at the new width, picking up at the next character even in the middle of a word. When the break falls between words, Galley preserves the space between them in the PDF. Both parts keep the same [paragraph tag](/explanation/pagination/#keeping-the-paragraph-together-in-the-pdf).
 
 The choice of unit matters here. A width of `50vw` would stay at 50 pixels on both sheets because [viewport units](/reference/html/#lengths) use the first sheet's printable area.
+
+With [`width: 5ch`](/reference/html/#character-width-units), the paragraph stays five digits wide even as the sheet gets wider. It measures 48 pixels in Courier and 40 in Times-Roman. In either font, page two now has two lines of digits, `67890` and `12345`.
 
 ## How mirrored margins move a paragraph
 

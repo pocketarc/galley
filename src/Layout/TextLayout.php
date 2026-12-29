@@ -10,7 +10,6 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlign;
-use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
@@ -46,29 +45,28 @@ final class TextLayout
     private ?array $spanningMinimums = null;
 
     private function __construct(
-        private readonly Font $font,
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
     ) {
-        $this->breaker = new LineBreaker($font, $flow->fontSizePx, $flow->lineHeightPx);
+        $this->breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
     }
 
-    public static function pages(Flow $flow, Font $font = Font::Courier): Generator
+    public static function pages(Flow $flow): Generator
     {
-        foreach (self::sheets($flow, $font) as [, $page]) {
+        foreach (self::sheets($flow) as [, $page]) {
             yield $page;
         }
     }
 
-    public static function sheets(Flow $flow, Font $font = Font::Courier): Generator
+    public static function sheets(Flow $flow): Generator
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $layout = new self($font, $flow);
+        $layout = new self($flow);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
@@ -99,7 +97,7 @@ final class TextLayout
             $following = Paginator::followingHeight($this->paperFor(...), $row->pageName, $second);
             if ($this->resumeAfter === 0 && $rows->key() > 0
                 && $row->paper->printableWidthPx !== $second->printableWidthPx) {
-                yield from (new self($this->font, $this->flow, $rows->key()))->sections($side);
+                yield from (new self($this->flow, $rows->key()))->sections($side);
                 return;
             }
             $height = $second->printableHeightPx;
@@ -282,7 +280,7 @@ final class TextLayout
         bool $openingOnly = false,
     ): array {
         $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->font, $this->flow, $cut, $openingOnly))
+        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly))
             ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(
@@ -317,7 +315,7 @@ final class TextLayout
         }
 
         $first = min($remaining);
-        $probe = new self($this->font, $this->flow, $first);
+        $probe = new self($this->flow, $first);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if ($minimum >= $bound && count($remaining) === 1) {
