@@ -16,6 +16,9 @@ use PocketArc\Galley\Pdf;
 
 final class AlternatingWidthTest extends PaginationTestCase
 {
+    private const string UNIFORM = '@page {size:40px 20px;margin:0}';
+    private const string NARROW_NOTES = '@page Notes:left {width:20px} p {page:Notes}';
+    private const string NOTES = 'A<p>ABCDEFGHIJKL</p>Z';
     private const string PAGES = '@page {size:40px 20px;margin:0} @page:right {width:20px}';
 
     private const string FIFTY = self::PAGES.'@page {height:50px}';
@@ -67,11 +70,181 @@ final class AlternatingWidthTest extends PaginationTestCase
 
     #[TestWith(['body {page:Report} p {page:Notes}', 'ABCDEFGHIJKL<p>Z</p>'])]
     #[TestWith(['p {page:Report}', '<p>ABCDEFGHIJKL</p>Z'])]
-    public function testGalleyUsesTheRegularPlannerWhenThePageNameChangesAfterRewrapping(string $rules, string $body): void
+    public function testThePageNameCanChangeAfterGalleyRewrapsText(string $rules, string $body): void
     {
+        $this->assertPdfPages(self::PAGES.$rules, $body, ['AB', 'CDEF', 'GH', 'IJKL', 'Z']);
+    }
+
+    #[TestWith(['left', ['A', 'AB', 'CDEF', 'GH', 'IJKL', 'Z']])]
+    #[TestWith(['right', ['A', 'ABCD', 'EF', 'GHIJ', 'KL', 'Z']])]
+    public function testGalleyUsesTheNewPageNameForLeftAndRightPageWidths(string $side, array $expected): void
+    {
+        $css = self::UNIFORM.'@page Notes:'.$side.' {width:20px} p {page:Notes}';
+        $this->assertPdfPages($css, self::NOTES, $expected);
+    }
+
+    public function testASectionCanReturnToUnnamedPagesWithAlternatingWidths(): void
+    {
+        $css = self::PAGES.'@page Cover {width:30px} p {page:Cover}';
+        $this->assertPdfPages($css, '<p>A</p>ABCDEFGHIJKL', ['A', 'ABCD', 'EF', 'GHIJ', 'KL']);
+    }
+
+    public function testTwoNamedSectionsCanHaveDifferentWidthsOnEachSide(): void
+    {
+        $css = self::UNIFORM.'@page Notes:left {width:20px} @page Notes:right {width:30px}'
+            .'@page Report:left {width:40px} @page Report:right {width:20px} body {page:Report} p {page:Notes}';
+        $this->assertPdfPages($css, 'ABCDEFGHIJKL<p>ABCDEFGHIJ</p>ABCDEFGH',
+            ['AB', 'CDEF', 'GH', 'IJKL', 'ABC', 'DE', 'FGH', 'IJ', 'AB', 'CDEF', 'GH']);
+    }
+
+    #[TestWith(['p {break-before:page}'])]
+    #[TestWith(['div {break-after:page}'])]
+    #[TestWith(['div {break-after:page} p {break-before:page}'])]
+    public function testGalleyBreaksOnceWhenThePageNameChangesAtAForcedBreak(string $break): void
+    {
+        $css = self::UNIFORM.self::NARROW_NOTES.'div {page:Cover}'.$break;
+        $this->assertPdfPages($css, '<div>A</div><p>ABCDEFGHIJKL</p>Z', ['A', 'AB', 'CDEF', 'GH', 'IJKL', 'Z']);
+    }
+
+    #[TestWith(['left', ['AB', 'CDEF', 'GH', 'IJKL', '', 'ABC', 'DEF']])]
+    #[TestWith(['right', ['AB', 'CDEF', 'GH', 'IJKL', 'ABC', 'DEF']])]
+    public function testTheNewSectionStartsOnTheRequestedSideWhenThePageNameChanges(string $side, array $expected): void
+    {
+        $css = self::PAGES.'@page Notes {width:30px} body {page:Report} p {page:Notes;break-before:'.$side.'}';
+        $this->assertPdfPages($css, 'ABCDEFGHIJKL<p>ABCDEF</p>', $expected);
+    }
+
+    public function testTheFirstNamedPageCanStartOnTheLeft(): void
+    {
+        $css = self::PAGES.'@page Notes {width:30px} body {page:Report;break-before:left} p {page:Notes}';
+        $this->assertPdfPages($css, 'ABCDEFGHIJKL<p>ABCDEF</p>', ['ABCD', 'EF', 'GHIJ', 'KL', 'ABC', 'DEF']);
+    }
+
+    public function testHeadersVaryByPageNameAndSide(): void
+    {
+        $css = '@page {size:40px 40px;margin:20px 0 0} @page Report {@top-center {content:"Q"}}'
+            .'@page Notes:left {width:20px;@top-center {content:"L"}} @page Notes:right {@top-center {content:"R"}}'
+            .'body {page:Report} p {page:Notes}';
+        $this->assertPdfPages($css, self::NOTES, ['A'.'Q', 'AB'.'L', 'CDEF'.'R', 'GH'.'L', 'IJKL'.'R', 'Z'.'Q']);
+    }
+
+    public function testPageNumbersIncludeBlankSheetsBetweenNamedSections(): void
+    {
+        $css = '@page {size:40px 40px;margin:0 0 20px;@bottom-center {content:counter(page)}}'
+            .self::NARROW_NOTES.'body {page:Report} p {break-before:right}';
+        $this->assertPdfPages($css, self::NOTES, ['A1', '2', 'ABCD3', 'EF4', 'GHIJ5', 'KL'.'6', 'Z'.'7']);
+    }
+
+    public function testPageReferencesIncludeBlankSheetsWhereThePageNameChanges(): void
+    {
+        $css = self::UNIFORM.self::NARROW_NOTES.'nav::before {content:target-counter("#t",page)} p {break-before:right}';
+        $this->assertPdfPages($css, '<nav></nav><p>ABCDEFGHIJKL</p><div id=t>Z</div>',
+            ['7', '', 'ABCD', 'EF', 'GHIJ', 'KL', 'Z']);
+    }
+
+    public function testGalleyUsesTheNewPageNameToCalculatePercentageMarginsAndPadding(): void
+    {
+        $css = self::NARROW_NOTES.'@page {height:50px} p {margin-top:10%;padding-top:20%;background:lime}';
+        $pages = $this->pages('A<p>ABCDEFGHIJKLMNOP</p>Z', $css, self::UNIFORM);
+        self::assertEquals(new Rectangle('00ff00', 0, 2, 20, 44), $pages[1][0]);
+        self::assertSame([['AB', 0, 20], ['CD', 0, 40]], $this->lines($pages)[1]);
+        self::assertSame([['EFGH', 0, 14], ['IJKL', 0, 34]], $this->lines($pages)[2]);
+    }
+
+    public function testEmptyNamedBlocksThatTakeUpSpaceCanStartANewSheet(): void
+    {
+        $css = self::NARROW_NOTES.'div {page:Cover;height:20px;background:red}';
+        $pages = $this->pages('A<p>ABCDEFGHIJKL</p><div></div>Z', $css, self::UNIFORM);
+        self::assertEquals([new Rectangle('ff0000', 0, 0, 40, 20)], $pages[5]);
+        self::assertSame([['Z', 0, 14]], $this->lines($pages)[6]);
+    }
+
+    public function testAnEmptyBlockWithNoRowKeepsTheCurrentPageName(): void
+    {
+        $css = '@page {height:40px} @page Notes:left {width:20px} section {page:Notes}'
+            .'@page Cover {width:10px} div {page:Cover}';
+        $pages = $this->pages('A<section>ABCDEFGHIJKLMN<div></div>Z</section>', $css, self::UNIFORM);
+        self::assertCount(4, $pages);
+        self::assertSame([['MN', 0, 14], ['Z', 0, 34]], $this->lines($pages)[3]);
+    }
+
+    public function testANamedSectionCanStartInsideABlockWithABackground(): void
+    {
+        $css = self::NARROW_NOTES.'section {background:lime}';
+        $pages = $this->pages('<section>'.self::NOTES.'</section>', $css, self::UNIFORM);
+        self::assertSame([40, 20, 40, 20, 40, 40], array_map(static fn (array $page) => $page[0]->widthPx, $pages));
+    }
+
+    #[TestWith(['break-inside:avoid'])]
+    #[TestWith(['orphans:2'])]
+    #[TestWith(['widows:2'])]
+    #[TestWith(['height:20px'])]
+    #[TestWith(['min-height:20px'])]
+    public function testGalleyUsesTheRegularBreakPlannerForBreakRestrictionsAfterAPageNameChange(string $rule): void
+    {
+        $css = self::PAGES.'p {page:Notes} div {page:Report;'.$rule.'}';
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('automatic page break');
-        Pdf::html('<style>'.self::PAGES.$rules.'</style>'.$body);
+        Pdf::html('<style>'.$css.'</style>A<p>ABCDEFGHIJKL</p><div>Z</div>');
+    }
+
+    public function testThePageNameCanChangeAtAGeneratedBlock(): void
+    {
+        $css = self::UNIFORM.self::NARROW_NOTES.'p::before {content:"A";display:block;page:Cover}';
+        $this->assertPdfPages($css, '<p>ABCDEFGHIJKL</p>Z', ['A', 'AB', 'CDEF', 'GH', 'IJKL', 'Z']);
+    }
+
+    public function testANamedPageCanStartAtAContainedBreak(): void
+    {
+        $css = self::NARROW_NOTES.'section {contain:layout;border-top:2px solid red;border-bottom:2px solid blue}'
+            .'p {break-before:page;break-after:page}';
+        $pages = $this->pages('<section><p>ABCDEFGHIJKL</p></section>', $css, self::UNIFORM);
+        self::assertEquals([new Rectangle('ff0000', 0, 0, 40, 2)], $pages[0]);
+        self::assertSame([['AB', 0, 14]], $this->lines($pages)[1]);
+        self::assertEquals([new Rectangle('0000ff', 0, 0, 40, 2)], $pages[5]);
+    }
+
+    #[TestWith(['padding-top:calc(10px - 25%)', '', true])]
+    #[TestWith(['display:flow-root', 'margin-top:calc(10px - 25%)', true])]
+    #[TestWith(['display:flow-root', 'margin-top:calc(25% - 5px)', false])]
+    public function testGalleyUsesTheWidthOfTheNewNamedPageForEmptyChildren(string $outer, string $inner, bool $visible): void
+    {
+        $css = '@page {height:48px} @page Notes {width:20px} section {border-bottom:10px solid red}'
+            .'div {page:Notes;background:lime;'.$outer.'} p {'.$inner.'}';
+        $pages = $this->pages('<section>ABCDEFGHIJKLMNOPQRSTUVWX<div><p></p></div></section>Z', $css, self::PAGES);
+        if (!$visible) {
+            self::assertEquals(new Rectangle('ff0000', 0, 20, 40, 10), $pages[5][0]);
+            self::assertSame([['WX', 0, 14]], $this->lines($pages)[5]);
+            self::assertSame([['Z', 0, 14]], $this->lines($pages)[6]);
+            return;
+        }
+        self::assertSame([['QRST', 0, 14], ['UVWX', 0, 34]], $this->lines($pages)[3]);
+        self::assertEquals([new Rectangle('ff0000', 0, 5, 20, 10), new Rectangle('00ff00', 0, 0, 20, 5)], $pages[4]);
+        self::assertSame([['Z', 0, 14]], $this->lines($pages)[5]);
+    }
+
+    #[TestWith(['right', ['A', 'BC', 'DEF', 'GH', 'I']])]
+    #[TestWith(['left', ['A', 'BCDE', 'FG', 'H', 'I']])]
+    public function testThePageNameCanChangeAfterASectionWithNoAutomaticBreaks(string $side, array $expected): void
+    {
+        $rules = '@page {size:10px 40px;margin:0} @page N:'.$side.' {width:20px}';
+        $body = 'A<div style="page:N">BCDE<br>F<br>G<br>H</div><div style="page:Last">I</div>';
+        $this->assertPdfPages($rules, $body, $expected);
+    }
+
+    #[TestWith(['A', 'right', ['A', 'X', 'YZ']])]
+    #[TestWith(['AB', 'left', ['A', 'B', 'X', 'YZ']])]
+    public function testGalleyUsesOnlyTheNewPageNameOnTheFirstSheetAfterTheBreak(string $opening, string $side, array $expected): void
+    {
+        $rules = '@page {size:10px 20px;margin:0} @page N:'.$side.' {width:30px}';
+        $this->assertPdfPages($rules, $opening.'<div style="page:N">XYZ</div>', $expected);
+    }
+
+    public function testANewSectionCanReturnToThePreviousPageName(): void
+    {
+        $css = self::UNIFORM.'@page Notes:right {width:20px} @page Report {width:30px} body {page:Report} p {page:Notes}';
+        $this->assertPdfPages($css, 'ABCDEF<p>ABCDEFGHIJKL</p>ABCDEF',
+            ['ABC', 'DEF', 'AB', 'CDEF', 'GH', 'IJKL', 'ABC', 'DEF']);
     }
 
     public function testGalleySelectsTheNamedHeaderBySheetSide(): void
@@ -198,12 +371,10 @@ final class AlternatingWidthTest extends PaginationTestCase
         $this->assertPdfPages($rules, '<p>ABCDEFGHIJKL</p>', ['A', 'ABCD', 'EF', 'GHIJ', 'KL']);
     }
 
-    public function testGalleyUsesTheRegularPlannerWhenThePageNameChangesAfterAForcedBreak(): void
+    public function testThePageNameCanChangeAfterAForcedBreakAndAnAutomaticBreak(): void
     {
         $rules = self::PAGES.'p {break-before:page} div {page:Notes}';
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('automatic page break');
-        Pdf::html('<style>'.$rules.'</style>A<p>ABCDEFGHIJKL</p><div>Z</div>');
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJKL</p><div>Z</div>', ['A', 'ABCD', 'EF', 'GHIJ', 'KL', 'Z']);
     }
 
     #[TestWith(['break-inside:avoid'])]

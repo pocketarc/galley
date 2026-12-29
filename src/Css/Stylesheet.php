@@ -671,19 +671,58 @@ final class Stylesheet
         return false;
     }
 
-    public function mayForceLaterBreak(): bool
+    private function sectionRules(): array
     {
         // If the only break is before the first block, Galley can set the starting side in one pass without adding a sheet.
         $opening = $this->openingBreak->forcesPage();
+        $forced = $later = $minimum = false;
+        $names = ['' => ''];
         foreach ($this->layoutStyles() as $style) {
+            $minimum = $minimum || isset($style['min-height']);
+            $name = $style['page'][1] ?? '';
+            $names[$name] = $name;
             if (($style['break-after'][1] ?? PageBreak::Auto)->forcesPage()) {
-                return true;
+                $forced = $later = true;
             }
             if (($style['break-before'][1] ?? PageBreak::Auto)->forcesPage()) {
-                if (!$opening) {
+                $forced = true;
+                $later = $later || !$opening;
+                $opening = false;
+            }
+        }
+
+        return [$names, $later, $forced, $minimum];
+    }
+
+    private function mayUseUnnamedPage(): bool
+    {
+        $root = $this->document->documentElement;
+        if ($root === null || $this->pageName($root) !== null) {
+            return false;
+        }
+        $body = $this->document->body;
+
+        return $body === null || $this->pageName($body) === null || isset($this->generated[$root])
+            || $this->containsLayout($root);
+    }
+
+    public function mayForceBreakAtAlternatingWidths(): bool
+    {
+        [$names, $later] = $this->sectionRules();
+        if (!$this->mayUseUnnamedPage()) {
+            unset($names['']);
+        }
+        if (!$later && count($names) <= 1) {
+            return false;
+        }
+        // Left and right printable widths can differ in a later section even if they match in the first.
+        foreach ($names as $name) {
+            try {
+                if ($this->paperFor($name, 1)->printableWidthPx !== $this->paperFor($name, 2)->printableWidthPx) {
                     return true;
                 }
-                $opening = false;
+            } catch (InvalidArgumentException) {
+                continue;
             }
         }
 
@@ -698,16 +737,7 @@ final class Stylesheet
         if (!$sides && !$cover) {
             return false;
         }
-        $names = ['' => ''];
-        $forced = false;
-        $minimum = false;
-        foreach ($this->layoutStyles() as $style) {
-            $minimum = $minimum || isset($style['min-height']);
-            $name = $style['page'][1] ?? '';
-            $names[$name] = $name;
-            $forced = $forced || ($style['break-before'][1] ?? PageBreak::Auto)->forcesPage()
-                || ($style['break-after'][1] ?? PageBreak::Auto)->forcesPage();
-        }
+        [$names, , $forced, $minimum] = $this->sectionRules();
         if (!$forced && count($names) === 1) {
             return false;
         }

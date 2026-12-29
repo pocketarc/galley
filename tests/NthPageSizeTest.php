@@ -242,11 +242,10 @@ final class NthPageSizeTest extends PaginationTestCase
         $this->assertPdfPages($rules, self::THREE.'<p>DEFGHI</p>', ['A1', 'B2', 'C3', 'DE1', 'FGHI2']);
     }
 
-    public function testThePageNameMustStayTheSameEvenBeforeTheSheetSizeChanges(): void
+    public function testThePageNameCanChangeBeforeTheSheetSizeChanges(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(self::SIZE_ERROR);
-        Pdf::html('<style>'.self::NARROW.'p {break-before:page; page:Notes}</style>A<p>'.self::TEXT.'</p>');
+        $this->assertPdfPages(self::NARROW.'p {break-before:page; page:Notes}', 'A<p>'.self::TEXT.'</p>',
+            ['A', 'ABCD', 'EFGH', 'IJ', 'KLMN', 'OPQR', 'STUV', 'WXYZ']);
     }
 
     public function testTextMustBeSplittableWhenTheSheetSizeChangesAfterAForcedBreak(): void
@@ -375,11 +374,33 @@ final class NthPageSizeTest extends PaginationTestCase
         $this->assertPdfPages($rules, 'A<br>B<section>C<br>D<div><p></p></div></section>DE', ['A', 'B', 'CD', '', 'DE']);
     }
 
-    public function testGalleyRejectsAPageNameChangeAfterASizeChange(): void
+    public function testThePageNameCanChangeAfterTheSheetSizeChanges(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(self::SIZE_ERROR);
-        Pdf::html('<style>'.self::NARROW.'p {page:Notes}</style>'.self::TEXT.'<p>Z</p>');
+        $this->assertPdfPages(self::NARROW.'p {page:Notes}', self::TEXT.'<p>Z</p>', [...self::BREAKS, 'Z']);
+    }
+
+    public function testThePageNameAndSheetSizeCanChangeOnTheSameSheet(): void
+    {
+        $rules = self::NARROW.'@page Report {width:30px} body {page:Report} p {page:Notes}';
+        $this->assertPdfPages($rules, 'ABCDEFGHI<p>ABCDEF</p>Z', ['ABC', 'DEF', 'GHI', 'AB', 'CDEF', 'Z']);
+    }
+
+    public function testGalleyCountsABlankSheetWhenThePageNameChanges(): void
+    {
+        $rules = self::NARROW.'body {page:Report} p {page:Notes;break-before:right}';
+        $this->assertPdfPages($rules, 'A<p>ABCDEFGHIJ</p>Z', ['A', '', 'ABCD', 'EF', 'GHIJ', 'Z']);
+    }
+
+    public function testANamedPageCanHaveACustomWidthOnTheFourthSheet(): void
+    {
+        $rules = self::NARROW.'@page Notes {width:30px} p {page:Notes}';
+        $this->assertPdfPages($rules, self::THREE.'<p>ABCDEF</p>Z', ['A', 'B', 'C', 'ABC', 'DEF', 'Z']);
+    }
+
+    public function testThePageHeightAndNameCanChangeOnTheSameSheet(): void
+    {
+        $this->assertPdfPages(self::TALL.'p {page:Notes}', self::THREE.'<p>ABCDEFGHIJKL</p>',
+            ['A', 'B', 'C', 'ABCDEFGH', 'IJKL']);
     }
 
     public function testTheBreakPlannerAcceptsSizesThatRepeatBySide(): void
