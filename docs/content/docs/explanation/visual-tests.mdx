@@ -695,7 +695,9 @@ The reference would also match if Galley tagged the two lines as separate paragr
 
 In `filtered-siblings-print.html`, four items count toward the alternating background. The heading and the two hidden drafts fall outside the [sibling filter](/reference/html/#filtered-sibling-positions). `Paper` matches both entries in the filter, but it takes just one position, the second.
 
-All five visible lines would fit on one sheet. The third item, `Ink`, starts a new sheet because a separate rule counts the same four items and forces a page break before the third. `Pens` keeps position four, so it gets the same pale background as `Paper`. Counting back from the end skips the final draft and makes `Pens` navy.
+All five visible lines would fit on one sheet. The test forces a page break after the first item, `Books`. That puts `Paper` at the top of the second sheet. It keeps position two and gets the same pale background as the fourth item, `Pens`. If the count restarted on each sheet, only `Ink` would get a background.
+
+Counting from the end skips the final draft and turns the text of `Pens` navy. The text of `Books` stays black. If each sheet had its own count, `Books` would also turn navy as the last item on the first sheet.
 
 The reference sets both backgrounds, the page break and the text color directly. `FilteredSiblingTest.php` checks the lines and background positions on each sheet. It also checks which paragraphs match four [WPT selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) with compound or nested filters. In [another WPT file](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/nth-of-invalid.html), Galley rejects 21 invalid selectors and one valid selector that uses the unsupported element name `even`.
 
