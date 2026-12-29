@@ -103,23 +103,15 @@ final class Declarations
         return [$top, $right, $bottom, $left];
     }
 
-    private static function textSpacing(string $value, bool $viewport): ?array
+    private static function textSpacing(string $value, bool $viewport): ?SignedLength
     {
-        return $value === 'normal' ? [] : self::signedLength($value, $viewport);
-    }
-
-    private static function signedLength(string $value, bool $viewport): ?array
-    {
-        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-        $length = Length::parse($signed ? substr($value, 1) : $value, viewport: $viewport);
-
-        return $length === null ? null : [$length, str_starts_with($value, '-') ? -1 : 1];
+        return SignedLength::parse($value === 'normal' ? '0' : $value, $viewport);
     }
 
     private static function page(string $name, string $value): array
     {
         if ($name === 'outline-offset') {
-            $offset = self::signedLength($value, viewport: false);
+            $offset = SignedLength::parse($value, viewport: false);
 
             return $offset === null ? [] : [$name => $offset];
         }

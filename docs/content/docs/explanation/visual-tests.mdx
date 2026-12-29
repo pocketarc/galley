@@ -8,6 +8,7 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/TextExtractionTest.php
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
   - proof/fixtures/attribute-selectors-print.html
@@ -427,6 +428,7 @@ sources:
   - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
+  - src/Css/SignedLength.php
   - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
@@ -444,6 +446,7 @@ sources:
   - src/Html/TextRun.php
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
+  - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
@@ -634,6 +637,8 @@ In `helvetica/widths-print.html`, the sheet is 219 pixels wide. Two 40-pixel mar
 
 The next paragraph puts `Wiii` in a 36-pixel column. The `W` takes 23.6 pixels and each `i` takes 5.55. That leaves room for `Wii` on the first line and pushes the last `i` onto the second. The reference breaks the line with `<br>`.
 
+Two letters could trade widths without changing the total width of a line that contains each letter once. `HelveticaTest.php` checks each of the 95 printable ASCII characters against widths measured independently with Poppler and Ghostscript.
+
 ## How letter heights set the sheet size
 
 In `font-metrics-print.html`, the sheet measures `25rcap` by `25rex`. At 20 pixels in Courier, the [cap height](/reference/html/#letter-height-units) is 11.24 pixels and the x-height is 8.52 pixels. Multiplying each by 25 gives a sheet 281 pixels wide and 213 pixels tall. The `1ic` margins take 20 pixels on each side.
@@ -706,11 +711,13 @@ The heading in `text-spacing-print.html` prints `A B C` in 20-pixel Courier. The
 
 The next line tests negative spacing. The three characters in `A B` take 36 pixels before Galley removes 4 pixels from each gap. The reference justifies `AB` across 28 pixels and sets a 46-pixel left margin. The last line uses only word spacing to push `17` to the right edge of the sheet's printable area. Two bottom margin boxes put `Order` and `17` at opposite ends of the reference line.
 
-In `page-text-spacing-print.html`, the same three letters fill a single header. The page inherits 5 pixels of letter spacing from `html` and sets its own word spacing to 20 pixels. The reference uses three separate boxes, one for each letter. A trailing gap after `C` would make the header too wide.
+The reference draws `AB` without a space, so a pixel match alone can't show whether the PDF contains the space in `A B`. `TextSpacingTest.php` checks the space in the PDF text. With tighter spacing, a reader can still join the letters when you copy them.
 
-The footer resets letter spacing to `normal` and puts an extra `4ch` between `Page` and the page number. The six characters in `Page 1` take 72 pixels, including the space. Another 48 pixels fill the rest of the row. In the reference, `Page` sits at the left edge and `1` at the right.
+In `page-text-spacing-print.html`, the same three letters fill a single header. The page inherits 5 pixels of letter spacing from `html` and sets its own word spacing to 20 pixels. The reference places the letters in three separate boxes. A trailing gap after `C` would make the header too wide.
 
-`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
+The footer resets letter spacing to `normal` and adds `4ch` to the space between `Page` and the page number. In 20-pixel Courier, the six characters in `Page 1` take 72 pixels. The extra 48 pixels put the `1` at the right edge of the row. The reference places `Page` and `1` in separate boxes at opposite ends of the row.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures where right-aligned text starts in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -734,11 +741,11 @@ In `text-transform-print.html`, the first line inherits [`text-transform: upperc
 
 The reference spells out `ORDER id`, `Bookshop Sale` and `total`. Proof can detect a misplaced capital, but a pixel comparison would still pass if a reader copied `ORDER` instead of the original `order`.
 
-Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line. It repeats the checks with all twelve [fonts](/reference/php/#font).
+Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line in all twelve [font faces](/reference/php/#font). `TextExtractionTest.php` uses Poppler to check that copying the first line gives `order id` in Courier, Times-Roman and Helvetica.
 
 In `page-text-transform-print.html`, the first sheet inherits `uppercase` from `html`. The second uses `lowercase` from `@page :left`. The headings read `ORDERS` and `orders`. The word `Paid` keeps its capital P on both sheets because its margin box sets `text-transform: none`.
 
-The footers read `PAGE I OF II` and `page ii of ii`. The reference spells out both labels in Helvetica. If Galley measured the first footer in lowercase, the wider capitals would extend past the right margin. PHPUnit also checks that the [viewer labels](/reference/html/#pdf-page-labels) use lowercase Roman numerals on both sheets.
+The footers read `PAGE I OF II` and `page ii of ii`. The reference spells out both labels in Helvetica. If Galley measured the first footer in lowercase, the wider capitals would extend past the right margin. The [viewer labels](/reference/html/#pdf-page-labels) follow the counter style, so both use lowercase Roman numerals.
 
 PHPUnit also checks 38 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and compares the displayed text with the six expected strings in [`text-transform-capitalize-036.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html). In the last example, a span surrounds just the middle letter of `abc`. Capitalizing the span leaves the `b` lowercase because the word started outside it.
 
@@ -748,13 +755,15 @@ In `word-breaks-print.html`, the cover has room for six Courier characters. The 
 
 On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the marker would force the digits onto another line. The last paragraph has only six columns again, so `North` and `East` print on separate lines. The reference sets the left margins of those lines to 12 and 24 pixels to check the right alignment.
 
+The page images show where the heading wraps. They can't tell you whether copying it recovers the original lowercase letters. `TextExtractionTest.php` uses Poppler's `pdftotext` to check that the two parts of `bookshop` keep their spelling and case, with no extra space or hyphen between them.
+
 `WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
 
 ## Why a heading splits after three letters of a code
 
 In `line-break-print.html`, the cover has 72 pixels of printable width and room for one line. Each Courier character takes 12 pixels. The heading contains `id a<wbr>bcdef`. It inherits [`line-break: anywhere`](/reference/html/#wrapping-between-characters), so the marker after the first letter of the code has no special priority. Galley fills the six columns with `ID ABC` and prints `DEF` at the top of page two.
 
-The second sheet has seven columns. The paragraph restores `line-break: auto`, so the six letters of `ABCDEF` stay together on the line below `ID`. The reference uses a forced page break and two `<br>` elements. A separate PHP test checks that the heading still has one tag and a single bookmark labeled `id abcdef`.
+The second sheet has seven columns. The paragraph restores `line-break: auto`, so the six letters of `ABCDEF` stay together on the line below `ID`. The reference uses a forced page break and two `<br>` elements. PHPUnit checks that the heading still has one tag and a single bookmark labeled `id abcdef`. Poppler extracts `id abc` from the first page and `def` from the start of the second. The printed capitals and the page break leave the original spelling and case intact.
 
 PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). Case 003 uses the original `font: 36px/1 sans-serif`. In Helvetica the sentence measures 306.144 pixels. The script in the original test subtracts five pixels from the rounded width. PHPUnit gives the text 301 pixels and checks that only the last letter moves to the next line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
 
@@ -898,7 +907,9 @@ The reference would also match if Galley tagged the two lines as separate paragr
 
 In `filtered-siblings-print.html`, four items count toward the alternating background. The heading and the two hidden drafts fall outside the [sibling filter](/reference/html/#filtered-sibling-positions). `Paper` matches both entries in the filter, but it takes just one position, the second.
 
-All five visible lines would fit on one sheet. The third item, `Ink`, starts a new sheet because a separate rule counts the same four items and forces a page break before the third. `Pens` keeps position four, so it gets the same pale background as `Paper`. Counting back from the end skips the final draft and makes `Pens` navy.
+All five visible lines would fit on one sheet. The test forces a page break after the first item, `Books`. That puts `Paper` at the top of the second sheet. It keeps position two and gets the same pale background as the fourth item, `Pens`. If the count restarted on each sheet, only `Ink` would get a background.
+
+Counting from the end skips the final draft and turns the text of `Pens` navy. The text of `Books` stays black. If each sheet had its own count, `Books` would also turn navy as the last item on the first sheet.
 
 The reference sets both backgrounds, the page break and the text color directly. `FilteredSiblingTest.php` checks the lines and background positions on each sheet. It also checks which paragraphs match four [WPT selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) with compound or nested filters. In [another WPT file](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/nth-of-invalid.html), Galley rejects 21 invalid selectors and one valid selector that uses the unsupported element name `even`.
 
@@ -1018,7 +1029,7 @@ PHPUnit also checks five widths from [the inline size test](https://github.com/w
 
 Proof starts `media-ranges-print.html` with a sheet 480 pixels wide and 288 pixels high. Its aspect ratio is exactly `5/3`. A query on the width and height turns the text navy and sets 12-pixel top and bottom margins and 24-pixel side margins. A second query, `(2 > aspect-ratio >= 5/3)`, aligns “Paid” with the right margin.
 
-An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The size inside the first query would make it a 600-pixel square, but [a query that depends on the paper](/reference/html/#page-rules-in-media-queries) cannot change the sheet size, even with `!important`. If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
+An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The first query specifies `size: 600px !important`. Galley ignores this declaration because [the query depends on the paper dimensions](/reference/html/#page-rules-in-media-queries). If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
 
 The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, “Paid” takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
 
