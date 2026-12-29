@@ -12,6 +12,7 @@ use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use ReflectionClass;
 
 final class InlineFontTest extends PaginationTestCase
 {
@@ -109,6 +110,38 @@ final class InlineFontTest extends PaginationTestCase
         self::assertSame([Font::TimesRoman, Font::Courier, Font::Courier, Font::TimesBold], array_column($lines, 'font'));
         self::assertSame([[1 => Font::Courier], [], [2 => Font::TimesBold], []], array_column($lines, 'fontChanges'));
         $this->assertPdfPages($css, $body, ['1A', 'BCDEFG23', '45']);
+    }
+
+    public function testAWideGlyphKeepsItsInlineStylesUntilTheCoverBreakIsKnown(): void
+    {
+        $body = '<p lang=en style="text-transform:uppercase">'
+            .'<span lang=fr style="font-family:Times;color:red">iw<em>b</em></span>c</p>';
+        $css = '@page {size:80px 40px; margin:0} @page:first {size:10px 20px}';
+        $flow = Flow::read('<style>'.$css.'</style>'.$body, new Paper());
+        $type = new ReflectionClass(TextLayout::class);
+        $layout = $type->newInstanceWithoutConstructor();
+        $type->getConstructor()->invoke($layout, $flow);
+        [$first, $deferred] = iterator_to_array($type->getMethod('rows')->invoke($layout));
+        self::assertSame('The next glyph is wider than the block.', $deferred->error);
+        $line = $deferred->line;
+        self::assertSame('WBC', $line->text);
+        self::assertSame('wbc', $line->original);
+        self::assertSame(Font::TimesRoman, $line->font);
+        self::assertSame([1 => Font::TimesItalic, 2 => Font::Courier], $line->fontChanges);
+        self::assertSame('ff0000', $line->color);
+        self::assertSame([2 => '000000'], $line->colorChanges);
+        self::assertSame('fr', $line->languageChanges[0]->tag);
+        self::assertSame([0, 2], array_keys($line->languageChanges));
+        self::assertNull($line->languageChanges[2]);
+        self::assertSame($first->breaker, $deferred->breaker);
+
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame([[['I', 0, 14]], [['WBC', 0, 14]]], $this->lines($pages));
+        self::assertEquals($line->at(0, 14), $pages[1][0]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The next glyph is wider than the block.');
+        Pdf::html('<style>@page {size:10px 40px; margin:0}</style>'.$body);
     }
 
     public function testFontChangesAndCaseMappingsShareTheHeadingAndItsLanguageMarkers(): void

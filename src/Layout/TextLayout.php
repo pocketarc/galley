@@ -944,8 +944,13 @@ final class TextLayout
                 }
             }
         } catch (InvalidArgumentException $failure) {
-            yield $this->line(substr($text, $offset), $left, $keepEmpty, $error ?? $failure->getMessage(),
-                $parent, $constraint);
+            // A glyph too wide for the cover may fit on the next sheet.
+            $remaining = substr($text, $offset);
+            $row = $this->line($remaining, $left, $keepEmpty, $error ?? $failure->getMessage(),
+                $parent, $constraint, original: $inline->originalFor($offset, $remaining),
+                styles: $inline->takeStyles($offset, strlen($remaining)));
+            $row->breaker = $breaker;
+            yield $row;
         }
     }
 
