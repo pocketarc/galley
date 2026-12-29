@@ -77,7 +77,7 @@ final class Paginator
             $next = $nextPaper($row->pageName, $pending === [] ? 1 : 2);
             $rewrap = $row->paper->printableWidthPx !== $next->printableWidthPx;
             if ($rewrap && $planFrom === null) {
-                throw new InvalidArgumentException(self::WIDTH_CHANGE);
+                throw new RewrapRequired(self::WIDTH_CHANGE);
             }
             if ($rewrap && $resume === null) {
                 if ($wrapPerSheet === null) {

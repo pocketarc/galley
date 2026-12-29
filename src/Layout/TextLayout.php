@@ -76,7 +76,7 @@ final class TextLayout
         private readonly bool $openingOnly = false,
         private readonly bool $wrapPerSheet = false,
         private readonly bool $keepLineBreaks = false,
-        private readonly string $sizeError = Paginator::WIDTH_CHANGE,
+        private readonly ?string $sizeError = null,
     ) {
         $this->breaker = $this->breakerFor($flow->rootAlignment->font);
         $this->pageName = $flow->firstPageName;
@@ -128,7 +128,7 @@ final class TextLayout
                 $used = $offset + $rows[array_key_last($rows)]->bottom;
             }
             $name = $rows[0]->pageName ?? $flow->firstPageName;
-            $paper = $flow->paperFor($name, $layout->sheetIndex, $layout->wrapPerSheet || $layout->keepLineBreaks);
+            $paper = $layout->paperFor($name, $layout->sheetIndex);
             yield [$paper, $rows === [] ? $layout->pendingStrings : Paginator::place($rows, $paper), $name];
         }
     }
@@ -136,8 +136,9 @@ final class TextLayout
     private static function forFlow(Flow $flow, bool $needsSections): self
     {
         $positional = $flow->sizeMayVaryByPosition();
-        if ($positional && ($layout = self::tryKeepingLineBreaks($flow)) !== null) {
-            return $layout;
+        $trial = $positional ? self::tryKeepingLineBreaks($flow) : null;
+        if ($trial instanceof self) {
+            return $trial;
         }
         $alternating = $needsSections && $flow->mayForceBreakAtAlternatingWidths();
         if (!$positional && !$alternating) {
@@ -152,7 +153,7 @@ final class TextLayout
             foreach ($probe->rows() as $row) {
                 if ($row instanceof Row) {
                     if ($row->error !== null) {
-                        return new self($flow);
+                        return new self($flow, sizeError: $trial);
                     }
                     continue;
                 }
@@ -176,15 +177,17 @@ final class TextLayout
                 return new self($flow, wrapPerSheet: true);
             }
         } catch (NonRepeatingPageSize $change) {
-            return new self($flow, wrapPerSheet: true, sizeError: $change->getMessage());
+            return new self($flow, wrapPerSheet: true, sizeError: $trial ?? $change->getMessage());
         } catch (InvalidArgumentException) {
             // If the probe fails early, the regular break planner must still enforce break restrictions.
         }
 
-        return new self($flow);
+        // A tall block may fit after an earlier page break. Use the stable trial's original layout error only if the
+        // regular planner fails because the sheet sizes don't repeat.
+        return new self($flow, sizeError: $trial);
     }
 
-    private static function tryKeepingLineBreaks(Flow $flow): ?self
+    private static function tryKeepingLineBreaks(Flow $flow): self|string|null
     {
         // The width after a forced break depends on which sheet holds the preceding row. If the actual sheet
         // positions differ from the first trial's estimates, Galley retries once with the corrected positions. If
@@ -199,8 +202,8 @@ final class TextLayout
                 $openings = $actual;
                 continue;
             }
-            if ($changed === null) {
-                return null;
+            if (!is_bool($changed)) {
+                return $changed;
             }
 
             // When sheet sizes repeat by side, the regular planner can use upcoming sheet heights to check whether
@@ -214,7 +217,7 @@ final class TextLayout
         return null;
     }
 
-    private function measureSheetPositions(array &$actual): ?bool
+    private function measureSheetPositions(array &$actual): bool|string|null
     {
         // Check the full layout before emitting any sheets. A height change can shift a later automatic break to a
         // pair of sheets with different printable widths.
@@ -248,8 +251,10 @@ final class TextLayout
                     }
                 }
             }
-        } catch (InvalidArgumentException) {
+        } catch (RewrapRequired) {
             return null;
+        } catch (InvalidArgumentException $error) {
+            return $error->getMessage();
         }
 
         return $changed;
@@ -825,7 +830,7 @@ final class TextLayout
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before->forcesPage())) {
             if ($this->wrapPerSheet) {
                 if ($this->resumeAfter > 0) {
-                    throw new InvalidArgumentException($this->sizeError);
+                    throw $this->sizeError();
                 }
                 // After sheet 3, the printable size at a given position can depend on the incoming page name.
                 $this->pageName = $name;
@@ -853,10 +858,22 @@ final class TextLayout
         }
     }
 
+    private function sizeError(): InvalidArgumentException
+    {
+        return new InvalidArgumentException($this->sizeError ?? Paginator::WIDTH_CHANGE);
+    }
+
     private function paperFor(string $name, int $index): Paper
     {
         $perSheet = $this->keepLineBreaks || ($this->wrapPerSheet && $this->resumeAfter === 0);
-        $paper = $this->flow->paperFor($name, $index, $perSheet);
+        try {
+            $paper = $this->flow->paperFor($name, $index, $perSheet);
+        } catch (NonRepeatingPageSize $change) {
+            if ($this->sizeError !== null) {
+                throw $this->sizeError();
+            }
+            throw $change;
+        }
         if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
             throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
         }
@@ -1186,7 +1203,7 @@ final class TextLayout
     {
         if ($this->wrapPerSheet && ($block->breakBefore === PageBreak::Avoid
             || $block->breakAfter === PageBreak::Avoid || $block->breakInside === PageBreak::Avoid)) {
-            throw new InvalidArgumentException($this->sizeError);
+            throw $this->sizeError();
         }
         $breaker = $this->breakerFor($block->alignment->font);
         $box = new BlockBox($block, $parent, $breaker, $checkParentEdge);
@@ -1384,7 +1401,7 @@ final class TextLayout
                 // A height limit on a block with text or child rows may require an earlier page break.
                 if ($this->wrapPerSheet
                     && ($block->height !== null || $block->minimumHeight > 0 || $block->intrinsicHeight > 0)) {
-                    throw new InvalidArgumentException($this->sizeError);
+                    throw $this->sizeError();
                 }
                 $started = true;
                 $row->error ??= $box->topError;
@@ -1468,13 +1485,13 @@ final class TextLayout
         $this->cursor += $box->bottomInset;
         // At the new width, an empty block can shrink to zero height and leave no row to start the sheet.
         if ($selected && $this->wrapPerSheet && $this->cursor === $box->top && $this->marginError === null) {
-            throw new InvalidArgumentException($this->sizeError);
+            throw $this->sizeError();
         }
         // A block can add a margin after the last line without adding a row. The space reserved for that line
         // may exclude the margin.
         if ($this->sheetBottom !== null && $last !== null && $this->cursor > $this->sheetBottom
             && $this->cursor > $last->bottom) {
-            throw new InvalidArgumentException($this->sizeError);
+            throw $this->sizeError();
         }
         if ($last === null && $this->cursor > $box->top) {
             if (!$selected) {
@@ -1530,7 +1547,7 @@ final class TextLayout
         if ($this->wrapPerSheet) {
             $alignment = $parent->alignment ?? $this->flow->rootAlignment;
             if ($alignment->widows > 1 || $alignment->orphans > 1) {
-                throw new InvalidArgumentException($this->sizeError);
+                throw $this->sizeError();
             }
             // If the line and the gap above it don't fit, the line must wrap at the next sheet's width.
             if ($this->sheetBottom !== null && $this->cursor + $this->gapBeforeLine()

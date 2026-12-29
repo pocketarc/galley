@@ -31,6 +31,7 @@ final class NthPageSizeTest extends PaginationTestCase
     private const string LOSE = 'div {break-before:page; padding-top:calc(25% - 5px); background:lime}';
     private const string TEXT = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     private const array BREAKS = ['ABCD', 'EFGH', 'IJKL', 'MN', 'OPQR', 'STUV', 'WXYZ'];
+    private const string NO_FIT = 'does not fit in the printable area';
     private const string SIZE_ERROR = 'A :nth() rule changes the printable width or height';
 
     public function testOnlyTheFourthSheetIsNarrower(): void
@@ -273,7 +274,7 @@ final class NthPageSizeTest extends PaginationTestCase
     {
         $css = self::FIFTH.'p {break-before:page}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(self::SIZE_ERROR);
+        $this->expectExceptionMessage(self::NO_FIT);
         Pdf::html('<style>'.$css.'</style>'.self::FIVE.self::PAIR);
     }
 
@@ -281,7 +282,7 @@ final class NthPageSizeTest extends PaginationTestCase
     {
         $css = self::FIFTH.'p {break-inside:avoid} div {height:60px}';
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage(self::SIZE_ERROR);
+        $this->expectExceptionMessage(self::NO_FIT);
         Pdf::html('<style>'.$css.'</style>'.self::FIVE.self::PAIR);
     }
 
@@ -291,6 +292,56 @@ final class NthPageSizeTest extends PaginationTestCase
             .'p {orphans:2} section {break-before:avoid}';
         $body = self::FIVE.'<p>X<br>Y</p><section>W</section><div>Z</div>';
         $this->assertPdfPages($css, $body, ['AB', 'CD', 'EX', 'YWZ']);
+    }
+
+    #[TestWith(['height'])]
+    #[TestWith(['min-height'])]
+    public function testTheBlockMustFitOnTheTallerFourthSheet(string $property): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::NO_FIT);
+        Pdf::html('<style>'.self::TALL.'p {'.$property.':60px}</style>'.self::THREE.'<p>X</p>');
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['break-inside:avoid'])]
+    public function testBothLinesMustFitWithinTheFixedHeightOnTheTallerSheet(string $style): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The content exceeds the block's fixed height.");
+        Pdf::html('<style>'.self::TALL.'p {height:20px;'.$style.'}</style>'.self::THREE.'<p>X<br>Y</p>');
+    }
+
+    public function testGalleyReportsTheBlockWidthErrorWhenTheSheetHeightChanges(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html('<style>'.self::TALL.'p {break-inside:avoid; width:50px}</style>'.self::THREE.'<p>X</p>');
+    }
+
+    #[TestWith(['height'])]
+    #[TestWith(['min-height'])]
+    public function testTheNextBlockIsTooTallForTheFifthSheet(string $property): void
+    {
+        $css = self::TALL.'p {break-inside:avoid} div {'.$property.':40px}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::NO_FIT);
+        Pdf::html('<style>'.$css.'</style>'.self::THREE.'<p>X</p><div>Z</div>');
+    }
+
+    public function testTheRegularPlannerCanFitATallBlockWhenTheResizedSheetIsUnused(): void
+    {
+        $css = self::PAGES.'@page {height:40px} @page:left {height:60px} @page:nth(8) {height:100px}'
+            .'div {height:60px}';
+        $this->assertPdfPages($css, 'A<br>H<br>B<br>C<br>D<div>X</div>', ['A', 'HBC', 'D', 'X']);
+    }
+
+    public function testTheBlockIsTooWideForTheSheetAfterAForcedPageBreak(): void
+    {
+        $css = self::NARROW.'p {break-before:page; break-inside:avoid; width:40px}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The block must fit within the available width');
+        Pdf::html('<style>'.$css.'</style>'.self::THREE.'<p>X</p>');
     }
 
     public function testGalleyMovesAFixedHeightBlockToTheFourthSheet(): void
@@ -325,7 +376,7 @@ final class NthPageSizeTest extends PaginationTestCase
         $this->assertPdfPages($css, self::THREE.'<p>X<br>Y</p>', ['A', 'B', 'C', 'XY']);
     }
 
-    public function testGalleyMustRewrapTextWhenWidthChangesAtAnAutomaticBreakAfterAHeightChange(): void
+    public function testGalleyMustRewrapTextWhenThePrintableWidthChangesAtAnAutomaticPageBreakAfterAHeightChange(): void
     {
         $css = self::SHORT.'@page:nth(5) {width:20px} p {orphans:2}';
         $this->expectException(InvalidArgumentException::class);
