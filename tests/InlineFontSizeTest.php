@@ -85,7 +85,8 @@ final class InlineFontSizeTest extends PaginationTestCase
         self::assertSame(1, substr_count($pdf, ' Tm '));
         self::assertSame(1, substr_count($pdf, '/ToUnicode '));
         self::assertStringContainsString('/Title <616263>', $pdf);
-        self::assertStringContainsString("/F2 12.00 Tf <41> Tj\n/Span << /Lang (fr) >> BDC\n"
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
+        self::assertStringContainsString("/F2 12.00 Tf <41> Tj\n/Span /L1 BDC\n"
             ."/F2 18.00 Tf <42> Tj\nEMC\n/F2 12.00 Tf <43> Tj", $pdf);
     }
 

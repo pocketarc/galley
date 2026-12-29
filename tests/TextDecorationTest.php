@@ -154,6 +154,102 @@ final class TextDecorationTest extends TestCase
         self::assertEquals([new Rectangle('000000', 104, 118, 24, 1)], $third->decorations()['underline']);
     }
 
+    #[TestWith(['<u style="text-decoration-color:red">A</u>B', 0])]
+    #[TestWith(['A<u style="text-decoration-color:red">B</u>', 88])]
+    public function testOnlyTheParentUnderlineSpansTheJustificationGap(string $text, int $redLeft): void
+    {
+        $html = '<style>@page {size:100px 25px; margin:0} p {font:20px/25px Courier; text-align:justify-all;'
+            .'text-justify:inter-character; text-decoration:underline navy}</style><p>'.$text.'</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000080', 0, 20, 100, 1),
+            new Rectangle('ff0000', $redLeft, 20, 12, 1),
+        ], $line->decorations()['underline']);
+        $pdf = Pdf::html($html)->output();
+        $red = $redLeft === 0 ? '0.00' : '66.00';
+        self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n0.00 3.00 75.00 0.75 re f", $pdf);
+        self::assertStringContainsString("1.000000 0.000000 0.000000 rg\n{$red} 3.00 9.00 0.75 re f", $pdf);
+    }
+
+    public function testAdjacentUnderlinesOfTheSameColorDoNotJoinAcrossLetterSpacing(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; letter-spacing:4px}</style>'
+            .'<p><u>A</u><u>B</u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 20, 12, 1),
+            new Rectangle('000000', 16, 20, 12, 1),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testDecorationKeywordOrderDoesNotChangeTheGapBetweenSiblings(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; letter-spacing:5px}</style>'
+            .'<p><span style="text-decoration:overline underline">A</span><u>B</u></p>';
+        $reordered = str_replace('overline underline', 'underline overline', $html);
+        foreach ([$html, $reordered] as $markup) {
+            [[$line]] = $this->pages($markup);
+            self::assertEquals([
+                'underline' => [
+                    new Rectangle('000000', 0, 20, 12, 1),
+                    new Rectangle('000000', 17, 20, 12, 1),
+                ],
+                'overline' => [new Rectangle('000000', 0, 2, 12, 1)],
+            ], $line->decorations());
+        }
+        self::assertSame(Pdf::html($html)->output(), Pdf::html($reordered)->output());
+    }
+
+    public function testIdenticalNestedUnderlinesPaintOnce(): void
+    {
+        $html = '<p>'.str_repeat('<u>', 100).'A'.str_repeat('</u>', 100).'</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, ' re f'));
+        self::assertSame(Pdf::html('<p><u>A</u></p>')->output(), $pdf);
+
+        $overline = '<span style="text-decoration:overline">';
+        self::assertSame(Pdf::html('<p><u>'.$overline.'A</span></u></p>')->output(),
+            Pdf::html('<p><u>'.$overline.'<u>A</u></span></u></p>')->output());
+    }
+
+    public function testAnInterveningUnderlineCanChangeThePaintOrder(): void
+    {
+        $red = '<u style="text-decoration-color:red">';
+        $html = '<p>'.$red.'<u style="text-decoration-color:blue">'.$red.'A</u></u></u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame(['ff0000', '0000ff', 'ff0000'], array_column($line->decorations()['underline'], 'color'));
+    }
+
+    public function testNestedUnderlinesWithDifferentMetricsRemainDistinct(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/25px Courier; text-decoration:underline 2px;'
+            .'text-underline-offset:3px}</style><p><u style="text-decoration-thickness:4px">'
+            .'<u style="text-decoration-thickness:4px; text-underline-offset:5px">A</u></u></p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 21, 12, 2),
+            new Rectangle('000000', 0, 21, 12, 4),
+            new Rectangle('000000', 0, 23, 12, 4),
+        ], $line->decorations()['underline']);
+    }
+
+    public function testTheWrapSpaceSurvivesInThePdfButAddsNoUnderline(): void
+    {
+        $html = '<style>@page {size:60px 25px; margin:0} p {font:20px/25px Courier}</style>'
+            .'<p><u>AB CD EF GH</u></p>';
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        self::assertCount(2, $streams[1]);
+        foreach (['AB CD ', 'EF GH'] as $index => $text) {
+            $stream = $streams[1][$index];
+            self::assertSame(1, substr_count($stream, ' re f'));
+            self::assertStringContainsString('0.00 3.00 45.00 0.75 re f', $stream);
+            preg_match_all('/<([0-9a-f]+)> Tj/i', $stream, $runs);
+            self::assertSame($text, hex2bin(implode('', $runs[1])));
+        }
+    }
+
     public function testCoverReflowContinuesAndEndsTheDecorationWithinTheWord(): void
     {
         $html = '<style>@page {size:60px 30px; margin:0} @page :first {size:72px 30px}'
@@ -180,9 +276,10 @@ final class TextDecorationTest extends TestCase
         self::assertSame(3, substr_count($pdf, '/Artifact BMC'));
         self::assertSame(1, substr_count($pdf, ' Tj'));
         self::assertStringContainsString('/ToUnicode ', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
         self::assertMatchesRegularExpression('~/Artifact BMC\nq\n0.000000 0.501961 0.000000 rg.*'
             .'/Artifact BMC\nq\n0.000000 0.000000 0.501961 rg.*/P << /MCID 0 >> BDC\nBT.*'
-            .'/Span << /Lang \(fr\) >> BDC.*<4c49565245> Tj.*ET\nEMC\n/Artifact BMC\nq\n1.000000 0.000000 0.000000 rg~s', $pdf);
+            .'/Span /L1 BDC.*<4c49565245> Tj.*ET\nEMC\n/Artifact BMC\nq\n1.000000 0.000000 0.000000 rg~s', $pdf);
     }
 
     #[TestWith(['text-decoration:underline solid solid'])]

@@ -19,7 +19,7 @@ final readonly class InlineBox
         ?self $parent = null,
     ) {
         $normalHeight = Length::normalLineHeight($sizePx);
-        $normalBaseline = intdiv(7 * $sizePx + 4, 8);
+        $normalBaseline = LineBreaker::normalBaseline($sizePx);
         // To balance the space above and below the text, round the baseline to the nearest pixel,
         // with ties toward +Y (down the page).
         $baseline = intdiv(2 * $normalBaseline + $lineHeightPx - $normalHeight + 1, 2);
