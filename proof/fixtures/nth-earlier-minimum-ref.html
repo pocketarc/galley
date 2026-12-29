@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  @page Tall { size: 144px 120px }
+  @page Taller { size: 144px 144px }
+  section { background: yellow }
+  section.tall { page: Tall }
+  div { page: Taller; background: lime; height: 72px }
+</style>
+<section>A</section>
+<section class="tall">H<br>B</section>
+<section>C<br>D</section>
+<div>X</div>
