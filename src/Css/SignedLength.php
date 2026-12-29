@@ -20,6 +20,11 @@ final readonly class SignedLength
         return $length === null ? null : new self($length, $negative ? -1 : 1);
     }
 
+    public function resolveForPage(ComputedFont $font, ComputedFont $root): int
+    {
+        return $this->sign * $font->pixels($this->length, $root);
+    }
+
     public function resolve(
         int $fontSizePx,
         int $lineHeightPx,

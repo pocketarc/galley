@@ -174,8 +174,8 @@ final class RootLineHeightTest extends PaginationTestCase
 
     #[TestWith(['body {line-height:normal}'])]
     #[TestWith(['p {line-height:24px}'])]
-    #[TestWith(['@page {line-height:1}'])]
-    #[TestWith(['@page {@top-left {line-height:1}}'])]
+    #[TestWith(['@page {line-height:0}'])]
+    #[TestWith(['@page {@top-left {line-height:-1}}'])]
     #[TestWith(['html {line-height:1vh}'])]
     #[TestWith(['html {line-height:1.2}'])]
     #[TestWith(['html {line-height:1.50000000000000001}'])]

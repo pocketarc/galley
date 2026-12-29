@@ -48,15 +48,15 @@ final class MarginBoxTest extends TestCase
         $reference = file_get_contents($path.'-ref.html');
         self::assertIsString($html);
         self::assertIsString($reference);
-        $html = str_replace('font-size: 0.7em;', '', $html, $removed);
-        self::assertSame(1, $removed);
+        $html = str_replace('<style>', '<style>html {font-size:20px}', $html, $added);
+        self::assertSame(1, $added);
         $pdf = Pdf::html($html);
         self::assertEquals([new Paper(550, 400, 50)], $pdf->papers);
         $bytes = $pdf->output();
         self::assertSame(16, substr_count($bytes, '/Type /Pagination'));
         self::assertSame(1, substr_count($bytes, '/S /P '));
         preg_match_all('~/Type /Pagination >> BDC\nBT\n0\.000000 0\.000000 1\.000000 rg\n'
-            .'/F1 12\.00 Tf 1 0 0 1 ([\d.]+ [\d.]+) Tm <([0-9a-f]+)> Tj~', $bytes, $matches);
+            .'/F1 10\.50 Tf 1 0 0 1 ([\d.]+ [\d.]+) Tm <([0-9a-f]+)> Tj~', $bytes, $matches);
         $letters = array_map(hex2bin(...), $matches[2]);
         self::assertSame(range('A', 'P'), $letters);
         $positions = array_combine($letters, $matches[1]);
@@ -64,11 +64,11 @@ final class MarginBoxTest extends TestCase
         preg_match_all('~<div>([A-P])</div>~', $reference, $cells);
         self::assertCount(16, $cells[1]);
         self::assertSame([
-            '30.30 278.25', '37.50 278.25', '202.65 278.25', '367.80 278.25', '375.00 278.25',
-            '15.15 252.00', '390.15 252.00',
-            '15.15 147.00', '390.15 147.00',
-            '15.15 42.00', '390.15 42.00',
-            '30.30 15.75', '37.50 15.75', '202.65 15.75', '367.80 15.75', '375.00 15.75',
+            '31.20 279.00', '37.50 279.00', '203.10 279.00', '368.70 279.00', '375.00 279.00',
+            '15.60 253.50', '390.60 253.50',
+            '15.60 147.75', '390.60 147.75',
+            '15.60 42.00', '390.60 42.00',
+            '31.20 16.50', '37.50 16.50', '203.10 16.50', '368.70 16.50', '375.00 16.50',
         ], array_map(static fn (string $letter) => $positions[$letter], $cells[1]));
     }
 

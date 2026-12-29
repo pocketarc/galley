@@ -158,6 +158,8 @@ Set `font-family`, `font-weight` or `font-style` in `@page` for all margin label
 }
 ```
 
+Set `font-size` and `line-height` in `@page` or in an individual margin box. For example, use `@page { @bottom-right { content: counter(page); font-size: 12px; line-height: 1.5 } }` to print the page number at the right end of the bottom margin. Galley prints the number in 12-pixel type with an 18-pixel line height. The body text stays at its original font size.
+
 Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
 
 ```css
@@ -261,7 +263,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 92 of its 152 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
+For 92 of its 153 visual comparisons, Proof uses unmodified inputs and references from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -313,7 +315,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 Ten more pairs use WPT inputs and local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
-PHPUnit checks the position of each of the 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). In an in-memory copy of the HTML, PHPUnit removes the unsupported `font-size` declaration and keeps `font-family: monospace`. Galley prints the letters in 16-pixel Courier.
+PHPUnit checks the position of each of the 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). In an in-memory copy of the test, PHPUnit sets the root font size to `20px`. At that size, the computed value of the original `font-size: 0.7em` in `@page` is exactly `14px`. Galley prints the letters in Courier.
 
 PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing). These cases and the margin box alignment check run separately from Proof.
 
