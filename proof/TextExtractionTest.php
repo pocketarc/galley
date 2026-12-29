@@ -40,6 +40,14 @@ final class TextExtractionTest extends TestCase
         self::assertSame(['book', "shop sale\nBOX-123456\nNorth\nEast"], $pages);
     }
 
+    public function testCopyingAHeadingWithLineBreakAnywherePreservesTheOriginalCaseAcrossPages(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/line-break-print.html');
+        self::assertIsString($html);
+        $pages = $this->extractPages(Pdf::html($html)->output());
+        self::assertSame(['id abc', "def\nID\nABCDEF"], $pages);
+    }
+
     #[TestWith([Font::Courier])]
     #[TestWith([Font::TimesRoman])]
     public function testLetterAndWordSpacingPreserveOriginalCaseAndSpaces(Font $font): void
