@@ -10,6 +10,8 @@ sources:
   - proof/Rasterizer.php
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
+  - proof/fixtures/margin-positions-print.html
+  - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-numbering-print.html
   - proof/fixtures/page-numbering-ref.html
@@ -61,6 +63,8 @@ sources:
   - proof/wpt/css/css-page/basic-pagination-004-print.html
   - proof/wpt/css/css-page/basic-pagination-004-print-ref.html
   - proof/wpt/css/css-page/basic-pagination-005-print.html
+  - proof/wpt/css/css-page/margin-boxes/alignment-001-print.html
+  - proof/wpt/css/css-page/margin-boxes/alignment-001-print-ref.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
   - proof/wpt/css/css-page/page-context-inherits-from-root-001-print-ref.html
@@ -226,11 +230,19 @@ On page one, `Order 17` inherits maroon from the body. The `Total 42` block sets
 
 If Galley took the header color from `body`, the first header would turn maroon in the test alone. A misplaced margin box would also move the label only in the test. Separately, `TextColorTest.php` checks the text and RGB values of every line in the invoice PDF.
 
+## How the reference distinguishes a corner from a side margin
+
+In `margin-positions-print.html`, the letter `A` sits in `@top-left-corner` and `B` sits just below it in `@left-top`. Both [boxes](/reference/html/#margin-boxes) are 36 pixels wide. Each letter takes 12 pixels in 20-pixel Courier. The corner aligns `A` to the right, 24 pixels from the sheet edge. The side box centers `B`, leaving 12 pixels on either side.
+
+The right margin is 60 pixels wide and starts 240 pixels from the left edge. Centering `C` and `D` puts them at 264 pixels. The bottom right corner aligns `E` to the left at 240 pixels.
+
+The reference removes the page margins and gives ordinary paragraphs those exact offsets. It also puts the black body text `X` 36 pixels from the left and 50 pixels from the top. If Galley used the left margin's width on both sides, `C` and `D` would move in the test alone.
+
 ## What the upstream cases check
 
-Proof runs 75 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
+Proof runs 76 comparisons. In 59 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 37 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 21 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs and one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair.
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining nine comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references), one checks [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and one checks [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) in CSS Text. The remaining ten comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 37 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page, four check margins relative to the root font size and one checks a print media query.
 
@@ -302,7 +314,7 @@ In `media-queries-001`, the background starts red. The query turns it green for 
 
 The images can still differ because the test limits the body to `4in` (384 pixels). The reference leaves all six printable inches available. The sentence `This page should have a green background.` has 41 characters including spaces. At 9.6 pixels per character, Courier fits only 40 on the narrower line. The last word, `background.`, wraps in the test and stays on the first line in the reference.
 
-Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The nine local fixtures and their references use Courier.
+Proof uses Times-Roman on both sides whenever the input comes from WPT. With those [character widths](/explanation/pagination/#counting-lines), the sentence fits on one line in both files and the images match. The ten local fixtures and their references use Courier.
 
 ## Why the CSS Color tests need a taller sheet
 
@@ -337,6 +349,12 @@ On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and 
 
 Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
 
+## Why PHPUnit checks all 16 margin boxes
+
+The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html) places the blue letters `A` through `P` clockwise around a sheet. The reference uses CSS Grid and Flexbox, which Galley doesn't support. `MarginBoxTest.php` reads the reference letters in row order and checks each letter against the expected PDF coordinates. A separate assertion checks that Galley paints the letters clockwise, starting in the top left corner.
+
+The test removes `font-family: monospace` and `font-size: 0.7em` from an in-memory copy of the input because Galley doesn't accept those declarations in `@page`. The expected positions account for Galley's default 16-pixel Courier. This check runs separately from Proof's pixel comparisons.
+
 ## Why facing pages use a local reference
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
@@ -365,4 +383,4 @@ Pagination case 003 would still pass if Galley ignored `avoid` entirely. A separ
 
 Even a mismatch can pass for the wrong reason. A typo in the text could make pagination case 004 differ from its reference without adding the second page. Separate PHP tests check the expected text on each page, the sheet dimensions and the background rectangle.
 
-Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 75 comparisons. Proof makes no comparison with a browser.
+Only the 59 unmodified pairs check the result against an upstream WPT reference. Galley renders both sides of all 76 comparisons. Proof makes no comparison with a browser.

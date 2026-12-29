@@ -24,7 +24,7 @@ Text is black by default. Set `color` on `html` to change the text color through
 
 The `body` element inherits its text color from `html`. Nested blocks inherit their text color from their parent. To change only the body text, set `color` on `body`.
 
-The page context inherits its text color from `html`. Each margin box inherits its text color from the page context. Set `color` in `@page` to change the color of both headers and footers, or set it in an individual margin box to change just that box.
+The page context inherits its text color from `html`. Each margin box inherits its text color from the page context. Set `color` in `@page` to change the color of all margin labels on matching pages. Set `color` in an individual margin box to change only that label.
 
 Use `currentColor` to match a background or border to the text color. If you specify only a border width and the `solid` style, the border color defaults to `currentColor`. For example, Galley renders `<p style="color: navy; border: 2px solid">Total</p>` as navy text inside a navy border.
 
@@ -37,6 +37,8 @@ Use `break-before: page` to start a section on a new page. If your template alre
 To print an appendix in landscape, add `@page appendix { size: landscape }` and `.appendix { page: appendix }` to your stylesheet. Wrap the appendix in `<div class="appendix">`. Galley starts a new sheet when the page name changes. The first paragraph after the appendix uses the surrounding page style again. Page names are case-sensitive.
 
 To center a page number such as "Page 2 of 5" in the bottom margin, use `@page { @bottom-center { content: "Page " counter(page) " of " counter(pages) } }`. To hide the number on the cover, add `@page :first { @bottom-center { content: none } }`. The cover still counts as page 1. Each header or footer must fit on one line within its margin.
+
+Each page has 16 margin boxes for single-line labels. Use `@page { @right-middle { content: counter(page) } }` to center the page number in the right margin. Use `@bottom-right-corner` to put it where the bottom and right margins meet. Text in the side margins stays horizontal. Galley lays out body text independently of margin labels.
 
 Use `:left` and `:right` to put page numbers at the outer edges of facing pages.
 
@@ -109,7 +111,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof runs 75 visual comparisons. For 59 of them, both the input and the reference come unchanged from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 21 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
+Proof runs 76 visual comparisons. For 59 of them, Proof uses unmodified inputs and references from the Web Platform Tests (WPT) suite. These include 37 [CSS Page tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page), 21 CSS Color tests and one CSS Text test. Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
@@ -122,7 +124,9 @@ In the 21 [CSS Color tests](https://github.com/web-platform-tests/wpt/tree/d5811
 
 The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-006.html) checks that `text-align: start` places "Filler Text" at the left edge of a blue box.
 
-The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. The remaining nine comparisons use local inputs and references.
+The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`. Proof compares seven other WPT inputs with local references. The remaining ten comparisons use local inputs and references.
+
+PHPUnit checks the positions of all 16 letters in the WPT [margin box alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html). Before rendering, PHPUnit removes two unsupported font declarations from an in-memory copy of the HTML. Galley renders the letters in its default font, Courier. This check runs separately from Proof's 76 visual comparisons.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 

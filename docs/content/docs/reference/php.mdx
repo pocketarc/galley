@@ -152,7 +152,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has multiple targets, an unknown counter or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
 | `Pdf::html(...)` | `InvalidArgumentException` | Adding the increment would take `page` below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A top or bottom margin is too short for its text or the [formatted labels exceed the available width](/reference/html/#alignment-and-overflow) on any sheet. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A [formatted margin label](/reference/html/#alignment-and-overflow) exceeds the width or height of its box on any sheet. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph tags](/reference/html/#text). |

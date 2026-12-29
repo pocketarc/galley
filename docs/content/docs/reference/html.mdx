@@ -279,12 +279,20 @@ With the default US Letter paper, the width query matches. Each sheet measures 4
 
 ## Margin boxes
 
-Galley supports six single-line boxes directly inside `@page`. Page declarations can appear before, between or after the boxes. A declaration immediately before a box must end with a semicolon.
+Galley supports all 16 page margin boxes directly inside `@page`. Each box holds one horizontal line of text, even in a side margin. Page declarations can appear before, between or after the boxes. A declaration immediately before a box must end with a semicolon.
 
-| Margin | Left | Center | Right |
-| --- | --- | --- | --- |
-| Top | `@top-left` | `@top-center` | `@top-right` |
-| Bottom | `@bottom-left` | `@bottom-center` | `@bottom-right` |
+The first word in the name identifies the margin. For example, `@top-left` sits above the printable area, `@left-top` sits beside it and `@top-left-corner` occupies the rectangle where the two margins meet.
+
+| Boxes | Default `text-align` | Default `vertical-align` |
+| --- | --- | --- |
+| `@top-left`, `@bottom-left` | `left` | `middle` |
+| `@top-center`, `@bottom-center` | `center` | `middle` |
+| `@top-right`, `@bottom-right` | `right` | `middle` |
+| `@left-top`, `@right-top` | `center` | `top` |
+| `@left-middle`, `@right-middle` | `center` | `middle` |
+| `@left-bottom`, `@right-bottom` | `center` | `bottom` |
+| `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
+| `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
 Each box accepts only these properties.
 
@@ -292,16 +300,16 @@ Each box accepts only these properties.
 | --- | --- | --- |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
-| [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | The position in the box name |
-| `vertical-align` | `top`, `middle` or `bottom` within the margin | `middle` |
+| [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the box | See the table above |
+| `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 
 Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
 
-The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all headers and footers on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
+The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all margin labels on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
 
 Galley joins the parts of `content` without adding spaces. Strings accept single or double quotes and CSS escapes for printable ASCII and whitespace. Galley collapses runs of whitespace to one space and trims the result. In a CSS string, `"&amp;"` prints the five literal characters.
 
-Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string creates a box with zero text width. Color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its color and alignment.
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty or whitespace-only string still creates a box, but the text takes up no width or height. Color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its color and alignment.
 
 ## Page counters
 
@@ -347,14 +355,18 @@ Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) 
 
 ## Alignment and overflow
 
-Galley measures the top and bottom independently on each sheet, using the document [font](/reference/php/#font) and [root font size](/reference/html/#root-font-size). A margin with visible text must hold one line. The line height is 1.25 times the font size rounded up to a whole pixel, or 20 pixels at the default size.
+Galley formats the counters on each sheet before measuring the labels in the document [font](/reference/php/#font) at the [root font size](/reference/html/#root-font-size). Each visible label needs one line. The line height is 1.25 times the font size rounded up to a whole pixel, or 20 pixels at the default size.
 
-Each row spans the printable width between the side margins. Galley measures the text after formatting both counters. Missing labels have zero width.
+Each corner box has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
+
+The top and bottom rows each span the printable width between the corners. Each row has the height of its margin.
 
 - Without a center box, the left and right boxes share the row in proportion to their text widths. Their combined text must fit.
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
 
-If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. Labels never wrap or move body text onto another sheet.
+The boxes in each side margin share the printable height between the corners. Each label must fit the width of that margin. Without a middle box, a lone label gets the full height and two visible labels split it equally. A visible middle label alone gets the full height. If either end also has a visible label, Galley divides the height into thirds to keep the middle box centered. An empty middle box limits each end to half the height.
+
+If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
 ## Block layout
 
@@ -418,7 +430,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | Property | Where it applies | Values and effect |
 | --- | --- | --- |
 | `color` | `html`, `body`, `p`, `div` | One color. Sets the element's text color. |
-| `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of headers and footers. |
+| `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `body` | One color. Fills the printable area of every page, even a page without text. The background stops at the page margins. |
 | `background`, `background-color` | `p`, `div` | One color. Fills the content and padding. The underlying background shows through the margins and any block without a background. |
 | `border` | `p`, `div` | One length, `solid` and an optional color, in any order. The color defaults to `currentColor`. |
