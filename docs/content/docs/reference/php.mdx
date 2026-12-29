@@ -31,6 +31,7 @@ sources:
   - tests/HeadingTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/PageBorderTest.php
   - tests/PageGeometryTest.php
@@ -46,7 +47,7 @@ sources:
 
 ## Runtime requirements
 
-Galley requires PHP `^8.4` and `ext-dom`. Titles with non-ASCII characters also require `ext-mbstring`. The PHP renderer does not need Poppler. The [visual test runner](/how-to/visual-test/) does.
+Galley requires PHP `^8.4` and `ext-dom`. [Document properties](/reference/html/#document-metadata) with characters outside printable ASCII also require `ext-mbstring`. The PHP renderer does not need Poppler. The [visual test runner](/how-to/visual-test/) does.
 
 ## Pdf
 
@@ -184,7 +185,7 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | Adding the increment would take `page` below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [formatted margin label](/reference/html/#alignment-and-overflow) exceeds the width or height of its box on any sheet. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
-| `Pdf::html(...)` | `InvalidArgumentException` | The [encoded PDF title or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
+| `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
 | `Pdf::html(...)` | `InvalidArgumentException` | The document exceeds 8,191 pages or a single page contains more than 8,191 [paragraph and heading tags](/reference/html/#text). |
-| `Pdf::html(...)` | `RuntimeException` | The title contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
+| `Pdf::html(...)` | `RuntimeException` | A document property contains a character outside printable ASCII and `mb_convert_encoding` is unavailable. |
 | `$pdf->save(...)` | `RuntimeException` | The write returns `false` or a byte count smaller than the PDF. PHP may also emit a warning. |

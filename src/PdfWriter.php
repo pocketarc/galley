@@ -19,6 +19,7 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
+    private const int MAX_UTF8_METADATA_BYTES = ((self::MAX_STRING_BYTES - 2) >> 1) * 3;
     private const int MAX_ARRAY_ITEMS = 8191;
     // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
     private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
@@ -29,7 +30,6 @@ final class PdfWriter
         $font = $flow->font;
         $defaultLanguage = $flow->language ?? '';
         $lang = $defaultLanguage === '' ? '' : " /Lang ({$defaultLanguage})";
-        $title = $flow->title;
         $bodyBackground = $flow->background;
         // Pages inherit the first sheet's MediaBox from the page tree.
         $mediaBox = self::mediaBox($flow->paper);
@@ -44,11 +44,11 @@ final class PdfWriter
         ];
 
         $infoId = null;
-        $preferences = '';
-        if ($title !== '') {
-            $objects[] = '<< /Title <'.self::encodeTitle($title).'> >>';
+        $preferences = $flow->title === '' ? '' : ' /ViewerPreferences << /DisplayDocTitle true >>';
+        $info = self::documentInfo($flow);
+        if ($info !== null) {
+            $objects[] = $info;
             $infoId = count($objects);
-            $preferences = ' /ViewerPreferences << /DisplayDocTitle true >>';
         }
 
         $bookmarks = new PdfOutline();
@@ -297,19 +297,43 @@ final class PdfWriter
         return '<< /Kids ['.implode(' ', $leaves).'] >>';
     }
 
-    private static function encodeTitle(string $title): string
+    private static function documentInfo(Flow $flow): ?string
     {
-        if (preg_match('/[^\x20-\x7e]/', $title)) {
-            if (!function_exists('mb_convert_encoding')) {
-                throw new RuntimeException('Enable the PHP mbstring extension to encode PDF titles that contain non-ASCII characters.');
+        $metadata = $flow->metadata();
+        $fields = [
+            'title' => 'Title', 'author' => 'Author', 'description' => 'Subject',
+            'keywords' => 'Keywords', 'generator' => 'Creator',
+        ];
+        $entries = [];
+        foreach ($fields as $name => $field) {
+            if ($metadata[$name] !== '') {
+                $entries[] = '/'.$field.' <'.self::encodeMetadata($field, $metadata[$name]).'>';
             }
-            $title = "\xfe\xff".mb_convert_encoding($title, 'UTF-16BE', 'UTF-8');
-        }
-        if (strlen($title) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException('The encoded document title exceeds 65,535 bytes.');
         }
 
-        return bin2hex($title);
+        return $entries === [] ? null : '<< '.implode(' ', $entries).' >>';
+    }
+
+    private static function encodeMetadata(string $field, string $value): string
+    {
+        if (preg_match('/[^\x20-\x7e]/', $value)) {
+            if (!function_exists('mb_convert_encoding')) {
+                throw new RuntimeException("Enable PHP's mbstring extension to encode PDF metadata"
+                    ." that contains characters outside the printable ASCII range.");
+            }
+            self::checkMetadataSize($field, $value, self::MAX_UTF8_METADATA_BYTES);
+            $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
+        }
+        self::checkMetadataSize($field, $value, self::MAX_STRING_BYTES);
+
+        return bin2hex($value);
+    }
+
+    private static function checkMetadataSize(string $field, string $value, int $limit): void
+    {
+        if (strlen($value) > $limit) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
     }
 
     private static function fillColor(string $color): string

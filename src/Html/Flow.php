@@ -16,6 +16,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
@@ -103,6 +104,68 @@ final readonly class Flow implements IteratorAggregate
         }
 
         return $styles->reservesSpace($parent) ? $name : null;
+    }
+
+    public function metadata(): array
+    {
+        $authors = $generators = $keywords = [];
+        $authorCharacters = $generatorCharacters = $keywordCharacters = 0;
+        $description = null;
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($element->localName !== 'meta') {
+                continue;
+            }
+            $name = strtolower($element->getAttribute('name') ?? '');
+            if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
+                continue;
+            }
+            if ($name === 'description' && $description !== null) {
+                continue;
+            }
+            $value = trim(preg_replace('/[ \t\n\r\f]+/', ' ', $element->getAttribute('content') ?? ''), ' ');
+            if ($value === '') {
+                continue;
+            }
+            if ($name === 'author') {
+                $authorCharacters = self::metadataCharacters('Author', $authorCharacters, $value);
+                $authors[] = $value;
+            } elseif ($name === 'generator') {
+                $generatorCharacters = self::metadataCharacters('Creator', $generatorCharacters, $value);
+                $generators[] = $value;
+            } elseif ($name === 'description') {
+                $description = $value;
+            } else {
+                $offset = 0;
+                while ($offset < strlen($value)) {
+                    $length = strcspn($value, ',', $offset);
+                    $word = trim(substr($value, $offset, $length), ' ');
+                    if ($word !== '' && !isset($keywords[$word])) {
+                        $keywordCharacters = self::metadataCharacters('Keywords', $keywordCharacters, $word);
+                        $keywords[$word] = $word;
+                    }
+                    $offset += $length + 1;
+                }
+            }
+        }
+
+        return [
+            'title' => $this->title,
+            'author' => implode(', ', $authors),
+            'description' => $description ?? '',
+            'keywords' => implode(', ', $keywords),
+            'generator' => implode(', ', $generators),
+        ];
+    }
+
+    private static function metadataCharacters(string $field, int $characters, string $value): int
+    {
+        $characters += ($characters === 0 ? 0 : 2) + preg_match_all('/./us', $value);
+        if ($characters > PdfWriter::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
+
+        return $characters;
     }
 
     public function paperFor(string $name, int $index): Paper
