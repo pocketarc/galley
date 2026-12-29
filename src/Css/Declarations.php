@@ -215,6 +215,23 @@ final class Declarations
         return $declarations;
     }
 
+    private static function fontToken(string $value, int &$offset): ?string
+    {
+        $pattern = <<<'REGEX'
+            ~\G\s*(
+                [a-z][a-z0-9_-]*+
+                | [+-]? (?:\d++(?:\.\d++)?|\.\d++) (?:e[+-]?\d++)?
+                  (?:%|(?:--|-?[a-z_])[a-z0-9_-]*+)?
+            )\s*~x
+            REGEX;
+        if (!preg_match($pattern, $value, $match, 0, $offset)) {
+            return null;
+        }
+        $offset += strlen($match[0]);
+
+        return $match[1];
+    }
+
     private static function fontShorthand(string $value, array $strings): array
     {
         $style = $weight = null;
@@ -222,11 +239,10 @@ final class Declarations
         // Before the font size, each `normal` can fill one unset slot for
         // style, variant, weight or width.
         for ($i = 0; $i <= 4; ++$i) {
-            if (!preg_match('~\G([a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+            $part = self::fontToken($value, $offset);
+            if ($part === null) {
                 break;
             }
-            $offset += strlen($match[0]);
-            $part = $match[1];
             if ($part === 'normal') {
                 continue;
             }
@@ -244,14 +260,15 @@ final class Declarations
             }
             $height = 'normal';
             if (($value[$offset] ?? '') === '/') {
-                if (!preg_match('~\G/\s*([^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                ++$offset;
+                $part = self::fontToken($value, $offset);
+                if ($part === null) {
                     break;
                 }
-                $height = self::fontProperty('line-height', $match[1], $strings);
+                $height = self::fontProperty('line-height', $part, $strings);
                 if ($height === null) {
                     break;
                 }
-                $offset += strlen($match[0]);
             }
 
             return [
