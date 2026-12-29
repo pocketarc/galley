@@ -106,7 +106,7 @@ final class Paginator
             $alternatives = $planFrom !== null
                 && ($resume !== null || $height !== $next->printableHeightPx || $endSide !== null);
             $candidates = BreakPlan::candidates(self::penalties($page, $row, $rewrap ? 0 : $earliestTop,
-                $rewrap ? null : $next->printableHeightPx), $alternatives);
+                $rewrap ? null : $next->printableHeightPx), $planFrom === null || $alternatives);
             if ($pending !== []) {
                 if ($candidates === []) {
                     foreach ($previousCuts as $later) {
@@ -115,6 +115,9 @@ final class Paginator
                             array_push($pending, ...array_splice($page, 0, $move));
                             continue 2;
                         }
+                    }
+                    if ($row->canBreakBefore) {
+                        $candidates = self::earlierBreak($pending, $page, $previousCuts, $height, $next->printableHeightPx);
                     }
                 }
                 yield self::validated($pending);
@@ -148,9 +151,9 @@ final class Paginator
                     $cut ??= max($candidates);
                 }
             }
-            // A later break on the preceding sheet can make room here for a block too tall for the next sheet. Keep
-            // alternatives in order of preference.
-            if ($planFrom === null && $cut < max($candidates)) {
+            // Keep the first preferred break that works. With a later break, the block may fit here. With an earlier
+            // break, rows may overflow onto the short sheet and the block may fit on the taller sheet that follows.
+            if ($planFrom === null && count($candidates) > 1) {
                 $pending = array_splice($page, 0, $cut);
                 $previousCuts = $candidates;
             } elseif (!$overLimit || $coverProgress !== null) {
@@ -171,6 +174,60 @@ final class Paginator
             yield self::validated($pending);
         }
         yield self::validated($page);
+    }
+
+    private static function earlierBreak(
+        array &$pending,
+        array &$page,
+        array $cuts,
+        int $height,
+        int $nextHeight,
+    ): array {
+        // Any rows that won't fit on the short sheet must stay here. At least one whole row must fit there.
+        $first = null;
+        $bottom = 0;
+        for ($index = count($page) - 1; $index > 0; --$index) {
+            $part = $page[$index];
+            $bottom = max($bottom, $part->requiredBottom());
+            if ($bottom - $part->top > $nextHeight) {
+                break;
+            }
+            if ($part->canBreakBefore) {
+                $first = $index;
+            }
+        }
+        if ($first === null) {
+            return [];
+        }
+        $minimum = $maximum = 0;
+        foreach ($page as $index => $part) {
+            $maximum = max($maximum, $part->requiredBottom());
+            if ($index < $first) {
+                $minimum = $maximum;
+            }
+        }
+
+        foreach ($cuts as $cut) {
+            if ($cut >= count($pending)) {
+                continue;
+            }
+            // Without an overflowing row, the short sheet would be empty.
+            $limit = $pending[$cut]->top + $height;
+            if ($limit < $minimum || $limit >= $maximum) {
+                continue;
+            }
+
+            $overflow = array_find_key($page, static fn (Row $part) => $part->requiredBottom() > $limit);
+            $prefix = array_slice($page, 0, $overflow);
+            $choices = self::penalties($prefix, $page[$overflow], $page[$first]->top, $nextHeight, $first);
+            $split = BreakPlan::candidates($choices, false)[0];
+            $moved = array_splice($pending, $cut);
+            $page = [...$moved, ...$page];
+
+            return [count($moved) + $split];
+        }
+
+        return [];
     }
 
     private static function resumeAfterCover(
@@ -381,9 +438,14 @@ final class Paginator
         return $following->printableWidthPx === $next->printableWidthPx ? $following->printableHeightPx : 0;
     }
 
-    private static function penalties(array $page, Row $next, int $earliestTop, ?int $nextHeight): Generator
-    {
-        for ($index = count($page); $index > 0; --$index) {
+    private static function penalties(
+        array $page,
+        Row $next,
+        int $earliestTop,
+        ?int $nextHeight,
+        int $first = 1,
+    ): Generator {
+        for ($index = count($page); $index >= $first; --$index) {
             $candidate = $page[$index] ?? $next;
             if ($candidate->top < $earliestTop) {
                 break;

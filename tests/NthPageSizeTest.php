@@ -20,6 +20,8 @@ final class NthPageSizeTest extends PaginationTestCase
     private const string SHORT = self::PAGES.'@page {height:60px} @page:nth(4) {height:40px}';
     private const string THREE = 'A<br>B<br>C';
     private const string FIVE = self::THREE.'<br>D<br>E';
+    private const string HEADING = 'A<br>H<br>B<br>C<br>D<div>X</div>';
+    private const string FOURTH = self::PAGES.'@page {height:40px} @page:left {height:60px} @page:nth(4) {height:80px}';
     private const string FIFTH = self::PAGES.'@page {height:40px} @page:nth(4) {height:60px}'
         .'@page:nth(5) {height:20px} div {height:40px}';
     private const string PAIR = '<p>X<br>Y</p><div>Z</div>';
@@ -342,6 +344,65 @@ final class NthPageSizeTest extends PaginationTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('The block must fit within the available width');
         Pdf::html('<style>'.$css.'</style>'.self::THREE.'<p>X</p>');
+    }
+
+    #[TestWith(['height'])]
+    #[TestWith(['min-height'])]
+    public function testATallBlockFitsOnTheFourthSheetAfterAnEarlierBreak(string $property): void
+    {
+        $css = self::FOURTH.'div {'.$property.':60px}';
+        $this->assertPdfPages($css, self::HEADING, ['A', 'HBC', 'D', 'X']);
+    }
+
+    #[TestWith(['height'])]
+    #[TestWith(['min-height'])]
+    public function testATallBlockStartsOnTheSixthSheetAfterAnEarlierBreak(string $property): void
+    {
+        $css = self::PAGES.'@page {height:40px} @page:nth(4) {height:60px} @page:nth(6) {height:80px}'
+            .'div {'.$property.':60px}';
+        $this->assertPdfPages($css, self::EIGHT.'<br>I<div>X</div>', ['AB', 'CD', 'E', 'FGH', 'I', 'X']);
+    }
+
+    public function testTheHeadingStaysWithTheNextLineAfterAnEarlierBreak(): void
+    {
+        $css = self::FOURTH.'div {height:60px} p {break-after:avoid}';
+        $this->assertPdfPages($css, 'A<p>H</p>B<br>C<br>D<div>X</div>', ['A', 'HBC', 'D', 'X']);
+    }
+
+    public function testGalleyCannotSkipAShortSheetToReachATallerFourthSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::NO_FIT);
+        Pdf::html('<style>'.self::FOURTH.'div {height:60px}</style>A<br>H<br>B<br>C<div>X</div>');
+    }
+
+    public function testGalleyCannotSplitAFixedHeightBlockToFillAShortSheet(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::NO_FIT);
+        Pdf::html('<style>'.self::FOURTH.'div, p {height:60px}</style>A<br>H<p>B<br>C<br>D</p><div>X</div>');
+    }
+
+    public function testGalleyCannotMoveATallBlockAcrossAForcedBreak(): void
+    {
+        $css = self::FOURTH.'div {height:60px} p {break-before:page}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(self::NO_FIT);
+        Pdf::html('<style>'.$css.'</style>A<br>H<p>B<br>C<br>D</p><div>X</div>');
+    }
+
+    public function testMultipleRowsOverflowOntoAShortSheetAfterAnEarlierBreak(): void
+    {
+        $css = self::FOURTH.'div {height:60px} p {break-before:avoid}';
+        $this->assertPdfPages($css, 'A<br>H<br>B<br>C<p>D</p><div>X</div>', ['A', 'HB', 'CD', 'X']);
+    }
+
+    public function testAShortSheetCanHaveItsOwnMarginsAfterAnEarlierBreak(): void
+    {
+        $css = self::FOURTH.'@page:nth(3) {margin-top:20px} div {height:60px}';
+        $pages = $this->pages(self::HEADING, '', $css);
+        self::assertSame([['D', 0, 34]], $this->lines($pages)[2]);
+        self::assertSame([['X', 0, 14]], $this->lines($pages)[3]);
     }
 
     public function testGalleyMovesAFixedHeightBlockToTheFourthSheet(): void
