@@ -864,7 +864,7 @@ See the [CSS draft](https://www.w3.org/TR/css-gcpm-3/#document-page-selectors) f
 
 You can select pages by position only within the whole document. Galley rejects `@page Notes:nth(2)` and `@page :nth(2 of Notes)`.
 
-Use `@page :nth(4) { width: 240px }` to narrow only the fourth sheet. Galley uses per-sheet layout when you use `@page :nth()` to give the fourth sheet or any later sheet a different printable width or height than usual for its side. In per-sheet layout, you can force page breaks, including `left` and `right` breaks. If widths simply alternate between left and right sheets, Galley uses the regular break planner and its restrictions on forced breaks still apply. Both layouts have the same restrictions on page name changes, `avoid`, `widows` and `orphans`.
+Use `@page :nth(4) { width: 240px }` to narrow only sheet 4. Galley lays out each sheet separately if the printable width or height on sheet 4 or any later sheet differs from the usual value for that side. The same restrictions apply as for automatic breaks between facing pages of different widths. For per-sheet layout, do not use `avoid` or set `widows` or `orphans` above 1. Leave `height` and `min-height` unset on nonempty blocks.
 
 The regular break planner checks the printable width and height of each sheet after sheet 3. Even sheets must match sheet 2 and odd sheets must match sheet 3. Galley calculates both reference sizes using the current sheet's page name, even if sheets 2 and 3 had different names. Inserted blank sheets can have their own dimensions.
 
@@ -1044,10 +1044,10 @@ Facing pages can have different printable heights. For example, increasing the t
 
 Galley can rewrap text when the printable width changes at an automatic page break after the second sheet. Any line must be able to start a new sheet.
 
-- Use the same page name throughout or leave all sheets unnamed. To choose the starting side, set `break-before: left` or `break-before: right` on the first block. In layouts that use the regular break planner, Galley uses the section planner for subsequent forced breaks.
+- Use the same page name throughout or leave all sheets unnamed. You can force a page break before or after a block. Use `left` or `right` to choose which side the document or a later section starts on. Galley inserts a blank sheet if necessary.
 - Set `widows` and `orphans` to 1. Omit break avoidance.
 - Blocks with text or child rows must have automatic height and no minimum height.
-- The first line must fit with the top padding, top border and any retained top margin. The last row must fit with the bottom padding, borders and enclosed margins of every block that ends there. Galley ignores trailing collapsed whitespace and metadata when identifying the last row. In a continuous flow, the printable width can change at an automatic page break after sheet two. If there isn't enough room for the bottom edges, Galley rewraps the last child's final line of text or moves its final empty row to the next sheet. Galley calculates percentage margins and padding from the containing block's content width on the sheet where they appear.
+- The first line must fit with the top padding, top border and any retained top margin. The last row must fit with the bottom padding, borders and enclosed margins of every block that ends there. Galley ignores trailing collapsed whitespace and metadata when identifying the last row. If there isn't enough room for the bottom edges, Galley rewraps the last child's final line of text or moves its final empty row to the next sheet. Galley calculates percentage margins and padding from the containing block's content width on the sheet where they appear.
 - Adjoining vertical margins can collapse. Use `margin-break: keep` to retain a top margin at an automatic page break.
 - An empty block or a horizontal rule can occupy its own row, even at the top of a sheet. You can set `height` or `min-height` on either. Galley checks whether the row fits using both properties, vertical padding, top and bottom borders and any enclosed margins. If the row does not fit, Galley measures the whole row again using the next sheet's printable width. The row must have a positive height and fit on that sheet.
 - The `leader()` pattern and the following label must fit together on one line. Galley uses the printable width of the sheet where they appear.
@@ -1297,7 +1297,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Galley's Proof suite has 696 visual comparisons, each with a test file and a reference file. In 372 pairs, both files are unmodified copies from Web Platform Tests (WPT).
+Galley's Proof suite has 698 visual comparisons, each with a test file and a reference file. In 372 pairs, both files are unmodified copies from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -1400,7 +1400,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
 
-Another 17 pairs have a WPT test file and a local reference file. Both files are local in the remaining 307 pairs. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+In another 17 pairs, the test file comes from WPT and the reference file is local. Both files are local in the remaining 309 pairs. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

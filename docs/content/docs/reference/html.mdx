@@ -3972,7 +3972,7 @@ With `height: 40px` in place of `width: 20px`, sheet 4 holds two lines, `MNOP` a
 
 Galley compares each ordinary sheet after sheet 3 with the usual printable size for its side. It applies the current [page name](#named-pages) to the rules for sheet 2 at even positions and sheet 3 at odd positions. Inserted blank sheets can have their own sizes.
 
-If either dimension differs, Galley lays out the text one sheet at a time. The [conditions for alternating printable widths](#alternating-printable-widths) apply with one exception. You can [force a page break](#block-breaks) before or after a block, including a break to the left or right. Keep the same page name throughout or leave all sheets unnamed. The first block after a forced break keeps its [top margin](#block-margins-and-padding) by default. Set `margin-break: discard` to drop it.
+If either dimension differs, Galley lays out the text one sheet at a time. The [conditions for alternating printable widths](#alternating-printable-widths) apply even if only the height changes. You can [force a page break](#block-breaks) before or after a block, including a break to the left or right.
 
 ```html
 <style>
@@ -4267,12 +4267,25 @@ At 16 pixels in Courier, each character takes 9.6 pixels. Each sheet holds one l
 
 For an automatic width change onto sheet three or later, the document must meet these conditions.
 
-- All sheets use the same [page name](#named-pages) or all are unnamed. The first block can [select the starting side](#block-breaks). If the printable width and height repeat by side, the text must flow continuously after that. Later forced breaks are allowed when [a positional rule changes the usual size for a side](#selecting-sheets-by-position).
+- All sheets use the same [page name](#named-pages) or all are unnamed.
 - No block requests page break avoidance.
 - `widows` and `orphans` are both 1.
 - Blocks with text or child rows have automatic height and no minimum height. The sheet can have its own margins, padding and borders.
 - The last row must fit with the block's bottom padding, bottom border and any margin that stays inside the block. For example, [`display: flow-root`](#display) keeps the last child's bottom margin inside its parent.
 - Each line must fit the printable height of the sheet where it starts. For a [leader](#leaders-in-a-table-of-contents), at least one complete copy of the pattern and the following label must fit on the same line.
+
+You can [force a page break](#block-breaks) before or after a block. Use `left` or `right` to choose the starting side of the document or a later section. The first block after a forced break keeps its [top margin](#block-margins-and-padding) by default. Set `margin-break: discard` to drop it.
+
+```html
+<style>
+  @page { size: 40px 20px; margin: 0 }
+  @page :right { width: 20px }
+  p { break-before: right }
+</style>
+A<p>ABCDEFGHIJKL</p>
+```
+
+Sheet 1 holds `A`. Galley inserts a blank left-hand sheet so the paragraph starts on the right. Sheet 3 holds `AB`. The next three sheets hold `CDEF`, `GH` and `IJKL`.
 
 Galley recalculates percentage block widths, horizontal spacing and indentation on each sheet.
 

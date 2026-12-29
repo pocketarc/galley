@@ -1,0 +1,13 @@
+<!doctype html>
+<style>
+  html { font: 20px/24px Courier }
+  @page { size: 144px 96px; margin: 24px }
+  div, p + p { break-before: page }
+  div { height: 12px }
+  p { width: 48px; background: yellow }
+  .wide { width: 96px; color: red }
+</style>
+A<div></div>
+<p>ABCD</p>
+<p class="wide">EFGHIJKL<br>MNOPQRST</p>
+<p>UVWX</p>
