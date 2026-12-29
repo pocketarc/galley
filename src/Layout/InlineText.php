@@ -31,7 +31,7 @@ final class InlineText
         $raw = is_string($part) ? $part : $part->text;
         $display = is_string($part) ? $part : $part->display($this->original ?? $this->text, $this->language);
         $trim = $this->text === '' || str_ends_with($this->text, ' ');
-        $piece = preg_replace('/\s+/', ' ', $trim ? ltrim($display) : $display);
+        $piece = self::collapse($display, $trim);
         if ($piece === '') {
             return;
         }
@@ -50,11 +50,18 @@ final class InlineText
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= preg_replace('/\s+/', ' ', $trim ? ltrim($raw) : $raw);
+            $this->original .= self::collapse($raw, $trim);
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }
         $this->text .= $piece;
+    }
+
+    private static function collapse(string $text, bool $trim): string
+    {
+        $collapsed = preg_replace('/\s+/', ' ', $text);
+
+        return $trim ? ltrim($collapsed, ' ') : $collapsed;
     }
 
     public function trimEnd(): void
