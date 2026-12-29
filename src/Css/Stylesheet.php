@@ -235,7 +235,7 @@ final class Stylesheet
                 if (!self::inheritsBoxProperties($style)) {
                     continue;
                 }
-                $this->inheritBoxProperties($style, $this->styleParent($element));
+                $this->inheritElementBoxProperties($style, $this->styleParent($element));
                 $this->styles[$element] = $style;
             }
         }
@@ -1007,7 +1007,7 @@ final class Stylesheet
         }
 
         $variablePaper = $this->hasPageVariables && $this->computePageVariables($style);
-        $this->inheritBoxProperties($style, $this->rootFont);
+        $this->inheritBoxProperties($style, $this->rootBox, $this->rootFont);
         $named = false;
         $byPosition = false;
         $bySide = false;
@@ -1068,7 +1068,7 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix, $this->pageViewport);
             $this->computeColors($rules, $boxFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
-            $this->inheritBoxProperties($rules, $font, $prefix);
+            $this->inheritBoxProperties($rules, $rules, $font, $prefix);
             $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
             $counterRules = [];
@@ -1758,7 +1758,7 @@ final class Stylesheet
             return null;
         }
         if (self::inheritsBoxProperties($rules)) {
-            $this->inheritBoxProperties($rules, $element);
+            $this->inheritElementBoxProperties($rules, $element);
         }
         $this->mayHideElements = $this->mayHideElements || $hidden;
         $quotes = $rules['quotes'][1] ?? $quotes;
@@ -2154,14 +2154,15 @@ final class Stylesheet
         return false;
     }
 
-    private function inheritBoxProperties(array &$style, Element|ComputedFont|null $source, string $prefix = ''): void
+    private function inheritElementBoxProperties(array &$style, ?Element $source): void
     {
-        $parent = match (true) {
-            $source === null => null,
-            $source instanceof Element => $this->inheritableStyle($source),
-            $prefix === '' => $this->rootBox,
-            default => $style,
-        };
+        $parent = $source === null ? null : $this->inheritableStyle($source);
+        $this->inheritBoxProperties($style, $parent, $source);
+    }
+
+    private function inheritBoxProperties(
+        array &$style, ?array $parent, Element|ComputedFont|null $source, string $prefix = '',
+    ): void {
         $page = $source instanceof ComputedFont;
         $paperDefaults = [];
         if ($prefix !== '') {
