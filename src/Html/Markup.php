@@ -38,7 +38,7 @@ final class Markup
     {
         return TextRole::tryFrom($tag) !== null || in_array($tag, [
             'div', 'main', 'article', 'section', 'aside', 'nav', 'header', 'footer', 'hgroup', 'search',
-            'address', 'blockquote', 'figure', 'figcaption',
+            'address', 'blockquote', 'figure', 'figcaption', 'dl', 'dt', 'dd',
         ], true);
     }
 

@@ -756,7 +756,7 @@ final class TextLayout
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
         $breaker = ($parent->breaker ?? $this->breaker)->withAlignment($block->alignment);
-        $box = new BlockBox($block, $parent, $start, $breaker, $this->paragraph);
+        $box = new BlockBox($block, $parent, $start, $breaker);
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {

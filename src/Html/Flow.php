@@ -17,6 +17,7 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
@@ -224,7 +225,9 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment);
+        // Group IDs must survive layout restarts at a different sheet width.
+        $nextGroup = 0;
+        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment, $nextGroup);
     }
 
     private function children(
@@ -232,12 +235,15 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         string $color,
         TextAlignment $alignment,
+        int &$nextGroup,
         bool $preserveBreaks = false,
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
         ?TextDecoration $decoration = null,
         ?InlineBox $inline = null,
         ?WrapContext $wrapping = null,
+        ?StructureGroup $group = null,
+        ?DescriptionList $list = null,
     ): Generator {
         $empty = true;
         foreach ($parent->childNodes as $node) {
@@ -245,6 +251,9 @@ final readonly class Flow implements IteratorAggregate
                 $text = $node->data;
                 if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $text)) {
                     throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+                }
+                if ($list !== null && preg_match('/\S/', $text)) {
+                    $list->interrupt();
                 }
 
                 $empty = false;
@@ -270,17 +279,33 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
 
-            if (!$node instanceof Element || $this->styles->hidesSubtree($node)) {
+            if (!$node instanceof Element) {
                 continue;
             }
 
             $tag = $node->localName;
+            $childGroup = $group;
+            $childList = null;
+            $hidden = $this->styles->hidesSubtree($node);
+            if ($list !== null) {
+                // A hidden term still separates its descriptions from the previous term's.
+                if ($tag === 'dt' || $tag === 'dd') {
+                    $childGroup = $list->entry($node, $nextGroup);
+                } elseif ($tag === 'div' && $parent instanceof Element && $parent->localName === 'dl') {
+                    $childList = $list;
+                } elseif (!$hidden && !Markup::isMetadata($tag)) {
+                    $list->interrupt();
+                }
+            }
+            if ($hidden) {
+                continue;
+            }
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 if ($tag === 'html') {
-                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
+                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment, $nextGroup,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment, null),
                         wrapping: $childWrapping);
@@ -293,9 +318,9 @@ final readonly class Flow implements IteratorAggregate
                 $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
                 $empty = false;
                 if ($inlineChild) {
-                    yield from $this->children($node, $name, $style['color'], $childAlignment,
+                    yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping);
+                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping, $childGroup);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -305,17 +330,23 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                $children = $this->children($node, $pageName, $style['color'], $childAlignment,
-                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
-                    decoration: $childDecoration, wrapping: $childWrapping);
                 $groupRole = match ($tag) {
                     'figure' => 'Div',
                     'blockquote' => 'BlockQuote',
                     'figcaption' => 'Caption',
                     default => null,
                 };
+                if ($groupRole !== null) {
+                    $childGroup = new StructureGroup(++$nextGroup, $groupRole, $group);
+                }
+                if ($tag === 'dl') {
+                    $childList = new DescriptionList($group);
+                }
+                $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
+                    $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
+                    decoration: $childDecoration, wrapping: $childWrapping, group: $childGroup, list: $childList);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage, $groupRole);
+                    $this->languages[$node] ?? $inlineLanguage, $childGroup);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

@@ -113,12 +113,12 @@ final class PdfWriter
                 }
             }
             if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
-                throw new InvalidArgumentException('A page can contain up to 8,191 paragraph and heading tags combined.');
+                throw new InvalidArgumentException('A page can contain at most 8,191 paragraph, heading and list label tags combined.');
             }
             // With a small line height, a highlight can overlap text in an earlier paragraph.
             $foreground = '';
             foreach ($paragraphs as $paragraph => $lines) {
-                $role = $lines[0]->role->name;
+                $role = $lines[0]->group?->role === 'LI' ? 'Lbl' : $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {
                     $parent = self::structureParent($objects, $parts, $groupIds, $lines[0]->group);
@@ -326,7 +326,13 @@ final class PdfWriter
     private static function structureParent(array &$objects, array &$parts, array &$groupIds, ?StructureGroup $group): int
     {
         $missing = [];
-        while ($group !== null && !isset($groupIds[$group->id])) {
+        while ($group !== null) {
+            $existing = $groupIds[$group->id] ?? null;
+            // Div cannot be a direct child of L or LI.
+            if ($existing !== null && (!in_array($group->role, ['L', 'LI'], true)
+                || count($parts[$existing]['children']) < self::MAX_ARRAY_ITEMS)) {
+                break;
+            }
             $missing[] = $group;
             $group = $group->parent;
         }

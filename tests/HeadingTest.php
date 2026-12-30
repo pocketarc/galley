@@ -147,7 +147,7 @@ final class HeadingTest extends TestCase
     public function testHeadingsAndParagraphsShareThePageTagLimit(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('8,191 paragraph and heading tags');
+        $this->expectExceptionMessage('8,191 paragraph, heading and list label tags');
         Pdf::html('<style>html {font-size:1px}</style>'.str_repeat('<h2>A</h2><p>B</p>', 4096),
             new Paper(100, 19200, 0));
     }

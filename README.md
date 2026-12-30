@@ -124,6 +124,8 @@ Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer
 
 Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<figcaption>`. Galley adds no margins to these blocks. To indent the quotation, use `blockquote { margin-left: 24px }`. To keep the quotation and attribution on the same page when they fit, use `figure { break-inside: avoid }`.
 
+Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
+
 Use `<address>` for contact information. Galley prints it in italics by default. For upright text, use `address { font-style: normal }`.
 
 Use `<h1>` through `<h6>` for headings. Galley records each heading's level in the PDF. If your PDF reader supports heading navigation, you can jump between sections. By default, Galley uses the same font, size and spacing for headings and paragraphs. To make level 2 headings navy and add space above them, use `h2 { color: navy; padding-top: 8px }`.
@@ -441,7 +443,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 187 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 188 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
