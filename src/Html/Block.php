@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
@@ -50,6 +51,7 @@ final readonly class Block
         public ?Language $language = null,
         public ?StructureGroup $group = null,
         public bool $isRule = false,
+        public ?Element $stringSource = null,
     ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;

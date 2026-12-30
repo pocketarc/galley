@@ -13,6 +13,7 @@ use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\RunningStrings;
 use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
@@ -59,6 +60,7 @@ final class PdfWriter
         }
 
         $bookmarks = new PdfOutline();
+        $strings = new RunningStrings($flow);
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
@@ -109,6 +111,7 @@ final class PdfWriter
             }
             $content = [];
             $paragraphMcids = [];
+            $firstLine = true;
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
@@ -122,7 +125,14 @@ final class PdfWriter
                         $stream .= self::shapePath($shape, $paper);
                     }
                     $stream .= "EMC\n";
-                } elseif ($item->text !== '') {
+                } else {
+                    if ($item->stringSource !== null) {
+                        $strings->collect($pageIndex, $firstLine, $item);
+                    }
+                    $firstLine = false;
+                    if ($item->text === '') {
+                        continue;
+                    }
                     $mcid = $paragraphMcids[$item->paragraph] ??= count($content);
                     $content[$mcid][] = $item;
                 }
@@ -211,9 +221,10 @@ final class PdfWriter
             self::applyPageCounters($counters, $rules);
             $boxes = $rules['boxes'];
             $labels->add($index, $counters['page'], $boxes);
+            $strings->advance($index);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
-                $margins ??= new MarginLayout($flow->language);
+                $margins ??= new MarginLayout($flow->language, $strings);
                 $below = '';
                 foreach ($margins->layers($paper, $boxes, $counters) as [$level, $items]) {
                     $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $languageIds, $usesWave);

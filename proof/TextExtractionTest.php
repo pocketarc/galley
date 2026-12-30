@@ -52,6 +52,10 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['counter-style-ranges', ["North\nA Front", "South\nB Back", "East\n03 Front"]])]
     #[TestWith(['additive-counter-styles', ["North\nIIII IIII / 3", "South\nV V / 3", "East\nVI VI / 3"]])]
     #[TestWith(['extended-counter-styles', ["North\nI 0001", "South\nII 0002", "East\n003 0003"]])]
+    #[TestWith(['running-headers', [
+        "North\nSouth\nNorth South\nNorth / i", "South coast\nEastern hills\nSouth East\nEast / ii",
+        "River\nEast East\nEast / iii East",
+    ]])]
     public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');

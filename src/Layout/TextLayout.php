@@ -933,7 +933,9 @@ final class TextLayout
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 $row = $this->line($result->printable(), $position, $result->spaceAfter,
                     $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
-                    $source === null ? null : $result->printable($source), $styles);
+                    $source === null ? null : $result->printable($source), $styles,
+                    $parent?->stringSource !== null && str_contains($result->text, InlineText::NO_BREAK_SPACE)
+                        ? str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $source ?? $result->text) : null);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
@@ -990,6 +992,7 @@ final class TextLayout
         ?LineSpacing $spacing = null,
         ?string $original = null,
         ?LineStyle $styles = null,
+        ?string $stringText = null,
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1003,7 +1006,8 @@ final class TextLayout
             decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
             blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group,
             tabAdjustments: $spacing->tabAdjustments ?? [], wordSpacingChanges: $spacing->wordChanges ?? [],
-            letterSpacingChanges: $spacing->letterChanges ?? []);
+            letterSpacingChanges: $spacing->letterChanges ?? [],
+            stringSource: $parent?->stringSource, stringText: $stringText);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

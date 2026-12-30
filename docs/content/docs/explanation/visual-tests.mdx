@@ -182,6 +182,8 @@ sources:
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
   - proof/fixtures/root-line-height-ref.html
+  - proof/fixtures/running-headers-print.html
+  - proof/fixtures/running-headers-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -326,6 +328,15 @@ sources:
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-extends-invalid.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-extends-ref.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-extends.html
+  - proof/wpt/css/css-gcpm/string-set-001.html
+  - proof/wpt/css/css-gcpm/string-set-002.html
+  - proof/wpt/css/css-gcpm/string-set-003.html
+  - proof/wpt/css/css-gcpm/string-set-012.html
+  - proof/wpt/css/css-gcpm/using-strings-001.html
+  - proof/wpt/css/css-gcpm/using-strings-002.html
+  - proof/wpt/css/css-gcpm/using-strings-003.html
+  - proof/wpt/css/css-gcpm/using-strings-004.html
+  - proof/wpt/css/css-gcpm/using-strings-005.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/additive-symbols-syntax.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-invalid.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-ref.html
@@ -610,6 +621,7 @@ sources:
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
   - src/Css/MarginContent.php
+  - src/Css/GeneratedText.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -647,6 +659,7 @@ sources:
   - src/Layout/LineStyle.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
+  - src/Layout/RunningStrings.php
   - src/Layout/Paginator.php
   - src/Layout/PatternedLine.php
   - src/Layout/Rectangle.php
@@ -690,6 +703,7 @@ sources:
   - tests/CounterStyleRangeTest.php
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
+  - tests/RunningHeaderTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
@@ -869,6 +883,14 @@ The [WPT example with weights 3 and 2](https://github.com/web-platform-tests/wpt
 In `extended-counter-styles-print.html`, the first two sheets show `I` and `II`. The `Intro` style limits Roman numbering to those two sheets. It inherits its fallback from `Roman`, which names `Folio`. On the third sheet `Folio` supplies the three digits in `003`. The other header extends the same style with a different minimum length, so it reads `0003`. The reference spells out both labels on every sheet.
 
 `ExtendedCounterStyleTest.php` compares the [inherited Roman styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/system-extends.html) and [extended ranges](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/descriptor-range.html) with their WPT references. It omits list marker punctuation and prefixes from the expected counter text. The [fixed sequence](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/system-extends-fixed.html) and [circular definitions](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/system-extends-invalid.html) check how the base style affects the result.
+
+## Why two headers show different section titles
+
+In `running-headers-print.html`, the first sheet starts with North and ends with South. Its [running headers](/reference/html/#running-headers-and-footers) show those two titles. The next sheet starts with a paragraph from South. The heading Eastern hills appears farther down, so the left header still reads `South` and the right header uses the short title `East`. Both headers on the third sheet read `East`.
+
+Only the third sheet has no new heading. Its left footer shows the title that `first-except` leaves out on the first two sheets. The reference sets each label explicitly. `RunningHeaderTest.php` checks the PDF text, viewer page numbers and bookmark titles separately.
+
+The test also takes the styles and headings from nine [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
 
 ## How the reference checks alternating heights
 
@@ -1614,7 +1636,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 220 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 221 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

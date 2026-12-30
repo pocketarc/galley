@@ -14,12 +14,16 @@ use PocketArc\Galley\Paper;
 final class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
+    private const string LABEL_LENGTH_ERROR = 'The text in the page margin must fit on one line. The complete label exceeds the %d-character limit.';
     private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
         .' Any label must fit within the height of the box\'s content area.';
 
     private array $breakers = [];
 
-    public function __construct(private readonly ?string $language) {}
+    public function __construct(
+        private readonly ?string $language,
+        private readonly ?RunningStrings $strings = null,
+    ) {}
 
     public function lines(Paper $paper, array $boxes, array $counters): Generator
     {
@@ -54,16 +58,19 @@ final class MarginLayout
         $lines = $advances = $insets = [];
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
-            // A word can span several strings and counter values.
-            $original = $box['content']->text($counters);
-            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
-            $text = $run->display('', $this->language);
             $font = $box['font'];
             $size = $box['font-size'];
             $word = $box['word-spacing'];
             $letter = $box['letter-spacing'];
             $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
+            // A word can span several strings and counter values.
+            $content = $box['content'];
+            $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
+            $original = $content->text($counters, $this->strings, $limit)
+                ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
+            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
+            $text = $run->display('', $this->language);
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;

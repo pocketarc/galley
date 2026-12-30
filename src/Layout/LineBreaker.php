@@ -12,6 +12,7 @@ use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\WrapMode;
+use PocketArc\Galley\PdfWriter;
 
 final readonly class LineBreaker
 {
@@ -120,6 +121,16 @@ final readonly class LineBreaker
         }
 
         return intdiv($limit, $this->minimumAdvance);
+    }
+
+    public function maxMarginCharacters(int $width): int
+    {
+        // Nonbreaking spaces can have zero advance, so a width limit alone cannot bound text length.
+        if ($this->spaceAdvance === 0) {
+            return max(PdfWriter::MAX_STRING_BYTES, $this->maxCharactersPerLine($width));
+        }
+
+        return intdiv(max(0, $this->limit($width)), min($this->minimumAdvance, $this->spaceAdvance));
     }
 
     private function limit(int $width): int

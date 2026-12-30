@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use Dom\Element;
-use PocketArc\Galley\Css\BookmarkLabel;
+use PocketArc\Galley\Css\GeneratedText;
 
 final readonly class Bookmark
 {
     private function __construct(
         public int $level,
-        private ?BookmarkLabel $label,
+        private ?GeneratedText $label,
         private Element $element,
         public bool $open,
     ) {}

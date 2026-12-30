@@ -224,6 +224,11 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->marginsFor($name, $index, $this->rootAlignment, $this->paper);
     }
 
+    public function stringAssignments(Element $element): array
+    {
+        return $this->styles->stringAssignments($element);
+    }
+
     public function needsPageNumbers(): bool
     {
         return $this->styles->needsPageNumbers;
@@ -374,7 +379,7 @@ final readonly class Flow implements IteratorAggregate
                 $role = TextRole::tryFrom($tag) ?? TextRole::P;
                 yield new Block($style, $children, $pageName, $childAlignment, $role,
                     Bookmark::forBlock($role, $style, $node), $this->languages[$node] ?? $inlineLanguage,
-                    $childGroup, isRule: $tag === 'hr');
+                    $childGroup, isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

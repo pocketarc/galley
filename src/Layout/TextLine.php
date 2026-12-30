@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
@@ -41,6 +42,8 @@ final readonly class TextLine
         public array $tabAdjustments = [],
         public array $wordSpacingChanges = [],
         private array $letterSpacingChanges = [],
+        public ?Element $stringSource = null,
+        public ?string $stringText = null,
     ) {}
 
     public function at(
@@ -55,7 +58,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
-            $this->wordSpacingChanges, $this->letterSpacingChanges);
+            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringSource, $this->stringText);
     }
 
     public function letterSpacingChanges(): array

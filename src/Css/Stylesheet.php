@@ -48,6 +48,7 @@ final class Stylesheet
     private array $pendingPages = [];
     private array $pendingCounterStyles = [];
     private array $pageRules = [];
+    private array $stringNames = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
@@ -660,6 +661,9 @@ final class Stylesheet
             if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
+            if ($name === 'string-set' && $this->stringNames === []) {
+                continue;
+            }
             if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
                 $value = 'normal';
             } elseif ($name === 'font-size') {
@@ -801,6 +805,20 @@ final class Stylesheet
             $this->readPage($list, $declarations, $media);
         }
         $this->pendingPages = [];
+        foreach ($this->pageRules as $variants) {
+            foreach ($variants as $rules) {
+                foreach ($rules as [, $value]) {
+                    if ($value instanceof MarginContent) {
+                        $this->stringNames += $value->stringNames;
+                    }
+                }
+            }
+        }
+    }
+
+    public function stringAssignments(Element $element): array
+    {
+        return GeneratedText::resolveAssignments($this->styles[$element]['string-set'][1], $element, $this->stringNames);
     }
 
     private static function pageBlocks(string $css, int &$offset): array
@@ -886,7 +904,7 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
-                'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
+                'bookmark-level', 'bookmark-label', 'bookmark-state', 'string-set' => TextRole::tryFrom($tag) !== null,
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',

@@ -66,7 +66,7 @@ final class Declarations
         $viewport = $context === DeclarationContext::Element;
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if ($name !== 'page' && $name !== 'content' && !str_starts_with($name, 'counter-')) {
+            if ($name !== 'page' && $name !== 'content' && $name !== 'string-set' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $context);
@@ -97,8 +97,11 @@ final class Declarations
                 $properties = $transform === null ? [] : [$name => $transform];
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
+            } elseif ($context === DeclarationContext::Element && $name === 'string-set') {
+                $assignments = GeneratedText::assignments($value, $strings);
+                $properties = $assignments === null ? [] : [$name => $assignments];
             } elseif ($context === DeclarationContext::Element && $name === 'bookmark-label') {
-                $label = BookmarkLabel::parse($value, $strings);
+                $label = GeneratedText::parse($value, $strings);
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, $viewport);
