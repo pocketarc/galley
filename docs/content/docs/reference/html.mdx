@@ -79,6 +79,7 @@ sources:
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
+  - tests/BorderResetTest.php
   - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
   - tests/BorderWidthTest.php
@@ -1450,6 +1451,8 @@ Page borders accept the [physical border properties](/reference/html/#block-bord
 
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
+`@page :first { border: unset }` removes the borders on the first sheet even when PHP supplies positive border widths. On that sheet, a later `border-style: solid` in the same rule draws four 3-pixel borders in the page's text color. Use `border-style: unset` alone to hide the borders and keep the specified widths and colors for a later style change.
+
 ```css
 @page { size: 200px 120px; margin: 24px; border: 2px solid navy; padding: 8px }
 ```
@@ -1733,6 +1736,8 @@ section.note { border-left-style: solid }
 ```
 
 Every section has a navy line at the top and bottom. A section with the `note` class also has a two-pixel line on the left. The width from `border` still applies when the left edge becomes visible again.
+
+Use `initial` or `unset` as the entire value of any supported border property. Both keywords restore the CSS defaults for the components that property sets. The width defaults to `medium` (3 pixels), the style to `none` and the color to `currentColor`. For example, `border-left-color: unset` leaves the width and style alone. `border-inline: initial` resets all three components on the left and right in horizontal left-to-right text.
 
 A `solid` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
