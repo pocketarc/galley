@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Layout\StructureGroup;
 
 final readonly class Block
 {
@@ -47,6 +48,8 @@ final readonly class Block
         public TextAlignment $alignment,
         public TextRole $role,
         public ?Language $language = null,
+        public ?StructureGroup $group = null,
+        public bool $isRule = false,
     ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;
@@ -58,15 +61,25 @@ final readonly class Block
         $this->borderLeft = $style['border-left-width'] ?? 0;
         $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
-        $this->borderColors = isset($style['border-top-color'])
-            ? array_map(static fn (string $name) => $style[$name], Declarations::BORDER_COLORS) : [];
-        $this->borderStyles = $this->borderColors === [] ? []
-            : array_map(static fn (string $name) => $style[$name] ?? 'none', Declarations::BORDER_STYLES);
+        $colors = [];
+        $styles = [];
+        $visibleBorder = false;
+        if (isset($style['border-top-color'])) {
+            foreach (Declarations::BORDER_COLORS as $index => $name) {
+                $color = $style[$name];
+                $colors[] = $color;
+                $styles[] = $style[Declarations::BORDER_STYLES[$index]] ?? 'none';
+                if ($color !== Color::TRANSPARENT && ($style[Declarations::BORDER_WIDTHS[$index]] ?? 0) > 0) {
+                    $visibleBorder = true;
+                }
+            }
+        }
+        $this->borderColors = $colors;
+        $this->borderStyles = $styles;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
-        $this->paints = $this->background !== null
-            || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
+        $this->paints = $this->background !== null || $visibleBorder;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;
