@@ -6,7 +6,6 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
@@ -14,7 +13,7 @@ use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxMarginTest extends TestCase
+final class MarginBoxMarginTest extends PaginationTestCase
 {
     public function testAdjacentMarginsLeaveAGapOnBothSheets(): void
     {
@@ -22,10 +21,14 @@ final class MarginBoxMarginTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         self::assertCount(2, $streams[1]);
         foreach (['North', 'South'] as $i => $body) {
             $stream = $streams[1][$i];
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertSame(3, substr_count($stream, '/Artifact BMC'));
             preg_match_all('/^([\d. ]+) re f$/m', $stream, $fills);
             self::assertSame([
                 '15.00 67.50 40.50 18.75', '64.50 67.50 81.00 18.75', '15.00 7.50 121.50 18.75',
@@ -34,6 +37,20 @@ final class MarginBoxMarginTest extends TestCase
             self::assertStringContainsString('109.50 72.75 Tm <436f6465> Tj', $stream);
             self::assertStringContainsString('118.50 12.75 Tm <'.bin2hex('P'.($i + 1)).'> Tj', $stream);
         }
+    }
+
+    public function testPercentageMarginsAndPaddingUseTheFinalDimensionsOfEachSheet(): void
+    {
+        $html = '<style>@page {size:280px 180px; margin:40px;'
+            .'@top-left {content:""; margin:5%; padding:5%; background:red content-box}}'
+            .'@page :left {width:110px; margin-top:20px; padding:0 10px; border:5px solid}'
+            .'p {break-before:page}</style><p>One</p><p>Two</p>';
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertSame(140, $pdf->papers[1]->widthInsideMarginsPx);
+        $bytes = $pdf->output();
+        self::assertStringContainsString('45.00 108.00 120.00 24.00 re f', $bytes);
+        self::assertStringContainsString('40.50 121.50 84.00 12.00 re f', $bytes);
     }
 
     public function testPercentageMarginsMatchTheTopAndRightEdgesOfWptDimensions012(): void

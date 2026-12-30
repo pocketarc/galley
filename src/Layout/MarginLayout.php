@@ -15,7 +15,8 @@ use PocketArc\Galley\Paper;
 final class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
-    private const string HEIGHT_ERROR = 'The text and its page margin box must both fit within the available height.';
+    private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
+        .' Any label must fit within the height of the box\'s content area.';
 
     private array $breakers = [];
 
@@ -93,7 +94,7 @@ final class MarginLayout
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
                     letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
                     font: $font, baselineOffsetPx: $breaker->baseline,
-                    decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']]);
+                    decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
             }
         }
 
