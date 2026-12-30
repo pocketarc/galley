@@ -32,7 +32,7 @@ final class BlockBox
         private readonly int $top,
         public readonly LineBreaker $breaker,
     ) {
-        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
+        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
     }
 

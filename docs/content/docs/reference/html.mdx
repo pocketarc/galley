@@ -18,6 +18,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Css/ComputedFont.php
   - src/Css/Declarations.php
+  - src/Css/DecorationLine.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/Color.php
@@ -26,6 +27,7 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/SignedLength.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -50,6 +52,7 @@ sources:
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/TextLine.php
   - src/Layout/TextLayout.php
@@ -181,7 +184,9 @@ A document can have up to 8,191 pages. Each page can contain up to 8,191 paragra
 
 In Courier the first paragraph prints `BOX-` above `123456`. The second prints `BOX-123456` on one line. With the default `line-break: auto`, Galley wraps at the last space or `<wbr>` that fits. If neither fits, Galley splits the word between characters unless [the wrapping rules](/reference/html/#long-words) prevent it.
 
-A wrap at `<wbr>` keeps the word intact in the PDF text and in [bookmark labels](/reference/html/#headings). It counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+Galley adds no space to the PDF text at a `<wbr>` break. A text extractor may include a line break between the two parts of the word. [Bookmark labels](/reference/html/#headings) keep the word intact.
+
+A break at `<wbr>` counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
 
 ### Wrapping between characters
 
@@ -275,9 +280,11 @@ Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apa
 | `lowercase` | `red id` |
 | `capitalize` | `Red ID` |
 
-`capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A span boundary or a line break caused by wrapping leaves a word intact.
+`capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A change of font or a line break caused by wrapping leaves a word intact.
 
-When the language of the [block](/reference/html/#block-languages) or [inline element](/reference/html/#inline-languages) is Dutch (`nl`), `capitalize` changes an initial `ij` to `IJ`. For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
+In a Dutch [block](/reference/html/#block-languages) or [inline text element](/reference/html/#inline-languages), `capitalize` changes an initial `ij` to `IJ`. If the letters belong to different elements, both must be in Dutch text. For example, `i<em lang="nl">js</em>` prints as `Ijs` in an English paragraph and `IJs` in a Dutch paragraph.
+
+For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
 
 Galley measures the displayed letters when it wraps and aligns a line. The PDF records the original case for readers that use its Unicode mapping to copy or search the text. For example, `<p style="text-transform: uppercase">Order <span style="text-transform: none">id</span></p>` prints as `ORDER id` and copies as `Order id`. The document title keeps its original case.
 
@@ -292,10 +299,12 @@ Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration)
   del { text-decoration-color: maroon }
   ins { text-decoration: underline navy }
 </style>
-<p>Price <del>$24</del> <ins>$18</ins></p>
+<p>Was <del>$24</del>, now <ins>$18</ins></p>
 ```
 
 The old price has a maroon line through it. The new price has a navy underline. Both prices keep the paragraph's text color.
+
+Galley tags the paragraph as a whole. The PDF tags do not identify insertions or deletions. The words “Was” and “now” tell readers which price applies even when they cannot see the lines.
 
 | Property | Supported values | Initial value |
 | --- | --- | --- |
@@ -306,7 +315,9 @@ The old price has a maroon line through it. The new price has a navy underline. 
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
 
-These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. A line that starts on a parent still runs through its children in the parent's decoration color. Setting `text-decoration: none` on a child removes only that child's own lines.
+These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. Setting `text-decoration: none` on a child removes only that child's own lines.
+
+A line that starts on a parent continues through its children. A child's own underline covers the parent's underline only under the child's text. If justification adds space between the last letter in the child and the next letter outside it, only the parent's underline crosses that gap.
 
 Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
 
@@ -323,7 +334,7 @@ p { font-size: 30px; text-decoration: navy underline 2px }
 
 The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset. In both properties, children inherit lengths as computed distances and percentages as relative values. Thickness requires an explicit `inherit`. Offset inherits by default, including with `unset`. Use `initial` to restore the automatic offset.
 
-Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Where two underlines overlap, Galley paints the child's line on top.
+Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Galley paints a child's underline over its parent's. If negative [letter spacing](/reference/html/#letter-and-word-spacing) makes adjacent underlines overlap, the later underline appears on top.
 
 ## Elements and attributes
 
@@ -377,11 +388,15 @@ Any [inline text element](/reference/html/#inline-fonts) can set the language of
 
 The paragraph prints as `Ijs IJs Ijs`. The [language selector](/reference/html/#language-selectors) `span:lang(nl)` matches the middle word. The last word uses English again.
 
-The PDF keeps one paragraph tag. Galley marks the Dutch word with a [`/Span` sequence](https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF19.html) that carries `/Lang (nl)`. When a phrase wraps, each line marks the portion of the phrase it contains. The document language and bookmark text stay the same.
+The PDF contains one paragraph tag. Galley marks the Dutch word with a [`/Span` sequence](https://www.w3.org/WAI/WCAG21/Techniques/pdf/PDF19.html). In this example, `/Span /L1 BDC` refers to `/L1 << /Lang (nl) >>` in the shared `/Properties` dictionary. When a phrase wraps, each line refers to the same entry, even across pages. The document language and bookmark text stay the same.
+
+Galley accepts up to 4,095 distinct inline language overrides per PDF. An inline element that matches the block language uses no entry, regardless of case. Otherwise, each spelling counts separately. For example, `fr` and `FR` use two entries in an English paragraph. Clearing a known block language with `lang=""` uses one entry.
 
 ### Content blocks
 
 Galley supports `<p>`, `<div>`, [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+
+Starting a content block closes an open paragraph. In `<p>Orders<search>Find</search>`, the paragraph ends after `Orders`. With [`bookmark-level: 1`](/reference/html/#bookmark-properties) on the paragraph, the default bookmark label is `Orders`. Adding `</p>` after `</search>` throws an `InvalidArgumentException` because the paragraph has already ended.
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
@@ -391,7 +406,11 @@ Each `<header>` and `<footer>` prints once in document order. Use [margin boxes]
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
-Headings inherit their [font family](/reference/html/#block-fonts), [style](/reference/html/#font-style), [weight](/reference/html/#font-weight), [size and line height](/reference/html/#block-font-size-and-line-height). Galley adds no extra margins. Use `h1 { font-size: 150%; font-weight: bold }` for larger, bold level 1 headings.
+Use text and inline elements such as `<span>` and `<br>` inside a heading. Galley throws an `InvalidArgumentException` for a block element such as `<div>` inside a heading, even if a `<span>` wraps the block.
+
+A heading counts toward the [tag limit](/reference/html/#text) only on pages where it has text. For example, `<h1><br></h1>` leaves a blank line and adds no heading tag.
+
+Headings inherit their [font family](/reference/html/#block-fonts), [style](/reference/html/#font-style), [weight](/reference/html/#font-weight), [size and line height](/reference/html/#block-font-size-and-line-height) from their parent. Galley adds no extra margins. Use `h1 { font-size: 150%; font-weight: bold }` for larger, bold level 1 headings.
 
 ```html
 <style>
@@ -712,7 +731,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -938,7 +957,11 @@ Lengths and percentages must resolve to whole pixels. For example, `vertical-ali
 
 Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixels. The first digit sits 6 pixels below the paragraph's baseline. The second sits 10 pixels above it.
 
+The PDF contains both digits as ordinary text. Copying the second example gives `Area in m2`. The paragraph tag contains no separate tag for the exponent.
+
 Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length or percentage and recalculates `sub` or `super` from its parent's font size.
+
+A [text decoration](/reference/html/#text-decorations) follows the baseline of the element that starts it. For example, an underline on a paragraph stays level under a superscript. An underline on the superscript itself moves up with the text.
 
 The values `top`, `middle` and `bottom` apply only in [page margin boxes](/reference/html/#margin-boxes).
 
@@ -1107,7 +1130,9 @@ When you join a negated condition to another condition, put the negation in its 
 
 For width, height and aspect ratio, a colon tests for equality. Add `min-` or `max-` to include the limit and all values above or below it, respectively. For example, `(min-aspect-ratio: 5/3)` and `(aspect-ratio >= 5/3)` are equivalent.
 
-[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way. This rule includes a 400-pixel sheet and excludes a 700-pixel sheet.
+[Range syntax](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) accepts `=`, `<`, `<=`, `>` and `>=` with the feature on either side. Keep both characters of an operator together. Between two limits, put the feature in the middle and point both inequalities the same way.
+
+The width range in this example includes `400px` and excludes `700px`. The sheet must also have an aspect ratio of at least `5/3`. At 400 pixels wide, a sheet matches only if it is at most 240 pixels tall.
 
 ```html
 <style>
@@ -1393,7 +1418,7 @@ html { font-family: serif }
 
 The body prints in Times-Roman, the heading in Helvetica and the page number in Helvetica-Bold. A relative weight in a margin box uses the page's numeric weight. With `@page { font-weight: 900 }`, a box set to `lighter` still prints in bold at 700.
 
-In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. For example, a sheet with `size: 30ch 80px` at 16 pixels measures 240 pixels across in Times and 288 pixels in Courier. If the printable width changes after the second sheet, use an explicit page break or change the page name.
+In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap` use the page font. The units `rch`, `rex` and `rcap` always use the root font. At the default font size of 16 pixels, `@page { font-family: Times; size: 30ch 80px; margin: 20px }` gives a sheet 240 pixels wide. Changing `Times` to `Courier` increases the width to 288 pixels. If the printable width changes after the second sheet, use an explicit page break or change the page name.
 
 ### Font size and line height in page margins
 
@@ -1711,6 +1736,8 @@ Galley subtracts the indent before wrapping and [aligning](/reference/html/#text
 
 Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](/reference/html/#content-blocks), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). The two properties inherit independently. Use `normal` to reset either adjustment to zero.
 
+Galley checks the winning values on each visible block, including empty blocks. Invalid spacing on a parent raises an error even if every child resets that property to `normal`.
+
 | Property | Where Galley adds the length |
 | --- | --- |
 | `letter-spacing` | Between adjacent characters on the same line, including the gaps on either side of a space |
@@ -1875,7 +1902,11 @@ The highlight covers `Gate 4`, including the space. If the words fall on differe
 
 An inline background is one font size high. Three quarters of that height sits above the element's baseline and one quarter below. At a font size of 20 pixels the highlight extends 15 pixels above the baseline and 5 below. Changing `line-height` can move the baseline but leaves the height of the highlight unchanged.
 
-A nested element can paint its own background over its parent's. A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. Galley draws inline backgrounds behind [text decorations](/reference/html/#text-decorations) and letters. Highlights leave line and page breaks unchanged.
+With positive `letter-spacing`, `<mark>AB</mark>` highlights the gap between the letters. In `<mark>A</mark><mark>B</mark>`, the gap stays clear. Underlining either letter leaves both highlights unchanged.
+
+A nested element can paint its own background over its parent's. If negative `letter-spacing` makes adjacent highlights overlap, the later highlight covers the earlier one, even when the earlier one sits inside another highlight.
+
+A [raised or lowered element](/reference/html/#inline-vertical-alignment) moves its own background with it. On each page, Galley draws inline backgrounds over block backgrounds and behind all [text decorations](/reference/html/#text-decorations) and letters, including those in earlier paragraphs. Highlights leave line and page breaks unchanged.
 
 ### RGB functions
 
