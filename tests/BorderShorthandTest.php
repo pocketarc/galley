@@ -86,7 +86,8 @@ final class BorderShorthandTest extends PaginationTestCase
                 .$target.' {border:2px solid red;'.$style.'}</style><p>A<br>B<br>C</p>')->output();
             $expected = $render($longhands);
             foreach (['4px solid navy', '4px navy solid', 'solid 4px navy', 'solid navy 4px', 'navy solid 4px',
-                'navy 4px solid', '3pt solid#000080', 'rgb(0 0 128)solid 4px'] as $value) {
+                'navy 4px solid', '3pt solid#000080', 'rgb(0 0 128)solid 4px', 'solid.25em navy',
+                'navy.25em solid', 'solid#000080.25em', 'solid 0.25em navy'] as $value) {
                 self::assertSame($expected, $render('border-'.$name.':'.$value), $target.' '.$value);
             }
         }
@@ -117,7 +118,7 @@ final class BorderShorthandTest extends PaginationTestCase
 
     public function testPageShorthandReplacesOnePaperDefaultAndKeepsTheOtherThree(): void
     {
-        $paper = new Paper(120, 80, 4, borderTopPx: 2, borderRightPx: 3, borderBottomPx: 4, borderLeftPx: 5);
+        $paper = new Paper(120, 80, 4, borderTopPx: 2, borderRightPx: 3, borderBottomPx: 4, borderLeftPx: 6);
         $pdf = Pdf::html('<style>@page {border-left:solid thick} @page :first {border-left:none}'
             .'@page :left {border-right:solid 8px navy}</style>A<p style="break-before:page">B</p>', $paper);
         self::assertEquals([

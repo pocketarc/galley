@@ -81,6 +81,18 @@ final class BorderWidthTest extends TestCase
         }
     }
 
+    public function testShorthandsReuseParsedWidthsAcrossEdges(): void
+    {
+        $widths = array_column(Declarations::parse('border-width:2px'), 1);
+        self::assertSame(array_fill(0, 4, $widths[0]), $widths);
+
+        $widths = array_column(Declarations::parse('border-width:thin 2px thick'), 1);
+        self::assertSame($widths[1], $widths[3]);
+
+        $widths = array_column(Declarations::parse('border-inline-width:1em'), 1);
+        self::assertSame($widths[0], $widths[1]);
+    }
+
     private static function pages(string $html): array
     {
         return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(120, 80, 0))));

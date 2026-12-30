@@ -4,40 +4,75 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-final readonly class InlinePaint
+use PocketArc\Galley\Css\DecorationLine;
+
+final class InlinePaint
 {
+    private ?DecorationLine $previous = null;
+    private array $starts = [];
+    private array $paintOrder = [];
+
     public function __construct(
-        public string $kind,
-        private string $color,
-        private int $size,
-        private int $rise = 0,
-        private ?int $offset = null,
-        private ?int $thickness = null,
+        private readonly int|float $baselinePx,
+        private readonly int $blockFontSizePx,
+        private readonly float $letterSpacingPx,
     ) {}
 
-    public function matches(?self $other): bool
+    public function change(?DecorationLine $active, int|float $x): void
     {
-        return $other === $this || ($other !== null && $this->kind === $other->kind && $this->color === $other->color
-            && $this->size === $other->size && $this->rise === $other->rise
-            && $this->offset === $other->offset && $this->thickness === $other->thickness);
+        // Extend decorations across a gap only if both characters share them.
+        $previous = $this->previous;
+        $this->previous = $active;
+        $depth = $active->depth ?? 0;
+        while ($previous !== $active) {
+            if ($active !== null && $active->depth > ($previous->depth ?? 0)) {
+                $active = $active->parent;
+                continue;
+            }
+            [$start, $index] = array_pop($this->starts);
+            $width = $x - $start - $this->letterSpacingPx;
+            if ($width > 0) {
+                $this->paintOrder[$index] = [$previous->kind, $this->rectangle($previous, $start, $width)];
+            }
+            $previous = $previous->parent;
+        }
+        // A parent must paint before its children even when it ends after them.
+        while (count($this->starts) < $depth) {
+            $this->starts[] = [$x, count($this->paintOrder)];
+            $this->paintOrder[] = null;
+        }
     }
 
-    public function inBlock(int $size): self
+    private function rectangle(DecorationLine $line, int|float $left, int|float $width): Rectangle
     {
-        return new self($this->kind, $this->color, $size, 0, $this->offset, $this->thickness);
-    }
-
-    public function rectangle(int|float $left, int|float $width, int|float $baseline): Rectangle
-    {
-        // All 12 built-in font faces specify an underline thickness of 50 units per 1,000-unit em.
-        $height = $this->kind === 'background' ? $this->size : ($this->thickness ?? $this->size / 20);
-        $offset = $this->offset ?? match ($this->kind) {
-            'background' => -0.75 * $this->size,
-            'overline' => -0.75 * $this->size - $height,
-            'line-through' => -0.275 * $this->size - $height / 2,
-            default => $this->size / 10,
+        // Use the containing block's font size for block decorations even when the line starts with text of a different size.
+        $size = $line->inlineSizePx ?? $this->blockFontSizePx;
+        $height = $line->kind === 'background' ? $size : ($line->thicknessPx ?? $size / 20);
+        $offset = $line->offsetPx ?? match ($line->kind) {
+            'background' => -0.75 * $size,
+            'overline' => -0.75 * $size - $height,
+            'line-through' => -0.275 * $size - $height / 2,
+            default => $size / 10,
         };
 
-        return new Rectangle($this->color, $left, $baseline - $this->rise + $offset, $width, $height);
+        return new Rectangle($line->color, $left, $this->baselinePx - $line->risePx + $offset, $width, $height);
+    }
+
+    public function rectangles(): array
+    {
+        $lines = $lastByKind = [];
+        foreach ($this->paintOrder as $entry) {
+            if ($entry === null) {
+                continue;
+            }
+            [$kind, $rectangle] = $entry;
+            $last = $lastByKind[$kind] ?? null;
+            if ($last?->color === $rectangle->color && $last == $rectangle) {
+                continue;
+            }
+            $lines[$kind][] = $lastByKind[$kind] = $rectangle;
+        }
+
+        return $lines;
     }
 }
