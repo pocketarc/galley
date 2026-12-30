@@ -123,6 +123,69 @@ final class TabSizeTest extends PaginationTestCase
         self::assertEqualsWithDelta(10.425, $line->decorations()['background'][0]->leftPx, 0.000001);
     }
 
+    #[TestWith(['&#9;<mark>A</mark>B', '<mark>A</mark>B'])]
+    #[TestWith(['A&#9;&#9;<mark>B</mark>', 'A<mark>B</mark>'])]
+    #[TestWith(['A<mark>B</mark>&#9;', 'A<mark>B</mark>'])]
+    #[TestWith(['&#9;<mark>A</mark>&#9;', '<mark>A</mark>'])]
+    public function testZeroSizeTabsDoNotAddJustificationGaps(string $tabs, string $plain): void
+    {
+        foreach ([-3, 0, 3] as $letter) {
+            $css = 'pre {font-size:20px;width:120px;tab-size:0;text-align:justify-all;text-justify:inter-character;'
+                .'letter-spacing:'.$letter.'px}';
+            [[$actual, $expected]] = $this->pages('<pre>'.$tabs.'</pre><pre>'.$plain.'</pre>', $css, '@page {margin:0}');
+            self::assertEquals($expected->decorations()['background'][0]->leftPx, $actual->decorations()['background'][0]->leftPx);
+            self::assertEquals($expected->decorations()['background'][0]->widthPx, $actual->decorations()['background'][0]->widthPx);
+            self::assertEquals($expected->textRightPx(), $actual->textRightPx());
+        }
+    }
+
+    public function testZeroSizeTabsDoNotChangeJustificationAroundAFixedStop(): void
+    {
+        $css = 'pre {font-size:20px;width:120px;tab-size:0;text-align:justify-all;text-justify:inter-character}'
+            .'span {tab-size:24px}';
+        $body = '<pre>&#9;A<span>&#9;</span>&#9;<mark>B</mark>&#9;</pre><pre>A<span>&#9;</span><mark>B</mark></pre>';
+        [[$actual, $expected]] = $this->pages($body, $css, '@page {margin:0}');
+        self::assertEquals(108, $expected->decorations()['background'][0]->leftPx);
+        self::assertEquals(108, $actual->decorations()['background'][0]->leftPx);
+        self::assertEquals($expected->textRightPx(), $actual->textRightPx());
+    }
+
+    public function testPdfCancelsJustificationOnTheSpaceUsedToCopyAZeroSizeTab(): void
+    {
+        $html = '<pre style="font-size:20px;width:120px;tab-size:0;text-align:justify-all;text-justify:inter-character">'
+            .'&#9;<mark>A</mark>B</pre>';
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("72.000000 Tc <20> Tj\n[5400.000000] TJ\n<41> Tj\n0 Tc\n<42> Tj", $pdf);
+    }
+
+    #[TestWith([0, -3])]
+    #[TestWith([0, 3])]
+    #[TestWith([48, -3])]
+    #[TestWith([48, 3])]
+    public function testTrailingTabsReachTheStopWithEitherSignOfLetterSpacing(int $interval, int $letter): void
+    {
+        $css = 'pre {font-size:20px;width:60px;text-align:right;letter-spacing:'.$letter.'px;tab-size:'.$interval.'px}';
+        [[$line]] = $this->pages('<pre><mark>&#9;</mark></pre>', $css, '@page {margin:0}');
+        self::assertEquals(60 - $interval, $line->leftPx);
+        self::assertEquals(60, $line->textRightPx());
+        $marks = $line->decorations()['background'] ?? [];
+        self::assertEquals($interval === 0 ? [] : [$interval], array_column($marks, 'widthPx'));
+    }
+
+    #[TestWith([-3])]
+    #[TestWith([3])]
+    public function testTabsAtInlineAndSoftBreakBoundariesKeepTheirFullWidth(int $letter): void
+    {
+        $css = 'pre {font-size:20px;letter-spacing:'.$letter.'px;tab-size:48px;white-space:break-spaces}';
+        $body = '<pre style="width:48px"><mark>&#9;</mark>X</pre><pre><mark>&#9;</mark>X</pre>';
+        [[$wrapped, $next, $inline]] = $this->pages($body, $css, '@page {margin:0}');
+        self::assertSame('X', $next->text);
+        self::assertEquals(48, $wrapped->textRightPx());
+        foreach ([$wrapped, $inline] as $line) {
+            self::assertEquals(48, $line->decorations()['background'][0]->widthPx);
+        }
+    }
+
     public function testCollapsedTabsIgnoreTabSize(): void
     {
         $expected = Pdf::html('<p>A B</p>')->output();

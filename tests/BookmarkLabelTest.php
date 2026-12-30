@@ -44,6 +44,8 @@ final class BookmarkLabelTest extends TestCase
     #[TestWith(['"A" attr(title) "B"', 'AB'])]
     #[TestWith(['"A" attr(title raw-string, "B") "C"', 'ABC'])]
     #[TestWith(['"[" attr(title raw-string, content(text)) "]"', '[Orders]'])]
+    #[TestWith(['attr(data-key raw-string) attr(data-key) attr(title raw-string, "X")', 'AbCAbCX'])]
+    #[TestWith(['attr(title, "X") attr(title raw-string)', 'Orders'])]
     #[TestWith(['attr(|DATA-KEY)', 'AbC'])]
     #[TestWith(['ATTR( /**/ DATA-Key /**/ RAW-STRING , "None" )', 'AbC'])]
     #[TestWith(['attr(id)" "attr(data-key)', 'A1 AbC'])]
@@ -101,7 +103,7 @@ final class BookmarkLabelTest extends TestCase
         $css = '<style>h1 {bookmark-label:attr(data-code) " - " content() " (" content(text) ")"}</style>';
         $pdf = Pdf::html($css.$heading, $paper);
         $control = Pdf::html($heading, $paper);
-        self::assertGreaterThan(2, count($pdf->papers));
+        self::assertCount(6, $pdf->papers);
         self::assertCount(count($control->papers), $pdf->papers);
         self::assertSame(['M2 - Shipping costs by region (Shipping costs by region)', 'End'], self::labels($pdf));
         preg_match_all('~/Dest \[.*?\]~', $control->output(), $expected);
@@ -110,9 +112,23 @@ final class BookmarkLabelTest extends TestCase
         self::assertSame($expected[0], $actual[0]);
         preg_match_all('/^stream\n(.*?)endstream/ms', $control->output(), $streams);
         preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $printed);
-        self::assertCount(6, $pdf->papers);
-        self::assertCount(6, array_filter($printed[1], static fn (string $stream) => str_contains($stream, '/MCID ')));
         self::assertSame($streams[1], $printed[1]);
+
+        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $pdf->output(), $matches);
+        $objects = array_combine($matches[1], $matches[2]);
+        self::assertSame(1, preg_match('~/Type /Pages /Count 6 /Kids \[([^]]+)\]~', $pdf->output(), $kids));
+        self::assertSame(6, preg_match_all('~(\d+) 0 R~', $kids[1], $pages));
+        $text = [];
+        foreach ($pages[1] as $page) {
+            self::assertSame(1, preg_match('~/Contents (\d+) 0 R~', $objects[$page], $stream));
+            $content = $objects[$stream[1]];
+            self::assertStringContainsString('/MCID ', $content);
+            preg_match_all('~<([a-f0-9]+)> Tj~', $content, $runs);
+            $text[] = hex2bin(implode('', $runs[1]));
+        }
+        self::assertSame(['SHIPP', 'ING ', 'COSTS ', 'BY RE', 'GION', 'End'], $text);
+        self::assertStringStartsWith("/Dest [{$pages[1][0]} 0 R /XYZ ", $actual[0][0]);
+        self::assertStringStartsWith("/Dest [{$pages[1][5]} 0 R /XYZ ", $actual[0][1]);
     }
 
     public function testLengthLimitAppliesOnceToTheExpandedLabel(): void
@@ -124,6 +140,30 @@ final class BookmarkLabelTest extends TestCase
         $css = '<style>h2 {bookmark-label:'.str_repeat('attr(data-tag) ', 500).'}</style>';
         $pdf = Pdf::html($css.'<h2 data-tag="'.$prefix.'">Short</h2>');
         self::assertSame([$prefix.'x...'], self::labels($pdf));
+    }
+
+    #[TestWith(['attr(title) attr(data-missing raw-string)'])]
+    #[TestWith(['attr(data-missing raw-string) attr(title)'])]
+    public function testMissingRequiredAttributeDiscardsEveryPartBeforeValidation(string $rule): void
+    {
+        $html = '<style>h1 {bookmark-label:"Earlier"; bookmark-label:'.$rule.'}</style><h1 title="Café">Orders</h1>';
+        self::assertSame(['Orders'], self::labels(Pdf::html($html)));
+    }
+
+    #[TestWith(['<p title="Café">Orders</p>'])]
+    #[TestWith(['<h1 title="Café" style="bookmark-level:none">Orders</h1>'])]
+    #[TestWith(['<h1 title="Café"><span hidden>Draft</span></h1>'])]
+    #[TestWith(['<h1 title="Café" style="white-space:pre">  &#9;</h1>'])]
+    public function testBlocksWithoutBookmarksSkipAttributeValidation(string $block): void
+    {
+        $html = '<style>h1, p {bookmark-label:attr(title)}</style>'.$block.'<h2>End</h2>';
+        self::assertSame(['End'], self::labels(Pdf::html($html)));
+    }
+
+    public function testEmptyRequiredAttributeKeepsTheRestOfTheLabel(): void
+    {
+        $html = '<style>h1 {bookmark-label:"A" attr(title raw-string) "B"}</style><h1 title="">Orders</h1>';
+        self::assertSame(['AB'], self::labels(Pdf::html($html)));
     }
 
     public function testOnlyTheWinningAttributeValueNeedsSupportedCharacters(): void

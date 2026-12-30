@@ -4,66 +4,88 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Html\Flow;
 
 final class RunningStrings
 {
     private array $pages = [];
-    private array $texts = [];
     private array $current = [];
     private array $last = [];
+    private ?Element $source = null;
+    private array $assignments = [];
+    private int $page;
+    private bool $first;
+    private ?string $text = null;
+    private bool $space = false;
 
-    public function collect(int $page, bool $first, array $lines): void
+    public function __construct(private readonly Flow $flow) {}
+
+    public function collect(int $page, bool $first, TextLine $line): void
     {
-        $id = $lines[0]->paragraph;
-        if (!isset($this->texts[$id])) {
-            $this->pages[$page][] = [$id, $first, $lines[0]->strings];
-            $this->texts[$id] = [];
-            foreach ($lines[0]->strings as [, $parts]) {
-                if (in_array(null, $parts, true)) {
-                    $this->texts[$id] = ['text' => '', 'space' => false];
-                    break;
-                }
-            }
+        // Restarting layout at a different sheet width can give fragments of the same element distinct block objects.
+        if ($line->stringSource !== $this->source) {
+            $this->finish();
+            $this->source = $line->stringSource;
+            $this->page = $page;
+            $this->first = $first;
+            $this->assignments = $this->flow->stringAssignments($this->source);
+            $this->text = array_any($this->assignments, static fn (array $entry) => in_array(null, $entry[1], true))
+                ? '' : null;
+            $this->space = false;
         }
 
-        // A running title must include the full heading even when it spans several pages.
-        $entry = &$this->texts[$id];
-        if ($entry === []) {
-            return;
-        }
-        foreach ($lines as $line) {
-            if ($entry['space']) {
-                $entry['text'] .= ' ';
+        if ($this->text !== null) {
+            if ($this->space) {
+                $this->text .= ' ';
             }
-            $entry['text'] .= $line->original ?? $line->text;
-            $entry['space'] = $line->spaceAfter;
+            $this->text .= $line->stringText ?? $line->original ?? $line->text;
+            $this->space = $line->spaceAfter;
         }
     }
 
-    public function advance(int $page, int $pages, array $counters): void
+    private function finish(): void
     {
-        $this->current = [];
-        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments]) {
-            $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
-            foreach ($assignments as [$name, $parts]) {
-                // A named string keeps the counter value from the sheet where the element starts.
-                foreach ($parts as $key => $part) {
-                    if ($part instanceof CounterReference) {
-                        $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
-                    }
-                }
-                $value = [$parts, $text];
-                // `start` keeps the previous value unless the first element on the page sets the string.
-                $this->current[$name] ??= [
-                    'first' => $value,
-                    'start' => $first ? $value : ($this->last[$name] ?? []),
-                    'first-except' => [],
-                ];
-                $this->last[$name] = $value;
+        if ($this->assignments === []) {
+            return;
+        }
+        $text = MarginContent::collapseWhitespace($this->text ?? '');
+        foreach ($this->assignments as [$name, $parts]) {
+            $value = [$parts, $text];
+            $this->pages[$this->page][$name] ??= ['first' => $value, 'atStart' => $this->first];
+            $this->pages[$this->page][$name]['last'] = $value;
+        }
+        $this->assignments = [];
+        $this->text = null;
+    }
+
+    private static function capture(array $value, array $counters): array
+    {
+        [$parts, $text] = $value;
+        foreach ($parts as $key => $part) {
+            if ($part instanceof CounterReference) {
+                $parts[$key] = $part->format($counters);
             }
-            unset($this->texts[$id]);
+        }
+
+        return [$parts, $text];
+    }
+
+    public function advance(int $page, array $counters): void
+    {
+        $this->finish();
+        $this->current = [];
+        foreach ($this->pages[$page] ?? [] as $name => $entry) {
+            // A running title takes its counter values from the sheet where its heading or paragraph starts.
+            $first = self::capture($entry['first'], $counters);
+            $this->current[$name] = [
+                'first' => $first,
+                'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
+                'first-except' => [],
+            ];
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
         }
         unset($this->pages[$page]);
     }
