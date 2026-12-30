@@ -139,6 +139,8 @@ sources:
   - proof/fixtures/text-transform-ref.html
   - proof/fixtures/text-wrap-print.html
   - proof/fixtures/text-wrap-ref.html
+  - proof/fixtures/double-borders-print.html
+  - proof/fixtures/double-borders-ref.html
   - proof/fixtures/transparent-borders-print.html
   - proof/fixtures/transparent-borders-ref.html
   - proof/fixtures/two-pages-ref.html
@@ -525,6 +527,7 @@ sources:
   - tests/BorderColorTest.php
   - tests/BorderShorthandTest.php
   - tests/BorderStyleTest.php
+  - tests/DoubleBorderTest.php
   - tests/BorderWidthTest.php
   - tests/BoxSizingTest.php
   - tests/CharacterWidthTest.php
@@ -998,7 +1001,13 @@ The same test checks 58 cases from the WPT parsing tests for [physical borders](
 
 A [border shorthand](/reference/html/#block-borders) such as `border-bottom: green` sets the color to green and resets the width to `medium` and the style to `none`. The resulting PDF alone can't tell us whether Galley kept the color or the width. `BorderShorthandTest.php` checks the parsed values directly. It also turns the border back on with a separate style declaration and compares the PDF with one that specifies each property.
 
-The five WPT files for physical and logical border shorthands supply 28 cases. Galley accepts eight and rejects five invalid declarations. The remaining 15 use unsupported CSS, including dotted and double lines.
+The five WPT files for physical and logical border shorthands supply 28 cases. Galley accepts 15 and rejects five invalid declarations. The other eight use unsupported CSS such as dotted lines.
+
+## Why the gaps between double lines change color
+
+In `double-borders-print.html`, the [page border](/reference/html/#page-borders) and both paragraph borders are 6 pixels wide. Each has two 2-pixel lines separated by a 2-pixel gap. The pale blue body shows through the gap around the page and the second paragraph. The first paragraph fills its gap with yellow because its background extends to the outer edge of the border.
+
+The reference builds each pair of lines from two nested blocks with solid borders. Two pixels of padding separate the blocks. `DoubleBorderTest.php` also checks the coordinates in the PDF for widths of 1, 2 and 5 pixels. Even a 1-pixel border has room for two lines in the PDF because each line and the gap take a quarter of a point.
 
 ## How a transparent border reveals the background clip
 
@@ -1170,7 +1179,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 183 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 184 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1256,7 +1265,7 @@ PHPUnit also checks five widths from [the inline size test](https://github.com/w
 
 ### Why the border tests use unequal widths
 
-`LogicalBorderTest.php` checks 72 declarations from eight [WPT border parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 22 and rejects 26 invalid declarations. The remaining 24 use valid CSS that Galley doesn't support, such as `calc()` and dashed borders.
+`LogicalBorderTest.php` checks 72 declarations from eight [WPT border parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing). Galley accepts 24 and rejects 26 invalid declarations. The remaining 22 use valid CSS that Galley doesn't support, such as `calc()` and dashed borders.
 
 The two-value cases Galley accepts use the same value twice, either `10px 10px` or `hidden hidden`. Swapping the start and end edges would leave those results unchanged. A separate test gives a paragraph an 8-pixel left border and a 6-pixel right border using `border-inline-width`. It checks where the text starts and how much fits on each of two sheets of different widths.
 

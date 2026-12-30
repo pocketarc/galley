@@ -23,6 +23,7 @@ final readonly class Block
     public int $borderBottom;
     public int $borderLeft;
     public array $borderColors;
+    public array $borderStyles;
     public bool $paints;
     public string $color;
     public ?string $background;
@@ -59,17 +60,20 @@ final readonly class Block
         $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
         $colors = [];
+        $styles = [];
         $visibleBorder = false;
         if (isset($style['border-top-color'])) {
             foreach (Declarations::BORDER_COLORS as $index => $name) {
                 $color = $style[$name];
                 $colors[] = $color;
+                $styles[] = $style[Declarations::BORDER_STYLES[$index]] ?? 'none';
                 if ($color !== Color::TRANSPARENT && ($style[Declarations::BORDER_WIDTHS[$index]] ?? 0) > 0) {
                     $visibleBorder = true;
                 }
             }
         }
         $this->borderColors = $colors;
+        $this->borderStyles = $styles;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';

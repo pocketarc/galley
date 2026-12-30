@@ -210,9 +210,13 @@ Use `border-style: solid none` to draw only the top and bottom borders. To hide 
 
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
+For double borders, Galley divides the border width equally among the two lines and the gap between them. With `border: 6px double navy`, Galley draws two 2-pixel navy lines with a 2-pixel gap. By default, a content block's own background shows through the gap. If you set `background-clip: padding-box` on the block, the background behind the block shows through instead.
+
+Galley fills the area inside the page margins with the `body` background regardless of the `background-clip` value on `body`. That background shows through the gaps in double borders set on `body` or in `@page`.
+
 Use `border-color: initial` to match the border color to the text color. The border width and style stay the same. Use `border: initial` to remove all four borders and reset their widths and colors. Because border properties are not inherited, `unset` has the same effect as `initial`. You can use either keyword on blocks and in `@page` rules.
 
-Use `border: 4px solid transparent` to reserve space for a border without drawing a line. By default, you see the block's background through the border. Set `background-clip: padding-box` to see the background behind the block instead.
+Use `border: 4px solid transparent` to reserve space for a border without drawing a line. By default, a content block's background shows through the transparent border. With `background-clip: padding-box`, the border reveals the background behind the block.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
@@ -427,7 +431,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 183 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 184 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

@@ -21,16 +21,18 @@ final class BorderShorthandTest extends PaginationTestCase
         $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         self::assertCount(5, $cases);
         $sides = [
-            'border-top' => 'top', 'border-bottom' => 'bottom',
-            'border-block-start' => 'top', 'border-block-end' => 'bottom',
-            'border-inline-start' => 'left', 'border-inline-end' => 'right',
+            'border' => ['top', 'right', 'bottom', 'left'],
+            'border-top' => ['top'], 'border-right' => ['right'], 'border-bottom' => ['bottom'],
+            'border-block' => ['top', 'bottom'], 'border-inline' => ['left', 'right'],
+            'border-block-start' => ['top'], 'border-block-end' => ['bottom'],
+            'border-inline-start' => ['left'], 'border-inline-end' => ['right'],
         ];
         $accepted = $invalid = $unsupported = 0;
         foreach ($cases as $source => $pairs) {
             foreach ($pairs as $case) {
                 [$name, $value] = $case;
                 $css = $name.':'.$value;
-                if (!in_array($value, ['thin', 'green'], true)) {
+                if (!in_array($value, ['thin', 'green', 'double', 'green double thin'], true)) {
                     try {
                         Declarations::parse($css);
                         self::fail($css);
@@ -45,12 +47,20 @@ final class BorderShorthandTest extends PaginationTestCase
                     continue;
                 }
 
-                $prefix = 'border-'.$sides[$name].'-';
-                $expected = $case[2] ?? [
-                    $prefix.'width' => $value === 'thin' ? 'thin' : 'medium',
-                    $prefix.'style' => 'none',
-                    $prefix.'color' => $value === 'green' ? 'green' : 'currentcolor',
-                ];
+                $expected = $case[2] ?? [];
+                if ($expected === []) {
+                    $components = match ($value) {
+                        'green double thin' => ['thin', 'double', 'green'],
+                        'double' => ['medium', 'double', 'currentcolor'],
+                        'green' => ['medium', 'none', 'green'],
+                        'thin' => ['thin', 'none', 'currentcolor'],
+                    };
+                    foreach (['width', 'style', 'color'] as $index => $property) {
+                        foreach ($sides[$name] as $side) {
+                            $expected['border-'.$side.'-'.$property] = $components[$index];
+                        }
+                    }
+                }
                 $map = ['thin' => 1, 'medium' => 3, 'green' => '008000'];
                 $actual = [];
                 foreach (Declarations::parse($css) as [$key, $parsed]) {
@@ -60,7 +70,7 @@ final class BorderShorthandTest extends PaginationTestCase
                 ++$accepted;
             }
         }
-        self::assertSame([8, 5, 15], [$accepted, $invalid, $unsupported]);
+        self::assertSame([15, 5, 8], [$accepted, $invalid, $unsupported]);
     }
 
     #[TestWith(['top', ['top']])]

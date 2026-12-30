@@ -65,7 +65,7 @@ final class Stylesheet
         }
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
-                static fn (string $name) => ($style[$name][1] ?? null) === 'solid')));
+                static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         foreach ($document->querySelectorAll('[style]') as $element) {
             $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
@@ -119,6 +119,14 @@ final class Stylesheet
 
         return array_map(static fn (string $name) => Color::resolve($rules[$name][1] ?? null, $current),
             Declarations::BORDER_COLORS);
+    }
+
+    public function pageBorderStylesFor(string $name, int $index): array
+    {
+        [, , $rules] = $this->pageStyle($name, $index);
+        $default = $this->defaults->hasBorder() ? 'solid' : 'none';
+
+        return array_map(static fn (string $name) => $rules[$name][1] ?? $default, Declarations::BORDER_STYLES);
     }
 
     public function pageOutlineFor(string $name, int $index): ?array
@@ -369,6 +377,11 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
     }
 
+    private static function reservesBorderWidth(?string $style): bool
+    {
+        return $style === 'solid' || $style === 'double';
+    }
+
     private function pageBorderWidths(array $page, ComputedFont $font): array
     {
         $paper = $this->defaults;
@@ -378,7 +391,7 @@ final class Stylesheet
             ? [$paper->borderTopPx, $paper->borderRightPx, $paper->borderBottomPx, $paper->borderLeftPx]
             : array_fill(0, 4, Declarations::MEDIUM_LINE_WIDTH_PX);
         foreach (Declarations::BORDER_WIDTHS as $index => $name) {
-            if (($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle) !== 'solid') {
+            if (!self::reservesBorderWidth($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle)) {
                 $widths[$index] = 0;
             } elseif (isset($page[$name])) {
                 $widths[$index] = $this->pixels($font, $page[$name]);
@@ -461,7 +474,7 @@ final class Stylesheet
 
         foreach (['top', 'bottom'] as $side) {
             $width = $style['border-'.$side.'-width'][1] ?? null;
-            if (($style['border-'.$side.'-style'][1] ?? null) === 'solid' && !$width?->isZero()) {
+            if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null) && !$width?->isZero()) {
                 return true;
             }
         }
@@ -494,18 +507,18 @@ final class Stylesheet
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
             ? $parent->font->child($style, $this->rootFont) : $parent->font;
-        $solid = false;
+        $hasBorder = false;
         foreach (Declarations::BORDER_STYLES as $index => $name) {
             $width = Declarations::BORDER_WIDTHS[$index];
-            if (($style[$name][1] ?? null) === 'solid') {
-                $solid = true;
+            if (self::reservesBorderWidth($style[$name][1] ?? null)) {
+                $hasBorder = true;
                 $style[$width] ??= [[], Declarations::MEDIUM_LINE_WIDTH_PX];
             } elseif (isset($style[$width])) {
                 unset($style[$width]);
             }
         }
         foreach ($style as $name => [, $value]) {
-            if (!$solid && str_starts_with($name, 'border-')) {
+            if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
             if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
@@ -543,7 +556,7 @@ final class Stylesheet
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
             $properties['background-color'] = $properties['color'];
         }
-        if ($solid) {
+        if ($hasBorder) {
             foreach (Declarations::BORDER_COLORS as $name) {
                 $properties[$name] = Color::resolve($properties[$name] ?? null, $properties['color']);
             }

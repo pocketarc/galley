@@ -19,7 +19,7 @@ final class Declarations
     public const array BORDER_COLORS = [
         'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
     ];
-    private const array LINE_STYLES = ['solid', 'none', 'hidden'];
+    private const array LINE_STYLES = ['solid', 'double', 'none', 'hidden'];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
     public const array FONT_LONGHANDS = [
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',

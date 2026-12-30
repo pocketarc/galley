@@ -12,7 +12,48 @@ final readonly class BorderSide
     private function __construct(public Rectangle $bounds, public array $corners) {}
 
     public static function shapes(
-        array $colors, array $widths, int|float $x, int $y, int $width, int $height,
+        array $colors, array $widths, int|float $x, int $y, int $width, int $height, array $styles = [],
+    ): Generator {
+        $solid = $colors;
+        $doubleSides = [];
+        foreach ($styles as $index => $style) {
+            if ($style === 'double' && $widths[$index] > 0 && $colors[$index] !== Color::TRANSPARENT) {
+                $doubleSides[] = $index;
+                $solid[$index] = Color::TRANSPARENT;
+            }
+        }
+        foreach (self::frame($solid, $widths, $x, $y, $width, $height) as $shape) {
+            yield $shape;
+        }
+        if ($doubleSides === []) {
+            return;
+        }
+        if (count($doubleSides) === 1) {
+            // The diagonal joins at both ends of the skipped side still depend on its width.
+            $opposite = ($doubleSides[0] + 2) % 4;
+            $trim = [0, 0, 0, 0];
+            $trim[$opposite] = $widths[$opposite];
+            $widths[$opposite] = 0;
+            [$top, $right, $bottom, $left] = $trim;
+            $x += $left;
+            $y += $top;
+            $width -= $left + $right;
+            $height -= $top + $bottom;
+        }
+
+        // Both lines must meet the adjacent border along the same diagonal, even when that border is solid.
+        $thirds = array_map(static fn (int $width) => $width / 3, $widths);
+        [$top, $right, $bottom, $left] = $thirds;
+        foreach ([0, 2] as $inset) {
+            foreach (self::frame($colors, $thirds, $x + $inset * $left, $y + $inset * $top,
+                $width - $inset * ($left + $right), $height - $inset * ($top + $bottom)) as $shape) {
+                yield $shape;
+            }
+        }
+    }
+
+    private static function frame(
+        array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height,
     ): Generator {
         [$top, $right, $bottom, $left] = $widths;
         [$topColor, $rightColor, $bottomColor, $leftColor] = $colors;
