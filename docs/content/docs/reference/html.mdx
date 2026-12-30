@@ -80,6 +80,7 @@ sources:
   - src/Layout/Row.php
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
+  - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
   - src/Layout/PatternedLine.php
@@ -1511,7 +1512,7 @@ With no value, a feature matches if its value exists and differs from zero and `
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A heading or paragraph with `display: none` can still supply a [running title](/reference/html/#titles-that-appear-only-in-the-margin).
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A block with `display: none` can still supply a [running title](/reference/html/#titles-that-appear-only-in-the-margin).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -1941,7 +1942,7 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ### Running headers and footers
 
-Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on a [heading](/reference/html/#headings), a `<p>` or [document metadata](/reference/html/#document-metadata-in-page-margins) to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
+Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on `body`, a [content block](/reference/html/#content-blocks) or [document metadata](/reference/html/#document-metadata-in-page-margins) to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
 
 ```html
 <style>
@@ -1962,10 +1963,10 @@ If both headings fit on the first sheet, the header reads `Rates` and the footer
 | --- | --- |
 | `string(Section)` or `string(Section, first)` | The first value set on this sheet |
 | `string(Section, last)` | The last value set on this sheet |
-| `string(Section, start)` | The first value if metadata sets it at the start of the first sheet or the first body line sets it. A [hidden title](/reference/html/#titles-that-appear-only-in-the-margin) before that line takes its place for `start`. Otherwise the value carries over from the previous sheet. |
+| `string(Section, start)` | The first value if the element sets it before the first body line and no earlier [hidden title](/reference/html/#titles-that-appear-only-in-the-margin) has set a string on this sheet. Otherwise the value carries over from the previous sheet. |
 | `string(Section, first-except)` | An empty string |
 
-On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A visible heading or paragraph sets a string on the sheet where its first line appears. If it has no lines, it makes no assignment.
+On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A visible block sets a string on the sheet that holds its first row, even when the row belongs to a [nested block](/reference/html/#section-titles).
 
 Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](/reference/html/#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
@@ -1984,9 +1985,34 @@ The winning declaration replaces the whole list. `string-set: none` skips the as
 
 The complete label must fit on one line. If spaces take up no width, Galley also limits the number of characters in a label that uses `string()`. For example, with `font: 20px Courier` and `word-spacing: -12px`, the limit is 65,535 characters after whitespace processing. Galley throws an `InvalidArgumentException` with the limit if the label exceeds it.
 
+#### Section titles
+
+A section can supply a running title from its `title` attribute and save its opening page number. The attribute adds no heading or bookmark.
+
+```html
+<style>
+  section { string-set: chapter attr(title), opening "From " counter(page) }
+  section + section { break-before: page }
+  @page {
+    @top-center { content: string(chapter) }
+    @bottom-center { content: string(opening) }
+  }
+</style>
+<section title="Orders"><p>Open orders</p></section>
+<section title="Returns"><p>Refunds</p></section>
+```
+
+The two sheets show `Orders` with `From 1` and `Returns` with `From 2`. If the orders fill two sheets, both show `From 1` and the returns start on the third sheet with `From 3`. If the first child starts a [named page](/reference/html/#named-pages), the section uses that sheet's page number.
+
+Assignments on the same sheet follow document order. If only the section and its first heading set `chapter`, `string(chapter, first)` gives the section's value and `string(chapter, last)` gives the heading's value.
+
+For a visible section, `content()` includes the original text of its visible descendants. Galley separates paragraphs with a space and keeps words intact across soft wraps. An empty child before the first line leaves [the initial](/reference/html/#first-letters) unchanged. A leading `<br>` makes the first line blank, so the initial is empty.
+
+An empty block can set a title from an attribute, a quoted string or a counter. Its `content()` is empty, so `string-set: chapter content()` clears the title. If the block reserves space, the assignment takes effect on the sheet with that space. A block with no row sets its title on the sheet with the next row, or on the last sheet if no row follows.
+
 #### Titles that appear only in the margin
 
-Set `display: none` and `string-set` on a heading or paragraph to supply a running title without adding a line, a PDF structure tag or a bookmark. The HTML [`hidden` attribute](/reference/html/#display) alone leaves the title unchanged. Galley skips assignments inside a hidden ancestor.
+Set `display: none` and `string-set` on a block to supply a running title without adding a line, a PDF structure tag or a bookmark. The HTML [`hidden` attribute](/reference/html/#display) alone leaves the title unchanged. Galley skips assignments inside a hidden ancestor.
 
 ```html
 <style>
@@ -2000,11 +2026,11 @@ Set `display: none` and `string-set` on a heading or paragraph to supply a runni
 
 The headers read `North` and `South`. A title at the start of a section follows the section's first row onto a new sheet. Put the page break on the section. A break on the hidden heading itself has no effect.
 
-If a section between two paragraphs contains only a hidden heading, its title takes effect on the first paragraph's sheet. A page break before the second paragraph leaves the title on the earlier sheet. A page break before the section moves the title to the next sheet with the second paragraph. Page counters in the title keep their values from the sheet where it takes effect.
+If a section between two paragraphs contains only a hidden heading, its title takes effect on the first paragraph's sheet. A page break before the second paragraph leaves the title there. Assigning another string to an empty block before the hidden heading also leaves the title there. A page break before the section moves the title to the next sheet with the second paragraph. Page counters in the title keep their values from the sheet where it takes effect.
 
-If several hidden headings or paragraphs set strings before the first line, only the first one supplies a value for `start`. For example, if the first paragraph after `North` sets `topic` to `Orders`, `string(topic, first)` gives `Orders`. On this first sheet, `string(topic, start)` is empty because the heading already set `section`.
+If several hidden blocks set strings before the first line, only the first one supplies a value for `start`. For example, if the first paragraph after `North` sets `topic` to `Orders`, `string(topic, first)` gives `Orders`. On this first sheet, `string(topic, start)` is empty because the heading already set `section`.
 
-Galley reads the original text, skips hidden descendants and treats a `<br>` as a space in the title. For `content(first-letter)`, it stops at the first `<br>`. Use `attr(title, content())` to supply a shorter label. The [restriction on blocks inside headings](/reference/html/#headings) also applies to hidden headings.
+Galley reads the original text, skips hidden descendants and treats a `<br>` as a space in the title. For `content(first-letter)`, it skips empty blocks and stops at the first `<br>` or the end of the first block with text. Use `attr(title, content())` to supply a shorter label. The [restriction on blocks inside headings](/reference/html/#headings) also applies to hidden headings.
 
 #### Document metadata in page margins
 
@@ -2029,7 +2055,7 @@ Galley checks the [characters](/reference/html/#text) in the title only when a m
 
 #### First letters
 
-Use [`content(first-letter)`](https://www.w3.org/TR/css-content-3/#content-function) in `string-set` or [`bookmark-label`](/reference/html/#pdf-bookmarks) to take the initial from a heading or paragraph. The following rules print a range of initials in the page header of a directory and add each initial to the corresponding bookmark.
+Use [`content(first-letter)`](https://www.w3.org/TR/css-content-3/#content-function) in `string-set` to take the initial from a block. Headings and paragraphs also accept this function in [`bookmark-label`](/reference/html/#pdf-bookmarks). The following rules print a range of initials in the page header of a directory and add each initial to the corresponding bookmark.
 
 ```css
 h2 {
@@ -2058,7 +2084,7 @@ In Dutch, `IJ` counts as one initial when both letters appear on the first line.
 
 #### Opening page numbers
 
-In `string-set`, `counter()` and `counters()` save the value from the sheet where the heading or paragraph starts. For `title` and `meta`, they save the value from the first sheet. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
+In `string-set`, `counter()` and `counters()` save the value from the sheet where the block sets the string. For `title` and `meta`, they save the value from the first sheet. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
 
 ```css
 h2 { string-set: Section content() " / p. " counter(page) }

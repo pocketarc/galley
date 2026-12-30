@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -116,6 +117,8 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof BlockStrings) {
+                    $strings->collectBlock($pageIndex, $firstLine, $item);
                 } elseif ($item instanceof HiddenStrings) {
                     if ($strings->collectHidden($pageIndex, $firstLine, $item)) {
                         $firstLine = false;
@@ -131,9 +134,7 @@ final class PdfWriter
                     }
                     $stream .= "EMC\n";
                 } else {
-                    if ($item->stringSource !== null) {
-                        $strings->collect($pageIndex, $firstLine, $item);
-                    }
+                    $strings->append($item);
                     $firstLine = false;
                     if ($item->text === '') {
                         continue;

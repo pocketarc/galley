@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\Length;
@@ -43,7 +42,6 @@ final readonly class TextLine
         public array $tabAdjustments = [],
         public array $wordSpacingChanges = [],
         private array $letterSpacingChanges = [],
-        public ?Element $stringSource = null,
         private ?string $stringText = null,
         private bool $firstInBlock = true,
     ) {}
@@ -60,7 +58,7 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
-            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringSource, $this->stringText,
+            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
             $this->firstInBlock);
     }
 
@@ -119,7 +117,7 @@ final readonly class TextLine
     public function firstLetter(?string $defaultLanguage, bool $named = false): string
     {
         // If the first line is empty, a later line can hold the bookmark destination but cannot supply the initial.
-        if (!$this->firstInBlock) {
+        if (!$named && !$this->firstInBlock) {
             return '';
         }
         $text = $this->original ?? $this->text;

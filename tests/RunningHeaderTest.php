@@ -60,6 +60,187 @@ final class RunningHeaderTest extends TestCase
         self::assertSame($expected, $this->margins(Pdf::html($html)));
     }
 
+    public function testSectionAttributesAndPageCountersSurviveAutomaticBreaks(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/section-headers-';
+        $fixture = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($fixture);
+        self::assertIsString($reference);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([['Orders', 'From 1'], ['Orders', 'From 1'], ['Returns', 'From 3']], $this->margins($pdf));
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+        self::assertStringNotContainsString('/Outlines', $pdf->output());
+    }
+
+    public function testTheFirstAndLastAssignmentsIncludeNestedBlocksInDocumentOrder(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left { content:string(t) "/" string(t,last) "/" string(s) } }
+              section {string-set:t attr(title), s content()}
+              h1 {string-set:t content()}
+              .next {break-before:page}
+            </style>
+            <section title="Loomings">Before<h1>Introduction</h1><p>First <em>part</em></p>After</section>
+            <div class="next">Next</div>
+            HTML;
+        self::assertSame([
+            ['Loomings/Introduction/Before Introduction First part After'],
+            ['Introduction/Introduction/Before Introduction First part After'],
+        ], $this->margins(Pdf::html($html)));
+    }
+
+    public function testOuterAndInnerTitlesHaveIndependentTextAndInitials(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content: string(a) "/" string(b) "/" string(c) "/" string(d) } }
+              article {string-set:a content(), b content(first-letter)}
+              div {string-set:c content(text), d content(first-letter)}
+            </style>
+            <article><p>Apples</p><div lang="nl"><p>IJssel</p><p>Oil</p></div>
+              <p hidden>Secret</p><p style="text-transform:uppercase">Pears</p></article>
+            HTML;
+        self::assertSame([['Apples IJssel Oil Pears/A/IJssel Oil/IJ']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testBlockStringsFollowChangesInWidthAndNestedPageNames(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:144px 84px; margin:30px 0; @top-center { font:6px/8px Courier; content:string(t) }}
+              @page :first {size:80px 84px}
+              @page End {counter-set:page 7}
+              section {string-set:t content() " " counter(page)}
+              .last {page:End}
+            </style>
+            <section><p>One two three</p><p class="last">Four</p></section>
+            <p class="last">Next</p>
+            HTML;
+        self::assertSame(array_fill(0, 4, ['One two three Four 1']), $this->margins(Pdf::html($html)));
+    }
+
+    public function testASectionWithANamedFirstChildUsesTheChildsOpeningPage(): void
+    {
+        $html = '<style>@page {@top-center {content:string(code)}} @page Part {counter-set:page 8}'
+            .'section {string-set:code attr(data-code) counter(page)}</style>'
+            .'<p>Cover</p><section data-code="Part "><p style="page:Part">Text</p></section>';
+        self::assertSame([[], ['Part 8']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testBodyCanProvideTheInitialValue(): void
+    {
+        $html = '<style>@page {@top-left {content:string(x) "/" string(x,last)}}'
+            .'body {string-set:x attr(title)} section {string-set:x attr(title)}</style>'
+            .'<body title="Index"><section title="Notes"><p>Details</p></section></body>';
+        self::assertSame([['Index/Notes']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testAnEmptyHeadingCanSupplyAnAttributeWithoutAddingABookmark(): void
+    {
+        $html = '<style>@page {@top-left {content:string(h)}} h1 {string-set:h attr(title)}</style>'
+            .'<h1 title="Orders"></h1><p>Details</p>';
+        $pdf = Pdf::html($html);
+        self::assertSame([['Orders']], $this->margins($pdf));
+        self::assertStringNotContainsString('/Outlines', $pdf->output());
+    }
+
+    public function testAnEmptyBlockCanClearATitleAtTheEndOfASheet(): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(x,last) "]"}}'
+            .'p {string-set:x content()} div {string-set:x content()}</style>'
+            .'<p>Start</p><div></div>';
+        self::assertSame([['[]']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['', '[Title1/]'])]
+    #[TestWith(['unused attr(title)', '[Title1/]'])]
+    #[TestWith(['unused content()', '[Title1/]'])]
+    #[TestWith(['e "E" counter(page)', '[Title1/E2]'])]
+    public function testAnEmptyBlockDoesNotMoveAHiddenTitleToTheNextSheet(string $assignment, string $second): void
+    {
+        $html = '<style>@page {size:240px 84px; margin:30px 0; @top-left {content:"[" string(h) "/" string(e) "]"}}'
+            .'h2 {display:none; string-set:h content() counter(page)}'
+            .($assignment === '' ? '' : 'div {string-set:'.$assignment.'}')
+            .'</style><p>First</p><div></div><h2>Title</h2><p>Next</p>';
+        self::assertSame([['[Title1/]'], [$second]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['<p>Next</p>'])]
+    public function testEmptyAndHiddenBlocksOnTheSameSheetKeepDocumentOrder(string $after): void
+    {
+        $html = '<style>@page {@top-left {content:string(h) "/" string(h,last)}}'
+            .'div {string-set:h attr(title)} h2 {display:none; string-set:h content()}</style>'
+            .'<p>First</p><div title="Before"></div><h2>After</h2>'.$after;
+        self::assertSame([['Before/After']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<div></div>I<em>J</em>ssel', '[IJssel/IJ]'])]
+    #[TestWith(['<div>I</div>Jssel', '[I Jssel/I]'])]
+    #[TestWith(['<br>IJssel', '[IJssel/]'])]
+    #[TestWith(['<div><br></div>IJssel', '[IJssel/]'])]
+    #[TestWith(['<p>IJssel</p><div><br></div>', '[IJssel/IJ]'])]
+    public function testSectionInitialsUseTheFirstLineOfTextEvenIfItIsBlank(string $body, string $expected): void
+    {
+        foreach (['', 'display:none'] as $display) {
+            $html = '<style>@page {@top-left {content:"[" string(x) "/" string(y) "]"}}'
+                .'section {string-set:x content(), y content(first-letter);'.$display.'}</style>'
+                .'<section lang="nl">'.$body.'</section><p>Body</p>';
+            self::assertSame([[$expected]], $this->margins(Pdf::html($html)));
+        }
+    }
+
+    public function testEachTitleKeepsItsOwnNonbreakingSpaces(): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(x) "/" string(y) "]"}}'
+            .'section {string-set:x content()} div {string-set:y content()}</style>'
+            .'<section><p>First</p><div>&nbsp;X&nbsp;&nbsp;Y&nbsp;</div><p>Last</p></section>';
+        self::assertSame([['[First  X  Y  Last/ X  Y ]']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testACounterOnASizedEmptyBlockUsesTheSheetThatHoldsIt(): void
+    {
+        $html = '<style>@page {size:200px 100px; margin:30px 0; @top-left {content:string(x)}}'
+            .'div {height:16px; string-set:x "Box " counter(page)}</style><p style="height:40px">First</p>'
+            .'<div></div><p>Last</p>';
+        self::assertSame([[], ['Box 2']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testHiddenSectionExcludesHiddenChildrenAndNestedAssignments(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t,last)}}'
+            .'section {display:none; string-set:t content()} h2 {string-set:t "Wrong"}</style>'
+            .'<section><h2>Orders</h2><p hidden>Draft</p><p>Paid</p></section><p>Total</p>';
+        self::assertSame([['Orders Paid']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testFirstLetterOfAHiddenSectionUsesTheFirstNonemptyChild(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t)}}'
+            .'section {display:none; string-set:t content(first-letter)}</style>'
+            .'<section> <div></div><p lang="nl">IJssel</p><p>Next</p></section><p>Summary</p>';
+        self::assertSame([['IJ']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testAWrappedHeadingAndItsParentKeepSeparateText(): void
+    {
+        $html = '<style>@page {size:150px 84px; margin:30px 0; @top-left {font:4px/6px Courier;'
+            .'content:string(a) "/" string(b)}} @page :first {size:90px 84px}'
+            .'section {string-set:a content()} h1 {string-set:b content()}</style>'
+            .'<section><h1>One two three</h1><p>More</p></section>';
+        self::assertSame(array_fill(0, 3, ['One two three More/One two three']), $this->margins(Pdf::html($html)));
+    }
+
+    public function testContainerTextIncludesTheFirstLineOnlyOnceAfterRewrapping(): void
+    {
+        $html = '<style>@page {size:160px 84px; margin:30px 0; @top-center {font:6px/8px Courier; content:string(t)}}'
+            .'@page :first {size:100px 84px} div {string-set:t contents}</style>'
+            .'<div>First part and second part</div>';
+        self::assertSame(array_fill(0, 2, ['First part and second part']), $this->margins(Pdf::html($html)));
+    }
+
     public function testHiddenTitlesDoNotAddTagsOrOutlineEntries(): void
     {
         $fixture = file_get_contents(__DIR__.'/../proof/fixtures/hidden-headers-print.html');
@@ -704,6 +885,21 @@ final class RunningHeaderTest extends TestCase
         }
         $html = '<style>@page { @top-center {content:'.$content.'} } p {string-set:'.implode(',', $assignments).'}'
             .'</style>'.str_repeat('<p>X</p>', 300);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([$expected], $this->margins($pdf)[0]);
+    }
+
+    #[TestWith(['@page { @top-left { content:counter(page) } }', '1'])]
+    #[TestWith(['@page { @top-left { content:string(unread) counter(page) } }', '1'])]
+    #[TestWith(['@page :first { @top-left { content:string(t,first-except) "Start" } }', 'Start'])]
+    public function testNestedTitlesShareTheSameText(string $rule, string $expected): void
+    {
+        $html = '<style>'.$rule.' div {string-set:t content()}</style>'.str_repeat('<div>', 100)
+            .str_repeat('<p>'.str_repeat('word ', 100).'</p>', 400).str_repeat('</div>', 100);
 
         memory_reset_peak_usage();
         $before = memory_get_usage();

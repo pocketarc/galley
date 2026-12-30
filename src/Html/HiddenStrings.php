@@ -14,7 +14,12 @@ use PocketArc\Galley\Css\TextSource;
 
 final readonly class HiddenStrings
 {
-    public function __construct(private Element $element, private Stylesheet $styles) {}
+    public function __construct(private Element $element, private Stylesheet $styles, public int $order = 0) {}
+
+    public function at(int $order): self
+    {
+        return new self($this->element, $this->styles, $order);
+    }
 
     public function resolve(): ?array
     {
@@ -42,7 +47,10 @@ final readonly class HiddenStrings
                     break;
                 }
             }
-            [$start, $length] = FirstLetter::range($text, $base, $languages);
+            // A hidden block boundary separates words but cannot start the first line on its own.
+            $leading = strspn($text, " \r");
+            $line = $leading === 0 ? $text : str_repeat(' ', $leading).substr($text, $leading);
+            [$start, $length] = FirstLetter::range($line, $base, $languages);
             $initial = MarginContent::collapseWhitespace(substr($text, $start, $length));
         }
 
@@ -65,10 +73,17 @@ final readonly class HiddenStrings
             } elseif ($node instanceof Element && !$this->styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
-                } elseif (Markup::isInlineText($node->localName)) {
+                } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+                    $block = Markup::isContentBlock($node->localName);
+                    if ($block) {
+                        $text .= "\r";
+                    }
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
                     $this->append($node, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial);
+                    if ($block) {
+                        $text .= "\r";
+                    }
                 }
             }
         }

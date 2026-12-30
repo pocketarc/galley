@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
-use Dom\Element;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
@@ -16,12 +15,10 @@ final class RunningStrings
     private array $pages = [];
     private array $current = [];
     private array $last = [];
-    private ?Element $source = null;
-    private array $assignments = [];
-    private int $page;
-    private bool $first;
-    private ?string $text = null;
-    private ?string $initial = null;
+    private array $blocks = [];
+    private int $textDepth = 0;
+    private string $text = '';
+    private ?int $paragraph = null;
     private bool $space = false;
 
     public function __construct(private readonly Flow $flow)
@@ -37,61 +34,84 @@ final class RunningStrings
         if ($value === null) {
             return false;
         }
-        $this->finish();
-        $this->record($page, $first, ...$value);
+        $this->record($page, $first, $strings->order, ...$value);
 
         return true;
     }
 
-    public function collect(int $page, bool $first, TextLine $line): void
+    public function collectBlock(int $page, bool $first, BlockStrings $block): void
     {
-        // Restarting layout at a different sheet width can give fragments of the same element distinct block objects.
-        if ($line->stringSource !== $this->source) {
-            $this->finish();
-            $this->source = $line->stringSource;
-            $this->page = $page;
-            $this->first = $first;
-            $this->assignments = $this->flow->stringAssignments($this->source);
-            foreach ($this->assignments as [, $parts]) {
-                if (in_array(TextSource::Text, $parts, true)) {
-                    $this->text = '';
-                }
-                if (in_array(TextSource::FirstLetter, $parts, true)) {
-                    $this->initial ??= MarginContent::collapseWhitespace(
-                        $line->firstLetter($this->flow->language, named: true)
-                    );
-                }
+        if ($block->source === null) {
+            $closed = array_pop($this->blocks);
+            if ($closed->needsText) {
+                $closed->end = strlen($this->text);
+                --$this->textDepth;
             }
-            $this->space = false;
+            return;
         }
 
-        if ($this->text !== null) {
-            if ($this->space) {
+        $assignments = $this->flow->stringAssignments($block->source);
+        $block->bind($assignments);
+        if ($block->needsText) {
+            ++$this->textDepth;
+        }
+        $this->blocks[] = $block;
+        $this->record($page, $first, $block->order, $assignments, $block, null);
+    }
+
+    public function append(TextLine $line): void
+    {
+        if ($this->blocks === []) {
+            return;
+        }
+        // The space between paragraphs belongs to the outer title. The next paragraph's title starts after it.
+        if ($this->textDepth > 0) {
+            if ($this->paragraph !== null && $this->paragraph !== $line->paragraph) {
+                $this->text .= "\r";
+            } elseif ($this->space) {
                 $this->text .= ' ';
             }
+        }
+        $initial = null;
+        for ($i = count($this->blocks) - 1; $i >= 0; --$i) {
+            $block = $this->blocks[$i];
+            if ($block->start !== null) {
+                break;
+            }
+            $block->start = strlen($this->text);
+            if ($block->needsInitial) {
+                $block->initial = $initial ??= MarginContent::collapseWhitespace(
+                    $line->firstLetter($this->flow->language, named: true)
+                );
+            }
+        }
+        if ($this->textDepth > 0) {
             $this->text .= $line->stringValue();
+            $this->paragraph = $line->paragraph;
             $this->space = $line->spaceAfter;
         }
     }
 
-    private function finish(): void
-    {
-        if ($this->assignments === []) {
-            return;
-        }
-        $text = MarginContent::collapseWhitespace($this->text ?? '');
-        $this->record($this->page, $this->first, $this->assignments, $text, $this->initial);
-        $this->assignments = [];
-        $this->text = null;
-        $this->initial = null;
-    }
-
-    private function record(int $page, bool $atStart, array $assignments, string $text, ?string $initial): void
-    {
+    private function record(
+        int $page,
+        bool $atStart,
+        int $order,
+        array $assignments,
+        string|BlockStrings $text,
+        ?string $initial,
+    ): void {
         foreach ($assignments as [$name, $parts]) {
             $value = [$parts, $text, $initial];
-            $this->pages[$page][$name] ??= ['first' => $value, 'atStart' => $atStart];
-            $this->pages[$page][$name]['last'] = $value;
+            $entry = &$this->pages[$page][$name];
+            if ($entry === null || $order < $entry['firstOrder']) {
+                $entry['first'] = $value;
+                $entry['firstOrder'] = $order;
+                $entry['atStart'] = $atStart;
+            }
+            if (!isset($entry['lastOrder']) || $order >= $entry['lastOrder']) {
+                $entry['last'] = $value;
+                $entry['lastOrder'] = $order;
+            }
         }
     }
 
@@ -100,7 +120,7 @@ final class RunningStrings
         [$parts, $text, $initial] = $value;
         foreach ($parts as $key => $part) {
             if ($part === TextSource::FirstLetter) {
-                $parts[$key] = $initial;
+                $parts[$key] = $text instanceof BlockStrings ? $text->initial : $initial;
             } elseif ($part instanceof CounterReference) {
                 $parts[$key] = $part->format($counters);
             }
@@ -111,10 +131,9 @@ final class RunningStrings
 
     public function advance(int $page, array $counters): void
     {
-        $this->finish();
         $this->current = [];
         foreach ($this->pages[$page] ?? [] as $name => $entry) {
-            // A running title takes its counter values from the sheet where its heading or paragraph starts.
+            // A title takes its counter values from the sheet where its block starts.
             $first = self::capture($entry['first'], $counters);
             $this->current[$name] = [
                 'first' => $first,
@@ -132,6 +151,9 @@ final class RunningStrings
         if ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
+                if ($part === TextSource::Text && $text instanceof BlockStrings) {
+                    $text = $text->text($this->text);
+                }
                 yield $part === TextSource::Text ? $text : $part;
             }
         }

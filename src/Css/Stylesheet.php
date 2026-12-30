@@ -656,7 +656,8 @@ final class Stylesheet
             if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
-            if ($name === 'string-set' && $this->stringNames === []) {
+            if ($name === 'string-set' && ($this->stringNames === []
+                || !array_any($value, fn (array $set) => isset($this->stringNames[$set[0]])))) {
                 continue;
             }
             if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
@@ -838,7 +839,7 @@ final class Stylesheet
     {
         if ($this->stringNames === [] || empty($this->styles[$element]['string-set'][1])
             || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || TextRole::tryFrom($element->localName) === null) {
+            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName))) {
             return null;
         }
 
@@ -934,7 +935,7 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => TextRole::tryFrom($tag) !== null
+                'string-set' => ($display === 'block' && $tag !== 'html')
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
