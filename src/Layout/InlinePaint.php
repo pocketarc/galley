@@ -47,7 +47,8 @@ final class InlinePaint
     {
         // Use the containing block's font size for block decorations even when the line starts with text of a different size.
         $size = $line->inlineSizePx ?? $this->blockFontSizePx;
-        $height = $line->kind === 'background' ? $size : ($line->thicknessPx ?? $size / 20);
+        $stroke = $line->kind === 'background' ? $size : ($line->thicknessPx ?? $size / 20);
+        $height = $line->style === 'double' || $line->style === 'wavy' ? 3 * $stroke : $stroke;
         $offset = $line->offsetPx ?? match ($line->kind) {
             'background' => -0.75 * $size,
             'overline' => -0.75 * $size - $height,
@@ -62,15 +63,9 @@ final class InlinePaint
             return [$line->style === 'solid' ? $bounds : new PatternedLine($bounds, $line->style)];
         }
 
-        $top -= match ($line->kind) {
-            'overline' => 2 * $height,
-            'line-through' => $height,
-            default => 0,
-        };
-
         return [
-            new Rectangle($line->color, $left, $top, $width, $height),
-            new Rectangle($line->color, $left, $top + 2 * $height, $width, $height),
+            new Rectangle($line->color, $left, $top, $width, $stroke),
+            new Rectangle($line->color, $left, $top + 2 * $stroke, $width, $stroke),
         ];
     }
 
