@@ -122,6 +122,8 @@ Use `larger` or `smaller` to scale the parent element's font size. Galley multip
 
 Use `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>` and `<search>` to organize your document. Galley renders each as a block by default, like `<div>`. To insert a page break between adjacent articles, use `article + article { break-before: page }`. Each `<header>` or `<footer>` appears once in the document. To repeat a label on every page, use a page margin box.
 
+Use `<hr>` to draw a gray line two pixels thick between sections. For a centered navy line half the width of its containing block, use `hr { width: 50%; border: 0; border-top: 2px solid navy }`.
+
 Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<figcaption>`. Galley adds no margins to these blocks. To indent the quotation, use `blockquote { margin-left: 24px }`. To keep the quotation and attribution on the same page when they fit, use `figure { break-inside: avoid }`.
 
 Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
@@ -449,7 +451,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 191 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 192 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -511,6 +513,8 @@ Eight [CSS Selectors tests](https://github.com/web-platform-tests/wpt/tree/d5811
 PHPUnit runs all three assertions from the WPT [specificity test for `:is()`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/is-specificity.html). It checks that the target element is 30 pixels wide and 20 pixels high and has a font size of 10 pixels.
 
 The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) check which paragraphs Galley hides by default and when CSS can override `hidden`.
+
+PHPUnit checks that the default `<hr>` styles match the WPT reference for `display: block`, gray color, 1-pixel border widths and automatic horizontal margins. Galley uses solid borders and zero vertical margins.
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 

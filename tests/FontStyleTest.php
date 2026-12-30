@@ -159,7 +159,7 @@ final class FontStyleTest extends PaginationTestCase
         ], array_column($pages[0], 'font'));
         $pdf = Pdf::html($html)->output();
         self::assertSame(5, substr_count($pdf, '/BaseFont '));
-        self::assertStringContainsString('/F1 12.00 Tf 1 0 0 1 112.33 4.50 Tm <'.bin2hex('Paid').'> Tj', $pdf);
+        self::assertStringContainsString('/F1 12.00 Tf 1 0 0 1 112.332000 4.50 Tm <'.bin2hex('Paid').'> Tj', $pdf);
     }
 
     public function testFamilyWeightAndStyleInheritSeparatelyAcrossAvoidanceRetries(): void

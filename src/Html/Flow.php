@@ -356,7 +356,7 @@ final readonly class Flow implements IteratorAggregate
                     decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     group: $childGroup, list: $childList);
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage, $childGroup);
+                    $this->languages[$node] ?? $inlineLanguage, $childGroup, isRule: $tag === 'hr');
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

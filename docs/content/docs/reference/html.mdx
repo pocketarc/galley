@@ -50,6 +50,7 @@ sources:
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
   - src/Html/WrapMode.php
+  - src/Layout/HorizontalRule.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
@@ -111,6 +112,7 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
+  - tests/HorizontalRuleTest.php
   - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
@@ -191,9 +193,9 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. A [description list](/reference/html/#description-lists) term with just text and inline elements gets a label tag (`Lbl`). Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no tags.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. A [description list](/reference/html/#description-lists) term with just text and inline elements gets a label tag (`Lbl`). Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no text tags.
 
-A document can have up to 8,191 pages. Each page can contain up to 8,191 text tags in total, including paragraphs, headings and list labels. A tag counts once on each page where its text appears. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
+A document can have up to 8,191 pages. Each page can contain up to 8,191 tags for paragraphs, headings, list labels and [horizontal rules](/reference/html/#horizontal-rules) combined. A paragraph that spans several pages counts once on each of those pages. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
 ### Optional line breaks
 
@@ -490,7 +492,7 @@ Galley accepts up to 4,095 distinct inline language overrides per PDF. An inline
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 Starting a content block closes an open paragraph. In `<p>Orders<search>Find</search>`, the paragraph ends after `Orders`. With [`bookmark-level: 1`](/reference/html/#bookmark-properties) on the paragraph, the default bookmark label is `Orders`. Adding `</p>` after `</search>` throws an `InvalidArgumentException` because the paragraph has already ended.
 
@@ -511,6 +513,27 @@ The [`<pre>` element](https://html.spec.whatwg.org/multipage/grouping-content.ht
 ```
 
 The HTML parser drops one newline immediately after the opening tag. The example prints three lines in Courier. The first and last lines start two spaces in, and the middle line starts four spaces in. Applying `white-space: pre` to a `<div>` keeps the initial newline.
+
+### Horizontal rules
+
+Use [`<hr>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-hr-element) between paragraphs to mark a change of topic. It takes no content or closing tag. Galley accepts both `<hr>` and `<hr />`. Use CSS for styling. Galley rejects the legacy attributes `align`, `color`, `noshade`, `size` and `width`.
+
+By default, the rule fills the available width. It has a solid 1-pixel border on each side, a gray `color`, automatic left and right margins and zero vertical margins. The top and bottom borders touch, forming a line two pixels thick.
+
+```html
+<style>
+  hr { width: 50%; border: 0; border-top: 2px solid navy }
+</style>
+<p>Departures</p>
+<hr>
+<p>Arrivals</p>
+```
+
+The example clears all four borders and adds a single top border. The automatic margins center the line. In a 160-pixel block the line measures 80 pixels and leaves 40 pixels on each side. To keep the rule with the next paragraph when both fit on a sheet, set `break-after: avoid`.
+
+Galley puts one `Figure` tag between the two paragraphs in the PDF reading order. Its alternative text is "Thematic break", marked as English. The rule adds no printed text or bookmark. For a decorative line, use a [border](/reference/html/#block-borders) on a paragraph or `<div>`. Galley marks those borders as PDF artifacts.
+
+A rule uses [block layout](/reference/html/#block-layout). Setting `border-color: transparent` keeps the space and the tag. Setting `display: none` removes both. A rule whose total height is zero also has no tag.
 
 ### Description lists
 
@@ -534,7 +557,7 @@ You can omit `</dt>` before the next `<dt>` or `<dd>`. You can omit `</dd>` in t
 
 In the PDF structure tree, the list (`L`) contains one item (`LI`) for each group of terms and descriptions. In the example, the second item contains the label `Stops` (`Lbl`) and two descriptions (`LBody`), one for `North Gate` and one for `South Pier`. They stay in the same item even when a page break separates them. A list inside a description appears under that description's `LBody`.
 
-Consecutive terms share an item. The first term after a description starts a new item, even if that term is hidden. Galley omits tags for entries without visible text. If a list or item has more than 8,191 direct children, Galley continues it in another `L` or `LI` tag.
+Consecutive terms share an item. The first term after a description starts a new item, even if that term is hidden. Galley omits tags for entries that contain neither visible text nor a tagged horizontal rule. If a list or item has more than 8,191 direct children, Galley continues it in another `L` or `LI` tag.
 
 ### Quotations, figures and contact information
 
@@ -553,7 +576,7 @@ A `<figure>` can group a quotation with its attribution. Put `<figcaption>` firs
 
 The quotation starts 24 pixels to the right of the caption. The `cite` attribute gives the [selector](/reference/html/#attribute-selectors) a value to match. Galley neither fetches the source nor adds a PDF link. The [page break rule](/reference/html/#block-layout) keeps the two blocks together when they fit on a page.
 
-In the PDF structure tree, a `<figure>` with visible text creates a `Div` group. In this example, the group contains a `BlockQuote` for the quotation and a `Caption` for the attribution, in that order. They stay in the same group even when they print on separate pages. Paragraphs and headings inside either block keep their [text tags](/reference/html/#text).
+In the PDF structure tree, a `<figure>` with visible text or a tagged horizontal rule creates a `Div` group. In this example, the group contains a `BlockQuote` for the quotation and a `Caption` for the attribution, in that order. They stay in the same group even when they print on separate pages. Paragraphs and headings inside either block keep their [text tags](/reference/html/#text).
 
 `<address>` sets `font-style: italic` for contact information. Use `address { font-style: normal }` for upright text. The address adds no grouping tag.
 
@@ -1800,7 +1823,7 @@ Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero perc
 
 ### Block margins and padding
 
-Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero except for the 40-pixel left margin on [descriptions](/reference/html/#description-lists) (`<dd>`). Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with two exceptions. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 
@@ -1816,7 +1839,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-On `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties.
+On `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
 
 | Property | Values | Effect |
 | --- | --- | --- |

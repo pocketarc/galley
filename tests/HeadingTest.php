@@ -144,11 +144,13 @@ final class HeadingTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
     }
 
-    public function testHeadingsAndParagraphsShareThePageTagLimit(): void
+    #[TestWith(['<h2>A</h2><p>B</p>'])]
+    #[TestWith(['<h2>A</h2><hr>'])]
+    public function testHeadingsParagraphsAndRulesShareThePageTagLimit(string $pair): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('8,191 paragraph, heading and list label tags');
-        Pdf::html('<style>html {font-size:1px}</style>'.str_repeat('<h2>A</h2><p>B</p>', 4096),
+        $this->expectExceptionMessage('8,191 paragraph, heading, list label and horizontal rule tags');
+        Pdf::html('<style>html {font-size:1px}</style>'.str_repeat($pair, 4096),
             new Paper(100, 19200, 0));
     }
 

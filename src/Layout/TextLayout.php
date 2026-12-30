@@ -789,7 +789,8 @@ final class TextLayout
         $start = $this->cursor;
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
-        if ($block->paints) {
+        $keepBox = $block->paints || $block->isRule;
+        if ($keepBox) {
             $this->boxes[] = $box;
         }
 
@@ -857,7 +858,7 @@ final class TextLayout
             $this->pendingBefore = PageBreak::Auto;
             $this->advance($last);
         }
-        if ($block->paints) {
+        if ($keepBox) {
             $box->bottom = $this->cursor;
             array_pop($this->boxes);
         }

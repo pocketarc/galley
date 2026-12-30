@@ -69,6 +69,8 @@ sources:
   - proof/fixtures/heading-selectors-ref.html
   - proof/fixtures/headings-print.html
   - proof/fixtures/headings-ref.html
+  - proof/fixtures/horizontal-rule-print.html
+  - proof/fixtures/horizontal-rule-ref.html
   - proof/fixtures/helvetica/widths-print.html
   - proof/fixtures/helvetica/widths-ref.html
   - proof/fixtures/inline-backgrounds-print.html
@@ -461,6 +463,7 @@ sources:
   - proof/wpt/html/semantics/text-level-semantics/the-wbr-element/wbr-element.html
   - proof/wpt/html/rendering/non-replaced-elements/flow-content-0/search-styles.html
   - proof/wpt/html/rendering/non-replaced-elements/lists/lists-styles.html
+  - proof/wpt/html/rendering/non-replaced-elements/the-hr-element-0/hr.html
   - proof/wpt/html/rendering/non-replaced-elements/sections-and-headings/headings-styles.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print.html
   - proof/wpt/with-local-references/margin-boxes/content-004-print-ref.html
@@ -523,6 +526,7 @@ sources:
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
+  - src/Layout/HorizontalRule.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
@@ -578,6 +582,8 @@ sources:
   - tests/FunctionalColorParsingTest.php
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
+  - tests/HorizontalRuleTest.php
+  - tests/PaginationTestCase.php
   - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
@@ -1185,6 +1191,16 @@ The reference uses six paragraphs with explicit styles, puts the break on `South
 
 Separately, the PHP test reads the `display: block` rules in two Web Platform Tests, [headings and sections](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/sections-and-headings/headings-styles.html) and [search](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/flow-content-0/search-styles.html). It checks nine section and landmark elements, all six heading levels, `<address>`, `<blockquote>`, `<figure>` and `<figcaption>`. In each case, the text before, inside and after the element must occupy three consecutive lines. The test covers block display only. Galley uses its own font size, weight and spacing for headings. These checks run without the upstream JavaScript and do not count as Proof comparisons.
 
+## How a horizontal rule fits between two paragraphs
+
+In `horizontal-rule-print.html`, the first sheet holds exactly 42 pixels of content. Two lines of text use 20 pixels each. The top and bottom borders of the [horizontal rule](/reference/html/#horizontal-rules) fill the remaining two pixels. A single extra pixel would push the second paragraph onto the next sheet.
+
+A hidden rule still counts for the `hr + hr` selector. The next visible rule gets a navy top border and a width of 50%. The second sheet has 160 pixels of printable width, so the rule spans 80 pixels. The reference uses a solid block with an explicit width and left margin. This catches a rule that uses the first sheet's width or starts at the left margin.
+
+`HorizontalRuleTest.php` checks the [WPT reference styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/the-hr-element-0/hr.html) for block display, color, border widths and horizontal margins. The WPT reference uses inset borders and vertical margins of half an em. Galley uses solid borders and zero vertical margins.
+
+The rule and its reference look identical on paper. Only the rule marks a change of topic. The test follows the PDF tags to check that the first sheet has a single `Figure` labeled "Thematic break" between `One` and `Two`. On the second sheet the next `Figure` comes before `Three`. A separate check draws the same borders on a `<div>` and verifies that they stay out of the reading order.
+
 ## Why both stops move with their label
 
 In `description-list-print.html`, the first term and its value take two of the three lines available on page one. The label `Stops` would fit on the last line, leaving both stops on page two. The [description list](/reference/html/#description-lists) groups the label and its values in a `<div>` with `break-inside: avoid`. All three lines move together.
@@ -1257,7 +1273,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 191 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 192 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

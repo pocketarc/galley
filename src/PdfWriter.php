@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
+use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
@@ -104,20 +105,49 @@ final class PdfWriter
                 $stream .= self::drawPageBorder($paper, $flow->pageBorderColorsFor($pageName, $pageIndex),
                     $flow->pageBorderStylesFor($pageName, $pageIndex));
             }
-            $paragraphs = [];
+            $content = [];
+            $paragraphMcids = [];
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof HorizontalRule) {
+                    // The rule's ID must follow the PDF reading order even though we paint the rule
+                    // with the other block borders.
+                    $mcid = count($content);
+                    $content[] = $item;
+                    $stream .= "/Figure << /MCID {$mcid} >> BDC\n";
+                    foreach ($item->shapes as $shape) {
+                        $stream .= self::shapePath($shape, $paper);
+                    }
+                    $stream .= "EMC\n";
                 } elseif ($item->text !== '') {
-                    $paragraphs[$item->paragraph][] = $item;
+                    $mcid = $paragraphMcids[$item->paragraph] ??= count($content);
+                    $content[$mcid][] = $item;
                 }
             }
-            if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
-                throw new InvalidArgumentException('A page can contain at most 8,191 paragraph, heading and list label tags combined.');
+            if (count($content) > self::MAX_ARRAY_ITEMS) {
+                throw new InvalidArgumentException(
+                    'A page cannot contain more than 8,191 paragraph, heading, list label and horizontal rule tags combined.'
+                );
             }
             // With a small line height, a highlight can overlap text in an earlier paragraph.
             $foreground = '';
-            foreach ($paragraphs as $paragraph => $lines) {
+            foreach ($content as $mcid => $lines) {
+                $fragment = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
+                if ($lines instanceof HorizontalRule) {
+                    $parent = self::structureParent($objects, $parts, $groupIds, $lines->group);
+                    $objects[] = '';
+                    $id = count($objects);
+                    $parts[$parent]['children'][] = $id;
+                    $parts[$id] = [
+                        'role' => 'Figure',
+                        'attributes' => ' /Lang (en) /Alt (Thematic break)',
+                        'fragments' => [$fragment],
+                    ];
+                    $parents[] = "{$id} 0 R";
+                    continue;
+                }
+                $paragraph = $lines[0]->paragraph;
                 $role = $lines[0]->group?->role === 'LI' ? 'Lbl' : $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {
@@ -131,13 +161,12 @@ final class PdfWriter
                     if ($tag !== null && strcasecmp($tag, $defaultLanguage) !== 0) {
                         $paragraphsByLanguage[$tag][] = $id;
                     }
-                    $parts[$id] = ['role' => $role, 'language' => '', 'fragments' => []];
+                    $parts[$id] = ['role' => $role, 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
-                $mcid = count($parents);
                 $parents[] = "{$id} 0 R";
-                $parts[$id]['fragments'][] = "<< /Type /MCR /Pg {$pageId} 0 R /MCID {$mcid} >>";
+                $parts[$id]['fragments'][] = $fragment;
                 // CSS Text Decoration Level 3 §5.1 places underlines and overlines
                 // behind glyphs and strikethroughs in front.
                 $underlines = $overlines = $strikes = '';
@@ -226,7 +255,7 @@ final class PdfWriter
         foreach ($paragraphsByLanguage as $tag => $ids) {
             $entry = self::languageEntry($objects, $tag, count($ids));
             foreach ($ids as $id) {
-                $parts[$id]['language'] = $entry;
+                $parts[$id]['attributes'] = $entry;
             }
         }
         self::writeStructure($objects, $parts);
@@ -356,8 +385,8 @@ final class PdfWriter
             $kids = isset($part['children'])
                 ? self::structureKids($objects, $parents, $id, $part['children'])
                 : implode(' ', $part['fragments']);
-            $language = $part['language'] ?? '';
-            $objects[$id] = "<< /Type /StructElem /S /{$part['role']} /P {$parents[$id]} 0 R{$language} /K [{$kids}] >>";
+            $attributes = $part['attributes'] ?? '';
+            $objects[$id] = "<< /Type /StructElem /S /{$part['role']} /P {$parents[$id]} 0 R{$attributes} /K [{$kids}] >>";
         }
     }
 
@@ -610,14 +639,26 @@ final class PdfWriter
         );
     }
 
+    private static function points(int|float $pixels): string
+    {
+        $points = round($pixels * self::POINTS_PER_PX, 6);
+
+        return sprintf($points === round($points, 2) ? '%.2F' : '%.6F', $points);
+    }
+
     private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
+    {
+        return "/Artifact BMC\n".self::shapePath($shape, $paper)."EMC\n";
+    }
+
+    private static function shapePath(Rectangle|BorderSide $shape, Paper $paper): string
     {
         $clip = '';
         if ($shape instanceof BorderSide) {
             // When filling a polygon directly, Poppler can shade a pixel just outside a straight edge.
             foreach ($shape->corners as $index => [$x, $y]) {
-                $clip .= sprintf('%.2F %.2F %s ', $x * self::POINTS_PER_PX,
-                    ($paper->heightPx - $y) * self::POINTS_PER_PX, $index === 0 ? 'm' : 'l');
+                $clip .= sprintf('%s %s %s ', self::points($x),
+                    self::points($paper->heightPx - $y), $index === 0 ? 'm' : 'l');
             }
             $clip .= "h W n\n";
             $rectangle = $shape->bounds;
@@ -625,25 +666,29 @@ final class PdfWriter
             $rectangle = $shape;
         }
 
-        return sprintf(
-            "/Artifact BMC\nq\n%s%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
-            self::colorOperator($rectangle->color), $clip,
-            $rectangle->leftPx * self::POINTS_PER_PX,
-            ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
-            $rectangle->widthPx * self::POINTS_PER_PX,
-            $rectangle->heightPx * self::POINTS_PER_PX,
+        $path = sprintf(
+            '%s %s %s %s re',
+            self::points($rectangle->leftPx),
+            self::points($paper->heightPx - $rectangle->topPx - $rectangle->heightPx),
+            self::points($rectangle->widthPx),
+            self::points($rectangle->heightPx),
         );
+        if ($rectangle->color === Color::TRANSPARENT) {
+            return $path." n\n";
+        }
+
+        return "q\n".self::colorOperator($rectangle->color).$clip.$path." f\nQ\n";
     }
 
     private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped, array &$languageIds): string
     {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         $stream = sprintf(
-            '/F%d %.2F Tf 1 0 0 1 %.2F %.2F Tm ',
+            '/F%d %.2F Tf 1 0 0 1 %s %s Tm ',
             $fontId,
             $line->fontSizePx * self::POINTS_PER_PX,
-            $line->leftPx * self::POINTS_PER_PX,
-            ($paper->heightPx - $line->baselinePx) * self::POINTS_PER_PX,
+            self::points($line->leftPx),
+            self::points($paper->heightPx - $line->baselinePx),
         );
         if ($line->wordSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tw ', $line->wordSpacingPx * self::POINTS_PER_PX);

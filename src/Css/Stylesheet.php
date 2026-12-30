@@ -469,9 +469,33 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
+    private function elementStyle(Element $element): array
+    {
+        return ($this->styles[$element] ?? []) + match ($element->localName) {
+            'hr' => [
+                'color' => [[], '808080'],
+                'margin-left' => [[], null],
+                'margin-right' => [[], null],
+            ] + array_fill_keys(Declarations::BORDER_STYLES, [[], 'solid'])
+                + array_fill_keys(Declarations::BORDER_WIDTHS, [[], Length::parse('1px')]),
+            'dd' => ['margin-left' => [[], 40]],
+            'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
+            'strong', 'b' => ['font-weight' => [[], 'bolder']],
+            'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
+            'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
+            'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
+            'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
+            'sub', 'sup' => [
+                'font-size' => [[], FontSizeKeyword::Smaller],
+                'vertical-align' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
+            ],
+            default => [],
+        };
+    }
+
     public function reservesSpace(Element $element): bool
     {
-        $style = $this->styles[$element] ?? [];
+        $style = $this->elementStyle($element);
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
             if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
                 return true;
@@ -495,21 +519,7 @@ final class Stylesheet
         ?TextAlignment $parent = null,
     ): array {
         $properties = [];
-        $style = $this->styles[$element] ?? [];
-        $style += match ($element->localName) {
-            'dd' => ['margin-left' => [[], 40]],
-            'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
-            'strong', 'b' => ['font-weight' => [[], 'bolder']],
-            'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
-            'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],
-            'mark' => ['color' => [[], Color::BLACK], 'background-color' => [[], 'ffff00']],
-            'small' => ['font-size' => [[], FontSizeKeyword::Smaller]],
-            'sub', 'sup' => [
-                'font-size' => [[], FontSizeKeyword::Smaller],
-                'vertical-align' => [[], $element->localName === 'sub' ? 'sub' : 'super'],
-            ],
-            default => [],
-        };
+        $style = $this->elementStyle($element);
         $parent ??= $this->rootDefaults;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);

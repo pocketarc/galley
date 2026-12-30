@@ -49,7 +49,23 @@ final class BlockBox
         return $error;
     }
 
-    public function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
+    public function items(int $pageTop, int $pageBottom, int $printableTop): Generator
+    {
+        $shapes = $this->shapes($pageTop, $pageBottom, $printableTop);
+        if (!$this->block->isRule) {
+            yield from $shapes;
+            return;
+        }
+
+        $parts = iterator_to_array($shapes);
+        if ($parts === []) {
+            $parts[] = new Rectangle(Color::TRANSPARENT, $this->left, $this->top + $printableTop - $pageTop,
+                $this->width, ($this->bottom ?? $pageBottom) - $this->top);
+        }
+        yield new HorizontalRule($this->group, $parts);
+    }
+
+    private function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
     {
         $block = $this->block;
         $offset = $printableTop - $pageTop;

@@ -352,8 +352,8 @@ final class Paginator
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
-                    foreach ($box->shapes($top, $bottom, $printableTop) as $shape) {
-                        $page[] = $shape;
+                    foreach ($box->items($top, $bottom, $printableTop) as $item) {
+                        $page[] = $item;
                     }
                 }
             }

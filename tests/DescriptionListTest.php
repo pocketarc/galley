@@ -100,49 +100,6 @@ final class DescriptionListTest extends PaginationTestCase
         self::assertStringNotContainsString('/S /Div ', $pdf);
     }
 
-    private function structure(string $pdf, array $pageSizes): array
-    {
-        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $pdf, $matches);
-        $objects = array_combine($matches[1], $matches[2]);
-        self::assertSame(1, preg_match('~/Type /StructTreeRoot /K (\d+) 0 R /ParentTree (\d+) 0 R~', $pdf, $tree));
-        $pages = [];
-        $structure = $this->element($objects, $tree[1], $pages);
-        self::assertSame($pageSizes, array_map('count', $pages));
-        $pairs = [];
-        foreach ($pages as $index => $references) {
-            $pairs[] = $index.' ['.implode(' ', $references).']';
-        }
-        self::assertSame('<< /Nums ['.implode(' ', $pairs).'] >>', $objects[$tree[2]]);
-
-        return $structure;
-    }
-
-    private function element(array $objects, string $id, array &$pages): array|string
-    {
-        self::assertSame(1, preg_match('~/S /(\w+) /P \d+ 0 R.* /K \[(.*)\]~', $objects[$id], $match));
-        [, $role, $kids] = $match;
-        if (preg_match_all('~/Type /MCR /Pg (\d+) 0 R /MCID (\d+)~', $kids, $fragments, PREG_SET_ORDER)) {
-            foreach ($fragments as [, $page, $mcid]) {
-                self::assertSame(1, preg_match('~/StructParents (\d+) ~', $objects[$page], $index));
-                self::assertSame(sprintf('%d', count($pages[$index[1]] ?? [])), $mcid);
-                self::assertSame(1, preg_match('~/Contents (\d+) 0 R~', $objects[$page], $stream));
-                self::assertStringContainsString("/{$role} << /MCID {$mcid} >> BDC", $objects[$stream[1]]);
-                $pages[$index[1]][] = $id.' 0 R';
-            }
-
-            return $role;
-        }
-
-        $children = [$role];
-        preg_match_all('~(\d+) 0 R~', $kids, $refs);
-        foreach ($refs[1] as $child) {
-            self::assertStringContainsString("/P {$id} 0 R ", $objects[$child]);
-            $children[] = $this->element($objects, $child, $pages);
-        }
-
-        return $children;
-    }
-
     #[TestWith(['margin:0', 8])]
     #[TestWith(['margin-left:12px', 20])]
     #[TestWith(['margin-inline:25% 0', 32])]
