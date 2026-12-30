@@ -26,6 +26,22 @@ final class TransparentBorderTest extends PaginationTestCase
         self::assertEquals(new Rectangle('ffff00', 18, 90, 124, 20), $pages[0][4]);
     }
 
+    #[TestWith(['border-inline:4px solid transparent', false])]
+    #[TestWith(['border-inline:4px solid red; border-inline-color:#abc0 rgb(1 2 3 / 0)', false])]
+    #[TestWith(['border-inline:4px solid red; border-inline-color:#abc0 rgb(1 2 3 / 1)', true])]
+    #[TestWith(['border-inline:4px solid transparent; border-bottom:0 solid red', false])]
+    #[TestWith(['border-inline:4px solid transparent; border-right-color:red', true])]
+    #[TestWith(['border-inline:4px solid transparent; background:lime', true])]
+    public function testOnlyVisibleBordersAndBackgroundsNeedPainting(string $rule, bool $paints): void
+    {
+        $flow = Flow::read('<p style="'.$rule.'">ABCDEFGHIJ</p>', new Paper(60, 20, 0));
+        [$body] = iterator_to_array($flow);
+        [$paragraph] = iterator_to_array($body->children);
+        self::assertSame($paints, $paragraph->paints);
+        $pages = iterator_to_array(TextLayout::pages($flow));
+        self::assertSame([[['ABCDE', 4, 14]], [['FGHIJ', 4, 14]]], $this->lines($pages));
+    }
+
     #[TestWith(['border:solid transparent 4px'])]
     #[TestWith(['border:4px solid red; border-color:TRANSPARENT'])]
     #[TestWith(['border-color:transparent!important; border:4px solid blue'])]
