@@ -188,12 +188,7 @@ final class Declarations
             return [$name => $parts[1] === 'pages' ? $initial : $amount];
         }
         if ($name === 'width' || $name === 'height') {
-            if ($value === 'auto') {
-                return [$name => null];
-            }
-            $length = Length::parse($value, percentage: true);
-
-            return $length === null || $length->isZero() ? [] : [$name => $length];
+            return self::pageDimension($name, $value);
         }
         if (preg_match('/\A(margin|padding)-(top|right|bottom|left)\z/', $name)) {
             $length = Length::parse($value, percentage: true);
@@ -216,6 +211,16 @@ final class Declarations
         }
 
         return [];
+    }
+
+    private static function pageDimension(string $name, string $value, bool $allowZero = false): array
+    {
+        if ($value === 'auto') {
+            return [$name => null];
+        }
+        $length = Length::parse($value, percentage: true);
+
+        return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
     }
 
     private static function pageSize(string $value): array
@@ -262,6 +267,8 @@ final class Declarations
                 $properties = self::borderOrOutline($name, strtolower($value), page: true);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
+            } elseif ($name === 'width' || $name === 'height') {
+                $properties = self::pageDimension($name, strtolower($value), allowZero: true);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
