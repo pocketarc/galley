@@ -104,8 +104,8 @@ final class PageFontSizeTest extends PaginationTestCase
             .'@page {font-size:16px; line-height:24px; outline:1em solid; outline-offset:-1lh}'
             .'@page :left {outline-width:1rem; outline-offset:-1rlh}</style>X';
         $flow = Flow::read($html, new Paper());
-        self::assertSame(['000000', 16, -24], $flow->pageOutlineFor('', 0));
-        self::assertSame(['000000', 20, -30], $flow->pageOutlineFor('', 1));
+        self::assertSame(['000000', 16, -24, 'solid'], $flow->pageOutlineFor('', 0));
+        self::assertSame(['000000', 20, -30, 'solid'], $flow->pageOutlineFor('', 1));
     }
 
     public function testOneLabelCanResetTheLineHeightAfterAFontSizeOverride(): void

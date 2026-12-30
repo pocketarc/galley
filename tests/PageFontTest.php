@@ -73,10 +73,10 @@ final class PageFontTest extends PaginationTestCase
         self::assertSame([50, 60], [$paper->marginTopPx, $paper->marginLeftPx]);
         self::assertSame([50, 60], [$paper->paddingBottomPx, $paper->paddingRightPx]);
         self::assertSame(50, $paper->borderRightPx);
-        self::assertSame(['000000', 50, -60], $flow->pageOutlineFor('', 0));
+        self::assertSame(['000000', 50, -60, 'solid'], $flow->pageOutlineFor('', 0));
         $named = $flow->paperFor('Orders', 1);
         self::assertSame([1000, 1800], [$named->widthPx, $named->heightPx]);
-        self::assertSame(['000000', 50, -50], $flow->pageOutlineFor('Orders', 1));
+        self::assertSame(['000000', 50, -50, 'solid'], $flow->pageOutlineFor('Orders', 1));
     }
 
     public function testOnlyThePageFontChangesTheWidthOfAlternatingSheets(): void

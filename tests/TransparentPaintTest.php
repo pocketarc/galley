@@ -84,7 +84,7 @@ final class TransparentPaintTest extends PaginationTestCase
             .'@page :left {font-size:20px; outline-color:navy} @page :first {outline-color:rgb(0 0 0 / 0)}</style>';
         $flow = Flow::read($css.'A', new Paper());
         self::assertNull($flow->pageOutlineFor('', 0));
-        self::assertSame(['000080', 4, $pixels], $flow->pageOutlineFor('', 1));
+        self::assertSame(['000080', 4, $pixels, 'solid'], $flow->pageOutlineFor('', 1));
         self::assertNull($flow->pageOutlineFor('', 2));
     }
 

@@ -68,7 +68,7 @@ final class PageOutlineTest extends TestCase
                 $flow = Flow::read($source, new Paper());
                 $width = $part === 'width' ? $pixels[$value] : 3;
                 $offset = $part === 'offset' ? $pixels[$value] : 0;
-                self::assertSame($width === 0 ? null : ['000000', $width, $offset], $flow->pageOutlineFor('', 0));
+                self::assertSame($width === 0 ? null : ['000000', $width, $offset, 'solid'], $flow->pageOutlineFor('', 0));
                 ++$accepted;
                 continue;
             }
@@ -80,6 +80,94 @@ final class PageOutlineTest extends TestCase
             }
         }
         self::assertSame($supported, $accepted);
+    }
+
+    #[TestWith(['valid', 10])]
+    #[TestWith(['invalid', 3])]
+    public function testUpstreamStyles(string $kind, int $count): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-ui/parsing/outline-style-'.$kind.'.html');
+        self::assertIsString($html);
+        preg_match_all('/test_'.$kind.'_value\("outline-style", "([^"]+)"/', $html, $matches);
+        self::assertCount($count, $matches[1]);
+        foreach ($matches[1] as $style) {
+            $css = 'outline-style:'.$style;
+            $source = '<style>@page {outline:6px solid navy; '.$css.'}</style>A';
+            if ($kind === 'valid' && in_array($style, ['none', 'solid', 'double'], true)) {
+                $flow = Flow::read($source, new Paper());
+                self::assertSame($style === 'none' ? null : ['000080', 6, 0, $style], $flow->pageOutlineFor('', 0));
+                continue;
+            }
+            try {
+                Pdf::html($source);
+                self::fail($css);
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString($css, $error->getMessage());
+            }
+        }
+    }
+
+    public function testDoubleAloneUsesThePageColorAndMediumWidth(): void
+    {
+        $css = '<style>@page {color:green; outline:double} @media screen {@page {outline:double}}</style>';
+        $flow = Flow::read($css.'A', new Paper());
+        self::assertSame(['008000', 3, 0, 'double'], $flow->pageOutlineFor('', 0));
+        self::assertSame(Pdf::html('A')->output(), Pdf::html('<style>@media screen {@page {outline:double}}</style>A')->output());
+    }
+
+    public function testDoubleOutlineLeavesTwoPixelsOfPageBackgroundBetweenTheLines(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/double-outline-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertEquals([new Paper(180, 100, 18)], $pdf->papers);
+        [$stream] = self::streams($pdf);
+        self::assertStringContainsString('13.50 51.00 Tm <'.bin2hex('Double frame').'> Tj', $stream);
+        self::assertSame(2, substr_count($stream, '0.000000 0.000000 0.501961 rg'));
+        self::assertSame(9, substr_count($stream, ' re f'));
+        self::assertStringContainsString('9.000 64.500 117.000 1.500 re f', $stream);
+        self::assertStringContainsString('6.000 67.500 123.000 1.500 re f', $stream);
+        $longhand = str_replace('outline: 6px double', 'outline-width: 6px; outline-style: double', $html);
+        self::assertSame($pdf->output(), Pdf::html($longhand)->output());
+    }
+
+    public function testAOnePixelOutlineKeepsFractionalWidthsAndClipsTheOuterLineSeparately(): void
+    {
+        $html = '<style>@page {size:100px 80px; margin:10px; outline:1px double}</style>A';
+        [$stream] = self::streams(Pdf::html($html));
+        self::assertSame(8, substr_count($stream, ' re f'));
+        self::assertStringContainsString('7.250 52.500 60.500 0.250 re f', $stream);
+        self::assertStringContainsString('6.750 53.000 61.500 0.250 re f', $stream);
+
+        $clipped = str_replace('1px double', '6px double; outline-offset:7px', $html);
+        $solid = str_replace('6px double', '2px solid', $clipped);
+        self::assertSame(Pdf::html($solid)->output(), Pdf::html($clipped)->output());
+    }
+
+    public function testLargeNegativeOffsetsPreserveAGapAroundTheCenter(): void
+    {
+        $html = '<style>@page {size:100px 80px; margin:10px; outline:6px double; outline-offset:-100px}</style>A';
+        [$stream] = self::streams(Pdf::html($html));
+        self::assertSame(5, substr_count($stream, ' re f'));
+        self::assertStringContainsString('36.000 28.500 3.000 3.000 re f', $stream);
+        self::assertStringContainsString('33.000 33.000 9.000 1.500 re f', $stream);
+        self::assertStringContainsString('33.000 25.500 9.000 1.500 re f', $stream);
+    }
+
+    #[TestWith(['initial'])]
+    #[TestWith(['unset'])]
+    public function testResetsAndImportantDeclarationsChooseTheFrameForEachPage(string $reset): void
+    {
+        $rules = '@page {color:navy; outline:double 6px red; outline-offset:-4px}'
+            .'@page :first {outline:'.$reset.'; outline-style:double}'
+            .'@page :left {outline-style:'.$reset.'}'
+            .'@page Note {outline-width:'.$reset.'; outline-offset:'.$reset.'; outline-color:'.$reset.'!important;'
+            .'outline-color:green}';
+        $flow = Flow::read('<style>'.$rules.'</style>A', new Paper());
+        self::assertSame(['000080', 3, -4, 'double'], $flow->pageOutlineFor('', 0));
+        self::assertNull($flow->pageOutlineFor('', 1));
+        self::assertSame(['ff0000', 6, -4, 'double'], $flow->pageOutlineFor('', 2));
+        self::assertSame(['000080', 3, 0, 'double'], $flow->pageOutlineFor('Note', 2));
     }
 
     public function testNegativeOffsetOverlaysBodyContentBeforeTheMarginLabels(): void
@@ -127,11 +215,11 @@ final class PageOutlineTest extends TestCase
             .'@page :first {outline-width:.5rem !important; outline:rgb(0 128 0)solid thin}'
             .'@page Note {outline-style:solid; outline-offset:6pt; outline-width:thin}</style>A';
         $flow = Flow::read($html, new Paper());
-        self::assertSame(['008000', 10, -15], $flow->pageOutlineFor('', 0));
+        self::assertSame(['008000', 10, -15, 'solid'], $flow->pageOutlineFor('', 0));
         self::assertNull($flow->pageOutlineFor('', 1));
-        self::assertSame(['0000ff', 3, -15], $flow->pageOutlineFor('', 2));
-        self::assertSame(['000080', 1, 8], $flow->pageOutlineFor('Note', 1));
-        self::assertSame(['008000', 10, 8], $flow->pageOutlineFor('Note', 0));
+        self::assertSame(['0000ff', 3, -15, 'solid'], $flow->pageOutlineFor('', 2));
+        self::assertSame(['000080', 1, 8, 'solid'], $flow->pageOutlineFor('Note', 1));
+        self::assertSame(['008000', 10, 8, 'solid'], $flow->pageOutlineFor('Note', 0));
     }
 
     public function testAutomaticBreaksChooseTheOutlineWithoutChangingTheTextOrPaper(): void
@@ -173,6 +261,9 @@ final class PageOutlineTest extends TestCase
         self::assertStringNotContainsString(' Tj', $stream);
     }
 
+    #[TestWith(['outline:double transparent'])]
+    #[TestWith(['outline:double; outline:unset'])]
+    #[TestWith(['outline:double; outline-offset:10px'])]
     #[TestWith(['outline:solid 0'])]
     #[TestWith(['outline:4px red'])]
     #[TestWith(['outline:solid; outline:none'])]
@@ -186,6 +277,9 @@ final class PageOutlineTest extends TestCase
         self::assertSame(Pdf::html('A', $paper)->output(), Pdf::html($html, $paper)->output());
     }
 
+    #[TestWith(['@page {outline:double solid}'])]
+    #[TestWith(['@page {outline:double initial}'])]
+    #[TestWith(['@page {outline:double hidden}'])]
     #[TestWith(['@page {outline:dotted}'])]
     #[TestWith(['@page {outline:none solid}'])]
     #[TestWith(['@page {outline:solid thick thin}'])]

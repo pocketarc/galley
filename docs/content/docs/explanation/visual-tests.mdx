@@ -43,6 +43,8 @@ sources:
   - proof/fixtures/description-list-ref.html
   - proof/fixtures/double-decoration-print.html
   - proof/fixtures/double-decoration-ref.html
+  - proof/fixtures/double-outline-print.html
+  - proof/fixtures/double-outline-ref.html
   - proof/fixtures/display-print.html
   - proof/fixtures/display-ref.html
   - proof/fixtures/document-selectors-print.html
@@ -383,6 +385,8 @@ sources:
   - proof/wpt/css/css-text/white-space/pre-line-051.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-offset-valid.html
+  - proof/wpt/css/css-ui/parsing/outline-style-invalid.html
+  - proof/wpt/css/css-ui/parsing/outline-style-valid.html
   - proof/wpt/css/css-ui/parsing/outline-width-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-width-valid.html
   - proof/wpt/css/css-values/ch-unit-001.html
@@ -1220,7 +1224,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 188 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 189 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1444,6 +1448,14 @@ In [`page-box-010`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print-ref.html) sets the page margins to zero. A block fills the sheet with a 10-pixel green border and 40 pixels of padding. The two measurements add up to the same 50 pixels. If Galley reserved space for the outline, the text would move in the test alone.
 
 `PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Galley accepts nine values and rejects eight invalid ones. The other three use `calc()` or `inset`, which Galley doesn't support.
+
+The test also checks 13 `outline-style` examples. Galley accepts `none`, `solid` and `double`. It rejects the other seven valid styles and all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
+
+## What shows through a double page outline
+
+In `double-outline-print.html`, the 18-pixel page margin leaves room for a [double outline](/reference/html/#page-outlines) six pixels wide. A four-pixel offset puts its inner edge 14 pixels from the sheet edge. The navy lines cover pixels 8 to 10 and 12 to 14, leaving two pixels of pale yellow page background between them.
+
+The reference starts with an eight-pixel margin. A block and its nested paragraph each have a two-pixel solid border. Two pixels of padding separate them. Four more pixels of padding inside the paragraph put the text 18 pixels from the sheet edge in both documents.
 
 ## Why the page stays visible
 

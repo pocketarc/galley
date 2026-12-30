@@ -19,7 +19,8 @@ final class Declarations
     public const array BORDER_COLORS = [
         'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
     ];
-    private const array LINE_STYLES = ['solid', 'double', 'none', 'hidden'];
+    private const array OUTLINE_STYLES = ['solid', 'double', 'none'];
+    private const array LINE_STYLES = [...self::OUTLINE_STYLES, 'hidden'];
     public const int MEDIUM_LINE_WIDTH_PX = 3;
     public const array FONT_LONGHANDS = [
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
@@ -82,13 +83,6 @@ final class Declarations
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                if ($value === 'initial' || $value === 'unset') {
-                    $value = match (true) {
-                        str_ends_with($name, '-width') => 'medium',
-                        str_ends_with($name, '-color') => Color::CURRENT,
-                        default => 'none',
-                    };
-                }
                 $properties = self::borderOrOutline($name, $value, $page);
             } elseif ($name === 'background') {
                 $properties = self::background($value);
@@ -179,7 +173,7 @@ final class Declarations
     private static function page(string $name, string $value): array
     {
         if ($name === 'outline-offset') {
-            $offset = SignedLength::parse($value, viewport: false);
+            $offset = SignedLength::parse($value === 'initial' || $value === 'unset' ? '0' : $value, viewport: false);
 
             return $offset === null ? [] : [$name => $offset];
         }
@@ -681,6 +675,13 @@ final class Declarations
 
     private static function borderOrOutline(string $name, string $value, bool $page): array
     {
+        if ($value === 'initial' || $value === 'unset') {
+            $value = match (true) {
+                str_ends_with($name, '-width') => 'medium',
+                str_ends_with($name, '-color') => Color::CURRENT,
+                default => 'none',
+            };
+        }
         $viewport = !$page;
         if (preg_match('/\Aborder(?:-([a-z-]+))?-(width|style|color)\z/', $name, $parts)) {
             $side = $parts[1] === '' ? null : $parts[1];
@@ -717,7 +718,7 @@ final class Declarations
         }
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
-                'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
+                'outline-style' => in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
                 'outline-color' => Color::parsePaint($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
@@ -739,7 +740,7 @@ final class Declarations
         if ($parts === []) {
             return [];
         }
-        $allowed = $name === 'outline' ? ['solid', 'none'] : self::LINE_STYLES;
+        $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, $allowed, true)) {

@@ -365,6 +365,8 @@ Use `@page :first { page-orientation: rotate-right }` to rotate the first page 9
 
 To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }`. The outer edge of the outline is 16 pixels from the edge of the sheet. There are 6 pixels between the inner edge of the outline and the area inside the page margins. You can change the outline without moving the text or changing the page breaks.
 
+Use `@page { outline: 6px double navy }` to draw two navy lines, each 2 pixels thick, with a 2-pixel gap between them. Set `outline-offset` to move both lines together.
+
 Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. Galley rejects this width because lengths must resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
 
 `1rch` is the width of `0` in the root element's font. Suppose you set the root font to Times-Roman and the paragraph font to Courier, both at `16px`. In that paragraph, `10rch` equals `80px` and `10ch` equals `96px`.
@@ -443,7 +445,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 188 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 189 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

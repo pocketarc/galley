@@ -1514,7 +1514,7 @@ These properties apply only in `@page` rules. All four sides share the same widt
 
 | Property | Values | Default |
 | --- | --- | --- |
-| `outline-style` | `solid` or `none` | `none` |
+| `outline-style` | `solid`, `double` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the page's text color |
 | `outline-offset` | A signed or unsigned length | `0` |
@@ -1525,9 +1525,13 @@ The `outline` shorthand takes a width, style or color, or any combination of the
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
 ```
 
-At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
+At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the solid line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
 
 A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
+
+`outline: 6px double navy` draws two navy lines, each 2 pixels thick, with a 2-pixel gap between them. With the same 24-pixel margin and 6-pixel offset as in the example, the outer edge is 12 pixels from the sheet edge. Galley divides the width into equal thirds even when the result is a fraction of a pixel. The gap shows whatever lies behind the outline. `outline-offset` moves both lines together.
+
+Use `initial` or `unset` to restore the defaults in the table. `outline: initial` resets the style, width and color. To reset the offset too, add `outline-offset: initial`.
 
 ## Page fonts
 
