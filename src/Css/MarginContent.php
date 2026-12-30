@@ -11,13 +11,13 @@ final readonly class MarginContent
     private const string COUNTER = <<<'REGEX'
         ~counter(s?)\(\s*([a-z0-9_-]++)\s*
           (?:,\s*\x1f(\d+)\x1f\s*)?
-          (?:,\s*(symbols\([^()]*+\)|[a-z-]++)\s*)?
+          (?:,\s*(symbols\([^()]*+\)|[a-z0-9_-]++)\s*)?
         \)\s*~Aix
         REGEX;
 
     private function __construct(private array $parts) {}
 
-    public static function parse(string $value, array $strings): ?self
+    public static function parse(string $value, array $strings, array $styles = []): ?self
     {
         if (in_array(strtolower($value), ['none', 'normal'], true)) {
             return null;
@@ -42,7 +42,7 @@ final readonly class MarginContent
                     throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 }
                 $name = $token[4] ?? 'decimal';
-                $style = CounterStyle::parse($name) ?? CounterSymbols::parse($name, $strings)
+                $style = CounterStyle::parse($name, $styles) ?? CounterSymbols::parse($name, $strings)
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 $parts[] = [$token[2], $style];
             } else {

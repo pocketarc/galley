@@ -1,0 +1,29 @@
+<!doctype html>
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+  }
+  @page First {
+    @top-left { content: "Front"; }
+    @top-right { content: "1"; }
+    @bottom-center { content: "Front / 3"; }
+  }
+  @page Second {
+    @top-left { content: "Back"; }
+    @top-right { content: "Review"; }
+    @bottom-center { content: "Back / 3"; }
+  }
+  @page Third {
+    @top-left { content: "Front"; }
+    @top-right { content: "Ship"; }
+    @bottom-center { content: "Front / 3"; }
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
