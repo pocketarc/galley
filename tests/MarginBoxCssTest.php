@@ -578,7 +578,7 @@ final class MarginBoxCssTest extends TestCase
         foreach ([
             'text-align: justify', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
-            'margin: 0', 'padding: 1px', 'color: transparent', 'font-size: 12',
+            'margin: 0', 'padding: auto', 'color: transparent', 'font-size: 12',
             'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
             'content "Missing colon"', 'content: "A" text-align: right',
         ] as $declaration) {
@@ -636,9 +636,11 @@ final class MarginBoxCssTest extends TestCase
             self::assertIsArray($box);
             self::assertEqualsCanonicalizing([
                 'font', 'font-size', 'line-height', 'content', 'text-align', 'text-transform', 'vertical-align', 'color',
-                'letter-spacing', 'word-spacing', 'background-color',
+                'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding',
             ], array_keys($box));
             self::assertNull($box['background-color']);
+            self::assertSame('border-box', $box['background-clip']);
+            self::assertSame([0, 0, 0, 0], $box['padding']);
             self::assertSame(Font::Courier, $box['font']);
             self::assertSame(16, $box['font-size']);
             self::assertSame(20, $box['line-height']);

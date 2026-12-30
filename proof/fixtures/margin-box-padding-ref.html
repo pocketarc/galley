@@ -1,0 +1,20 @@
+<!doctype html>
+<style>
+  @page { size: 240px 120px; margin: 0; }
+  body { font: 20px/25px Courier; }
+  .heading {
+    margin: 0 30px;
+    border-left: 60px solid navy;
+    background: yellow;
+    padding: 5px 6px 10px 0;
+    text-align: right;
+  }
+  .body { margin-left: 30px; height: 50px; }
+  .page { margin: 0 48px 0 66px; background: #cff; text-align: center; }
+</style>
+<p class="heading">ABC</p>
+<p class="body">North</p>
+<p class="page">P1</p>
+<p class="heading" style="break-before: page">ABC</p>
+<p class="body">South</p>
+<p class="page">P2</p>

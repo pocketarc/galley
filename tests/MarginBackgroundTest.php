@@ -108,11 +108,13 @@ final class MarginBackgroundTest extends PaginationTestCase
         self::assertSame('One livreORDERS', hex2bin(implode('', $text[1])));
     }
 
-    #[TestWith(['top-center'])]
-    #[TestWith(['bottom-right-corner'])]
-    public function testAnOversizedLabelFailsBeforeItsBackgroundIsPainted(string $box): void
+    #[TestWith(['top-center', 'line-height:21px'])]
+    #[TestWith(['bottom-right-corner', 'line-height:21px'])]
+    #[TestWith(['top-center', 'line-height:20px; padding-bottom:1px'])]
+    #[TestWith(['bottom-right-corner', 'line-height:19px; padding-top:10%'])]
+    public function testAnOversizedLabelFailsBeforeItsBackgroundIsPainted(string $box, string $style): void
     {
-        $html = '<style>@page {margin:20px; @'.$box.' {content:"X"; line-height:21px; background:navy}}</style>X';
+        $html = '<style>@page {margin:20px; @'.$box.' {content:"X"; background:navy; '.$style.'}}</style>X';
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $this->expectException(InvalidArgumentException::class);
