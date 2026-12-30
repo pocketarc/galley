@@ -78,7 +78,7 @@ final class Declarations
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, $value, viewport: !$page);
+                $properties = self::borderOrOutline($name, $value, $page);
             } elseif ($name === 'background') {
                 $properties = self::background($value);
             } elseif ($name === 'background-clip') {
@@ -126,7 +126,7 @@ final class Declarations
         $shared = match ($name) {
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
-            'word-spacing', 'letter-spacing' => [$name => $initial ? [] : null],
+            'word-spacing', 'letter-spacing' => [$name => $initial ? self::textSpacing('normal', viewport: false) : null],
             default => null,
         };
         if ($margin && $name === 'text-align') {
@@ -150,34 +150,26 @@ final class Declarations
             ],
             'text-align-all' => [$name => $initial ? TextAlign::Left : null],
             'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
-            'writing-mode' => [$name => 'horizontal-tb'],
-            'direction' => [$name => 'ltr'],
+            'writing-mode' => [$name => $initial ? 'horizontal-tb' : null],
+            'direction' => [$name => $initial ? 'ltr' : null],
             default => null,
         };
     }
 
-    private static function textSpacing(string $value, bool $viewport): ?array
+    private static function textSpacing(string $value, bool $viewport): ?SignedLength
     {
-        return $value === 'normal' ? [] : self::signedLength($value, $viewport);
-    }
-
-    private static function signedLength(string $value, bool $viewport, bool $percentage = false): ?array
-    {
-        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
-        $length = Length::parse($signed ? substr($value, 1) : $value, percentage: $percentage, viewport: $viewport);
-
-        return $length === null ? null : [$length, str_starts_with($value, '-') ? -1 : 1];
+        return SignedLength::parse($value === 'normal' ? '0' : $value, $viewport);
     }
 
     private static function page(string $name, string $value): array
     {
         if ($name === 'outline-offset') {
-            $offset = self::signedLength($value, viewport: false);
+            $offset = SignedLength::parse($value, viewport: false);
 
             return $offset === null ? [] : [$name => $offset];
         }
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::borderOrOutline($name, $value, viewport: false);
+            return self::borderOrOutline($name, $value, page: true);
         }
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
             $initial = $name === 'counter-increment' ? 1 : null;
@@ -299,6 +291,23 @@ final class Declarations
         return $property === null ? [] : [$name => $property];
     }
 
+    private static function fontToken(string $value, int &$offset): ?string
+    {
+        $pattern = <<<'REGEX'
+            ~\G\s*(
+                [a-z][a-z0-9_-]*+
+                | [+-]? (?:\d++(?:\.\d++)?|\.\d++) (?:e[+-]?\d++)?
+                  (?:%|(?:--|-?[a-z_])[a-z0-9_-]*+)?
+            )\s*~x
+            REGEX;
+        if (!preg_match($pattern, $value, $match, 0, $offset)) {
+            return null;
+        }
+        $offset += strlen($match[0]);
+
+        return $match[1];
+    }
+
     private static function fontShorthand(string $value, array $strings): array
     {
         $style = $weight = null;
@@ -306,11 +315,10 @@ final class Declarations
         // Before the font size, each `normal` can fill one unset slot for
         // style, variant, weight or width.
         for ($i = 0; $i <= 4; ++$i) {
-            if (!preg_match('~\G([a-z][a-z0-9_-]*+|[^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+            $part = self::fontToken($value, $offset);
+            if ($part === null) {
                 break;
             }
-            $offset += strlen($match[0]);
-            $part = $match[1];
             if ($part === 'normal') {
                 continue;
             }
@@ -328,14 +336,15 @@ final class Declarations
             }
             $height = 'normal';
             if (($value[$offset] ?? '') === '/') {
-                if (!preg_match('~\G/\s*([^\s/\x1f%]++%?)\s*~', $value, $match, 0, $offset)) {
+                ++$offset;
+                $part = self::fontToken($value, $offset);
+                if ($part === null) {
                     break;
                 }
-                $height = self::fontProperty('line-height', $match[1], $strings);
+                $height = self::fontProperty('line-height', $part, $strings);
                 if ($height === null) {
                     break;
                 }
-                $offset += strlen($match[0]);
             }
 
             return [
@@ -443,7 +452,7 @@ final class Declarations
             $alignment = match ($value) {
                 'initial', 'unset', 'baseline' => 'baseline',
                 'sub', 'super', 'inherit' => $value,
-                default => self::signedLength($value, viewport: true, percentage: true),
+                default => SignedLength::parse($value, viewport: true, percentage: true),
             };
 
             return $alignment === null ? [] : [$name => $alignment];
@@ -452,7 +461,7 @@ final class Declarations
             $offset = match ($value) {
                 'initial', 'auto' => 'auto',
                 'inherit', 'unset' => 'inherit',
-                default => self::signedLength($value, viewport: true, percentage: true),
+                default => SignedLength::parse($value, viewport: true, percentage: true),
             };
 
             return $offset === null ? [] : [$name => $offset];
@@ -646,9 +655,10 @@ final class Declarations
         return $properties + $defaults;
     }
 
-    private static function borderOrOutline(string $name, string $value, bool $viewport): array
+    private static function borderOrOutline(string $name, string $value, bool $page): array
     {
-        if ($viewport && preg_match('/\Aborder-((?:inline|block)(?:-start|-end)?)-(width|style)\z/', $name, $parts)) {
+        $viewport = !$page;
+        if (!$page && preg_match('/\Aborder-((?:inline|block)(?:-start|-end)?)-(width|style)\z/', $name, $parts)) {
             $declarations = [];
             foreach (self::edgeValues($parts[1], $value) as $edge => $token) {
                 $parsed = $parts[2] === 'width' ? self::lineWidth($token, $viewport)
