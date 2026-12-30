@@ -55,6 +55,9 @@ final class MarginLayout
             $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
             [$edge, $position] = explode('-', $name);
+            if (isset($rows[$edge]) && $heights[$name] > $rows[$edge][1]) {
+                throw new InvalidArgumentException(self::HEIGHT_ERROR);
+            }
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
             $advance = $breaker->advanceIfFits($text, $width * 1000)
@@ -108,9 +111,6 @@ final class MarginLayout
             }
             $line = $lines[$name];
             $spare = $height - $heights[$name];
-            if ($spare < 0) {
-                throw new InvalidArgumentException(self::HEIGHT_ERROR);
-            }
             $space = $width - $advances[$name] / 1000;
             // Margin labels occupy one line, so text-align-last always applies.
             $align = $box['text-align'];
