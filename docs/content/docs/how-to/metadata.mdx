@@ -76,4 +76,6 @@ For a single French phrase on the English packing slip, wrap just those words in
 <p>Look for the sign <span lang="fr">Service client</span> at the counter.</p>
 ```
 
-The English paragraph keeps one tag. To check the French phrase, inspect the PDF page's content stream. Look for `/Span << /Lang (fr) >> BDC` before the phrase and `EMC` after it. If the phrase wraps, each line has its own pair of markers.
+The English paragraph keeps one tag. In the page's content stream, look for `/Span /L1 BDC` before the French phrase and `EMC` after it. If the phrase wraps, each line repeats those markers.
+
+To check the language, open the `/Resources` dictionary on the `/Pages` object. Under `/Properties`, look for `/L1 << /Lang (fr) >>`. If the document contains other language changes, follow the name after `/Span` to find the right entry.
