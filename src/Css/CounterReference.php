@@ -37,8 +37,13 @@ final readonly class CounterReference
         return new self($token[2], $style instanceof CounterSymbols ? $style->withFallbacks($styles) : $style);
     }
 
+    public function raw(array $counters): string
+    {
+        return $this->style->format($counters[$this->name] ?? 0);
+    }
+
     public function format(array $counters): string
     {
-        return MarginContent::collapseWhitespace($this->style->format($counters[$this->name] ?? 0));
+        return MarginContent::collapseWhitespace($this->raw($counters));
     }
 }

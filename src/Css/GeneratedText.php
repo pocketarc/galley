@@ -18,10 +18,10 @@ final readonly class GeneratedText
 
     private function __construct(private array $parts, private array $required) {}
 
-    public static function parse(string $value, array $strings): ?self
+    public static function parse(string $value, array $strings, array $styles = []): ?self
     {
         $offset = 0;
-        $text = self::read($value, $strings, $offset);
+        $text = self::read($value, $strings, $offset, $styles, named: false);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -40,7 +40,7 @@ final readonly class GeneratedText
                 return null;
             }
             $offset += strlen($token[0]);
-            $source = self::read($value, $strings, $offset, $styles);
+            $source = self::read($value, $strings, $offset, $styles, named: true);
             if ($source === null) {
                 return null;
             }
@@ -54,9 +54,8 @@ final readonly class GeneratedText
         return null;
     }
 
-    private static function read(string $value, array $strings, int &$offset, ?array $styles = null): ?self
+    private static function read(string $value, array $strings, int &$offset, array $styles, bool $named): ?self
     {
-        $named = $styles !== null;
         $parts = [];
         $required = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
@@ -81,7 +80,7 @@ final readonly class GeneratedText
                     $required[$name] = true;
                 }
                 $parts[] = [$name, $fallback];
-            } elseif ($styles !== null && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $counter;
                 continue;
             } else {
@@ -154,7 +153,7 @@ final readonly class GeneratedText
         return $parts;
     }
 
-    private static function normalize(string $value, bool $named): string
+    public static function normalize(string $value, bool $named): string
     {
         if (preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
             throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');

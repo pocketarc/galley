@@ -691,7 +691,7 @@ The heading prints in navy with eight pixels of space above it. Galley tries to 
 
 ### PDF bookmarks
 
-By default, each heading with visible text creates one bookmark. Selecting a bookmark takes the reader to the first line with visible text at the current zoom. Galley skips leading lines that contain only preserved spaces or tabs. Hidden elements and blocks without visible text create no bookmarks.
+By default, each heading with visible text creates one bookmark. Selecting a bookmark takes the reader to the first line with visible text at the current zoom. Galley skips leading lines that contain only preserved spaces, tabs or nonbreaking spaces. Hidden elements and blocks without visible text create no bookmarks.
 
 Galley nests each bookmark under the nearest preceding bookmark with a smaller level number. If there is none, the bookmark appears at the top level. All branches start expanded by default.
 
@@ -713,10 +713,10 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](/reference/html/#first-letters) or [`attr()`](/reference/html/#bookmark-labels-from-attributes). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](/reference/html/#first-letters), [`attr()`](/reference/html/#bookmark-labels-from-attributes) or [page counters](/reference/html/#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
-A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
+A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In quoted strings, attribute values and counter symbols, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
 
 ```html
 <style>
@@ -731,6 +731,19 @@ A label or state alone won't create an entry. Galley joins the parts of a label 
 ```
 
 The bookmarks panel initially shows `Orders` and `North`. Expanding `North` reveals `Total`. The page still shows all four lines, including `Delivery notes` with its `H3` tag.
+
+#### Page numbers in bookmarks
+
+In `bookmark-label`, `counter(page)` gives the page number at the bookmark destination. If a heading starts with a blank line on one sheet and its first visible text appears on the next, the bookmark uses the second sheet's number. `counter(pages)` gives the total number of sheets, including blank ones.
+
+```css
+h2 { bookmark-label: content() " / p. " counter(page) " of " counter(pages) }
+@page { @bottom-right { content: counter(page, lower-roman) } }
+```
+
+For a heading `Returns` on the third of five sheets, the bookmark reads `Returns / p. 3 of 5`. The footer and [PDF viewer label](/reference/html/#pdf-page-labels) both read `iii`. Removing the footer leaves the bookmark unchanged.
+
+Both `counter()` and `counters()` accept the same [counter styles](/reference/html/#counter-styles) and [custom page counters](/reference/html/#custom-page-counters) as margin boxes. The bookmark uses the values after the sheet's resets, increments and assignments. Each formatted value counts toward the 65,535-character limit for the whole label.
 
 #### Bookmark labels from attributes
 

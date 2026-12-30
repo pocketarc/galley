@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley;
 
+use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Layout\TextLine;
@@ -11,21 +13,29 @@ use PocketArc\Galley\Layout\TextLine;
 final class PdfOutline
 {
     private array $entries = [];
+    private array $counters = [];
 
     public function __construct(private readonly ?string $language = null) {}
 
     public function add(
-        int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
+        int $structureId, Bookmark $bookmark, int $pageId, int $pageIndex, float $left, float $top, TextLine $line,
     ): void {
         if (!isset($this->entries[$structureId])) {
             if (trim($line->text) === '') {
                 return;
             }
             $parts = $bookmark->labelParts();
+            // A full snapshot could keep a copy of every custom counter on every sheet.
+            foreach ($parts as $part) {
+                if ($part instanceof CounterReference) {
+                    $this->counters[$pageIndex][$part->name] = 0;
+                }
+            }
             $this->entries[$structureId] = [
                 'level' => $bookmark->level,
                 'open' => $bookmark->open,
                 'page' => $pageId,
+                'index' => $pageIndex,
                 'left' => $left,
                 'top' => $top,
                 'parts' => $parts,
@@ -51,6 +61,20 @@ final class PdfOutline
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
         $entry['label'] .= substr($line->original ?? $line->text, 0, $remaining);
+    }
+
+    public function captureCounters(int $pageIndex, array $counters): void
+    {
+        foreach ($this->counters[$pageIndex] ?? [] as $name => $_) {
+            $this->counters[$pageIndex][$name] = $counters[$name] ?? 0;
+        }
+    }
+
+    public function useDefaultCounters(int $pages): void
+    {
+        foreach (array_keys($this->counters) as $index) {
+            $this->captureCounters($index, ['page' => $index + 1, 'pages' => $pages]);
+        }
     }
 
     public function write(array &$objects): string
@@ -81,9 +105,12 @@ final class PdfOutline
                 if ($remaining === 0) {
                     break;
                 }
-                $text = match ($part) {
-                    TextSource::Text => $entry['label'],
-                    TextSource::FirstLetter => $entry['initial'],
+                $text = match (true) {
+                    $part === TextSource::Text => $entry['label'],
+                    $part === TextSource::FirstLetter => $entry['initial'],
+                    $part instanceof CounterReference => GeneratedText::normalize(
+                        $part->raw($this->counters[$entry['index']]), named: false
+                    ),
                     default => $part,
                 };
                 $label .= substr($text, 0, $remaining);

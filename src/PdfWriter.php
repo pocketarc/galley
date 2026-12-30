@@ -187,7 +187,7 @@ final class PdfWriter
                         $left = $paper->orientation === PageOrientation::RotateLeft ? $line->textRightPx() : $line->leftPx;
                         $edge = $line->verticalTextEdgePx(bottom: $paper->orientation === PageOrientation::RotateRight);
                         $top = $paper->heightPx - max(0, min($edge, $paper->heightPx));
-                        $bookmarks->add($id, $bookmark, $pageId,
+                        $bookmarks->add($id, $bookmark, $pageId, $pageIndex,
                             $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
                     $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
@@ -222,6 +222,7 @@ final class PdfWriter
             $boxes = $rules['boxes'];
             $labels->add($index, $counters['page'], $boxes);
             $strings->advance($index, $counters);
+            $bookmarks->captureCounters($index, $counters);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language, $strings);
@@ -264,6 +265,9 @@ final class PdfWriter
         $objects[6] = self::numberTree($objects, $parentTree);
         $ranges = $labels->ranges(count($papers), self::NUMBER_TREE_CAPACITY);
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
+        if (!$needsPageNumbers) {
+            $bookmarks->useDefaultCounters(count($papers));
+        }
         $outlineEntry = $bookmarks->write($objects);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
