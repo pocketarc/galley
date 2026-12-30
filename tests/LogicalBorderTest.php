@@ -113,6 +113,7 @@ final class LogicalBorderTest extends PaginationTestCase
     #[TestWith(['html {border-block-width:1px}'])]
     #[TestWith(['span {border-inline-start-style:solid}'])]
     #[TestWith(['@page {border-block-style:solid}'])]
+    #[TestWith(['@page {border-inline-width:2px}'])]
     #[TestWith(['@page {@top-right {border-inline-width:medium}}'])]
     public function testUnsupportedValuesNamesAndContextsFailInInactiveRules(string $rule): void
     {
