@@ -58,17 +58,17 @@ To determine where to wrap a line, Galley measures each character in its own fon
 
 Wrap a word or phrase in `<mark>` to highlight it. In `<p>Board at <mark>Gate 4</mark>.</p>`, Galley highlights only `Gate 4`.
 
-To change the default colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each part separately.
+To change the default text and highlight colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each line separately.
 
-Use `background-color: transparent` or `background: none` to clear an element's background. The background behind the element stays visible.
+In Galley, `background-color: transparent` and `background: none` make the element's background fully transparent, allowing the color behind it to show through.
 
-To remove the default highlight from `<mark>` and use the parent element's text color, set `mark { background: transparent; color: inherit }`.
+To remove the default highlight from `<mark>` and inherit the parent element's text color, use `mark { background: transparent; color: inherit }`.
 
-Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements use `font-size: smaller` by default.
+Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements default to `font-size: smaller`.
 
-To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
+Set `vertical-align: baseline` to align a subscript or superscript with its parent's baseline. A positive length raises inline text. A negative length lowers it.
 
-To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
+Label the old and new prices in the text. For example, use `<p>Was <del>$24</del>, now <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one but does not tag insertions or deletions in the PDF.
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
@@ -128,7 +128,9 @@ To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 1
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
-By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
+By default, Galley splits a word if it's too wide for a line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split a word when no other break fits.
+
+Set `overflow-wrap: normal` to prevent that split. Galley can still break the line at `<wbr>` after `BOX-`. With `line-break: anywhere`, Galley can also break the line between characters. To keep `BOX-123456` on one line, use `white-space: nowrap`.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
 
@@ -174,7 +176,7 @@ Use `section:has(> p.refund) { break-before: page }` to start a section on a new
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. Use `:lang(fr, nl)` to match French or Dutch and `:lang("")` to match text whose language is unknown.
+Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. `p:lang(fr, nl)` matches French or Dutch paragraphs. `p:lang("")` matches paragraphs whose language is unknown.
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
@@ -198,7 +200,7 @@ By default, solid borders are `3px` wide and match the text color. With `border-
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
-Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding clear. If you set the background color separately, put `background-clip: content-box` after the color declaration. If you later use the `background` shorthand without a box value, you reset `background-clip` to `border-box`.
+Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding transparent. You can also set `background-color: yellow` and `background-clip: content-box` in either order. A later `background` shorthand without a box value resets `background-clip` to `border-box`.
 
 With `box-sizing: border-box`, a block's width, height and minimum height include its padding and borders.
 
