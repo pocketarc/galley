@@ -4,84 +4,113 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
+use PocketArc\Galley\Html\Flow;
 
 final class RunningStrings
 {
     private array $pages = [];
-    private array $texts = [];
     private array $current = [];
     private array $last = [];
+    private ?Element $source = null;
+    private array $assignments = [];
+    private int $page;
+    private bool $first;
+    private ?string $text = null;
+    private ?string $initial = null;
+    private bool $space = false;
 
-    public function collect(int $page, bool $first, array $lines, string $language): void
+    public function __construct(private readonly Flow $flow)
     {
-        $id = $lines[0]->paragraph;
-        if (!isset($this->texts[$id])) {
-            $initial = null;
-            $this->texts[$id] = [];
-            foreach ($lines[0]->strings as [, $parts]) {
+        foreach ($flow->metadataStrings() as [$assignments, $text, $initial]) {
+            $this->record(0, true, $assignments, $text, $initial);
+        }
+    }
+
+    public function collect(int $page, bool $first, TextLine $line): void
+    {
+        // Restarting layout at a different sheet width can give fragments of the same element distinct block objects.
+        if ($line->stringSource !== $this->source) {
+            $this->finish();
+            $this->source = $line->stringSource;
+            $this->page = $page;
+            $this->first = $first;
+            $this->assignments = $this->flow->stringAssignments($this->source);
+            foreach ($this->assignments as [, $parts]) {
                 if (in_array(TextSource::Text, $parts, true)) {
-                    $this->texts[$id] = ['text' => '', 'space' => false];
+                    $this->text = '';
                 }
                 if (in_array(TextSource::FirstLetter, $parts, true)) {
-                    $initial ??= MarginContent::collapse($lines[0]->firstLetter($language));
+                    $this->initial ??= MarginContent::collapseWhitespace(
+                        $line->firstLetter($this->flow->language, named: true)
+                    );
                 }
             }
-            $this->pages[$page][] = [$id, $first, $lines[0]->strings, $initial];
+            $this->space = false;
         }
 
-        // A running title must include the full heading even when it spans several pages.
-        $entry = &$this->texts[$id];
-        if ($entry === []) {
+        if ($this->text !== null) {
+            if ($this->space) {
+                $this->text .= ' ';
+            }
+            $this->text .= $line->stringValue();
+            $this->space = $line->spaceAfter;
+        }
+    }
+
+    private function finish(): void
+    {
+        if ($this->assignments === []) {
             return;
         }
-        foreach ($lines as $line) {
-            if ($entry['space']) {
-                $entry['text'] .= ' ';
-            }
-            $entry['text'] .= $line->original ?? $line->text;
-            $entry['space'] = $line->spaceAfter;
-        }
+        $text = MarginContent::collapseWhitespace($this->text ?? '');
+        $this->record($this->page, $this->first, $this->assignments, $text, $this->initial);
+        $this->assignments = [];
+        $this->text = null;
+        $this->initial = null;
     }
 
-    public function advance(int $page, int $pages, array $counters, iterable $metadata = []): void
+    private function record(int $page, bool $atStart, array $assignments, string $text, ?string $initial): void
     {
-        $this->current = [];
-        // Named strings from <head> take effect before the first line of body text on the first sheet.
-        foreach ($metadata as [$assignments, $text, $initial]) {
-            $this->assign($assignments, $text, $initial, true, $pages, $counters);
+        foreach ($assignments as [$name, $parts]) {
+            $value = [$parts, $text, $initial];
+            $this->pages[$page][$name] ??= ['first' => $value, 'atStart' => $atStart];
+            $this->pages[$page][$name]['last'] = $value;
         }
-        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments, $initial]) {
-            $text = MarginContent::collapse($this->texts[$id]['text'] ?? '');
-            $this->assign($assignments, $text, $initial, $first, $pages, $counters);
-            unset($this->texts[$id]);
-        }
-        unset($this->pages[$page]);
     }
 
-    private function assign(
-        array $assignments, string $text, ?string $initial, bool $first, int $pages, array $counters,
-    ): void {
-        foreach ($assignments as [$name, $parts]) {
-            // A named string keeps the counter value from the sheet where the element starts.
-            foreach ($parts as $key => $part) {
-                if ($part === TextSource::FirstLetter) {
-                    $parts[$key] = $initial;
-                } elseif ($part instanceof CounterReference) {
-                    $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
-                }
+    private static function capture(array $value, array $counters): array
+    {
+        [$parts, $text, $initial] = $value;
+        foreach ($parts as $key => $part) {
+            if ($part === TextSource::FirstLetter) {
+                $parts[$key] = $initial;
+            } elseif ($part instanceof CounterReference) {
+                $parts[$key] = $part->format($counters);
             }
-            $value = [$parts, $text];
-            // `start` keeps the previous value unless the first element on the page sets the string.
-            $this->current[$name] ??= [
-                'first' => $value,
-                'start' => $first ? $value : ($this->last[$name] ?? []),
+        }
+
+        return [$parts, $text];
+    }
+
+    public function advance(int $page, array $counters): void
+    {
+        $this->finish();
+        $this->current = [];
+        foreach ($this->pages[$page] ?? [] as $name => $entry) {
+            // A running title takes its counter values from the sheet where its heading or paragraph starts.
+            $first = self::capture($entry['first'], $counters);
+            $this->current[$name] = [
+                'first' => $first,
+                'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
                 'first-except' => [],
             ];
-            $this->last[$name] = $value;
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
         }
+        unset($this->pages[$page]);
     }
 
     public function fragments(string $name, string $position): iterable

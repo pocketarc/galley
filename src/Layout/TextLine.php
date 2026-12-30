@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\FirstLetter;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
@@ -35,10 +37,15 @@ final readonly class TextLine
         public array $fontChanges = [],
         private array $decorationChanges = [],
         public array $sizeChanges = [],
+        private ?int $blockFontSizePx = null,
         public array $riseChanges = [],
-        public int $belowBaselinePx = 0,
+        public ?StructureGroup $group = null,
         public array $tabAdjustments = [],
-        public array $strings = [],
+        public array $wordSpacingChanges = [],
+        private array $letterSpacingChanges = [],
+        public ?Element $stringSource = null,
+        private ?string $stringText = null,
+        private bool $firstInBlock = true,
     ) {}
 
     public function at(
@@ -52,13 +59,73 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx, $this->tabAdjustments, $this->strings);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
+            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringSource, $this->stringText,
+            $this->firstInBlock);
     }
 
-    public function firstLetter(string $defaultLanguage): string
+    public function letterSpacingChanges(): array
     {
-        return FirstLetter::from($this->original ?? $this->text, $this->language->tag ?? $defaultLanguage,
-            $this->languageChanges);
+        $changes = $this->letterSpacingChanges;
+        $last = strlen($this->text) - 1;
+        if ($last > 0 && !isset($this->tabAdjustments[$last])
+            && ($changes === [] ? $this->letterSpacingPx : $changes[array_key_last($changes)]) != 0) {
+            $changes[$last] ??= 0;
+        }
+
+        return $changes;
+    }
+
+    public function textRightPx(): float
+    {
+        return $this->measure();
+    }
+
+    public function verticalTextEdgePx(bool $bottom): int|float
+    {
+        $size = $this->fontSizePx;
+        $rise = 0;
+        $sizes = $this->sizeChanges;
+        $rises = $this->riseChanges;
+        $at = 0;
+        $edge = $bottom ? PHP_INT_MIN : PHP_INT_MAX;
+        do {
+            if (key($sizes) === $at) {
+                $size = $sizes[$at];
+                next($sizes);
+            }
+            if (key($rises) === $at) {
+                $rise = $rises[$at];
+                next($rises);
+            }
+            $top = $this->baselinePx - $rise - LineBreaker::normalBaseline($size);
+            $edge = $bottom ? max($edge, $top + Length::normalLineHeight($size)) : min($edge, $top);
+            $at = min(key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+        } while ($at < strlen($this->text));
+
+        return $edge;
+    }
+
+    public function stringValue(int $start = 0, ?int $length = null): string
+    {
+        $text = $this->stringText ?? $this->original ?? $this->text;
+        if ($length !== null || $start !== 0) {
+            $text = substr($text, $start, $length);
+        }
+
+        return $this->stringText === null ? $text : str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $text);
+    }
+
+    public function firstLetter(?string $defaultLanguage, bool $named = false): string
+    {
+        // If the first line is empty, a later line can hold the bookmark destination but cannot supply the initial.
+        if (!$this->firstInBlock) {
+            return '';
+        }
+        $text = $this->original ?? $this->text;
+        [$start, $length] = FirstLetter::range($text, $this->language->tag ?? $defaultLanguage, $this->languageChanges);
+
+        return $named ? $this->stringValue($start, $length) : substr($text, $start, $length);
     }
 
     public function decorations(): array
@@ -67,50 +134,43 @@ final readonly class TextLine
             return [];
         }
 
+        $blockSize = $this->blockFontSizePx ?? $this->fontSizePx;
+        $backgrounds = new InlinePaint($this->baselinePx, $blockSize);
+        $lines = new InlinePaint($this->baselinePx, $blockSize);
+        $this->measure($backgrounds, $lines);
+
+        return $backgrounds->shapes() + $lines->shapes();
+    }
+
+    private function measure(?InlinePaint $backgrounds = null, ?InlinePaint $lines = null): float
+    {
         $font = $this->font;
         $size = $this->fontSizePx;
-        $advance = $spaces = $i = 0;
-        $tabs = 0;
-        $starts = $layers = [];
+        $word = $this->wordSpacingPx;
+        $letter = $this->letterSpacingPx;
+        $letterChanges = $this->letterSpacingChanges();
+        $advance = $spacing = $i = 0;
+        $x = $this->leftPx;
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $style) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
                 $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
+                $letter = $letterChanges[$i] ?? $letter;
+                $word = $this->wordSpacingChanges[$i] ?? $word;
+                $spacing += $letter;
                 if ($this->text[$i] === ' ') {
-                    ++$spaces;
-                    $tabs += $this->tabAdjustments[$i] ?? 0;
+                    $spacing += $word + ($this->tabAdjustments[$i] ?? 0);
                 }
             }
-            $x = $this->leftPx + $advance / 1000 + $tabs
-                + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            foreach ($starts as $depth => [$start, $decoration]) {
-                if ($decoration->matches($active[$depth] ?? null)) {
-                    continue;
-                }
-                $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
-                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
-                if ($width > 0) {
-                    foreach ($decoration->shapes($start, $width, $this->baselinePx) as $shape) {
-                        $layers[$depth][] = [$decoration->kind, $shape];
-                    }
-                }
-                unset($starts[$depth]);
-            }
-            foreach ($active as $depth => $decoration) {
-                $starts[$depth] ??= [$x, $decoration];
-            }
-        }
-        // Nested decorations must stay on top even when they end first.
-        ksort($layers);
-        $lines = [];
-        foreach ($layers as $layer) {
-            foreach ($layer as [$kind, $shape]) {
-                $lines[$kind][] = $shape;
-            }
+            $x = $this->leftPx + $advance / 1000 + $spacing;
+            // A highlight ending at a tab extends to the tab stop.
+            $gap = $at === strlen($this->text) || isset($this->tabAdjustments[$at - 1]) ? 0 : $letter;
+            $backgrounds?->change($style?->background, $x, $gap);
+            $lines?->change($style?->active, $x, $gap);
         }
 
-        return $lines;
+        return $x;
     }
 }
