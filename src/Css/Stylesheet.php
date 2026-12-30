@@ -40,11 +40,11 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
-    private readonly array|string $rootUnderlineOffset;
+    private readonly SignedLength|string $rootUnderlineOffset;
+    private readonly TextAlignment $rootDefaults;
     private array $pendingPages = [];
     private array $counterStyles = [];
     private array $inactiveStyles = [];
@@ -83,24 +83,21 @@ final class Stylesheet
         // Other lengths use the element's font face after the cascade.
         $this->rootFont = ComputedFont::root($style, $font);
         $this->font = $this->rootFont->face;
+        $this->rootDefaults = new TextAlignment($this->rootFont);
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
-        // For text-align-last on the root, 'match-parent' resolves to 'start'
-        // and 'inherit' to 'auto'.
-        $last = $style['text-align-last'][1] ?? TextAlign::Auto;
-        $this->rootAlignment = new TextAlignment(
-            $this->rootFont,
-            $style['text-align-all'][1] ?? TextAlign::Left,
-            $last === 'match-parent' ? TextAlign::Left : $last,
-            $style['text-justify'][1] ?? 'auto',
-            $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
-            $style['line-break'][1] ?? false,
-        );
+    }
+
+    public function rootAlignment(?Element $root, Paper $paper): TextAlignment
+    {
+        if ($root === null || $this->hidesSubtree($root)) {
+            return $this->rootDefaults;
+        }
+
+        return $this->rootDefaults->forChild($this->properties($root, $paper));
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -156,9 +153,8 @@ final class Stylesheet
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
-        [$offset, $sign] = $rules[$prefix.'outline-offset'][1] ?? [null, 1];
-
-        $distance = $sign * ($this->pixels($font, $offset) ?? 0);
+        $offset = $rules[$prefix.'outline-offset'][1] ?? null;
+        $distance = $offset?->resolveForFont($font, $this->rootFont) ?? 0;
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
@@ -275,8 +271,8 @@ final class Stylesheet
             return true;
         }
 
-        return in_array($property, ['size', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
-            'min-height', 'max-height'], true)
+        return $property === 'size' || $property === 'box-sizing'
+            || in_array($property, Declarations::PAGE_DIMENSIONS, true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
 
@@ -344,15 +340,18 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index, ?Paper $viewport = null): array
-    {
+    public function marginsFor(
+        string $name, int $index, ?TextAlignment $rootAlignment = null, ?Paper $viewport = null,
+    ): array {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
-        $alignment = $this->pageAlignment($this->rootAlignment, $rules, $font);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $viewport ??= $this->paperFor($name, 0);
+        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $viewport);
+        $alignment = $this->pageAlignment($rootAlignment, $rules, $font);
         $spacing = [
-            'word-spacing' => $this->rootAlignment->wordSpacing,
-            'letter-spacing' => $this->rootAlignment->letterSpacing,
+            'word-spacing' => $rootAlignment->wordSpacingPx,
+            'letter-spacing' => $rootAlignment->letterSpacingPx,
         ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -364,18 +363,12 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
             $background = $rules[$prefix.'background-color'][1] ?? null;
-            $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
-            $indent = $boxAlignment->indent;
             $boxes[$box] = [
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $boxAlignment,
-                'text-indent' => $indent === null || $indent->length->isPercentage() ? 0
-                    : $indent->offsets(($boxAlignment->indentFont ?? $this->rootFont)->pixels(
-                        $indent->length, $this->rootFont, viewport: $viewport,
-                    ), true, false)[0],
+                'text-align' => $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal),
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
@@ -386,7 +379,7 @@ final class Stylesheet
                 'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
-            foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
+            foreach (Declarations::PAGE_DIMENSIONS as $property) {
                 $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
             }
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
@@ -403,15 +396,12 @@ final class Stylesheet
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
-                // Inherited lengths use the font metrics of the element or page
-                // where the length was specified.
-                [$value, $source] = match (true) {
-                    isset($rules[$prefix.$property][1]) => [$rules[$prefix.$property][1], $boxFont],
-                    isset($rules[$property][1]) => [$rules[$property][1], $font],
-                    default => [$inherited, $this->rootFont],
+                // The font where spacing is declared determines the pixel value a margin box inherits.
+                $boxes[$box][$property] = match (true) {
+                    isset($rules[$prefix.$property][1]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
+                    isset($rules[$property][1]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
+                    default => $inherited,
                 };
-                $boxes[$box][$property] = $value === [] ? 0
-                    : $value[1] * $source->pixels($value[0], $this->rootFont, viewport: $viewport);
             }
         }
 
@@ -432,7 +422,7 @@ final class Stylesheet
 
         return $parent->forChild([
             'font' => $font,
-            'text-indent' => $rules[$prefix.'text-indent'][1] ?? null,
+            'text-indent' => ($rules[$prefix.'text-indent'][1] ?? null)?->computed($font, $this->rootFont),
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,
@@ -440,11 +430,11 @@ final class Stylesheet
     }
 
     private function marginDecorations(
-        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, ?Paper $viewport,
-    ): array {
+        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, Paper $viewport,
+    ): ?TextDecoration {
         $lines = $rules[$prefix.'text-decoration-line'][1] ?? [];
         if ($lines === [] || $lines === 'inherit') {
-            return [];
+            return null;
         }
         $style = ['color' => $color, 'text-decoration-line' => $lines];
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
@@ -462,11 +452,11 @@ final class Stylesheet
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
             }
-            $style['text-underline-offset'] = is_array($offset) && !$offset[0]->isPercentage()
-                ? $offset[1] * $source->pixels($offset[0], $this->rootFont, viewport: $viewport) : $offset;
+            $style['text-underline-offset'] = $offset instanceof SignedLength && !$offset->isPercentage()
+                ? $offset->resolveForFont($source, $this->rootFont, $viewport) : $offset;
         }
 
-        return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
+        return TextDecoration::forElement($prefix, $style, new TextAlignment($font), null);
     }
 
     private function boxLength(ComputedFont $font, ?Length $length): Length|int|null
@@ -652,7 +642,7 @@ final class Stylesheet
     ): array {
         $properties = [];
         $style = $this->elementStyle($element);
-        $parent ??= $this->rootAlignment;
+        $parent ??= $this->rootDefaults;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
@@ -668,9 +658,6 @@ final class Stylesheet
             }
         }
         foreach ($style as $name => [, $value]) {
-            if ($name === 'text-align-last' && $value === 'match-parent') {
-                continue;
-            }
             if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
@@ -682,12 +669,19 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
-            } elseif ($name === 'vertical-align' && is_array($value)) {
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
-            } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
-                // Children inherit computed lengths but resolve percentage offsets
-                // against their own font size.
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
+            } elseif ($name === 'vertical-align' && $value instanceof SignedLength) {
+                $value = $value->isPercentage() ? $value->resolvePercentage($font->lineHeightPx)
+                    : $value->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($name === 'text-align-last' && $value === 'match-parent') {
+                // For text-align-last on the root element, match-parent computes to start and inherit to auto.
+                $value = $element === $this->document->documentElement ? TextAlign::Left : null;
+            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
+                $value = $value?->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
+                // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
+                $value = $value->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($value instanceof TextIndent) {
+                $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
@@ -700,8 +694,6 @@ final class Stylesheet
         }
         if ($setsFont) {
             $properties['font'] = $font;
-            $properties['font-family'] = $font->face;
-            $properties['font-weight'] = $font->weight;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
@@ -783,7 +775,7 @@ final class Stylesheet
             $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
             $declarations = [];
             foreach ($blocks as [$box, $css]) {
-                $parsed = $box === null ? Declarations::parse($css, page: true, strings: $strings)
+                $parsed = $box === null ? Declarations::parse($css, DeclarationContext::Page, $strings)
                     : Declarations::marginBox($box, $css, $strings, $styles);
                 array_push($declarations, ...$parsed);
             }
