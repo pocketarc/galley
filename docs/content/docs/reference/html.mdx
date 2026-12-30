@@ -62,6 +62,7 @@ sources:
   - src/Layout/BlockBox.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
+  - src/Layout/PatternedLine.php
   - src/Layout/Rectangle.php
   - src/PageOrientation.php
   - src/Paper.php
@@ -304,7 +305,7 @@ Galley measures the displayed letters when it wraps and aligns a line. The PDF r
 
 ## Text decorations
 
-Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration) on an element to draw single or double lines across its text. Each line follows the text through font changes, wrapping and page breaks. Decorations leave the line height, page count, PDF tags and copied text unchanged.
+Use [`text-decoration`](https://www.w3.org/TR/css-text-decor-3/#line-decoration) on an element to draw solid, double, dashed or dotted lines across its text. Each line follows the text through font changes, wrapping and page breaks. Decorations leave the line height, page count, PDF tags and copied text unchanged.
 
 ```html
 <style>
@@ -322,7 +323,7 @@ Galley tags the paragraph as a whole. The PDF tags do not identify insertions or
 | --- | --- | --- |
 | `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
 | `text-decoration-color` | One [color](/reference/html/#color) | `currentColor` |
-| `text-decoration-style` | `solid` or `double` | `solid` |
+| `text-decoration-style` | `solid`, `double`, `dashed` or `dotted` | `solid` |
 | `text-decoration-thickness` | `auto`, `from-font`, a nonnegative length or a nonnegative percentage of the font size | `auto` |
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
@@ -345,6 +346,12 @@ p { font-size: 30px; text-decoration: navy underline 2px }
 ```
 
 The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset. In both properties, children inherit lengths as computed distances and percentages as relative values. Thickness requires an explicit `inherit`. Offset inherits by default, including with `unset`. Use `initial` to restore the automatic offset.
+
+With `dashed`, each dash and each gap measures three times the thickness. Each line of text starts a new pattern. Galley shortens the last dash if it would extend past the text.
+
+With `dotted`, the thickness sets the diameter of each dot. Galley centers the row of dots and leaves one diameter between them. If the text is narrower than one dot, Galley reduces the diameter to the width of the text.
+
+Changing a child's text color leaves the parent's pattern in place. If the child sets its own dashed or dotted decoration, Galley positions that pattern across the child's text. A child's dash or dot can fall in a gap in the parent's pattern, even when both decorations have the same color and thickness.
 
 With `double`, Galley draws two strokes. The thickness applies to each stroke and to the gap between them. For example, `text-decoration: underline double 2px` with `text-underline-offset: 3px` places the first stroke 3 to 5 pixels below the baseline and the second 7 to 9 pixels below it. The decoration takes up no layout space, so the lower stroke can overlap the next line of text.
 

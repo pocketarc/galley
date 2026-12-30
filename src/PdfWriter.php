@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Layout\TextLine;
@@ -423,17 +424,18 @@ final class PdfWriter
         }
     }
 
-    private static function fillColor(string $color): string
+    private static function colorOperator(string $color, bool $stroke = false): string
     {
         if (!preg_match('/\A[0-9a-f]{6}\z/i', $color)) {
             throw new InvalidArgumentException('The PDF fill color is invalid.');
         }
 
         return sprintf(
-            "%.6F %.6F %.6F rg\n",
+            "%.6F %.6F %.6F %s\n",
             hexdec(substr($color, 0, 2)) / 255,
             hexdec(substr($color, 2, 2)) / 255,
             hexdec(substr($color, 4, 2)) / 255,
+            $stroke ? 'RG' : 'rg',
         );
     }
 
@@ -500,7 +502,7 @@ final class PdfWriter
                 [$outerLeft, $bottom, $left, $top],
                 [$right, $bottom, $outerRight, $top],
             ];
-        $stream = "/Artifact BMC\nq\n".self::fillColor($color);
+        $stream = "/Artifact BMC\nq\n".self::colorOperator($color);
         foreach ($rectangles as [$x1, $y1, $x2, $y2]) {
             if ($x1 < $x2 && $y1 < $y2) {
                 $stream .= sprintf("%.3F %.3F %.3F %.3F re f\n",
@@ -512,8 +514,44 @@ final class PdfWriter
         return $stream."Q\nEMC\n";
     }
 
-    private static function drawShape(Rectangle|BorderSide $shape, Paper $paper): string
+    private static function drawPattern(PatternedLine $line, Paper $paper): string
     {
+        $bounds = $line->bounds;
+        $scale = self::POINTS_PER_PX;
+        $widthPt = sprintf('%.6F', $bounds->widthPx * $scale);
+        if ($widthPt === '0.000000') {
+            return '';
+        }
+
+        $x = $bounds->leftPx;
+        $end = $x + $bounds->widthPx;
+        $thickness = $bounds->heightPx;
+        $y = $paper->heightPx - $bounds->topPx - $thickness / 2;
+        if ($line->style === 'dotted') {
+            $thickness = min($thickness, $bounds->widthPx);
+            $step = 2 * $thickness;
+            $span = floor(round(($bounds->widthPx - $thickness) / $step, 9)) * $step;
+            $x += ($bounds->widthPx - $span) / 2;
+            $end = $x + $span + $thickness / 2;
+            $pattern = sprintf('1 J [0 %.6F] 0 d', $step * $scale);
+        } else {
+            $pattern = sprintf('0 J [%.6F] 0 d', 3 * $thickness * $scale);
+        }
+
+        return sprintf(
+            "/Artifact BMC\nq\n%.6F %.6F %s %.6F re W n\n%s%.6F w %s\n%.6F %.6F m %.6F %.6F l S\nQ\nEMC\n",
+            $bounds->leftPx * $scale, ($paper->heightPx - $bounds->topPx - $bounds->heightPx) * $scale,
+            $widthPt, $bounds->heightPx * $scale,
+            self::colorOperator($bounds->color, stroke: true), $thickness * $scale, $pattern,
+            $x * $scale, $y * $scale, $end * $scale, $y * $scale,
+        );
+    }
+
+    private static function drawShape(Rectangle|BorderSide|PatternedLine $shape, Paper $paper): string
+    {
+        if ($shape instanceof PatternedLine) {
+            return self::drawPattern($shape, $paper);
+        }
         $clip = '';
         if ($shape instanceof BorderSide) {
             // When filling a polygon directly, Poppler can shade a pixel just outside a straight edge.
@@ -529,7 +567,7 @@ final class PdfWriter
 
         return sprintf(
             "/Artifact BMC\nq\n%s%s%.2F %.2F %.2F %.2F re f\nQ\nEMC\n",
-            self::fillColor($rectangle->color), $clip,
+            self::colorOperator($rectangle->color), $clip,
             $rectangle->leftPx * self::POINTS_PER_PX,
             ($paper->heightPx - $rectangle->topPx - $rectangle->heightPx) * self::POINTS_PER_PX,
             $rectangle->widthPx * self::POINTS_PER_PX,
@@ -555,7 +593,7 @@ final class PdfWriter
         }
         $stream .= self::showText($line, $fontId, $fontIds, $mapped, $languageIds);
         if ($line->color !== Color::BLACK) {
-            $stream = self::fillColor($line->color).$stream;
+            $stream = self::colorOperator($line->color).$stream;
         }
 
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
@@ -626,7 +664,7 @@ final class PdfWriter
                 next($languages);
             }
             if (key($colors) === $offset) {
-                $stream .= self::fillColor($colors[$offset]);
+                $stream .= self::colorOperator($colors[$offset]);
                 next($colors);
             }
             // Letter spacing applies across font changes.

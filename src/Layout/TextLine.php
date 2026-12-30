@@ -122,6 +122,6 @@ final readonly class TextLine
             $lines->change($style?->active, $x);
         }
 
-        return $backgrounds->rectangles() + $lines->rectangles();
+        return $backgrounds->shapes() + $lines->shapes();
     }
 }

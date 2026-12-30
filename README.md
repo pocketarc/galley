@@ -78,6 +78,8 @@ To draw a solid navy underline under a heading, use `h2 { text-decoration: under
 
 To double-underline a total, use `.total { text-decoration: underline double 1px navy }`. Galley draws two navy lines with a one-pixel gap between them. Each line is one pixel thick. Use `text-underline-offset` to move both lines together.
 
+Use `text-decoration: underline dashed 2px` for a dashed underline. Each dash is six pixels long, with six pixels between dashes. Use `text-decoration: underline dotted 2px` for round dots two pixels in diameter.
+
 To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
 This CSS draws a navy underline 2 pixels thick and 4 pixels below the baseline.
@@ -433,7 +435,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) in 100 of its 185 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 186 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -468,7 +470,7 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
-PHPUnit checks 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line`. Galley accepts 79 of the 84 valid examples and rejects all 17 invalid examples.
+The PHPUnit tests include 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration`, `text-decoration-line` and `text-decoration-style`. Galley accepts 85 of the 89 valid values and rejects all 19 invalid values.
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 

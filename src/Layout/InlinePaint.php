@@ -57,7 +57,9 @@ final class InlinePaint
 
         $top = $this->baselinePx - $line->risePx + $offset;
         if ($line->style !== 'double') {
-            return [new Rectangle($line->color, $left, $top, $width, $height)];
+            $bounds = new Rectangle($line->color, $left, $top, $width, $height);
+
+            return [$line->style === 'solid' ? $bounds : new PatternedLine($bounds, $line->style)];
         }
 
         $top -= match ($line->kind) {
@@ -72,7 +74,7 @@ final class InlinePaint
         ];
     }
 
-    public function rectangles(): array
+    public function shapes(): array
     {
         $lines = $lastByKind = [];
         foreach ($this->paintOrder as $entry) {

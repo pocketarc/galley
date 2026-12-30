@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -27,7 +28,7 @@ final class TextDecorationTest extends TestCase
                 preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
                 self::assertCount($count, $cases[1]);
                 foreach ($cases[1] as $value) {
-                    $supported = $kind === 'valid' && !preg_match('/-error|dotted|dashed/', $value);
+                    $supported = $kind === 'valid' && !preg_match('/-error|rgba/', $value);
                     yield $name.' '.$value => [$name, $value, $supported];
                 }
             }
@@ -57,10 +58,146 @@ final class TextDecorationTest extends TestCase
         foreach ($decorations as $rectangles) {
             self::assertCount(str_contains($value, 'double') ? 2 : 1, $rectangles);
             foreach ($rectangles as $rectangle) {
+                if (str_contains($value, 'dashed')) {
+                    self::assertInstanceOf(PatternedLine::class, $rectangle);
+                    self::assertSame('dashed', $rectangle->style);
+                    $rectangle = $rectangle->bounds;
+                }
                 self::assertSame($color, $rectangle->color);
                 self::assertSame($thickness, $rectangle->heightPx);
             }
         }
+    }
+
+    public function testUpstreamStyleValuesSelectTheExpectedStrokes(): void
+    {
+        $path = __DIR__.'/../proof/wpt/css/css-text-decor/parsing/text-decoration-style-values.json';
+        $json = file_get_contents($path);
+        self::assertIsString($json);
+        $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([5, 2], array_values(array_map('count', $cases)));
+        foreach ($cases as $source => $values) {
+            foreach ($values as $style) {
+                $html = '<p><u style="text-decoration-style:'.$style.'">A</u></p>';
+                if ($source === 'text-decoration-style-invalid.html' || $style === 'wavy') {
+                    try {
+                        Pdf::html($html);
+                        self::fail($style);
+                    } catch (InvalidArgumentException $error) {
+                        self::assertStringContainsString('text-decoration-style:'.$style, $error->getMessage());
+                    }
+                    continue;
+                }
+                [[$line]] = $this->pages($html);
+                $strokes = $line->decorations()['underline'];
+                self::assertCount($style === 'double' ? 2 : 1, $strokes);
+                if ($style === 'dashed' || $style === 'dotted') {
+                    self::assertInstanceOf(PatternedLine::class, $strokes[0]);
+                    self::assertSame($style, $strokes[0]->style);
+                } else {
+                    self::assertContainsOnlyInstancesOf(Rectangle::class, $strokes);
+                }
+            }
+        }
+    }
+
+    public function testEachWrappedLineStartsANewDashPatternAndKeepsItAcrossColorChanges(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/dashed-underline-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html);
+        self::assertCount(1, $pages);
+        self::assertSame(['ABCDEFGHI', 'JKLMNOPQR'], array_column($pages[0], 'text'));
+        self::assertSame([[1 => '008000'], [3 => '000000']], array_column($pages[0], 'colorChanges'));
+        foreach ($pages[0] as $index => $line) {
+            self::assertEquals([new PatternedLine(new Rectangle('000080', 0, 15 + 20 * $index, 54, 2), 'dashed')],
+                $line->decorations()['underline']);
+        }
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(2, substr_count($pdf, '1.500000 w 0 J [4.500000] 0 d'));
+        self::assertSame(2, substr_count($pdf, '0.000000 0.000000 0.501961 RG'));
+        self::assertSame(2, substr_count($pdf, ' re W n'));
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+    }
+
+    #[TestWith(['ABCDE', 2, '1.500000', '3.000000', '0.750000', '22.500000', '33.750000'])]
+    #[TestWith(['ABCDE', 4, '3.000000', '6.000000', '2.250000', '21.750000', '33.000000'])]
+    #[TestWith(['A', 12, '4.500000', '9.000000', '2.250000', '4.500000', '30.000000'])]
+    public function testDotsFitBetweenBothEndsOfTheText(
+        string $text, int $size, string $diameter, string $step, string $start, string $end, string $y,
+    ): void {
+        $html = '<style>@page {size:120px 60px; margin:0} p {font:10px/20px Courier;'
+            .'text-decoration:underline dotted '.$size.'px navy}</style><p>'.$text.'</p>';
+        self::assertStringContainsString("{$diameter} w 1 J [0 {$step}] 0 d\n{$start} {$y} m {$end} {$y} l S",
+            Pdf::html($html)->output());
+    }
+
+    #[TestWith(['dotted', '1 J [0 0.900000] 0 d'])]
+    #[TestWith(['dashed', '0 J [1.350000] 0 d'])]
+    public function testZeroWidthSpacesKeepTheirTextWithoutAPattern(string $style, string $pattern): void
+    {
+        $html = '<style>@page {margin:0} p {font:12px Times; word-spacing:-3px}'
+            .'u {text-decoration-style:'.$style.'}</style><p>aaa<u> </u>B</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString('<6161612042> Tj', $pdf);
+        self::assertStringNotContainsString(' re W n', $pdf);
+        self::assertStringNotContainsString('] 0 d', $pdf);
+        self::assertStringNotContainsString(' l S', $pdf);
+
+        $visible = Pdf::html(str_replace('-3px', '-2px', $html))->output();
+        self::assertStringContainsString('0.750000 0.450000 re W n', $visible);
+        self::assertStringContainsString('0.450000 w '.$pattern, $visible);
+        self::assertSame(1, substr_count($visible, ' l S'));
+    }
+
+    #[TestWith(['dashed', '0.000000', '4.500000'])]
+    #[TestWith(['dotted', '0.750000', '5.250000'])]
+    public function testNestedPatternsStartWithinTheirOwnBounds(string $style, string $outer, string $inner): void
+    {
+        $css = '<style>@page {size:30px 20px; margin:0} p {font:10px/20px Courier; text-underline-offset:2px}'
+            .'p, span {text-decoration:underline '.$style.' 2px}</style>';
+        $html = $css.'<p>A<span>B</span>C</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new PatternedLine(new Rectangle('000000', 0, 15, 18, 2), $style),
+            new PatternedLine(new Rectangle('000000', 6, 15, 6, 2), $style),
+        ], $line->decorations()['underline']);
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("{$outer} 3.000000 m 13.500000 3.000000 l S", $pdf);
+        self::assertStringContainsString("{$inner} 3.000000 m 9.000000 3.000000 l S", $pdf);
+
+        $sameBounds = Pdf::html($css.'<p><span>ABC</span></p>')->output();
+        self::assertSame(1, substr_count($sameBounds, ' l S'));
+    }
+
+    public function testNestedPatternsKeepDistinctColorsThatCompareEqualAsNumbers(): void
+    {
+        $html = '<p style="text-decoration:overline dotted #000010">'
+            .'<span style="text-decoration:overline dotted #001e01">A</span></p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame(['000010', '001e01'], array_column($line->decorations()['overline'], 'color'));
+        self::assertSame(2, substr_count(Pdf::html($html)->output(), ' l S'));
+    }
+
+    public function testPatternChangesAndStrikethroughRespectPaintOrder(): void
+    {
+        $html = '<style>p {text-decoration-style:dotted} u {text-decoration-style:inherit}'
+            .'del {text-decoration-style:dashed}</style><p><u>A</u><u style="text-decoration-style:dashed">B</u>'
+            .'<del>C</del></p>';
+        [[$line]] = $this->pages($html);
+        self::assertSame(['dotted', 'dashed'], array_column($line->decorations()['underline'], 'style'));
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(3, substr_count($pdf, ' l S'));
+        self::assertMatchesRegularExpression('~1 J .*?0 J .*?/P << /MCID 0 >> BDC.*?ET\nEMC\n/Artifact BMC.*?0 J ~s', $pdf);
+    }
+
+    public function testALongUnderlineUsesOnePdfStroke(): void
+    {
+        $html = '<style>@page {size:18000px 80px; margin:0} p {font:10px Courier;'
+            .'text-decoration:underline dotted}</style><p>'.str_repeat('A', 3000).'</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, ' l S'));
+        self::assertSame(1, substr_count($pdf, '1 J [0 0.750000] 0 d'));
     }
 
     public function testTheHeadingKeepsBothLinesAcrossThePageBreak(): void
