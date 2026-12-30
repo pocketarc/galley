@@ -303,8 +303,14 @@ final readonly class Flow implements IteratorAggregate
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment,
                     $this->styles->preservesBreaks($node, $preserveBreaks), $style['text-transform'] ?? $transform,
                     decoration: $childDecoration, wrapping: $childWrapping);
+                $groupRole = match ($tag) {
+                    'figure' => 'Div',
+                    'blockquote' => 'BlockQuote',
+                    'figcaption' => 'Caption',
+                    default => null,
+                };
                 yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage);
+                    $this->languages[$node] ?? $inlineLanguage, $groupRole);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

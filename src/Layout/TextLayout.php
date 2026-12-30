@@ -756,7 +756,7 @@ final class TextLayout
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
         $breaker = ($parent->breaker ?? $this->breaker)->withAlignment($block->alignment);
-        $box = new BlockBox($block, $parent, $start, $breaker);
+        $box = new BlockBox($block, $parent, $start, $breaker, $this->paragraph);
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
@@ -993,7 +993,7 @@ final class TextLayout
             $styles->font->face, $styles->above, colorChanges: $styles->colorChanges,
             languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
             decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
-            blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges);
+            blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

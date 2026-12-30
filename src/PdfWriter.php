@@ -10,6 +10,7 @@ use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -58,7 +59,8 @@ final class PdfWriter
         $parentTree = [];
         $paragraphIds = [];
         $paragraphsByLanguage = [];
-        $parts = [];
+        $groupIds = [];
+        $parts = [5 => ['role' => 'Document', 'children' => []]];
         $needsPageNumbers = $flow->needsPageNumbers();
         // Each font has an odd resource number. The next number is reserved for the same font
         // with a case mapping that restores the original text on extraction.
@@ -115,7 +117,9 @@ final class PdfWriter
                 $role = $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {
+                    $parent = self::structureParent($objects, $parts, $groupIds, $lines[0]->group);
                     $id = count($objects) + 1;
+                    $parts[$parent]['children'][] = $id;
                     $paragraphIds[$paragraph] = $id;
                     // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
                     // can't inherit a section's language.
@@ -216,7 +220,7 @@ final class PdfWriter
                 $parts[$id]['language'] = $entry;
             }
         }
-        $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
+        self::writeStructure($objects, $parts);
         $objects[6] = self::numberTree($objects, $parentTree);
         $ranges = $labels->ranges(count($papers), self::NUMBER_TREE_CAPACITY);
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
@@ -310,30 +314,54 @@ final class PdfWriter
         return " /Lang {$reference}";
     }
 
-    private static function documentKids(array &$objects, array $parts): string
+    private static function structureParent(array &$objects, array &$parts, array &$groupIds, ?StructureGroup $group): int
     {
-        if (count($parts) <= self::MAX_ARRAY_ITEMS) {
-            return self::paragraphs($objects, $parts, 5);
+        $missing = [];
+        while ($group !== null && !isset($groupIds[$group->id])) {
+            $missing[] = $group;
+            $group = $group->parent;
+        }
+        $parent = $group === null ? 5 : $groupIds[$group->id];
+        while (($group = array_pop($missing)) !== null) {
+            $objects[] = '';
+            $id = count($objects);
+            $groupIds[$group->id] = $id;
+            $parts[$parent]['children'][] = $id;
+            $parts[$id] = ['role' => $group->role, 'children' => []];
+            $parent = $id;
         }
 
-        $divisions = [];
-        foreach (array_chunk($parts, self::MAX_ARRAY_ITEMS, true) as $group) {
-            $id = count($objects) + 1;
-            $children = self::paragraphs($objects, $group, $id);
-            $objects[$id] = "<< /Type /StructElem /S /Div /P 5 0 R /K [{$children}] >>";
-            $divisions[] = "{$id} 0 R";
-        }
-
-        return implode(' ', $divisions);
+        return $parent;
     }
 
-    private static function paragraphs(array &$objects, array $parts, int $parentId): string
+    private static function writeStructure(array &$objects, array $parts): void
+    {
+        $parents = [5 => 4];
+        foreach ($parts as $id => $part) {
+            $kids = isset($part['children'])
+                ? self::structureKids($objects, $parents, $id, $part['children'])
+                : implode(' ', $part['fragments']);
+            $language = $part['language'] ?? '';
+            $objects[$id] = "<< /Type /StructElem /S /{$part['role']} /P {$parents[$id]} 0 R{$language} /K [{$kids}] >>";
+        }
+    }
+
+    private static function structureKids(array &$objects, array &$parents, int $parent, array $children): string
     {
         $references = [];
-        foreach ($parts as $id => ['role' => $role, 'language' => $language, 'fragments' => $fragments]) {
+        if (count($children) > self::MAX_ARRAY_ITEMS) {
+            foreach (array_chunk($children, self::MAX_ARRAY_ITEMS) as $chunk) {
+                $id = count($objects) + 1;
+                $kids = self::structureKids($objects, $parents, $id, $chunk);
+                $objects[$id] = "<< /Type /StructElem /S /Div /P {$parent} 0 R /K [{$kids}] >>";
+                $references[] = "{$id} 0 R";
+            }
+
+            return implode(' ', $references);
+        }
+        foreach ($children as $id) {
+            $parents[$id] = $parent;
             $references[] = "{$id} 0 R";
-            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$parentId} 0 R{$language} /K ["
-                .implode(' ', $fragments).'] >>';
         }
 
         return implode(' ', $references);

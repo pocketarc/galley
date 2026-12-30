@@ -18,6 +18,7 @@ final class BlockBox
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
+    public readonly ?StructureGroup $group;
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
@@ -32,9 +33,12 @@ final class BlockBox
         ?self $parent,
         private readonly int $top,
         public readonly LineBreaker $breaker,
+        int $paragraph,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
+        $this->group = $block->groupRole === null
+            ? $parent?->group : new StructureGroup($paragraph, $block->groupRole, $parent?->group);
     }
 
     public function measure(Paper $paper): ?string

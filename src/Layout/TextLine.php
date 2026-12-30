@@ -37,6 +37,7 @@ final readonly class TextLine
         public array $sizeChanges = [],
         private ?int $blockFontSizePx = null,
         public array $riseChanges = [],
+        public ?StructureGroup $group = null,
     ) {}
 
     public function at(
@@ -50,7 +51,7 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group);
     }
 
     public function textRightPx(): float
