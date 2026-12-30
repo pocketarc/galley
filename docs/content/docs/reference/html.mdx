@@ -1967,9 +1967,11 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
+| [`background-clip`](/reference/html/#background-clipping) | `body` | With `border-box`, `padding-box` or `content-box`, the `body` background shows through the gaps in double borders on both `body` and `@page`. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
-| [`background-clip`](/reference/html/#background-clipping) | `body`, [content blocks](/reference/html/#content-blocks) and [inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` or `content-box`. On a content block, clipping can change the color visible in the padding, through a transparent border or between the lines of a double border. It has no visible effect on `body` or inline text. |
+| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](/reference/html/#content-blocks) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
 | `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
+| [`background-clip`](/reference/html/#background-clipping) | [Inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` and `content-box` give the same highlight because inline text has no padding or borders. |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
@@ -2001,7 +2003,7 @@ When a block spans pages, its background and side borders continue on each page.
 
 ### Background clipping
 
-[`background-clip`](https://www.w3.org/TR/css-backgrounds-3/#background-clip) sets the area a background fills. It does not change the block's size, text position or page breaks. Each block has its own setting.
+On a [content block](/reference/html/#content-blocks), [`background-clip`](https://www.w3.org/TR/css-backgrounds-3/#background-clip) sets the area the background fills. It does not change the block's size, text position or page breaks. Each block has its own setting.
 
 | Value | Where the color ends |
 | --- | --- |
