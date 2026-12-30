@@ -59,6 +59,49 @@ final class InlineLanguageTest extends TestCase
         self::assertSame([], $second->languageChanges);
     }
 
+    #[TestWith(['i<span lang=nl>js ijs</span>', 'Ijs IJs'])]
+    #[TestWith(['<span lang=nl>i</span>js', 'Ijs'])]
+    #[TestWith(['<span lang=nl>i<span lang="">j</span>s</span>', 'Ijs'])]
+    #[TestWith(['<span lang=nl-BE>i</span><span lang=NL>js</span>', 'IJs'])]
+    #[TestWith(['<span lang=nl>i</span><span lang=dut>js</span>', 'IJs'])]
+    #[TestWith(['bi<span lang=nl>j</span>', 'Bij'])]
+    #[TestWith(["l'<span lang=nl>ijs</span>", "L'ijs"])]
+    public function testDutchCapitalizationRespectsTheLanguageOfBothLetters(string $body, string $expected): void
+    {
+        $html = '<p lang=en style="text-transform:capitalize">'.$body.'</p>';
+        [[$line]] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame($expected, $line->text);
+        self::assertSame(strtolower($expected), $line->original);
+    }
+
+    public function testWrappedLinesShareOneLanguageResourceAcrossPages(): void
+    {
+        $tag = 'eng'.str_repeat('-a', 32766);
+        $html = '<p style="width:20px"><span lang="'.$tag.'">'.str_repeat('AB', 200).'</span></p>';
+        $document = Pdf::html($html);
+        self::assertGreaterThan(1, count($document->papers));
+        $pdf = $document->output();
+        self::assertLessThan(2 * strlen($tag), strlen($pdf));
+        self::assertSame(1, substr_count($pdf, $tag));
+        self::assertStringContainsString('/Properties << /L1 << /Lang ('.$tag.') >> >>', $pdf);
+        self::assertSame(200, substr_count($pdf, '/Span /L1 BDC'));
+    }
+
+    public function testTheLanguageDictionaryCountsDistinctOverridesOnly(): void
+    {
+        $spans = '';
+        for ($i = 0; $i < 4095; ++$i) {
+            $spans .= '<span lang="x-'.$i.'">X</span>';
+        }
+        $pdf = Pdf::html($spans.'<span lang="x-0">Y</span>')->output();
+        self::assertStringContainsString('/L4095 << /Lang (x-4094) >>', $pdf);
+        self::assertSame(2, substr_count($pdf, '/Span /L1 BDC'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A PDF can contain up to 4,095 distinct inline language overrides.');
+        Pdf::html($spans.'<span lang="x-4095">Y</span>');
+    }
+
     public function testAHeadingKeepsOneBookmarkAsTheLanguageContinuesOnAWiderPage(): void
     {
         $html = '<style>@page {size:60px 40px; margin:0} @page :first {width:30px}</style>'
@@ -69,9 +112,9 @@ final class InlineLanguageTest extends TestCase
         self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJKLMNOPQRSTU').'>', $pdf->output());
         preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
         self::assertCount(3, $streams[1]);
-        self::assertSame([['fr', 'C'], ['fr', 'DEF']], $this->phrases($streams[1][0]));
-        self::assertSame([['fr', 'GHIJKL'], ['fr', 'M'], ['de', 'NOPQR']], $this->phrases($streams[1][1]));
-        self::assertSame([['de', 'ST']], $this->phrases($streams[1][2]));
+        self::assertSame([['fr', 'C'], ['fr', 'DEF']], $this->phrases($pdf->output(), $streams[1][0]));
+        self::assertSame([['fr', 'GHIJKL'], ['fr', 'M'], ['de', 'NOPQR']], $this->phrases($pdf->output(), $streams[1][1]));
+        self::assertSame([['de', 'ST']], $this->phrases($pdf->output(), $streams[1][2]));
     }
 
     public function testASpanPassesItsLanguageToNestedBlocksAndRestoresTheOuterLanguage(): void
@@ -110,17 +153,21 @@ final class InlineLanguageTest extends TestCase
         Pdf::html($html);
     }
 
-    private function phrases(string $pdf): array
+    private function phrases(string $pdf, ?string $stream = null): array
     {
-        self::assertSame(substr_count($pdf, ' BDC'), substr_count($pdf, "EMC\n"));
-        preg_match_all('~/Span << /Lang \(([^)]*)\) >> BDC\n(.*?)EMC\n~s', $pdf, $matches, PREG_SET_ORDER);
-        self::assertCount(substr_count($pdf, '/Span <<'), $matches);
+        preg_match_all('~/L(\d+) << /Lang \(([^)]*)\) >>~', $pdf, $entries);
+        $languages = array_combine($entries[1], $entries[2]);
+        $stream ??= $pdf;
+        self::assertSame(substr_count($stream, ' BDC'), substr_count($stream, "EMC\n"));
+        preg_match_all('~/Span /L(\d+) BDC\n(.*?)EMC\n~s', $stream, $matches, PREG_SET_ORDER);
+        self::assertCount(substr_count($stream, '/Span '), $matches);
         $phrases = [];
-        foreach ($matches as [, $language, $content]) {
+        foreach ($matches as [, $id, $content]) {
+            self::assertArrayHasKey($id, $languages);
             self::assertStringNotContainsString(' Tm ', $content);
             self::assertStringNotContainsString('ET', $content);
             preg_match_all('/<([a-f0-9]+)> Tj/', $content, $letters);
-            $phrases[] = [$language, hex2bin(implode('', $letters[1]))];
+            $phrases[] = [$languages[$id], hex2bin(implode('', $letters[1]))];
         }
 
         return $phrases;

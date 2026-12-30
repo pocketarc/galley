@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
@@ -34,8 +35,8 @@ final readonly class TextLine
         public array $fontChanges = [],
         private array $decorationChanges = [],
         public array $sizeChanges = [],
+        private ?int $blockFontSizePx = null,
         public array $riseChanges = [],
-        public int $belowBaselinePx = 0,
     ) {}
 
     public function at(
@@ -49,7 +50,47 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->riseChanges, $this->belowBaselinePx);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
+    }
+
+    public function textRightPx(): float
+    {
+        $font = $this->font;
+        $size = $this->fontSizePx;
+        $advance = 0;
+        for ($i = 0; $i < strlen($this->text); ++$i) {
+            $font = $this->fontChanges[$i] ?? $font;
+            $size = $this->sizeChanges[$i] ?? $size;
+            $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
+        }
+
+        return $this->leftPx + $advance / 1000 + substr_count($this->text, ' ') * $this->wordSpacingPx
+            + max(0, strlen($this->text) - 1) * $this->letterSpacingPx;
+    }
+
+    public function verticalTextEdgePx(bool $bottom): int|float
+    {
+        $size = $this->fontSizePx;
+        $rise = 0;
+        $sizes = $this->sizeChanges;
+        $rises = $this->riseChanges;
+        $at = 0;
+        $edge = $bottom ? PHP_INT_MIN : PHP_INT_MAX;
+        do {
+            if (key($sizes) === $at) {
+                $size = $sizes[$at];
+                next($sizes);
+            }
+            if (key($rises) === $at) {
+                $rise = $rises[$at];
+                next($rises);
+            }
+            $top = $this->baselinePx - $rise - LineBreaker::normalBaseline($size);
+            $edge = $bottom ? max($edge, $top + Length::normalLineHeight($size)) : min($edge, $top);
+            $at = min(key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+        } while ($at < strlen($this->text));
+
+        return $edge;
     }
 
     public function decorations(): array
@@ -61,9 +102,11 @@ final readonly class TextLine
         $font = $this->font;
         $size = $this->fontSizePx;
         $advance = $spaces = $i = 0;
-        $starts = $layers = [];
+        $blockSize = $this->blockFontSizePx ?? $this->fontSizePx;
+        $backgrounds = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
+        $lines = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
         // At a line wrap, the space must survive copying without affecting layout.
-        foreach ($this->decorationChanges + [strlen($this->text) => []] as $at => $active) {
+        foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $style) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
@@ -74,30 +117,10 @@ final readonly class TextLine
             }
             $x = $this->leftPx + $advance / 1000
                 + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            foreach ($starts as $depth => [$start, $decoration]) {
-                if ($decoration->matches($active[$depth] ?? null)) {
-                    continue;
-                }
-                $continues = ($active[$depth]->kind ?? null) === $decoration->kind;
-                $width = $x - $start - ($continues ? 0 : $this->letterSpacingPx);
-                if ($width > 0) {
-                    $layers[$depth][] = [$decoration->kind, $decoration->rectangle($start, $width, $this->baselinePx)];
-                }
-                unset($starts[$depth]);
-            }
-            foreach ($active as $depth => $decoration) {
-                $starts[$depth] ??= [$x, $decoration];
-            }
-        }
-        // Nested decorations must stay on top even when they end first.
-        ksort($layers);
-        $lines = [];
-        foreach ($layers as $layer) {
-            foreach ($layer as [$kind, $rectangle]) {
-                $lines[$kind][] = $rectangle;
-            }
+            $backgrounds->change($style?->background, $x);
+            $lines->change($style?->active, $x);
         }
 
-        return $lines;
+        return $backgrounds->rectangles() + $lines->rectangles();
     }
 }
