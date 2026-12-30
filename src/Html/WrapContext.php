@@ -10,19 +10,33 @@ final readonly class WrapContext
 
     public WrapMode $mode;
 
-    private function __construct(private ?self $parent, public bool $noWrap, private bool $keepWords)
-    {
+    private function __construct(
+        private ?self $parent,
+        public bool $noWrap,
+        private bool $keepWords,
+        private string $wordBreak,
+    ) {
         $this->depth = ($parent->depth ?? 0) + 1;
-        $this->mode = $noWrap ? WrapMode::NoWrap : ($keepWords ? WrapMode::KeepWords : WrapMode::AllowSplits);
+        // The legacy value break-word takes precedence over overflow-wrap on this element.
+        // Descendants that reset word-break still inherit the original overflow-wrap value.
+        $this->mode = match (true) {
+            $noWrap => WrapMode::NoWrap,
+            $wordBreak === 'break-all' => $keepWords ? WrapMode::BreakAllStrict : WrapMode::BreakAll,
+            $wordBreak === 'break-word' => WrapMode::AllowSplits,
+            $keepWords => WrapMode::KeepWords,
+            default => WrapMode::AllowSplits,
+        };
     }
 
     public static function child(?self $parent, array $style): ?self
     {
         $noWrap = $style['text-wrap-mode'] ?? $parent->noWrap ?? false;
         $keepWords = isset($style['overflow-wrap']) ? $style['overflow-wrap'] === 'normal' : ($parent->keepWords ?? false);
+        $wordBreak = $style['word-break'] ?? $parent->wordBreak ?? 'normal';
 
         return $noWrap === ($parent->noWrap ?? false) && $keepWords === ($parent->keepWords ?? false)
-            ? $parent : new self($parent, $noWrap, $keepWords);
+            && $wordBreak === ($parent->wordBreak ?? 'normal')
+            ? $parent : new self($parent, $noWrap, $keepWords, $wordBreak);
     }
 
     public static function between(?self $left, ?self $right): WrapMode

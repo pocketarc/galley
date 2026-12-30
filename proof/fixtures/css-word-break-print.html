@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="css-word-break-ref.html">
+<style>
+  @page { size: 96px 125px; margin: 0; }
+  @page :first { size: 72px 25px; }
+  body { font: 20px/25px Courier; overflow-wrap: normal; word-break: break-all; }
+  h2 { text-transform: uppercase; }
+  p { word-break: keep-all; }
+  p + p { word-break: break-word; }
+</style>
+<h2>id a<mark>bcde</mark>f123</h2>
+<p>ID ABCDEF</p>
+<p>123456789</p>

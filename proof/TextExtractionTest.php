@@ -137,12 +137,13 @@ final class TextExtractionTest extends TestCase
         self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
-    public function testCopyingAHeadingWithLineBreakAnywherePreservesTheOriginalCaseAcrossPages(): void
+    #[TestWith(['line-break', ['id abc', "def\nID\nABCDEF"]])]
+    #[TestWith(['css-word-break', ['id abc', "def123\nID\nABCDEF\n12345678\n9"]])]
+    public function testCopyingAWrappedHeadingPreservesTheOriginalCaseAcrossPages(string $fixture, array $expected): void
     {
-        $html = file_get_contents(__DIR__.'/fixtures/line-break-print.html');
+        $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');
         self::assertIsString($html);
-        $pages = $this->extractPages(Pdf::html($html)->output());
-        self::assertSame(['id abc', "def\nID\nABCDEF"], $pages);
+        self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
     #[TestWith([Font::Courier])]

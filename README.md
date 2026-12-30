@@ -159,9 +159,11 @@ Use `<wbr>` to mark where Galley can wrap a long code without adding a space or 
 
 Use a zero-width space (U+200B) to mark an optional line break. In both `BOX-&#8203;123456` and `BOX-&ZeroWidthSpace;123456`, Galley can break the line after the hyphen. Galley omits zero-width spaces from copied text and PDF bookmarks.
 
+Use `word-break: break-all` to fill the rest of a line with part of a word or number. In a column six Courier characters wide, Galley splits `ID 123456` into `ID 123` and `456`. With `word-break: normal`, Galley puts the entire number on the next line.
+
 By default, Galley splits a word if it's too wide for a line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split a word when no other break fits.
 
-Set `overflow-wrap: normal` to prevent that split. Galley can still break the line at `<wbr>` after `BOX-`. With `line-break: anywhere`, Galley can also break the line between characters. To keep `BOX-123456` on one line, use `white-space: nowrap`.
+Set `overflow-wrap: normal` to prevent breaks inside the number. Galley can still break the line at `<wbr>` after `BOX-`. With `word-break: break-all` or `line-break: anywhere`, Galley can break the line between digits. To keep `BOX-123456` on one line, use `white-space: nowrap`.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
 
@@ -458,7 +460,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 195 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 196 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
