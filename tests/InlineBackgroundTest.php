@@ -54,6 +54,49 @@ final class InlineBackgroundTest extends PaginationTestCase
         ], $line->decorations()['background']);
     }
 
+    public function testALaterHighlightPaintsOverAnEarlierNestedHighlight(): void
+    {
+        $html = '<style>@page {size:60px 40px; margin:0} p {font:20px Courier; letter-spacing:-4px}</style>'
+            .'<p><mark><span style="background:red">A</span></mark><span style="background:blue">B</span></p>';
+        [[$line]] = $this->pages($html, pageRules: '');
+        self::assertEquals([
+            new Rectangle('ffff00', 0, 3, 12, 20),
+            new Rectangle('ff0000', 0, 3, 12, 20),
+            new Rectangle('0000ff', 8, 3, 12, 20),
+        ], $line->decorations()['background']);
+        preg_match_all('/^[0-9. ]+ rg/m', Pdf::html($html)->output(), $fills);
+        self::assertSame([
+            '1.000000 1.000000 0.000000 rg',
+            '1.000000 0.000000 0.000000 rg',
+            '0.000000 0.000000 1.000000 rg',
+        ], $fills[0]);
+    }
+
+    public function testAChildMatchingItsParentCanCoverAnEarlierSibling(): void
+    {
+        $html = '<p><mark><span style="background:red">A</span><mark>B</mark></mark></p>';
+        [[$line]] = $this->pages($html, 'p {font:20px Courier; letter-spacing:-4px}', '@page {margin:0}');
+        self::assertEquals([
+            new Rectangle('ffff00', 0, 3, 20, 20),
+            new Rectangle('ff0000', 0, 3, 12, 20),
+            new Rectangle('ffff00', 8, 3, 12, 20),
+        ], $line->decorations()['background']);
+    }
+
+    public function testNegativeSpacingPreservesOnlyDistinctLayersAtTheSamePosition(): void
+    {
+        $html = '<p>'.str_repeat('<mark><u>', 100).'A'.str_repeat('</u></mark>', 100).'</p>';
+        $css = 'p {font:20px Courier; letter-spacing:-4px}';
+        [[$line]] = $this->pages($html, $css);
+        $ink = $line->decorations();
+        self::assertCount(1, $ink['background']);
+        self::assertCount(1, $ink['underline']);
+
+        $nested = '<p><mark style="background:#0000e1"><span style="background:#0000e2">A</span></mark></p>';
+        [[$line]] = $this->pages($nested, $css);
+        self::assertSame(['0000e1', '0000e2'], array_column($line->decorations()['background'], 'color'));
+    }
+
     public function testTheOuterHighlightKeepsItsOwnSizeWhenADescendantMovesUp(): void
     {
         $css = 'p {font:20px/40px monospace; text-align:right; width:100px}'
@@ -75,6 +118,26 @@ final class InlineBackgroundTest extends PaginationTestCase
         self::assertEquals([new Rectangle('ffff00', 13, 1, 74, 20)], $line->decorations()['background']);
     }
 
+    #[TestWith(['underline', '<u>A</u><u>B</u>', '<u>A</u><u style="background:yellow">B</u>', [0, 16], [12, 12]])]
+    #[TestWith(['background', '<mark>A</mark><mark>B</mark>', '<mark>A</mark><u><mark>B</mark></u>', [0, 16], [12, 12]])]
+    #[TestWith(['underline', '<u>AB</u>', '<u>A<mark>B</mark></u>', [0], [28]])]
+    #[TestWith(['background', '<mark>AB</mark>', '<mark>A<u>B</u></mark>', [0], [28]])]
+    public function testHighlightsAndUnderlinesCoverLetterSpacingIndependently(
+        string $kind,
+        string $plain,
+        string $mixed,
+        array $starts,
+        array $widths,
+    ): void {
+        $css = 'p {font:20px/25px Courier; letter-spacing:4px}';
+        foreach ([$plain, $mixed] as $body) {
+            [[$line]] = $this->pages('<p>'.$body.'</p>', $css, '@page {margin:0}');
+            $rectangles = $line->decorations()[$kind];
+            self::assertEquals($starts, array_column($rectangles, 'leftPx'));
+            self::assertEquals($widths, array_column($rectangles, 'widthPx'));
+        }
+    }
+
     public function testBackgroundsPaintBehindUnderlinesAndDoNotSplitTextOrHeadings(): void
     {
         $html = '<h1 style="font:20px Courier; text-decoration:underline">A<mark>B</mark>C</h1>';
@@ -82,6 +145,21 @@ final class InlineBackgroundTest extends PaginationTestCase
         self::assertSame(1, substr_count($pdf, '/S /H1 '));
         self::assertStringContainsString('/Title <414243>', $pdf);
         self::assertMatchesRegularExpression('~9.00 15.00 re f.*27.00 0.75 re f.*BT.*<414243> Tj~s', $pdf);
+    }
+
+    #[TestWith(['</p><p>', '<41> Tj'])]
+    #[TestWith(['<br>', '<4120> Tj'])]
+    public function testAnOverlappingHighlightPaintsBehindThePreviousLine(string $break, string $first): void
+    {
+        $html = '<style>@page {size:80px 60px; margin:0} p {font:20px/8px Courier; background:blue}'
+            .'u {text-decoration-color:red}</style><p><u>A</u>'.$break.'<mark>B</mark></p>';
+        $pdf = Pdf::html($html)->output();
+        preg_match_all('/^[0-9. ]+ rg|<[0-9a-f]+> Tj/m', $pdf, $paint);
+        $blue = '0.000000 0.000000 1.000000 rg';
+        $yellow = '1.000000 1.000000 0.000000 rg';
+        $red = '1.000000 0.000000 0.000000 rg';
+        $blocks = $break === '<br>' ? [$blue] : [$blue, $blue];
+        self::assertSame([...$blocks, $yellow, $red, $first, '<42> Tj'], $paint[0]);
     }
 
     public function testAHighlightContinuesFromInsideASpanAfterAWidthChange(): void

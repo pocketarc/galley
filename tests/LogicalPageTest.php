@@ -6,14 +6,13 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class LogicalPageTest extends TestCase
+final class LogicalPageTest extends PaginationTestCase
 {
     private const string PARSING = __DIR__.'/../proof/wpt/css/css-logical/parsing/';
 
@@ -93,6 +92,7 @@ final class LogicalPageTest extends TestCase
         $json = file_get_contents(self::PARSING.'border-values.json');
         self::assertIsString($json);
         $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        self::assertCount(8, $cases);
         $accepted = $rejected = $unsupported = 0;
         foreach ($cases as $file => $examples) {
             foreach ($examples as [$name, $value]) {
@@ -137,14 +137,17 @@ final class LogicalPageTest extends TestCase
         self::assertIsString($html);
         self::assertIsString($ref);
         $pdf = Pdf::html($html);
-        self::assertSame(Pdf::html($ref)->output(), $pdf->output());
+        $bytes = $pdf->output();
+        self::assertSame(Pdf::html($ref)->output(), $bytes);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams));
         foreach (['North', 'South'] as $i => $text) {
             $paper = $pdf->papers[$i];
             self::assertSame([20 + 20 * $i, 40 - 20 * $i, 160, 64],
                 [$paper->marginLeftPx, $paper->marginRightPx, $paper->printableWidthPx, $paper->printableHeightPx]);
             $stream = $streams[1][$i];
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
             self::assertStringContainsString((21 + 15 * $i).'.00 67.50 Tm <'.bin2hex($text).'> Tj', $stream);
             self::assertStringContainsString((37 + 15 * $i).'.50 93.00 90.00 21.00 re f', $stream);
             self::assertStringContainsString((55 + 15 * $i).'.50 100.50 Tm <'.bin2hex('Orders').'> Tj', $stream);
