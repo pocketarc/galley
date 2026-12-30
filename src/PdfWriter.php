@@ -11,6 +11,7 @@ use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -21,7 +22,12 @@ final class PdfWriter
 
     // Acrobat limits strings to 65,535 decoded bytes (PDF Reference 1.4, Table C.1).
     public const int MAX_STRING_BYTES = 65535;
+    private const int MAX_UTF8_METADATA_BYTES = ((self::MAX_STRING_BYTES - 2) >> 1) * 3;
     private const int MAX_ARRAY_ITEMS = 8191;
+    // PDF 1.4 limits the shared Properties dictionary to 4,095 entries (Table C.1).
+    private const int MAX_DICTIONARY_ENTRIES = 4095;
+    // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
+    private const int NUMBER_TREE_CAPACITY = self::MAX_ARRAY_ITEMS >> 1;
     public const int MAX_PAGES = self::MAX_ARRAY_ITEMS;
 
     public static function write(iterable $pages, Flow $flow): array
@@ -54,11 +60,14 @@ final class PdfWriter
         $kids = [];
         $parentTree = [];
         $paragraphIds = [];
-        $parts = [];
+        $paragraphsByLanguage = [];
+        $groupIds = [];
+        $parts = [5 => ['role' => 'Document', 'children' => []]];
         $needsPageNumbers = $flow->needsPageNumbers();
         // Each font has an odd resource number. The next number is reserved for the same font
         // with a case mapping that restores the original text on extraction.
         $fontIds = [$font->value => 1];
+        $languageIds = [];
         $mapped = [];
         $usesWave = false;
         $pageNames = [];
@@ -99,24 +108,30 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
-                } else {
+                } elseif ($item->text !== '') {
                     $paragraphs[$item->paragraph][] = $item;
                 }
             }
             if (count($paragraphs) > self::MAX_ARRAY_ITEMS) {
-                throw new InvalidArgumentException('A page can contain up to 8,191 paragraph and heading tags combined.');
+                throw new InvalidArgumentException('A page can contain at most 8,191 paragraph, heading and list label tags combined.');
             }
+            // With a small line height, a highlight can overlap text in an earlier paragraph.
+            $foreground = '';
             foreach ($paragraphs as $paragraph => $lines) {
-                $role = $lines[0]->role->name;
+                $role = $lines[0]->group?->role === 'LI' ? 'Lbl' : $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {
+                    $parent = self::structureParent($objects, $parts, $groupIds, $lines[0]->group);
                     $id = count($objects) + 1;
+                    $parts[$parent]['children'][] = $id;
                     $paragraphIds[$paragraph] = $id;
                     // Galley omits HTML sections from the PDF structure tree, so paragraphs and headings
                     // can't inherit a section's language.
                     $tag = $lines[0]->language?->tag;
-                    $language = $tag !== null && strcasecmp($tag, $defaultLanguage) !== 0 ? " /Lang ({$tag})" : '';
-                    $parts[$id] = ['role' => $role, 'language' => $language, 'fragments' => []];
+                    if ($tag !== null && strcasecmp($tag, $defaultLanguage) !== 0) {
+                        $paragraphsByLanguage[$tag][] = $id;
+                    }
+                    $parts[$id] = ['role' => $role, 'language' => '', 'fragments' => []];
                     $objects[] = '';
                 }
                 $id = $paragraphIds[$paragraph];
@@ -141,21 +156,22 @@ final class PdfWriter
                         $strikes .= self::drawDecoration($rectangle, $paper, $usesWave);
                     }
                 }
-                $stream .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                $foreground .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
-                    if ($bookmark !== null && $line->text !== '') {
+                    if ($bookmark !== null) {
                         // PDF destinations use unrotated page coordinates.
-                        $left = $paper->orientation === PageOrientation::RotateLeft ? $paper->widthPx : 0;
-                        $offset = $paper->orientation === PageOrientation::RotateRight
-                            ? -$line->belowBaselinePx : $line->baselineOffsetPx;
-                        $top = $paper->heightPx - $line->baselinePx + $offset;
+                        $left = $paper->orientation === PageOrientation::RotateLeft ? $line->textRightPx() : $line->leftPx;
+                        $edge = $line->verticalTextEdgePx(bottom: $paper->orientation === PageOrientation::RotateRight);
+                        $top = $paper->heightPx - max(0, min($edge, $paper->heightPx));
                         $bookmarks->add($id, $bookmark, $pageId,
                             $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
-                    $stream .= self::drawLine($line, $paper, $fontIds, $mapped);
+                    $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
                 }
-                $stream .= "ET\nEMC\n".$strikes;
+                $foreground .= "ET\nEMC\n".$strikes;
             }
+            $stream .= $foreground;
+            unset($foreground);
             $outline = $flow->pageOutlineFor($pageName, $pageIndex);
             if ($outline !== null) {
                 $stream .= self::drawOutline($paper, ...$outline);
@@ -190,7 +206,7 @@ final class PdfWriter
                 $margins ??= new MarginLayout($flow->language);
                 foreach ($margins->lines($paper, $boxes, $number, count($papers)) as $line) {
                     $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n"
-                        .self::drawLine($line, $paper, $fontIds, $mapped)."ET\nEMC\n";
+                        .self::drawLine($line, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n";
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
@@ -199,16 +215,23 @@ final class PdfWriter
         unset($pageNames);
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
+        $properties = self::languageResources($languageIds);
         $forms = '';
         if ($usesWave) {
             $objects[] = self::waveForm();
             $forms = ' /XObject << /Wave '.count($objects).' 0 R >>';
         }
         $objects[2] = '<< /Type /Pages /Count '.count($kids).' /Kids ['.implode(' ', $kids).']'
-            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$forms} >> >>";
-        $objects[5] = '<< /Type /StructElem /S /Document /P 4 0 R /K ['.self::documentKids($objects, $parts).'] >>';
+            ." /MediaBox {$mediaBox} /Resources << /Font << {$fonts} >>{$properties}{$forms} >> >>";
+        foreach ($paragraphsByLanguage as $tag => $ids) {
+            $entry = self::languageEntry($objects, $tag, count($ids));
+            foreach ($ids as $id) {
+                $parts[$id]['language'] = $entry;
+            }
+        }
+        self::writeStructure($objects, $parts);
         $objects[6] = self::numberTree($objects, $parentTree);
-        $ranges = $labels->ranges();
+        $ranges = $labels->ranges(count($papers), self::NUMBER_TREE_CAPACITY);
         $labelEntry = $ranges === [] ? '' : ' /PageLabels '.self::numberTree($objects, $ranges);
         $outlineEntry = $bookmarks->write($objects);
         $objects[1] = "<< /Type /Catalog /Pages 2 0 R{$lang}{$preferences}{$outlineEntry}{$labelEntry}"
@@ -244,6 +267,16 @@ final class PdfWriter
         return implode(' ', $resources);
     }
 
+    private static function languageResources(array $languageIds): string
+    {
+        $entries = '';
+        foreach ($languageIds as $tag => $id) {
+            $entries .= " /L{$id} << /Lang ({$tag}) >>";
+        }
+
+        return $entries === '' ? '' : " /Properties <<{$entries} >>";
+    }
+
     private static function caseMap(): string
     {
         return <<<'CMAP'
@@ -273,30 +306,77 @@ final class PdfWriter
         return sprintf('[0 0 %.2F %.2F]', $paper->widthPx * self::POINTS_PER_PX, $paper->heightPx * self::POINTS_PER_PX);
     }
 
-    private static function documentKids(array &$objects, array $parts): string
+    private static function languageEntry(array &$objects, string $tag, int $uses): string
     {
-        if (count($parts) <= self::MAX_ARRAY_ITEMS) {
-            return self::paragraphs($objects, $parts, 5);
+        $literal = "({$tag})";
+        $id = count($objects) + 1;
+        $reference = "{$id} 0 R";
+        $savings = $uses * (strlen($literal) - strlen($reference));
+        // Each indirect object adds a 20-byte cross-reference entry.
+        $cost = strlen("{$id} 0 obj\n\nendobj\n") + strlen($literal) + 20;
+        if ($savings <= $cost) {
+            return " /Lang {$literal}";
         }
 
-        $divisions = [];
-        foreach (array_chunk($parts, self::MAX_ARRAY_ITEMS, true) as $group) {
-            $id = count($objects) + 1;
-            $children = self::paragraphs($objects, $group, $id);
-            $objects[$id] = "<< /Type /StructElem /S /Div /P 5 0 R /K [{$children}] >>";
-            $divisions[] = "{$id} 0 R";
-        }
+        $objects[] = $literal;
 
-        return implode(' ', $divisions);
+        return " /Lang {$reference}";
     }
 
-    private static function paragraphs(array &$objects, array $parts, int $parentId): string
+    private static function structureParent(array &$objects, array &$parts, array &$groupIds, ?StructureGroup $group): int
+    {
+        $missing = [];
+        while ($group !== null) {
+            $existing = $groupIds[$group->id] ?? null;
+            // Div cannot be a direct child of L or LI.
+            if ($existing !== null && (!in_array($group->role, ['L', 'LI'], true)
+                || count($parts[$existing]['children']) < self::MAX_ARRAY_ITEMS)) {
+                break;
+            }
+            $missing[] = $group;
+            $group = $group->parent;
+        }
+        $parent = $group === null ? 5 : $groupIds[$group->id];
+        while (($group = array_pop($missing)) !== null) {
+            $objects[] = '';
+            $id = count($objects);
+            $groupIds[$group->id] = $id;
+            $parts[$parent]['children'][] = $id;
+            $parts[$id] = ['role' => $group->role, 'children' => []];
+            $parent = $id;
+        }
+
+        return $parent;
+    }
+
+    private static function writeStructure(array &$objects, array $parts): void
+    {
+        $parents = [5 => 4];
+        foreach ($parts as $id => $part) {
+            $kids = isset($part['children'])
+                ? self::structureKids($objects, $parents, $id, $part['children'])
+                : implode(' ', $part['fragments']);
+            $language = $part['language'] ?? '';
+            $objects[$id] = "<< /Type /StructElem /S /{$part['role']} /P {$parents[$id]} 0 R{$language} /K [{$kids}] >>";
+        }
+    }
+
+    private static function structureKids(array &$objects, array &$parents, int $parent, array $children): string
     {
         $references = [];
-        foreach ($parts as $id => ['role' => $role, 'language' => $language, 'fragments' => $fragments]) {
+        if (count($children) > self::MAX_ARRAY_ITEMS) {
+            foreach (array_chunk($children, self::MAX_ARRAY_ITEMS) as $chunk) {
+                $id = count($objects) + 1;
+                $kids = self::structureKids($objects, $parents, $id, $chunk);
+                $objects[$id] = "<< /Type /StructElem /S /Div /P {$parent} 0 R /K [{$kids}] >>";
+                $references[] = "{$id} 0 R";
+            }
+
+            return implode(' ', $references);
+        }
+        foreach ($children as $id) {
+            $parents[$id] = $parent;
             $references[] = "{$id} 0 R";
-            $objects[$id] = "<< /Type /StructElem /S /{$role} /P {$parentId} 0 R{$language} /K ["
-                .implode(' ', $fragments).'] >>';
         }
 
         return implode(' ', $references);
@@ -304,14 +384,12 @@ final class PdfWriter
 
     private static function numberTree(array &$objects, array $pairs): string
     {
-        // The 8,191-element limit allows 4,095 key-value pairs per Nums array.
-        $capacity = intdiv(self::MAX_ARRAY_ITEMS, 2);
-        if (count($pairs) <= $capacity) {
+        if (count($pairs) <= self::NUMBER_TREE_CAPACITY) {
             return '<< /Nums ['.implode(' ', $pairs).'] >>';
         }
 
         $leaves = [];
-        foreach (array_chunk($pairs, $capacity, true) as $leaf) {
+        foreach (array_chunk($pairs, self::NUMBER_TREE_CAPACITY, true) as $leaf) {
             $limits = array_key_first($leaf).' '.array_key_last($leaf);
             $objects[] = "<< /Limits [{$limits}] /Nums [".implode(' ', $leaf).'] >>';
             $leaves[] = count($objects).' 0 R';
@@ -344,13 +422,19 @@ final class PdfWriter
                 throw new RuntimeException("Enable PHP's mbstring extension to encode PDF metadata"
                     ." that contains characters outside the printable ASCII range.");
             }
+            self::checkMetadataSize($field, $value, self::MAX_UTF8_METADATA_BYTES);
             $value = "\xfe\xff".mb_convert_encoding($value, 'UTF-16BE', 'UTF-8');
         }
-        if (strlen($value) > self::MAX_STRING_BYTES) {
-            throw new InvalidArgumentException("The encoded value of the PDF {$field} field exceeds 65,535 bytes.");
-        }
+        self::checkMetadataSize($field, $value, self::MAX_STRING_BYTES);
 
         return bin2hex($value);
+    }
+
+    private static function checkMetadataSize(string $field, string $value, int $limit): void
+    {
+        if (strlen($value) > $limit) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
     }
 
     private static function colorOperator(string $color, bool $stroke = false): string
@@ -465,15 +549,15 @@ final class PdfWriter
             .strlen($path)." >>\nstream\n{$path}endstream";
     }
 
-    private static function drawWave(Rectangle $bounds, Paper $paper): string
+    private static function drawWave(Rectangle $bounds, Paper $paper, string $widthPt): string
     {
         $stroke = $bounds->heightPx / 3;
         $unit = $stroke * self::POINTS_PER_PX;
         $bottom = $paper->heightPx - $bounds->topPx - $bounds->heightPx;
         $stream = sprintf(
-            "/Artifact BMC\nq\n%.6F %.6F %.6F %.6F re W n\n%s%.6F 0 0 %.6F %.6F %.6F cm\n/Wave Do\n",
+            "/Artifact BMC\nq\n%.6F %.6F %s %.6F re W n\n%s%.6F 0 0 %.6F %.6F %.6F cm\n/Wave Do\n",
             $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
-            $bounds->widthPx * self::POINTS_PER_PX, $bounds->heightPx * self::POINTS_PER_PX,
+            $widthPt, $bounds->heightPx * self::POINTS_PER_PX,
             self::colorOperator($bounds->color, stroke: true), $unit, $unit,
             $bounds->leftPx * self::POINTS_PER_PX, $bottom * self::POINTS_PER_PX,
         );
@@ -491,17 +575,21 @@ final class PdfWriter
             return self::drawShape($line, $paper);
         }
         $bounds = $line->bounds;
+        $scale = self::POINTS_PER_PX;
+        $widthPt = sprintf('%.6F', $bounds->widthPx * $scale);
+        if ($widthPt === '0.000000') {
+            return '';
+        }
         if ($line->style === 'wavy') {
             $usesWave = true;
 
-            return self::drawWave($bounds, $paper);
+            return self::drawWave($bounds, $paper, $widthPt);
         }
 
         $x = $bounds->leftPx;
         $end = $x + $bounds->widthPx;
         $thickness = $bounds->heightPx;
         $y = $paper->heightPx - $bounds->topPx - $thickness / 2;
-        $scale = self::POINTS_PER_PX;
         if ($line->style === 'dotted') {
             $thickness = min($thickness, $bounds->widthPx);
             $step = 2 * $thickness;
@@ -514,9 +602,9 @@ final class PdfWriter
         }
 
         return sprintf(
-            "/Artifact BMC\nq\n%.6F %.6F %.6F %.6F re W n\n%s%.6F w %s\n%.6F %.6F m %.6F %.6F l S\nQ\nEMC\n",
+            "/Artifact BMC\nq\n%.6F %.6F %s %.6F re W n\n%s%.6F w %s\n%.6F %.6F m %.6F %.6F l S\nQ\nEMC\n",
             $bounds->leftPx * $scale, ($paper->heightPx - $bounds->topPx - $bounds->heightPx) * $scale,
-            $bounds->widthPx * $scale, $bounds->heightPx * $scale,
+            $widthPt, $bounds->heightPx * $scale,
             self::colorOperator($bounds->color, stroke: true), $thickness * $scale, $pattern,
             $x * $scale, $y * $scale, $end * $scale, $y * $scale,
         );
@@ -547,7 +635,7 @@ final class PdfWriter
         );
     }
 
-    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped): string
+    private static function drawLine(TextLine $line, Paper $paper, array &$fontIds, array &$mapped, array &$languageIds): string
     {
         $fontId = $fontIds[$line->font->value] ??= 2 * count($fontIds) + 1;
         $stream = sprintf(
@@ -563,7 +651,7 @@ final class PdfWriter
         if ($line->letterSpacingPx !== 0.0) {
             $stream .= sprintf('%.6F Tc ', $line->letterSpacingPx * self::POINTS_PER_PX);
         }
-        $stream .= self::showText($line, $fontId, $fontIds, $mapped);
+        $stream .= self::showText($line, $fontId, $fontIds, $mapped, $languageIds);
         if ($line->color !== Color::BLACK) {
             $stream = self::colorOperator($line->color).$stream;
         }
@@ -571,8 +659,42 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
-    private static function showText(TextLine $line, int $fontId, array &$fontIds, array &$mappedFonts): string
+    private static function spacingChanges(TextLine $line): array
     {
+        $end = strlen($line->text);
+        $words = $line->wordSpacingChanges;
+        $letters = $line->letterSpacingChanges();
+        if ($words === [] && $letters === [] && $line->wordSpacingPx === 0.0 && $line->letterSpacingPx === 0.0) {
+            return [];
+        }
+        // PDF word and character spacing persist across line breaks and would affect
+        // the extra space used for text extraction.
+        if (($words === [] ? $line->wordSpacingPx : $words[array_key_last($words)]) != 0) {
+            $reset = isset($letters[$end - 1]) && !str_ends_with($line->text, ' ') ? $end - 1 : $end;
+            $words[$reset] = 0;
+        }
+        if (($letters === [] ? $line->letterSpacingPx : $letters[array_key_last($letters)]) != 0) {
+            $letters[$end] = 0;
+        }
+        $changes = [];
+        foreach (['Tw' => $words, 'Tc' => $letters] as $operator => $values) {
+            foreach ($values as $at => $value) {
+                $number = $value == 0 ? '0' : sprintf('%.6F', $value * self::POINTS_PER_PX);
+                $changes[$at] = ($changes[$at] ?? '').$number.' '.$operator."\n";
+            }
+        }
+        ksort($changes);
+
+        return $changes;
+    }
+
+    private static function showText(
+        TextLine $line,
+        int $fontId,
+        array &$fontIds,
+        array &$mappedFonts,
+        array &$languageIds,
+    ): string {
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
         $original = $line->original;
@@ -583,14 +705,7 @@ final class PdfWriter
         $rises = $line->riseChanges;
         $tabs = $line->tabAdjustments;
         $rise = 0;
-        // PDF word and character spacing persist across line breaks and would affect
-        // the extra space used for text extraction.
-        $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
-        $resetAt = $reset === '' ? null : strlen($text);
-        if ($line->letterSpacingPx !== 0.0) {
-            $reset .= "0 Tc\n";
-            $resetAt = max(0, strlen($text) - 1);
-        }
+        $spacing = self::spacingChanges($line);
         if ($line->spaceAfter) {
             if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
                 $languages[strlen($text)] = null;
@@ -608,13 +723,13 @@ final class PdfWriter
         $mapped = false;
         $marked = false;
         do {
-            if ($offset === $resetAt) {
+            if (key($spacing) === $offset) {
                 if ($mapped) {
                     $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
                     $mapped = false;
                 }
-                $stream .= $reset;
-                $resetAt = null;
+                $stream .= $spacing[$offset];
+                next($spacing);
             }
             // A language change alone must preserve the paragraph's MCID
             // and text position. See W3C PDF19, example 3.
@@ -623,7 +738,11 @@ final class PdfWriter
                 $language = $languages[$offset];
                 $marked = $language !== null;
                 if ($marked) {
-                    $stream .= "/Span << /Lang ({$language->tag}) >> BDC\n";
+                    $id = $languageIds[$language->tag] ??= count($languageIds) + 1;
+                    if ($id > self::MAX_DICTIONARY_ENTRIES) {
+                        throw new InvalidArgumentException('A PDF can contain up to 4,095 distinct inline language overrides.');
+                    }
+                    $stream .= "/Span /L{$id} BDC\n";
                 }
                 next($languages);
             }
@@ -648,7 +767,7 @@ final class PdfWriter
                 next($rises);
             }
             $tab = key($tabs);
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), key($spacing) ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
                 key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX,
                 $tab === null ? PHP_INT_MAX : $tab + 1);
@@ -678,12 +797,9 @@ final class PdfWriter
         if ($mapped) {
             $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
         }
-        if ($resetAt !== null) {
-            $stream .= $reset;
-        }
+        $stream .= $spacing[$offset] ?? '';
         if ($rise !== 0) {
-            $stream .= "0 Ts
-";
+            $stream .= "0 Ts\n";
         }
 
         // Consecutive lines can fall on different sheets.
