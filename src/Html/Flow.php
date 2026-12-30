@@ -117,6 +117,11 @@ final readonly class Flow implements IteratorAggregate
         return $styles->reservesSpace($parent) ? $name : null;
     }
 
+    public function metadataStrings(): iterable
+    {
+        return $this->styles->metadataStrings($this->language);
+    }
+
     public function metadata(): array
     {
         $authors = $generators = $keywords = [];

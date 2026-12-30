@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use Dom\Element;
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
@@ -122,30 +123,7 @@ final readonly class TextLine
             return '';
         }
         $text = $this->original ?? $this->text;
-        $start = strspn($text, ' ');
-        if (!preg_match('/[\p{P} ]*+[\p{L}\p{N}\p{S}]/Au', $text, $match, 0, $start)) {
-            return '';
-        }
-        $end = $start + strlen($match[0]);
-        if (strtolower(substr($text, $end - 1, 2)) === 'ij') {
-            $base = $this->language->tag ?? $defaultLanguage;
-            $language = $base;
-            foreach ($this->languageChanges as $offset => $change) {
-                if ($offset >= $end) {
-                    break;
-                }
-                $language = $change->tag ?? $base;
-            }
-            $next = array_key_exists($end, $this->languageChanges)
-                ? ($this->languageChanges[$end]->tag ?? $base) : $language;
-            if (Language::isDutch($language) && Language::isDutch($next)) {
-                ++$end;
-            }
-        }
-        // CSS includes opening punctuation and dashes in the initial only when they precede the first letter.
-        preg_match('/[^\P{P}(\[{\-]*+/Au', $text, $suffix, 0, $end);
-
-        $length = $end - $start + strlen($suffix[0]);
+        [$start, $length] = FirstLetter::range($text, $this->language->tag ?? $defaultLanguage, $this->languageChanges);
 
         return $named ? $this->stringValue($start, $length) : substr($text, $start, $length);
     }

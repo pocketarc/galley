@@ -23,7 +23,12 @@ final class RunningStrings
     private ?string $initial = null;
     private bool $space = false;
 
-    public function __construct(private readonly Flow $flow) {}
+    public function __construct(private readonly Flow $flow)
+    {
+        foreach ($flow->metadataStrings() as [$assignments, $text, $initial]) {
+            $this->record(0, true, $assignments, $text, $initial);
+        }
+    }
 
     public function collect(int $page, bool $first, TextLine $line): void
     {
@@ -62,14 +67,19 @@ final class RunningStrings
             return;
         }
         $text = MarginContent::collapseWhitespace($this->text ?? '');
-        foreach ($this->assignments as [$name, $parts]) {
-            $value = [$parts, $text, $this->initial];
-            $this->pages[$this->page][$name] ??= ['first' => $value, 'atStart' => $this->first];
-            $this->pages[$this->page][$name]['last'] = $value;
-        }
+        $this->record($this->page, $this->first, $this->assignments, $text, $this->initial);
         $this->assignments = [];
         $this->text = null;
         $this->initial = null;
+    }
+
+    private function record(int $page, bool $atStart, array $assignments, string $text, ?string $initial): void
+    {
+        foreach ($assignments as [$name, $parts]) {
+            $value = [$parts, $text, $initial];
+            $this->pages[$page][$name] ??= ['first' => $value, 'atStart' => $atStart];
+            $this->pages[$page][$name]['last'] = $value;
+        }
     }
 
     private static function capture(array $value, array $counters): array

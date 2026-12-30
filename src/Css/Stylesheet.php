@@ -820,6 +820,33 @@ final class Stylesheet
         }
     }
 
+    public function metadataStrings(?string $language): iterable
+    {
+        if ($this->stringNames === []) {
+            return;
+        }
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if (empty($this->styles[$element]['string-set'][1])) {
+                continue;
+            }
+            $assignments = $this->stringAssignments($element);
+            $text = $initial = null;
+            foreach ($assignments as [, $parts]) {
+                $needsInitial = in_array(TextSource::FirstLetter, $parts, true);
+                if (!$needsInitial && !in_array(TextSource::Text, $parts, true)) {
+                    continue;
+                }
+                $text ??= trim(GeneratedText::normalize($element->textContent, named: true), ' ');
+                if ($needsInitial && $initial === null) {
+                    [$start, $length] = FirstLetter::range($text, $language);
+                    $initial = substr($text, $start, $length);
+                }
+            }
+            yield [$assignments, $text ?? '', $initial];
+        }
+    }
+
     public function stringAssignments(Element $element): array
     {
         return GeneratedText::resolveAssignments($this->styles[$element]['string-set'][1], $element, $this->stringNames);
@@ -908,7 +935,9 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
-                'bookmark-level', 'bookmark-label', 'bookmark-state', 'string-set' => TextRole::tryFrom($tag) !== null,
+                'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
+                'string-set' => TextRole::tryFrom($tag) !== null
+                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',

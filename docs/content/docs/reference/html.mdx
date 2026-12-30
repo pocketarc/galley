@@ -19,6 +19,7 @@ sources:
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
   - src/Css/TextSource.php
+  - src/Css/FirstLetter.php
   - src/Css/ComputedFont.php
   - src/Css/DeclarationContext.php
   - src/Css/Declarations.php
@@ -505,9 +506,9 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
-| `<title>` | None | Sets the PDF title without printing it on the page. |
+| `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](/reference/html/#document-metadata-in-page-margins). |
 | `<style>` | `media` | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
-| `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head and prints nothing. The input encoding remains UTF-8. |
+| `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
@@ -1523,7 +1524,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space in the body and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](/reference/html/#document-metadata-in-page-margins).
 
 ```html
 <style>
@@ -1939,7 +1940,7 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ### Running headers and footers
 
-Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on a [heading](/reference/html/#headings) or `<p>` to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
+Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on a [heading](/reference/html/#headings), a `<p>` or [document metadata](/reference/html/#document-metadata-in-page-margins) to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
 
 ```html
 <style>
@@ -1956,14 +1957,14 @@ Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on a [headin
 
 If both headings fit on the first sheet, the header reads `Rates` and the footer reads `Returns / 1`. On a second sheet with no new heading, the header reads `Returns` and the footer reads `Returns / 2`.
 
-| Expression | Value on a sheet where a heading or paragraph sets `Section` |
+| Expression | Value on a sheet where an element sets `Section` |
 | --- | --- |
 | `string(Section)` or `string(Section, first)` | The first value set on this sheet |
 | `string(Section, last)` | The last value set on this sheet |
-| `string(Section, start)` | The first value if the assignment starts on the first line of the sheet. Otherwise the value carried over from the previous sheet. |
+| `string(Section, start)` | The first value if metadata sets it at the start of the first sheet or a heading or paragraph sets it on the first line. Otherwise the value carried over from the previous sheet. |
 | `string(Section, first-except)` | An empty string |
 
-On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. Hidden elements and elements with no lines make no assignments.
+On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. Galley skips hidden headings and paragraphs and those with no lines.
 
 Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](/reference/html/#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
@@ -1981,6 +1982,27 @@ A missing `raw-string` attribute without a fallback cancels all assignments on t
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
 The complete label must fit on one line. If spaces take up no width, Galley also limits the number of characters in a label that uses `string()`. For example, with `font: 20px Courier` and `word-spacing: -12px`, the limit is 65,535 characters after whitespace processing. Galley throws an `InvalidArgumentException` with the limit if the label exceeds it.
+
+#### Document metadata in page margins
+
+A stylesheet can set a named string on a `<title>` or `<meta>` directly inside the parsed `<head>`. Neither element accepts a `style` attribute. The title supplies its text through `content()`. A `<meta>` has no inner text, so use `attr(content)` to read its value.
+
+With `<title>Stock report</title>` and `<meta name="author" content="North Shop">` in `<head>`, these rules print `Stock report` in each header and `North Shop` in each footer.
+
+```css
+head > title { string-set: report content() }
+head > meta[name="author"] { string-set: author attr(content) }
+@page {
+  @top-center { content: string(report) }
+  @bottom-left { content: string(author) }
+}
+```
+
+Galley sets these strings in document order at the start of the first sheet, even if the body is empty. With two authors, `string(author, start)` and `string(author, first)` both give the first name. `string(author, last)` gives the second. Later sheets use the second name until another assignment.
+
+If the first paragraph sets no string and a later heading on that sheet sets `report` to `Returns`, `string(report, start)` still gives `Stock report`. Use `string(report, last)` for `Returns` or `string(report, first-except)` for an empty header. The [PDF title](/reference/html/#document-metadata) stays `Stock report`.
+
+Galley checks the [characters](/reference/html/#text) in the title only when a margin rule uses its named string and the assignment reads the title text. Both `content()` and `content(first-letter)` require the full text to meet those limits. For example, to keep `Café` as the PDF title and print `Cafe` in the header, use `<title data-short="Cafe">Café</title>` and replace the title rule with `head > title { string-set: report attr(data-short, content()) }`.
 
 #### First letters
 
@@ -2013,7 +2035,7 @@ In Dutch, `IJ` counts as one initial when both letters appear on the first line.
 
 #### Opening page numbers
 
-In `string-set`, `counter()` and `counters()` save the value from the sheet where the heading or paragraph starts. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
+In `string-set`, `counter()` and `counters()` save the value from the sheet where the heading or paragraph starts. For `title` and `meta`, they save the value from the first sheet. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
 
 ```css
 h2 { string-set: Section content() " / p. " counter(page) }
@@ -3006,7 +3028,7 @@ Galley reads the following [standard HTML metadata names](https://html.spec.what
 
 Galley decodes character references, collapses runs of ASCII whitespace to a space and trims the result. It skips missing and empty values. For example, `content="Books, paper, Books"` gives `Books, paper`. A value of `"0"` counts as text.
 
-These properties appear in the PDF's document information dictionary. They add no page text, headings or bookmarks. Hiding the document leaves its metadata in the PDF. A `<meta>` element in the body has no effect on document properties.
+These properties appear in the PDF's document information dictionary. They add no headings or bookmarks. To print a value on the page, use a [named string in a margin box](/reference/html/#document-metadata-in-page-margins). Hiding the document leaves its metadata in the PDF. A `<meta>` element in the body has no effect on document properties.
 
 Each property can occupy up to 65,535 encoded bytes, including any separators between values. Each language tag has a separate limit of 65,535 bytes.
 
