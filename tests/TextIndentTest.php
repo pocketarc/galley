@@ -117,6 +117,18 @@ final class TextIndentTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
+    public function testCoverCanBreakInsideTheFirstLineMeasuredOnAWiderSheet(): void
+    {
+        $html = '<style>@page {size:96px 25px;margin:0} @page :first {size:48px 100px}'
+            .'html {font-size:20px}</style>A<div style="break-inside:avoid">B'
+            .'<p style="text-indent:75% hanging">abcdefghij</p></div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['A', 'B', 'abcd', 'e'], ['fg'], ['hi'], ['j']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame([0, 0, 0, 36, 72, 72, 72], array_column(array_merge(...$pages), 'leftPx'));
+    }
+
     #[TestWith([Font::Courier, ['Wi', 'ii Wi', 'ii Wi', 'ii'], [12, 0, 0, 0], [0, 10, 10, 0], [29, 5, 5, 23]])]
     #[TestWith([Font::TimesRoman, ['Wi ii', 'Wi ii Wi', 'ii'], [12, 0, 0], [17.44, 0, 0], [20.72, 0, 29.44]])]
     public function testWrappingAndAlignmentUseTheSpaceAfterIndentation(
@@ -189,6 +201,41 @@ final class TextIndentTest extends TestCase
         self::assertSame([0, 0], array_column($this->lines($input), 'leftPx'));
         $input = '<p style="width:60px;text-indent:100%"><br>X</p>';
         self::assertSame(['', 'X'], array_column($this->lines($input), 'text'));
+    }
+
+    #[TestWith(['<div style="text-indent:2000em"></div>'])]
+    #[TestWith(['<div style="text-indent:2000em"><br></div>'])]
+    #[TestWith(['<div style="text-indent:2000em"><p style="text-indent:0">X</p></div>'])]
+    #[TestWith(['<html style="text-indent:-2000rem"><body style="text-indent:0">X</body>'])]
+    #[TestWith(['<p style="text-indent:-3000vw"></p>'])]
+    #[TestWith(['<div style="width:51px;text-indent:50%"><p style="text-indent:0">X</p></div>'])]
+    #[TestWith(['<div style="width:100px;text-indent:50%"><p style="width:51px"></p></div>'])]
+    public function testBlocksWithoutDirectTextStillRequireValidLengths(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
+    public function testOnlyWinningVisibleIndentsNeedValidLengthsAndOnlyTextNeedsRoom(): void
+    {
+        $html = '<style>div {text-indent:2000em}</style><div hidden><p>X</p></div>'
+            .'<div style="text-indent:1200em"></div><div style="text-indent:-1200em"><br></div>'
+            .'<div style="text-indent:-1200em"><p style="text-indent:0">X</p></div>';
+        $lines = $this->lines($html);
+        self::assertSame(['', 'X'], array_column($lines, 'text'));
+        self::assertSame([0, 0], array_column($lines, 'leftPx'));
+    }
+
+    public function testEachEmptyChildUsesItsDestinationSheetForPercentageIndents(): void
+    {
+        $html = '<style>@page {size:100px 40px;margin:0} @page :first {size:51px 20px}</style>'
+            .'A<div><p style="text-indent:50%"></p><p style="text-indent:100%"></p>B</div>';
+        self::assertCount(2, Pdf::html($html)->papers);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html(str_replace('100px', '101px', $html));
     }
 
     #[TestWith(['<p style="text-indent:100%">X</p>'])]

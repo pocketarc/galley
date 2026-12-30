@@ -25,6 +25,8 @@ final class CssStringSpaceTest extends PaginationTestCase
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
         $bytes = $pdf->output();
+        self::assertSame(['Document', 'H1', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(4, substr_count($bytes, '/Artifact << /Type /Pagination >> BDC'));
         self::assertStringContainsString('/Title <'.bin2hex('Box 1').'>', $bytes);
         foreach ([['One', '000080'], ['Two', '008000']] as $index => [$text, $color]) {
             $paper = $pdf->papers[$index];
