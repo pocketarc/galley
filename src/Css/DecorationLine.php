@@ -16,6 +16,7 @@ final readonly class DecorationLine
         public ?int $inlineSizePx,
         public int $risePx,
         public ?self $parent,
+        public string $style = 'solid',
     ) {
         $this->depth = ($parent->depth ?? 0) + 1;
     }

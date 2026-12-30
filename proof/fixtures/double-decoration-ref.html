@@ -1,0 +1,11 @@
+<!doctype html>
+<style>
+  @page { size: 60px 36px; margin: 6px 0 7px; }
+  div, p { border: solid navy; border-width: 1px 0; }
+  div { padding: 1px 0; }
+  p { font: 20px/16px Courier; padding-top: 1px; }
+  span { color: green; font-weight: bold; }
+  div + div { break-before: page; }
+</style>
+<div><p>AB<span>CDE</span></p></div>
+<div><p><span>FG</span>HIJ</p></div>

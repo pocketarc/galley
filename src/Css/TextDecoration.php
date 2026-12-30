@@ -18,6 +18,7 @@ final readonly class TextDecoration
     private function __construct(
         private array $lines,
         private string $color,
+        private string $lineStyle,
         private Length|int|string $thickness,
         private SignedLength|int|string $offset,
         private int $blockSizePx,
@@ -56,7 +57,7 @@ final readonly class TextDecoration
                 $properties[$property] = $part === 'none' ? [] : array_keys($lines);
             } else {
                 [$property, $parsed] = match ($part) {
-                    'solid' => ['text-decoration-style', $part],
+                    'solid', 'double' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
                     default => self::colorOrThickness($part),
                 };
@@ -99,6 +100,7 @@ final readonly class TextDecoration
             default => [],
         };
         $color = $style['text-decoration-color'] ?? Color::CURRENT;
+        $lineStyle = $style['text-decoration-style'] ?? 'solid';
         $thickness = $style['text-decoration-thickness'] ?? 'auto';
         $offset = $style['text-underline-offset'] ?? 'inherit';
         if ($lines === 'inherit') {
@@ -106,6 +108,9 @@ final readonly class TextDecoration
         }
         if ($color === 'inherit') {
             $color = $parent->color ?? Color::CURRENT;
+        }
+        if ($lineStyle === 'inherit') {
+            $lineStyle = $parent->lineStyle ?? 'solid';
         }
         if ($thickness === 'inherit') {
             $thickness = $parent->thickness ?? 'auto';
@@ -127,8 +132,8 @@ final readonly class TextDecoration
                 $background = new DecorationLine('background', $fill, null, null, $size, $risePx, $background);
             }
         }
-        if ($lines === [] && $color === Color::CURRENT && $thickness === 'auto'
-            && $offset === 'auto' && $active === null && $background === null) {
+        if ($lines === [] && $color === Color::CURRENT && $lineStyle === 'solid'
+            && $thickness === 'auto' && $offset === 'auto' && $active === null && $background === null) {
             return null;
         }
         $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
@@ -146,16 +151,17 @@ final readonly class TextDecoration
             }
             $previous = $topByKind[$line] ?? null;
             if (!$canOverlap && $previous?->color === $lineColor && $previous->risePx === $risePx
+                && $previous->style === $lineStyle
                 && $previous->thicknessPx === $thicknessPx && $previous->offsetPx === $offsetPx
                 && (($previous->inlineSizePx ?? $blockSizePx) === $size
                     || ($thicknessPx !== null && $offsetPx !== null))) {
                 continue;
             }
             $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
-                $inline ? $size : null, $risePx, $active);
+                $inline ? $size : null, $risePx, $active, $lineStyle);
             $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $thickness, $offset, $blockSizePx, $active, $background, $topByKind);
+        return new self($lines, $color, $lineStyle, $thickness, $offset, $blockSizePx, $active, $background, $topByKind);
     }
 }

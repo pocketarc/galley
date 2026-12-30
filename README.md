@@ -76,6 +76,8 @@ On `<ins>` and `<del>`, CSS selectors can match an edit's date (`datetime`) or s
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
+To double-underline a total, use `.total { text-decoration: underline double 1px navy }`. Galley draws two navy lines with a one-pixel gap between them. Each line is one pixel thick. Use `text-underline-offset` to move both lines together.
+
 To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
 This CSS draws a navy underline 2 pixels thick and 4 pixels below the baseline.
@@ -431,7 +433,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 184 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) in 100 of its 185 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

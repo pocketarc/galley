@@ -27,7 +27,7 @@ final class TextDecorationTest extends TestCase
                 preg_match_all('/test_'.$kind.'_value\("'.$name.'", "([^"]+)"/', $html, $cases);
                 self::assertCount($count, $cases[1]);
                 foreach ($cases[1] as $value) {
-                    $supported = $kind === 'valid' && !preg_match('/-error|double|dotted|dashed/', $value);
+                    $supported = $kind === 'valid' && !preg_match('/-error|dotted|dashed/', $value);
                     yield $name.' '.$value => [$name, $value, $supported];
                 }
             }
@@ -55,9 +55,11 @@ final class TextDecorationTest extends TestCase
             default => 0.8,
         };
         foreach ($decorations as $rectangles) {
-            self::assertCount(1, $rectangles);
-            self::assertSame($color, $rectangles[0]->color);
-            self::assertSame($thickness, $rectangles[0]->heightPx);
+            self::assertCount(str_contains($value, 'double') ? 2 : 1, $rectangles);
+            foreach ($rectangles as $rectangle) {
+                self::assertSame($color, $rectangle->color);
+                self::assertSame($thickness, $rectangle->heightPx);
+            }
         }
     }
 
@@ -77,6 +79,69 @@ final class TextDecorationTest extends TestCase
         $pdf = Pdf::html($html)->output();
         self::assertSame(1, substr_count($pdf, '/S /H2 '));
         self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJ').'>', $pdf);
+    }
+
+    public function testDoubleLinesKeepTheirPositionsWhenABoldWordSpansTwoPages(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/double-decoration-print.html');
+        self::assertIsString($html);
+        $pages = $this->pages($html);
+        self::assertCount(2, $pages);
+        foreach (['ABCDE', 'FGHIJ'] as $page => $text) {
+            self::assertSame([$text], array_column($pages[$page], 'text'));
+            $line = $pages[$page][0];
+            self::assertSame(24, $line->baselinePx);
+            self::assertEquals([
+                'overline' => [new Rectangle('000080', 0, 6, 60, 1), new Rectangle('000080', 0, 8, 60, 1)],
+                'underline' => [new Rectangle('000080', 0, 26, 60, 1), new Rectangle('000080', 0, 28, 60, 1)],
+            ], $line->decorations());
+        }
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/S /H2 '));
+        self::assertStringContainsString('/Title <'.bin2hex('ABCDEFGHIJ').'>', $pdf);
+        foreach (['21.75', '20.25', '6.75', '5.25'] as $bottom) {
+            self::assertSame(2, substr_count($pdf, "0.00 {$bottom} 45.00 0.75 re f"));
+        }
+    }
+
+    public function testThicknessAndOffsetApplyToBothStrokesAroundRaisedText(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px/30px Courier}'
+            .'span {vertical-align:3px; text-decoration:underline overline line-through double 10%;'
+            .' text-underline-offset:4px}</style><p>A<span>BC</span>D</p>';
+        [[$line]] = $this->pages($html);
+        $baseline = $line->baselinePx - 3;
+        foreach (['underline' => 4, 'overline' => -21, 'line-through' => -8.5] as $kind => $offset) {
+            self::assertEquals([
+                new Rectangle('000000', 12, $baseline + $offset, 24, 2),
+                new Rectangle('000000', 12, $baseline + $offset + 4, 24, 2),
+            ], $line->decorations()[$kind]);
+        }
+    }
+
+    public function testTheDecorationStyleCanBeInheritedWithoutAParentLine(): void
+    {
+        $html = '<style>p {font:20px Courier; text-decoration-style:double} ins {text-decoration-style:inherit}'
+            .'u {text-decoration-style:double; text-decoration:underline}</style>'
+            .'<p><ins>A</ins><u>B</u><ins>C</ins></p>';
+        [[$line]] = $this->pages($html);
+        $strokes = $line->decorations()['underline'];
+        self::assertEquals([48, 48, 60, 72, 72], array_column($strokes, 'leftPx'));
+        self::assertEquals([68, 70, 68, 68, 70], array_column($strokes, 'topPx'));
+        self::assertEquals([12, 12, 12, 12, 12], array_column($strokes, 'widthPx'));
+    }
+
+    public function testDoubleStrikethroughUsesTheNestedBlockFontAndPrintsAboveTheText(): void
+    {
+        $html = '<section style="text-decoration:line-through double red"><p style="font-size:20px">A</p></section>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('ff0000', 48, 59, 12, 1),
+            new Rectangle('ff0000', 48, 61, 12, 1),
+        ], $line->decorations()['line-through']);
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(2, substr_count($pdf, '/Artifact BMC'));
+        self::assertStringContainsString("ET\nEMC\n/Artifact BMC", $pdf);
     }
 
     #[TestWith(['u', 'underline'])]
@@ -200,6 +265,36 @@ final class TextDecorationTest extends TestCase
         self::assertSame(Pdf::html($html)->output(), Pdf::html($reordered)->output());
     }
 
+    public function testDoubleDecorationsLeaveTheSameGapInEitherKeywordOrder(): void
+    {
+        $style = '<style>@page {size:40px 30px; margin:0} p {font:20px Courier; letter-spacing:4px}</style>';
+        $html = $style.'<p><span style="text-decoration:underline overline double">A</span>'
+            .'<span style="text-decoration:overline underline double">B</span></p>';
+        $ordered = str_replace('overline underline', 'underline overline', $html);
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(Pdf::html($ordered)->output(), $pdf);
+        self::assertSame(8, substr_count($pdf, ' re f'));
+        foreach (['21.75', '20.25', '6.75', '5.25'] as $bottom) {
+            self::assertStringContainsString("0.00 {$bottom} 9.00 0.75 re f", $pdf);
+            self::assertStringContainsString("12.00 {$bottom} 9.00 0.75 re f", $pdf);
+        }
+
+        $shared = $style.'<p style="text-decoration:underline overline double"><span>A</span><span>B</span></p>';
+        self::assertSame(4, substr_count(Pdf::html($shared)->output(), ' 21.00 0.75 re f'));
+    }
+
+    public function testNestedDoubleUnderlineAddsBothStrokesOverASolidUnderline(): void
+    {
+        $html = '<style>@page {margin:0} p {font:20px Courier; text-decoration:underline}'
+            .'u {text-decoration-style:double}</style><p>A<u>B</u>C</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new Rectangle('000000', 0, 20, 36, 1),
+            new Rectangle('000000', 12, 20, 12, 1),
+            new Rectangle('000000', 12, 22, 12, 1),
+        ], $line->decorations()['underline']);
+    }
+
     public function testIdenticalNestedUnderlinesPaintOnce(): void
     {
         $html = '<p>'.str_repeat('<u>', 100).'A'.str_repeat('</u>', 100).'</p>';
@@ -301,7 +396,8 @@ final class TextDecorationTest extends TestCase
     #[TestWith(['text-decoration:underline wavy'])]
     #[TestWith(['text-decoration-line:solid'])]
     #[TestWith(['text-decoration-color:underline'])]
-    #[TestWith(['text-decoration-style:double'])]
+    #[TestWith(['text-decoration-style:double solid'])]
+    #[TestWith(['text-decoration:double underline solid'])]
     #[TestWith(['text-decoration-thickness:1px 2px'])]
     #[TestWith(['text-decoration-thickness:-2px'])]
     #[TestWith(['text-decoration:underline 2px auto'])]

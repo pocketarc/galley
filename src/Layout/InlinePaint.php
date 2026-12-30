@@ -32,7 +32,7 @@ final class InlinePaint
             [$start, $index] = array_pop($this->starts);
             $width = $x - $start - $this->letterSpacingPx;
             if ($width > 0) {
-                $this->paintOrder[$index] = [$previous->kind, $this->rectangle($previous, $start, $width)];
+                $this->paintOrder[$index] = [$previous->kind, $this->strokes($previous, $start, $width)];
             }
             $previous = $previous->parent;
         }
@@ -43,7 +43,7 @@ final class InlinePaint
         }
     }
 
-    private function rectangle(DecorationLine $line, int|float $left, int|float $width): Rectangle
+    private function strokes(DecorationLine $line, int|float $left, int|float $width): array
     {
         // Use the containing block's font size for block decorations even when the line starts with text of a different size.
         $size = $line->inlineSizePx ?? $this->blockFontSizePx;
@@ -55,7 +55,21 @@ final class InlinePaint
             default => $size / 10,
         };
 
-        return new Rectangle($line->color, $left, $this->baselinePx - $line->risePx + $offset, $width, $height);
+        $top = $this->baselinePx - $line->risePx + $offset;
+        if ($line->style !== 'double') {
+            return [new Rectangle($line->color, $left, $top, $width, $height)];
+        }
+
+        $top -= match ($line->kind) {
+            'overline' => 2 * $height,
+            'line-through' => $height,
+            default => 0,
+        };
+
+        return [
+            new Rectangle($line->color, $left, $top, $width, $height),
+            new Rectangle($line->color, $left, $top + 2 * $height, $width, $height),
+        ];
     }
 
     public function rectangles(): array
@@ -65,12 +79,15 @@ final class InlinePaint
             if ($entry === null) {
                 continue;
             }
-            [$kind, $rectangle] = $entry;
+            [$kind, $strokes] = $entry;
             $last = $lastByKind[$kind] ?? null;
-            if ($last?->color === $rectangle->color && $last == $rectangle) {
+            if ($last !== null && $last[0]->color === $strokes[0]->color && $last == $strokes) {
                 continue;
             }
-            $lines[$kind][] = $lastByKind[$kind] = $rectangle;
+            $lastByKind[$kind] = $strokes;
+            foreach ($strokes as $stroke) {
+                $lines[$kind][] = $stroke;
+            }
         }
 
         return $lines;
