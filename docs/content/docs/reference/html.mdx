@@ -143,6 +143,7 @@ sources:
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
   - tests/NamedPaperSizeTest.php
+  - tests/NonbreakingSpaceTest.php
   - tests/OverflowWrapTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
@@ -188,7 +189,7 @@ sources:
 
 ## Text
 
-Galley parses the input as UTF-8. Printable page text is limited to ASCII from space through `~` (U+0020 to U+007E). In body text the limit applies **after** HTML character references expand. `&amp;` prints `&`, but `&eacute;` and `&nbsp;` produce characters outside the range.
+Galley parses the input as UTF-8. Body text supports printable ASCII from space through `~` (U+0020 to U+007E) and [nonbreaking spaces](#nonbreaking-spaces) (U+00A0). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
 
 By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
@@ -197,6 +198,18 @@ A line of page text can exceed 65,535 bytes. Galley splits longer lines across m
 Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. A [description list](/reference/html/#description-lists) term with just text and inline elements gets a label tag (`Lbl`). Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no text tags.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 tags for paragraphs, headings, list labels and [horizontal rules](/reference/html/#horizontal-rules) combined. A paragraph that spans several pages counts once on each of those pages. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
+
+### Nonbreaking spaces
+
+Use `&nbsp;`, `&#160;`, `&#xA0;` or the character U+00A0 in HTML text. A nonbreaking space has the width of an ordinary space, including [word spacing](/reference/html/#letter-and-word-spacing). Galley keeps each one, even at the start or end of a line.
+
+```html
+<p style="font: 20px Courier; width: 6ch">Box 12&nbsp;kg</p>
+```
+
+Six characters fit per line. The first line reads `Box` and the next reads `12 kg`. An ordinary space between the number and unit would leave `Box 12` on the first line and `kg` on the next.
+
+Galley treats the group as one [word](#long-words). By default, it can still split a group wider than a full line. With [`line-break: anywhere`](#wrapping-between-characters), Galley can split the group even if it would fit on the next line. Use [`white-space: nowrap`](#white-space) to prohibit wrapping. Galley writes ordinary spaces in the PDF text and heading bookmarks.
 
 ### Optional line breaks
 
@@ -481,7 +494,7 @@ The heading prints as `IJs` and both paragraphs print as `Ijs`. The PDF catalog 
 
 Galley omits the catalog's `/Lang` entry when `html` has no language or has `lang=""`. With a known default, a block that clears its language gets `/Lang ()` on each affected [text tag](/reference/html/#text). A tag that spans several pages carries the language once.
 
-All language tags have the same [format and length limits](/reference/html/#document-metadata), even in hidden blocks. The page text must still use [printable ASCII](/reference/html/#text).
+All language tags have the same [format and length limits](/reference/html/#document-metadata), even in hidden blocks. The same [character limits](/reference/html/#text) apply to every language.
 
 ### Inline languages
 
@@ -1407,7 +1420,7 @@ Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `
 
 The print rule restores the receipt, so the PDF shows `Order 17` and `Total 42` on separate lines. The space before `17` comes from the space after `Order`. Hiding a span or a line break inserts no space.
 
-Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [printable ASCII limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content, body border or body background. The PDF keeps its title, language and any applicable page background, [page border](/reference/html/#page-borders), [outline](/reference/html/#page-outlines) and margin labels.
+Galley still checks the markup and CSS inside hidden elements. A `<style>` element supplies its rules even when it or an ancestor has `hidden`. The [character limit](/reference/html/#text) applies only to text that reaches layout. Hiding `html` or `body` leaves one sheet with no body content, body border or body background. The PDF keeps its title, language and any applicable page background, [page border](/reference/html/#page-borders), [outline](/reference/html/#page-outlines) and margin labels.
 
 Directly inside `@page`, Galley accepts all the `display` values in the table above and ignores them. Even `@page { display: none }` leaves the sheet and its content visible. Galley rejects `display` inside a margin box.
 
@@ -2009,7 +2022,7 @@ Galley checks the winning values on each visible block, including empty blocks. 
 | Property | Where Galley adds the length |
 | --- | --- |
 | `letter-spacing` | Between adjacent characters on the same line, including the gaps on either side of a space |
-| `word-spacing` | Once per space that remains after [white space processing](/reference/html/#white-space) |
+| `word-spacing` | Once per space that remains after [white space processing](/reference/html/#white-space), including each [nonbreaking space](#nonbreaking-spaces) |
 
 ```html
 <style>

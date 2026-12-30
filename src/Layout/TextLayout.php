@@ -909,6 +909,7 @@ final class TextLayout
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
         $offset = 0;
         $spaceModes = $inline->spaceModes();
+        $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && $text !== '') {
@@ -937,7 +938,7 @@ final class TextLayout
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 $row->variableHeight = $inline->variableHeight;
-                $row->preservesSpaces = $spaceModes !== [];
+                $row->preservesSpaces = $preservesSpaces;
                 $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
                     && !$row->preservesSpaces;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $result->text !== $text) {
@@ -961,7 +962,7 @@ final class TextLayout
                 $parent, $constraint, original: $inline->originalFor($offset, $remaining),
                 styles: $inline->takeStyles($offset, strlen($remaining)));
             $row->breaker = $breaker;
-            $row->preservesSpaces = $spaceModes !== [];
+            $row->preservesSpaces = $preservesSpaces;
             $row->canMeasureSuffix = !$row->preservesSpaces;
             if ($error === null && $this->sheetIndex === 0 && $this->rowCount > 1) {
                 $row->retryOnNextPage = $this->secondPageIsWider($name);

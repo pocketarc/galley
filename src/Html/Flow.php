@@ -254,8 +254,8 @@ final readonly class Flow implements IteratorAggregate
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
-                if (preg_match('/[^\t\n\f\r\x20-\x7e]/', $text)) {
-                    throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}]/u', $text) !== 0) {
+                    throw new InvalidArgumentException('Use only printable ASCII characters and nonbreaking spaces in the document body.');
                 }
                 $spaces = SpaceMode::forText($collapse, $wrapping->noWrap ?? false);
                 if ($list !== null && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $text))) {

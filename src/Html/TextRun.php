@@ -38,7 +38,9 @@ final readonly class TextRun
         if (in_array($primary, ['tr', 'tur', 'az', 'aze'], true)) {
             for ($i = 0; $i < strlen($display); ++$i) {
                 if ($display[$i] !== $this->text[$i] && ($display[$i] === 'I' || $display[$i] === 'i')) {
-                    throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+                    throw new InvalidArgumentException(
+                        'Galley cannot change the case of this letter because it does not support the resulting character.'
+                    );
                 }
             }
         }

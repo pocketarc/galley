@@ -2,7 +2,7 @@
 
 `pocketarc/galley` is an experimental HTML-to-PDF engine written in PHP. It renders PDFs in the PHP process without a browser or external binaries.
 
-By default, Galley wraps printable ASCII text in Courier on US Letter pages. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
+By default, Galley uses Courier on US Letter pages and wraps text that contains printable ASCII characters and nonbreaking spaces. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
 
 Set `font-family` on the root element, `body` or any block inside `body`. In this example, Galley prints `h1` headings in Helvetica, stock codes in Courier and the rest of the text in Times-Roman.
 
@@ -152,6 +152,8 @@ To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pi
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
 To keep a gate number on one line, use `<span style="white-space: nowrap">Gate 12</span>`. Galley can put the entire phrase on the next line. If the phrase is too wide for an empty line, Galley throws `InvalidArgumentException`. Galley still starts a new line at `<br>`.
+
+Write `12&nbsp;kg` to keep the number and unit on the same line. If there is too little space left, Galley puts both on the next line if they fit there. Galley can split a pair wider than a full line. To prevent this, use `<span style="white-space: nowrap">12&nbsp;kg</span>`. With `nowrap`, Galley rejects the line if the pair is too wide.
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
@@ -402,7 +404,7 @@ A `display` rule can restore only an element's normal display type. Use `display
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
-Set `lang` on `body` or a block to change the language for that part of the document. For example, use `<section lang="nl"><h2 style="text-transform: capitalize">ijs</h2></section>` for a Dutch heading in an English document. Galley prints `IJs` and sets the language of the heading tag to Dutch in the PDF. Use `lang=""` to indicate that a block's language is unknown. Page text must still contain only printable ASCII characters.
+Set `lang` on `body` or a block to change the language for that part of the document. For example, use `<section lang="nl"><h2 style="text-transform: capitalize">ijs</h2></section>` for a Dutch heading in an English document. Galley prints `IJs` and sets the language of the heading tag to Dutch in the PDF. Use `lang=""` to indicate that a block's language is unknown.
 
 Use the `lang` attribute on a `<span>` to set the language of a word or phrase.
 
@@ -454,7 +456,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 193 visual comparisons.
+For 100 of its 194 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

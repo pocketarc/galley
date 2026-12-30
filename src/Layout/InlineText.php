@@ -13,6 +13,9 @@ use PocketArc\Galley\Html\WrapMode;
 
 final class InlineText
 {
+    // Line breaking requires one byte per glyph to keep style offsets aligned.
+    public const string NO_BREAK_SPACE = "\xa0";
+
     public private(set) string $text = '';
     public private(set) array $breaks = [];
     public private(set) int $start = 0;
@@ -183,10 +186,11 @@ final class InlineText
 
     private static function normalize(string $text, SpaceMode $spaces, bool $trim = false): string
     {
+        $text = str_replace("\u{00a0}", self::NO_BREAK_SPACE, $text);
         if ($spaces !== SpaceMode::Collapse) {
             return strtr($text, "\r\f", '  ');
         }
-        $collapsed = preg_replace('/\s+/', ' ', $text);
+        $collapsed = preg_replace('/[ \t\n\r\f]+/', ' ', $text);
 
         return $trim ? ltrim($collapsed, ' ') : $collapsed;
     }
