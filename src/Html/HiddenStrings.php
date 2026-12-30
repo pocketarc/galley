@@ -8,16 +8,25 @@ use Dom\Element;
 use Dom\Text;
 use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\GeneratedText;
+use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
 
 final readonly class HiddenStrings
 {
-    public string $text;
-    public ?string $initial;
+    public function __construct(private Element $element, private Stylesheet $styles, public int $order = 0) {}
 
-    public function __construct(public array $assignments, Element $element, Stylesheet $styles)
+    public function at(int $order): self
     {
+        return new self($this->element, $this->styles, $order);
+    }
+
+    public function resolve(): ?array
+    {
+        $assignments = $this->styles->stringAssignments($this->element);
+        if ($assignments === null) {
+            return null;
+        }
         $needsText = $needsInitial = false;
         foreach ($assignments as [, $parts]) {
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
@@ -25,31 +34,31 @@ final readonly class HiddenStrings
         }
         $text = '';
         $languages = [];
-        $base = '';
+        if ($needsText || $needsInitial) {
+            $this->append($this->element, $text, $languages, null, $needsInitial);
+        }
+
+        $initial = null;
         if ($needsInitial) {
-            for ($parent = $element; $parent !== null; $parent = $parent->parentElement) {
+            $base = null;
+            for ($parent = $this->element; $parent !== null; $parent = $parent->parentElement) {
                 if ($parent->hasAttribute('lang')) {
-                    $base = $parent->getAttribute('lang') ?? '';
+                    $base = $parent->getAttribute('lang');
                     break;
                 }
             }
+            // A hidden block boundary separates words but cannot start the first line on its own.
+            $leading = strspn($text, " \r");
+            $line = $leading === 0 ? $text : str_repeat(' ', $leading).substr($text, $leading);
+            [$start, $length] = FirstLetter::range($line, $base, $languages);
+            $initial = MarginContent::collapseWhitespace(substr($text, $start, $length));
         }
-        if ($needsText || $needsInitial) {
-            self::append($element, $styles, $text, $languages, null, $needsInitial);
-        }
-        $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
-        if ($needsInitial) {
-            $start = strspn($text, " \r");
-            $end = $start + strcspn($text, "\r\n", $start);
-            $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
-        } else {
-            $this->initial = null;
-        }
+
+        return [$assignments, $needsText ? trim(MarginContent::collapseWhitespace($text), ' ') : '', $initial];
     }
 
-    private static function append(
+    private function append(
         Element $parent,
-        Stylesheet $styles,
         string &$text,
         array &$languages,
         ?Language $language,
@@ -60,8 +69,8 @@ final readonly class HiddenStrings
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
-                $text .= GeneratedText::normalize($node->data, true);
-            } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
+                $text .= GeneratedText::normalize($node->data, named: true);
+            } elseif ($node instanceof Element && !$this->styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
                 } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
@@ -70,7 +79,7 @@ final readonly class HiddenStrings
                         $text .= "\r";
                     }
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
-                    self::append($node, $styles, $text, $languages,
+                    $this->append($node, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial);
                     if ($block) {
                         $text .= "\r";

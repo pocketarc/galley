@@ -76,7 +76,7 @@ final class TextLayoutTest extends TestCase
         $first = $lines->current();
         $allocated = memory_get_usage() - $before;
 
-        self::assertSame(['x', false, 9.6], $first);
+        self::assertSame(['x', false, 9.6], [$first->text, $first->spaceAfter, $first->widthPx]);
         self::assertLessThan(strlen($text), $allocated);
     }
 

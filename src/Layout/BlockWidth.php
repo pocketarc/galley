@@ -21,13 +21,14 @@ final class BlockWidth
     private readonly int|Length|null $marginRight;
     private readonly int|Length $paddingLeft;
     private readonly int|Length $paddingRight;
+    private readonly ?Length $percentageIndent;
     private readonly int $borderLeft;
     private readonly int $borderRight;
     private readonly bool $borderBox;
     private ?int $measuredAt = null;
     private ?string $error = null;
 
-    public function __construct(Block $block, private readonly ?self $parent, private readonly LineBreaker $breaker)
+    public function __construct(Block $block, private readonly ?self $parent, private readonly int $characterWidth)
     {
         $this->width = $block->width;
         $this->minimumWidth = $block->minimumWidth;
@@ -36,6 +37,8 @@ final class BlockWidth
         $this->marginRight = $block->marginRight;
         $this->paddingLeft = $block->paddingLeft;
         $this->paddingRight = $block->paddingRight;
+        $indent = $block->alignment->indent?->length;
+        $this->percentageIndent = $indent instanceof Length ? $indent : null;
         $this->borderLeft = $block->borderLeft;
         $this->borderRight = $block->borderRight;
         $this->borderBox = $block->borderBox;
@@ -46,8 +49,8 @@ final class BlockWidth
         return $this->width !== null || $this->minimumWidth !== null || $this->maximumWidth !== null
             || ($this->marginLeft ?? 0) !== 0 || ($this->marginRight ?? 0) !== 0
             || $this->paddingLeft !== 0 || $this->paddingRight !== 0
-            || $this->borderLeft > 0 || $this->borderRight > 0
-            || $this->breaker !== $this->parent?->breaker;
+            || $this->borderLeft > 0 || $this->borderRight > 0 || $this->percentageIndent !== null
+            || $this->characterWidth !== $this->parent?->characterWidth;
     }
 
     public function defer(array &$pending): void
@@ -55,11 +58,11 @@ final class BlockWidth
         // For empty children, only width constraints depend on the next row's choice of sheet.
         $parent = $this->parent === null ? 0 : spl_object_id($this->parent);
         // Font choice can affect minimum width even for empty siblings of the same size.
-        $key = $parent.':'.spl_object_id($this->breaker).':'.$this->borderLeft.':'.$this->borderRight
+        $key = $parent.':'.$this->characterWidth.':'.$this->borderLeft.':'.$this->borderRight
             .':'.($this->borderBox ? 'b' : 'c');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
-            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
+            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight, $this->percentageIndent] as $size) {
             if ($size instanceof Length) {
                 // Each empty sibling's key would otherwise repeat every digit of a long percentage.
                 $group = &$group[$size->key()];
@@ -93,9 +96,10 @@ final class BlockWidth
             $width = max($width, self::pixels($this->minimumWidth, $basis));
         }
         $this->content = max(0, $width - $included);
-        if ($this->content > $available || !$this->breaker->fitsCharacter($this->content)) {
+        if ($this->content > $available || $this->content < $this->characterWidth) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
+        $this->percentageIndent?->resolve(percentOf: $this->content);
         if ($this->marginLeft === null) {
             $free = max(0, $available - $this->content);
             $left = $this->marginRight === null ? $free / 2 : $free;
