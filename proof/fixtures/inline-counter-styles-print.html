@@ -1,0 +1,24 @@
+<!doctype html>
+<link rel="match" href="inline-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    counter-increment: sheet;
+    @top-left { content: counters(sheet, ".", symbols(cyclic "Front" "Back")); }
+    @top-right { content: counter(sheet, symbols("*" "+")); }
+    @bottom-center {
+      content: "Part " counter(page, symbols(alphabetic "A" "B"))
+               " / " counter(pages, symbols(numeric "0" "1"));
+    }
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+  .four { page: Fourth; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
+<p class="four">West</p>

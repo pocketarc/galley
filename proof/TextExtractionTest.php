@@ -41,6 +41,10 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['custom-page-counters', [
         "Summary\nSheet 01\n1/3", "North\nEast\nSheet 02\nA / 2/3", "South\nWest\nSheet 03\nB / 3/3",
     ]])]
+    #[TestWith(['inline-counter-styles', [
+        "North\nFront *\nPart A / 100", "South\nBack +\nPart B / 100",
+        "East\nFront **\nPart AA / 100", "West\nBack ++\nPart AB / 100",
+    ]])]
     public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');
