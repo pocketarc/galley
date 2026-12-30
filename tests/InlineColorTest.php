@@ -73,6 +73,24 @@ final class InlineColorTest extends PaginationTestCase
         self::assertSame([[2 => 'ff0000'], [], [1 => 'ff0000'], [1 => '000000']], array_column($lines, 'colorChanges'));
     }
 
+    #[TestWith(['&#12;A', 'A'])]
+    #[TestWith(['A <span style="color:red">&#12;B</span>', 'A <span style="color:red">B</span>'])]
+    #[TestWith(['A<span style="color:red">&#12;B</span>', 'A<span style="color:red"> B</span>'])]
+    public function testFormFeedsCollapseLikeSpacesAtTheStartOfARun(string $body, string $expected): void
+    {
+        self::assertSame(Pdf::html('<p>'.$expected.'</p>')->output(), Pdf::html('<p>'.$body.'</p>')->output());
+    }
+
+    public function testFormFeedsKeepColorOffsetsAlignedWithTheOriginalHeading(): void
+    {
+        $html = '<h2 style="text-transform:uppercase">&#12;a <span style="color:red">&#12;b</span>c</h2>';
+        [[$line]] = $this->pages($html, '', '');
+        self::assertSame('A BC', $line->text);
+        self::assertSame('a bc', $line->original);
+        self::assertSame([2 => 'ff0000', 3 => '000000'], $line->colorChanges);
+        self::assertStringContainsString('/Title <'.bin2hex('a bc').'>', Pdf::html($html)->output());
+    }
+
     public function testLastLetterChangesColorAfterSpacingResetsAndTheNextLineIsBlack(): void
     {
         $html = '<style>html {letter-spacing:2px; word-spacing:3px; text-transform:uppercase}</style>'
