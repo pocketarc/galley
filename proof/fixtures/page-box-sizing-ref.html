@@ -1,0 +1,16 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 128px;
+    margin: 32px 20px;
+    border: 2px solid navy;
+    padding: 6px 10px;
+    font: 20px/24px Courier;
+    @top-right { content: "P2"; }
+  }
+  @page :first { @top-right { content: "P1"; } }
+  body { font: 20px/24px Courier; background: #fc9; }
+  p + p { break-before: page; }
+</style>
+<p>North<br>East</p>
+<p>South<br>West</p>

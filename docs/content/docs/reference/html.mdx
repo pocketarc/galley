@@ -163,6 +163,7 @@ sources:
   - tests/OverflowWrapTest.php
   - tests/PageBackgroundTest.php
   - tests/PageBorderTest.php
+  - tests/PageBoxSizingTest.php
   - tests/PageBreakAliasTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
@@ -1535,9 +1536,10 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
 | `padding` | One to four lengths | Sets the padding inside the page borders. Each side defaults to zero on a new `Paper`. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | One length | Sets the page padding on that edge. |
-| `width`, `height` | `auto` or a positive length or percentage | Sets the printable dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
-| `min-width`, `min-height` | `auto` (default) or a nonnegative length or percentage | Sets a lower limit on the printable dimension. `auto` removes the limit. |
-| `max-width`, `max-height` | `none` (default) or a nonnegative length or percentage | Sets an upper limit on the printable dimension. `none` removes the limit. |
+| [`box-sizing`](/reference/html/#page-box-sizing) | `content-box` (default) or `border-box` | Selects the edges used for dimensions and limits. |
+| `width`, `height` | `auto` or a positive length or percentage | Sets the selected dimension before limits apply. With `auto`, the content takes the space left inside the padding. |
+| `min-width`, `min-height` | `auto` (default) or a nonnegative length or percentage | Sets a lower limit on the selected dimension. `auto` removes the limit. |
+| `max-width`, `max-height` | `none` (default) or a nonnegative length or percentage | Sets an upper limit on the selected dimension. `none` removes the limit. |
 
 You can use [logical sizes, margins and padding](/reference/html/#logical-sizes-margins-and-padding) and [logical borders](/reference/html/#logical-border-widths-styles-and-colors) in `@page`. `inline-start` means left on both left and right pages. Galley maps the sides before [rotating the sheet](/reference/html/#page-rotation).
 
@@ -1574,7 +1576,7 @@ Each side cascades separately. An earlier `margin-left: 7px !important` survives
 
 The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. The starting width determines percentage widths, width limits and horizontal margins and padding. The starting height determines percentage heights, height limits and vertical margins and padding.
 
-By default, the printable area takes the space left after subtracting margins, borders and padding. An explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the margins, borders and padding on both sides to get the final sheet dimension.
+By default, the printable area takes the space left after subtracting margins, borders and padding. With `content-box`, an explicit `width` or `height` sets that printable dimension. Galley then applies the maximum followed by the minimum. If the minimum exceeds the maximum, the minimum wins. Galley adds the space outside the selected box to get the final sheet dimension.
 
 For example, `@page { size: 400px 200px; margin: 10px; padding: 10% 5% }` gives 20 pixels of padding on each side. The printable area measures 340 by 140 pixels. Adding `width: 50%` sets the printable width to 200 pixels and the sheet width to 260 pixels. The padding stays at 20 pixels.
 
@@ -1603,6 +1605,29 @@ The following example combines percentage margins with a percentage width and vi
 ```
 
 The margins are 20 pixels at the top, 20 on the right, 30 at the bottom and 40 on the left. The printable width is half of 400 pixels, so the sheet becomes 260 pixels wide. Its height stays at 200 pixels. The printable area measures 200 by 150 pixels and the yellow block measures 100 by 75 pixels.
+
+### Page box sizing
+
+`box-sizing` determines what the page's `width`, `height`, minimums and maximums include. The `size` property always sets the starting dimensions of the whole sheet. Both sizing models leave the margins outside the box. Without a size limit, an automatic dimension gives the same result in either model.
+
+```css
+@page {
+  width: 300px;
+  box-sizing: border-box;
+  margin: 20px;
+  border: 2px solid;
+  padding: 8px;
+}
+```
+
+| `box-sizing` | Width available for text | Width including padding and borders | Sheet width |
+| --- | --- | --- | --- |
+| `border-box` | 280px | 300px | 340px |
+| `content-box` | 300px | 320px | 360px |
+
+With `border-box`, each side uses 10 pixels of the specified width for padding and border. A hidden border takes no space. Galley throws `InvalidArgumentException` if the final dimensions leave no room for content.
+
+The page's sizing model has no effect on the sizing model of [margin boxes](/reference/html/#margin-box-size-limits) or [blocks](/reference/html/#box-sizing).
 
 ### Printable dimensions at page breaks
 
@@ -2161,7 +2186,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
 - On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
-- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the printable width and height. Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Galley rejects `auto` for page margins.
+- In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Galley rejects `auto` for page margins.
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
 ### Block margins and padding

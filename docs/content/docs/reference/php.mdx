@@ -46,6 +46,7 @@ sources:
   - tests/MetadataTest.php
   - tests/MirroredMarginsTest.php
   - tests/PageBorderTest.php
+  - tests/PageBoxSizingTest.php
   - tests/PageFontTest.php
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
@@ -210,7 +211,7 @@ Both pages have a `widthPx` of 816 and a `heightPx` of 1056. The cover stays upr
 
 ### CSS overrides
 
-[Media queries](/reference/html/#media-queries) use the original sheet dimensions. An [`@page` rule](/reference/html/#page-size-and-margins) can override the sheet size, margins, borders and padding. Setting a printable width or height resizes the sheet to accommodate that dimension and the margins, borders and padding on both sides.
+[Media queries](/reference/html/#media-queries) use the original sheet dimensions. An [`@page` rule](/reference/html/#page-size-and-margins) can override the sheet size, margins, borders and padding. By default, an explicit width or height sets the printable dimension. Galley adds margins, borders and padding on both sides. With [`box-sizing: border-box`](/reference/html/#page-box-sizing), the dimension already includes borders and padding, so Galley adds only the margins.
 
 For example, `new Paper(200, 100, 8, paddingLeftPx: 12)` leaves 184 pixels between the side margins. The printable area starts 20 pixels from the left edge and measures 172 pixels across. With `@page { padding-left: 0 }`, the printable width increases to 184 pixels.
 

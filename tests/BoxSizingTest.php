@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -31,16 +32,20 @@ final class BoxSizingTest extends TestCase
     public function testUpstreamKeywords(): void
     {
         foreach ($this->upstreamValues('valid', 2) as $value) {
-            self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value));
+            foreach ([DeclarationContext::Element, DeclarationContext::Page] as $context) {
+                self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value, $context));
+            }
             self::assertSame([['@top-left.box-sizing', $value, false]],
                 Declarations::marginBox('top-left', 'box-sizing: '.$value, []));
         }
         foreach ($this->upstreamValues('invalid', 7) as $value) {
-            try {
-                Declarations::parse('box-sizing: '.$value);
-                self::fail($value);
-            } catch (InvalidArgumentException $exception) {
-                self::assertStringContainsString($value, $exception->getMessage());
+            foreach ([DeclarationContext::Element, DeclarationContext::Page] as $context) {
+                try {
+                    Declarations::parse('box-sizing: '.$value, $context);
+                    self::fail($value);
+                } catch (InvalidArgumentException $exception) {
+                    self::assertStringContainsString($value, $exception->getMessage());
+                }
             }
             try {
                 Declarations::marginBox('top-left', 'box-sizing: '.$value, []);
@@ -160,7 +165,7 @@ final class BoxSizingTest extends TestCase
         yield ['<style>@page :left { width:121px }</style>A<p style="break-before:page; box-sizing:border-box; width:50%">B</p>'];
         yield ['<style>@page :left { width:20px }</style>A<p style="break-before:page; box-sizing:border-box; width:100%; padding:0 6px">B</p>'];
         yield ['<style>@media screen { p { box-sizing:padding-box } }</style>'];
-        yield ['<style>@page { box-sizing:border-box }</style>'];
+        yield ['<style>@page { box-sizing:padding-box }</style>'];
         yield ['<style>@page { @top-left { box-sizing:padding-box } }</style>'];
         yield ['<html style="box-sizing:border-box">X</html>'];
         yield ['<style>.word { box-sizing:content-box }</style><span class="word">X</span>'];

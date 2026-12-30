@@ -96,6 +96,8 @@ final class Declarations
                 $properties = self::borderOrOutline($name, $value, $viewport);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, $value, $context);
+            } elseif ($name === 'box-sizing') {
+                $properties = in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
             } elseif ($context !== DeclarationContext::Element && in_array($name, self::PAGE_DIMENSIONS, true)) {
                 $properties = self::pageDimension($name, $value, $context);
             } elseif ($name === 'color') {
@@ -289,9 +291,6 @@ final class Declarations
         }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value, viewport: false);
-        }
-        if ($name === 'box-sizing') {
-            return self::element($name, $value);
         }
         if ($name === 'content') {
             return [$name => MarginContent::parse($value, $strings)];
@@ -603,9 +602,6 @@ final class Declarations
                 'distribute' => [$name => 'inter-character'],
                 default => [],
             };
-        }
-        if ($name === 'box-sizing') {
-            return in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
