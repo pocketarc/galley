@@ -43,6 +43,7 @@ final class Stylesheet
     public private(set) bool $needsPageNumbers = false;
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
+    private readonly SignedLength|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
@@ -83,6 +84,7 @@ final class Stylesheet
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
+        $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
     }
 
     public function rootAlignment(?Element $root, Paper $paper): TextAlignment
@@ -327,12 +329,14 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index, ?TextAlignment $rootAlignment = null): array
-    {
+    public function marginsFor(
+        string $name, int $index, ?TextAlignment $rootAlignment = null, ?Paper $viewport = null,
+    ): array {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
-        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $this->paperFor($name, 0));
+        $viewport ??= $this->paperFor($name, 0);
+        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $viewport);
         $spacing = [
             'word-spacing' => $rootAlignment->wordSpacingPx,
             'letter-spacing' => $rootAlignment->letterSpacingPx,
@@ -360,6 +364,7 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
+                'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
             foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
                 $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
@@ -393,6 +398,36 @@ final class Stylesheet
             'set' => $rules['counter-set'][1] ?? null,
             'boxes' => $boxes,
         ];
+    }
+
+    private function marginDecorations(
+        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, Paper $viewport,
+    ): ?TextDecoration {
+        $lines = $rules[$prefix.'text-decoration-line'][1] ?? [];
+        if ($lines === [] || $lines === 'inherit') {
+            return null;
+        }
+        $style = ['color' => $color, 'text-decoration-line' => $lines];
+        foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
+            $value = $rules[$prefix.$property][1] ?? null;
+            $style[$property] = $value instanceof Length ? $this->boxLength($font, $value) : $value;
+        }
+        if (in_array('underline', $lines, true)) {
+            $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
+            $source = $font;
+            if ($offset === 'inherit') {
+                $offset = $rules['text-underline-offset'][1] ?? 'inherit';
+                $source = $page;
+            }
+            if ($offset === 'inherit') {
+                $offset = $this->rootUnderlineOffset;
+                $source = $this->rootFont;
+            }
+            $style['text-underline-offset'] = $offset instanceof SignedLength && !$offset->isPercentage()
+                ? $offset->resolveForFont($source, $this->rootFont, $viewport) : $offset;
+        }
+
+        return TextDecoration::forElement($prefix, $style, new TextAlignment($font), null);
     }
 
     private function boxLength(ComputedFont $font, ?Length $length): Length|int|null

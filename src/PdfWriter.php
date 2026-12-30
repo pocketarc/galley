@@ -167,25 +167,8 @@ final class PdfWriter
                 $id = $paragraphIds[$paragraph];
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = $fragment;
-                // CSS Text Decoration Level 3 §5.1 places underlines and overlines
-                // behind glyphs and strikethroughs in front.
-                $underlines = $overlines = $strikes = '';
-                foreach ($lines as $line) {
-                    $decorations = $line->decorations();
-                    foreach ($decorations['background'] ?? [] as $rectangle) {
-                        $stream .= self::drawShape($rectangle, $paper);
-                    }
-                    foreach ($decorations['underline'] ?? [] as $rectangle) {
-                        $underlines .= self::drawDecoration($rectangle, $paper, $usesWave);
-                    }
-                    foreach ($decorations['overline'] ?? [] as $rectangle) {
-                        $overlines .= self::drawDecoration($rectangle, $paper, $usesWave);
-                    }
-                    foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                        $strikes .= self::drawDecoration($rectangle, $paper, $usesWave);
-                    }
-                }
-                $foreground .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                [$behind, $strikes] = self::drawDecorations($lines, $paper, $stream, $usesWave);
+                $foreground .= $behind."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
                         // PDF destinations use unrotated page coordinates.
@@ -238,8 +221,9 @@ final class PdfWriter
                         $stream .= self::drawShape($item, $paper);
                         continue;
                     }
-                    $stream .= "/Artifact << /Type /Pagination >> BDC\nBT\n"
-                        .self::drawLine($item, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n";
+                    [$behind, $strikes] = self::drawDecorations([$item], $paper, $stream, $usesWave);
+                    $stream .= $behind."/Artifact << /Type /Pagination >> BDC\nBT\n"
+                        .self::drawLine($item, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n".$strikes;
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
@@ -600,6 +584,30 @@ final class PdfWriter
         }
 
         return $stream."Q\nEMC\n";
+    }
+
+    private static function drawDecorations(array $lines, Paper $paper, string &$stream, bool &$usesWave): array
+    {
+        // CSS Text Decoration Level 3 §5.1 places underlines and overlines
+        // behind glyphs and strikethroughs in front.
+        $underlines = $overlines = $strikes = '';
+        foreach ($lines as $line) {
+            $decorations = $line->decorations();
+            foreach ($decorations['background'] ?? [] as $rectangle) {
+                $stream .= self::drawShape($rectangle, $paper);
+            }
+            foreach ($decorations['underline'] ?? [] as $rectangle) {
+                $underlines .= self::drawDecoration($rectangle, $paper, $usesWave);
+            }
+            foreach ($decorations['overline'] ?? [] as $rectangle) {
+                $overlines .= self::drawDecoration($rectangle, $paper, $usesWave);
+            }
+            foreach ($decorations['line-through'] ?? [] as $rectangle) {
+                $strikes .= self::drawDecoration($rectangle, $paper, $usesWave);
+            }
+        }
+
+        return [$underlines.$overlines, $strikes];
     }
 
     private static function drawDecoration(Rectangle|PatternedLine $line, Paper $paper, bool &$usesWave): string

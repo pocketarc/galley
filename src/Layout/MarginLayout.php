@@ -82,7 +82,8 @@ final class MarginLayout
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
                     letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
-                    font: $font, baselineOffsetPx: $breaker->baseline);
+                    font: $font, baselineOffsetPx: $breaker->baseline,
+                    decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
             }
         }
 

@@ -69,7 +69,7 @@ final class TextDecorationTest extends TestCase
         }
     }
 
-    public function testUpstreamStyleValuesSelectTheExpectedStrokes(): void
+    public static function upstreamStyles(): iterable
     {
         $path = __DIR__.'/../proof/wpt/css/css-text-decor/parsing/text-decoration-style-values.json';
         $json = file_get_contents($path);
@@ -77,27 +77,29 @@ final class TextDecorationTest extends TestCase
         $cases = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         self::assertSame([5, 2], array_values(array_map('count', $cases)));
         foreach ($cases as $source => $values) {
+            $valid = $source === 'text-decoration-style-valid.html';
             foreach ($values as $style) {
-                $html = '<p><u style="text-decoration-style:'.$style.'">A</u></p>';
-                if ($source === 'text-decoration-style-invalid.html') {
-                    try {
-                        Pdf::html($html);
-                        self::fail($style);
-                    } catch (InvalidArgumentException $error) {
-                        self::assertStringContainsString('text-decoration-style:'.$style, $error->getMessage());
-                    }
-                    continue;
-                }
-                [[$line]] = $this->pages($html);
-                $strokes = $line->decorations()['underline'];
-                self::assertCount($style === 'double' ? 2 : 1, $strokes);
-                if (in_array($style, ['dashed', 'dotted', 'wavy'], true)) {
-                    self::assertInstanceOf(PatternedLine::class, $strokes[0]);
-                    self::assertSame($style, $strokes[0]->style);
-                } else {
-                    self::assertContainsOnlyInstancesOf(Rectangle::class, $strokes);
-                }
+                yield 'text-decoration-style '.$style => ['text-decoration-style', $style, $valid];
             }
+        }
+    }
+
+    #[DataProvider('upstreamStyles')]
+    public function testUpstreamStyleValuesSelectTheExpectedStrokes(string $name, string $style, bool $valid): void
+    {
+        $css = $name.':'.$style;
+        if (!$valid) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage($css);
+        }
+        [[$line]] = $this->pages('<p><u style="'.$css.'">A</u></p>');
+        $strokes = $line->decorations()['underline'];
+        self::assertCount($style === 'double' ? 2 : 1, $strokes);
+        if (in_array($style, ['dashed', 'dotted', 'wavy'], true)) {
+            self::assertInstanceOf(PatternedLine::class, $strokes[0]);
+            self::assertSame($style, $strokes[0]->style);
+        } else {
+            self::assertContainsOnlyInstancesOf(Rectangle::class, $strokes);
         }
     }
 
@@ -602,8 +604,8 @@ final class TextDecorationTest extends TestCase
     }
 
     #[TestWith(['@page {text-decoration:underline}'])]
-    #[TestWith(['@page {@top-center {text-decoration-line:none}}'])]
-    public function testDecorationRulesAreLimitedToElements(string $css): void
+    #[TestWith(['@page {text-decoration-line:underline}'])]
+    public function testDecorationLinesAreInvalidDirectlyOnThePage(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style>'.$css.'</style>');

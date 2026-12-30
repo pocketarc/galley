@@ -78,6 +78,8 @@ final class Declarations
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
                 $spacing = self::textSpacing($value, viewport: !$page);
                 $properties = $spacing === null ? [] : [$name => $spacing];
+            } elseif ($name === 'text-underline-offset') {
+                $properties = self::underlineOffset($value, viewport: !$page);
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
@@ -162,6 +164,17 @@ final class Declarations
     private static function textSpacing(string $value, bool $viewport): ?SignedLength
     {
         return SignedLength::parse($value === 'normal' ? '0' : $value, $viewport);
+    }
+
+    private static function underlineOffset(string $value, bool $viewport): array
+    {
+        $offset = match ($value) {
+            'initial', 'auto' => 'auto',
+            'inherit', 'unset' => 'inherit',
+            default => SignedLength::parse($value, $viewport, percentage: true),
+        };
+
+        return $offset === null ? [] : ['text-underline-offset' => $offset];
     }
 
     private static function page(string $name, string $value): array
@@ -267,6 +280,10 @@ final class Declarations
                 $properties = self::borderOrOutline($name, strtolower($value), page: true);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
+            } elseif ($name === 'text-underline-offset') {
+                $properties = self::underlineOffset(strtolower($value), viewport: false);
+            } elseif ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
+                $properties = TextDecoration::parse($name, strtolower($value), viewport: false);
             } elseif ($name === 'box-sizing') {
                 $properties = self::element($name, strtolower($value));
             } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
@@ -483,15 +500,6 @@ final class Declarations
             };
 
             return $alignment === null ? [] : [$name => $alignment];
-        }
-        if ($name === 'text-underline-offset') {
-            $offset = match ($value) {
-                'initial', 'auto' => 'auto',
-                'inherit', 'unset' => 'inherit',
-                default => SignedLength::parse($value, viewport: true, percentage: true),
-            };
-
-            return $offset === null ? [] : [$name => $offset];
         }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value);

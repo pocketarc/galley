@@ -139,6 +139,7 @@ sources:
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
   - tests/MarginBoxCssTest.php
+  - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
   - tests/MarginBoxPaddingTest.php
@@ -436,7 +437,7 @@ A line that starts on a parent continues through its children. A child's own und
 
 Use `text-decoration-color: transparent` to hide an element's own lines. A line from an ancestor stays visible. A child can copy the hidden lines with `text-decoration: inherit` and make its copy visible with `text-decoration-color: navy`.
 
-Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
+Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. For a repeated header or footer, set the decoration in its [margin box](/reference/html/#margin-label-decorations).
 
 ### Line thickness and underline offset
 
@@ -993,6 +994,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units use the first sheet's printable area. Percentages use the block's own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
+| [Margin label decorations](/reference/html/#margin-label-decorations) | Font size where declared | Line height where declared | `%` of the label’s font size |
 
 ### Character width units
 
@@ -1735,7 +1737,7 @@ The first word in the name identifies the margin. For example, `@top-left` sits 
 | `@top-left-corner`, `@bottom-left-corner` | `right` | `middle` |
 | `@top-right-corner`, `@bottom-right-corner` | `left` | `middle` |
 
-Each box accepts only the properties in this table. You can use `initial`, `inherit` and `unset` with the [font properties](/reference/html/#font-resets-and-inheritance) and with [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance).
+Each box accepts only the properties in this table. You can use `initial`, `inherit` and `unset` with [font properties](/reference/html/#font-resets-and-inheritance), [text color, case, spacing and alignment](/reference/html/#text-resets-and-inheritance), and [text decorations and underline offsets](#margin-label-decorations).
 
 | Property | Values | Default |
 | --- | --- | --- |
@@ -1758,6 +1760,8 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the padded area | See the table above |
+| [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
+| [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length or a percentage | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 | [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
@@ -1773,6 +1777,33 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
 Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Margin label decorations
+
+Use [text decorations](/reference/html/#text-decorations) in a margin box to underline, overline or strike through the label. The line follows the printed text, including spaces and counters. For a rule across the width of the box, use a [border](/reference/html/#margin-box-borders).
+
+```css
+@page {
+  font: 20px/24px Courier;
+  text-underline-offset: 15%;
+  @top-center {
+    content: "Orders";
+    text-decoration: underline double 1px navy;
+  }
+  @bottom-right {
+    content: "P" counter(page);
+    text-decoration: underline wavy 1px maroon;
+  }
+}
+```
+
+The first stroke of the double underline starts 3 pixels below the baseline. The second starts 5 pixels below it. The footer's wave spans the page label, so it grows by one digit when `P9` becomes `P10`.
+
+The label gets its own line settings. A decoration on `html` or `body` stays in the document. Galley rejects `text-decoration` and its longhands directly in `@page`.
+
+[`text-underline-offset`](/reference/html/#line-thickness-and-underline-offset) inherits from `html` through `@page` to each margin box. A length uses the font where you set it. A percentage uses the label's font size. Set `text-underline-offset: initial` on one label to restore the automatic offset.
+
+If you set the offset in [viewport units](/reference/html/#viewport-units) on `html`, labels that inherit it use the first sheet's printable area to calculate the distance. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
 
 ### Margin box dimensions
 

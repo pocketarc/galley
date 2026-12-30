@@ -27,7 +27,7 @@ final readonly class TextDecoration
         private array $topByKind,
     ) {}
 
-    public static function parse(string $name, string $value): array
+    public static function parse(string $name, string $value, bool $viewport = true): array
     {
         $shorthand = $name === 'text-decoration';
         if (!$shorthand && !isset(self::INITIAL[$name])) {
@@ -59,7 +59,7 @@ final readonly class TextDecoration
                 [$property, $parsed] = match ($part) {
                     'solid', 'double', 'dashed', 'dotted', 'wavy' => ['text-decoration-style', $part],
                     'auto', 'from-font' => ['text-decoration-thickness', $part],
-                    default => self::colorOrThickness($part),
+                    default => self::colorOrThickness($part, $viewport),
                 };
                 if ($parsed === null || isset($properties[$property])) {
                     return [];
@@ -75,7 +75,7 @@ final readonly class TextDecoration
         return $shorthand ? $properties + self::INITIAL : $properties;
     }
 
-    private static function colorOrThickness(string $part): array
+    private static function colorOrThickness(string $part, bool $viewport): array
     {
         $color = Color::parsePaint($part);
         if ($color !== null) {
@@ -83,7 +83,7 @@ final readonly class TextDecoration
         }
         $length = str_starts_with($part, '+') ? substr($part, 1) : $part;
 
-        return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: true)];
+        return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: $viewport)];
     }
 
     public static function forElement(
