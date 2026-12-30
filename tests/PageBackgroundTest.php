@@ -133,7 +133,7 @@ final class PageBackgroundTest extends TestCase
         yield ['background:linear-gradient(red, blue)'];
         yield ['background:url(paper.png)'];
         yield ['background:blue no-repeat'];
-        yield ['@top-left {background:blue}'];
+        yield ['@top-left {background:blue no-repeat}'];
     }
 
     private function streams(Pdf $pdf): array

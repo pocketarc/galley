@@ -489,6 +489,8 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-008-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print.html
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
+  - proof/wpt/with-local-references/margin-boxes/dimensions-010-print.html
+  - proof/wpt/with-local-references/margin-boxes/dimensions-010-print-ref.html
   - proof/wpt/with-local-references/page-backgrounds/page-background-004-print.html
   - proof/wpt/with-local-references/page-backgrounds/page-background-004-print-ref.html
   - proof/wpt/with-local-references/page-backgrounds/page-box-006-print.html
@@ -620,6 +622,7 @@ sources:
   - tests/LogicalBoxTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
+  - tests/MarginBackgroundTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1331,9 +1334,9 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 197 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 198 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -1507,6 +1510,14 @@ On Proof's 288-pixel-high sheet, the inputs reserve `4em` (64 pixels) above and 
 - **009** adds zero on the right and three on the left. In [physical sheet order](/explanation/pagination/#why-galley-draws-footers-last), the increments are `0`, `3`, `0`, `3`, so the footers read `0`, `3`, `3`, `6`. Only the second sheet has a page name. If Galley restarted on the right at each name change, the second footer would also read `0`.
 
 Pixels alone cannot tell a generated label from a paragraph in the same position. `MarginBoxTest.php` checks each input's label text, coordinates and PDF pagination markers.
+
+## Why the empty header has three colors
+
+The [WPT margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-010-print.html) sets `content: ""` in all three top boxes. Each gets a third of the 450 pixels between the corners. Their [backgrounds](/reference/html/#margin-box-backgrounds) make the split visible. The left margin follows the same rule, with three boxes 100 pixels high.
+
+In the right margin a single nonbreaking space gives the middle box a line height. It takes all 300 pixels because the other two labels are empty. At the bottom the left label contains a nonbreaking space. The empty center box keeps the two ends equal, so the pink and yellow bands each take 225 pixels.
+
+The upstream reference positions these colors with Grid and Flexbox. The local reference uses five blocks, each 100 pixels high, with fixed border widths. `MarginBackgroundTest.php` checks the nine colored rectangles and confirms that both nonbreaking spaces reach the PDF.
 
 ## Why PHPUnit checks all 16 margin boxes
 

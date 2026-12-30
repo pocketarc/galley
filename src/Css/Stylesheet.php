@@ -345,6 +345,8 @@ final class Stylesheet
                 continue;
             }
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
+            $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
+            $background = $rules[$prefix.'background-color'][1] ?? null;
             $boxes[$box] = [
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
@@ -354,7 +356,8 @@ final class Stylesheet
                     ? ($rules[$prefix.'text-align'][1] ?? $rootAlignment) : $horizontal,
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
-                'color' => Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor),
+                'color' => $color,
+                'background-color' => $background === Color::CURRENT ? $color : $background,
             ];
             foreach ($spacing as $property => $inherited) {
                 // The font where spacing is declared determines the pixel value a margin box inherits.

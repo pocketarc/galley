@@ -135,6 +135,7 @@ sources:
   - tests/LanguageSelectorTest.php
   - tests/LogicalSelectorTest.php
   - tests/LogicalSelectorWptTest.php
+  - tests/MarginBackgroundTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
@@ -1644,7 +1645,7 @@ Use `@page { border: 6px double navy }` for two navy lines around each sheet. Th
 
 ## Page outlines
 
-An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin labels](/reference/html/#margin-boxes).
+An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin box backgrounds and labels](/reference/html/#margin-boxes).
 
 These properties apply only in `@page` rules. All four sides share the same width, style, color and offset.
 
@@ -1731,6 +1732,8 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 
 | Property | Values | Default |
 | --- | --- | --- |
+| `background`, `background-color` | A [background color](/reference/html/#color) for the whole box | `transparent` |
+| `background-clip` | `border-box`, `padding-box` or `content-box`. All three cover the same area. | `border-box` |
 | `content` | One or more quoted strings or [counters](/reference/html/#page-counters) in any order, or the single keyword `none` or `normal` | No box |
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
@@ -1755,7 +1758,24 @@ Galley joins the parts of `content` without adding spaces. It omits zero-width s
 
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
-Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, color and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its font, color and alignment.
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+
+### Margin box backgrounds
+
+A background fills the [space allocated to the box](/reference/html/#alignment-and-overflow). For example, the following header spans the top margin between the corners. On the first sheet the navy band is blank. On later sheets it contains the title.
+
+```css
+@page {
+  @top-center { content: "Orders"; background: navy; color: white }
+}
+@page :first {
+  @top-center { content: "" }
+}
+```
+
+Use `content: none` to remove the entire box. To keep the title and clear the background, set `background: none` or `background-color: transparent` and choose a text color that contrasts with the page. A box starts with a transparent background. In its background, `currentColor` uses the box's final text color.
+
+Galley paints margin boxes clockwise from the top left corner, after the page outline. Each background goes behind its own label. Changing the color leaves the box size and page breaks unchanged.
 
 ### CSS strings
 
@@ -1836,6 +1856,8 @@ The top and bottom rows each span the full width between the corners. Each row h
 - With a center box, both sides get equal space. The required width is the center text width plus twice the wider side's text width. Galley divides the row in those proportions so the center box stays centered. Even `content: ""` in the center limits each side to half the row. With `content: none`, the two sides can use unequal widths.
 
 The boxes in each side margin share the full height between the corners. Each label must fit the width of that margin. Without a middle box, the top and bottom boxes share the height in proportion to their line heights. With a middle box, the required height is the middle line height plus twice the larger of the two end heights. The end boxes get equal shares so the middle box stays centered. An empty middle box limits each end to half the height.
+
+When all the boxes along an edge have empty labels, one box fills the edge by itself. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
@@ -2156,6 +2178,8 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `color` | `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr` | One color. Sets the element's text color. Line breaks have no text to color. |
 | `color` | `@page` and individual [margin boxes](/reference/html/#margin-boxes) | One color. Sets the text color of margin labels. |
 | `background`, `background-color` | `@page` | One color. Fills the entire sheet, including the margins, behind the document and margin labels. |
+| `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label. |
+| `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box`, `padding-box` or `content-box`. Each covers the entire box. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
@@ -2177,7 +2201,7 @@ On an element, `currentColor` in a background or border uses the element's final
 
 In `@page`, `background: currentColor` uses the [page's text color](/reference/html/#margin-boxes), which defaults to the color of `html`. A margin label with the same color as the page background will be invisible. Set a contrasting `color` in its margin box.
 
-`background-color` accepts one solid color or `transparent`. The keywords `initial` and `unset` also clear the color. The `background` shorthand sets both the color and the [clipping area](/reference/html/#background-clipping). Only the shorthand accepts `none`. Galley rejects `background-color: none`, images, gradients and backgrounds on individual margin boxes.
+`background-color` accepts one solid color or `transparent`. The keywords `initial` and `unset` also clear the color. The `background` shorthand sets both the color and the [clipping area](/reference/html/#background-clipping). Only the shorthand accepts `none`. Galley rejects `background-color: none`, images and gradients.
 
 A transparent background lets the color behind it show through. For example, `mark { background: transparent; color: inherit }` removes the default yellow highlight and gives the text its parent's color. If the parent has a blue background, the blue remains visible.
 
