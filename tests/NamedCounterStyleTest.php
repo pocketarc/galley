@@ -15,8 +15,12 @@ final class NamedCounterStyleTest extends TestCase
 
     private function labels(string $css, string $text = 'X'): array
     {
-        $pdf = Pdf::html('<style>'.$css.'</style>'.$text);
-        preg_match_all('~/Artifact << /Type /Pagination >> BDC\nBT\n(.*?)ET\nEMC~s', $pdf->output(), $artifacts);
+        return $this->printedLabels(Pdf::html('<style>'.$css.'</style>'.$text)->output());
+    }
+
+    private function printedLabels(string $bytes): array
+    {
+        preg_match_all('~/Artifact << /Type /Pagination >> BDC\nBT\n(.*?)ET\nEMC~s', $bytes, $artifacts);
         preg_match_all('/<([0-9a-f]+)> Tj/', implode('', $artifacts[1]), $matches);
 
         return array_map(hex2bin(...), $matches[1]);
@@ -103,6 +107,42 @@ final class NamedCounterStyleTest extends TestCase
             preg_match_all('/<([0-9a-f]+)> Tj/', $actual[1][$index], $matches);
             self::assertSame($row, array_map(hex2bin(...), $matches[1]));
         }
+    }
+
+    #[TestWith(['upper'])]
+    #[TestWith(['lower'])]
+    public function testLatinStylesFollowTheMatchingAlphabeticDefinition(string $prefix): void
+    {
+        $css = '@counter-style '.$prefix.'-alpha {symbols:X}'
+            .'@page {@top-left {content:counter(page, '.$prefix.'-alpha)}'
+            .'@bottom-right {content:counters(page, ".", '.$prefix.'-latin)}}';
+        $bytes = Pdf::html('<style>'.$css.'</style>Body')->output();
+        self::assertSame(['X', 'X'], $this->printedLabels($bytes));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /P <58> >>] >>', $bytes);
+    }
+
+    public function testAnExplicitLatinDefinitionTakesPrecedenceOverTheAlphabeticStyle(): void
+    {
+        $css = '@counter-style UPPER-LATIN {system:cyclic; symbols:Y}'
+            .'@counter-style upper-alpha {system:cyclic; symbols:X}'
+            .'@page {counter-set:page 2; @top-left {content:counter(page, upper-alpha)}'
+            .'@bottom-right {content:counter(page, upper-latin)}}';
+        $bytes = Pdf::html('<style>'.$css.'</style>Body')->output();
+        self::assertSame(['X', 'Y'], $this->printedLabels($bytes));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /S /D /St 2 >>] >>', $bytes);
+    }
+
+    #[TestWith([1, 'B', '/P <42>'])]
+    #[TestWith([2, 'A', '/S /D /St 2'])]
+    public function testFixedStylesMustStartAtTheSameNumberToShareAViewerLabel(int $start, string $second, string $viewer): void
+    {
+        $css = '@counter-style First {system:fixed 1; symbols:A B}'
+            .'@counter-style Second {system:fixed '.$start.'; symbols:A B}'
+            .'@page {counter-set:page 2; @top-left {content:counter(page, First)}'
+            .'@bottom-right {content:counter(page, Second)}}';
+        $bytes = Pdf::html('<style>'.$css.'</style>Body')->output();
+        self::assertSame(['B', $second], $this->printedLabels($bytes));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << '.$viewer.' >>] >>', $bytes);
     }
 
     public function testNamesWithDifferentCaseDigitsAndHyphensStayDistinct(): void

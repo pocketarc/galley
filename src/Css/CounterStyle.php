@@ -38,13 +38,13 @@ enum CounterStyle: string
         };
     }
 
-    public static function parse(string $name): ?self
+    public static function parse(string $name, array $styles = []): self|CounterSymbols|null
     {
-        $name = strtolower($name);
+        $name = self::key($name);
 
-        return match ($name) {
-            'lower-latin' => self::LowerAlpha,
-            'upper-latin' => self::UpperAlpha,
+        return $styles[$name] ?? match ($name) {
+            'lower-latin' => $styles['lower-alpha'] ?? self::LowerAlpha,
+            'upper-latin' => $styles['upper-alpha'] ?? self::UpperAlpha,
             default => self::tryFrom($name),
         };
     }

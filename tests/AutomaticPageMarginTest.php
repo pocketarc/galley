@@ -6,12 +6,11 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class AutomaticPageMarginTest extends TestCase
+final class AutomaticPageMarginTest extends PaginationTestCase
 {
     #[TestWith(['margin:auto', [0, 0, 0, 0], [400, 200]])]
     #[TestWith(['margin:auto; width:240px; height:120px', [40, 80, 40, 80], [240, 120]])]
@@ -71,8 +70,10 @@ final class AutomaticPageMarginTest extends TestCase
         self::assertIsString($ref);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        self::assertSame(Pdf::html($ref)->output(), $pdf->output());
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(Pdf::html($ref)->output(), $bytes);
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams));
         foreach ([
             ['North', 70, 58, '45.00 127.50', '52.50 93.00', '162.00 13.50'],
             ['South', 106, 42, '72.00 133.50', '79.50 105.00', '189.00 19.50'],
