@@ -371,8 +371,10 @@ final readonly class Flow implements IteratorAggregate
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     group: $childGroup, list: $childList);
-                yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage, $childGroup, isRule: $tag === 'hr');
+                $role = TextRole::tryFrom($tag) ?? TextRole::P;
+                yield new Block($style, $children, $pageName, $childAlignment, $role,
+                    Bookmark::forBlock($role, $style, $node), $this->languages[$node] ?? $inlineLanguage,
+                    $childGroup, isRule: $tag === 'hr');
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

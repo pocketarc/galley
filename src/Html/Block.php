@@ -39,7 +39,6 @@ final readonly class Block
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
-    public ?Bookmark $bookmark;
 
     public function __construct(
         array $style,
@@ -47,6 +46,7 @@ final readonly class Block
         public string $pageName,
         public TextAlignment $alignment,
         public TextRole $role,
+        public ?Bookmark $bookmark,
         public ?Language $language = null,
         public ?StructureGroup $group = null,
         public bool $isRule = false,
@@ -95,6 +95,5 @@ final readonly class Block
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
-        $this->bookmark = Bookmark::forBlock($role, $style);
     }
 }

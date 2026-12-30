@@ -14,20 +14,25 @@ final class PdfOutline
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
     ): void {
-        if (!isset($this->entries[$structureId]) && trim($line->text) === '') {
-            return;
+        if (!isset($this->entries[$structureId])) {
+            if (trim($line->text) === '') {
+                return;
+            }
+            $parts = $bookmark->labelParts();
+            $this->entries[$structureId] = [
+                'level' => $bookmark->level,
+                'open' => $bookmark->open,
+                'page' => $pageId,
+                'left' => $left,
+                'top' => $top,
+                'parts' => $parts,
+                'needsText' => in_array(null, $parts, true),
+                'label' => '',
+                'space' => false,
+            ];
         }
-        $this->entries[$structureId] ??= [
-            'level' => $bookmark->level,
-            'open' => $bookmark->open,
-            'page' => $pageId,
-            'left' => $left,
-            'top' => $top,
-            'label' => $bookmark->label ?? '',
-            'space' => false,
-        ];
         $entry = &$this->entries[$structureId];
-        if ($bookmark->label !== null || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
+        if (!$entry['needsText'] || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
@@ -65,7 +70,15 @@ final class PdfOutline
             $id = count($objects) + 1;
             $parentOf[$id] = $parent;
             $open[$id] = $entry['open'];
-            $label = $entry['label'];
+            // The PDF string length limit applies to the entire label after content() expansion.
+            $label = '';
+            foreach ($entry['parts'] as $part) {
+                $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($label);
+                if ($remaining === 0) {
+                    break;
+                }
+                $label .= substr($part ?? $entry['label'], 0, $remaining);
+            }
             if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
                 $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';
             }

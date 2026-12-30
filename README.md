@@ -143,6 +143,10 @@ Galley adds a PDF bookmark for each HTML heading with visible text. For example,
 
 Use CSS to control PDF bookmarks for headings and paragraphs without changing the printed page or PDF structure tags. With `h2 { bookmark-state: closed }`, bookmarks for level 2 headings start collapsed when you open the PDF. Expand a bookmark in the bookmarks panel to see its children. Set `bookmark-level: none` to omit a bookmark. Use `p.total { bookmark-level: 2; bookmark-label: "Total" }` to add a level 2 bookmark labeled "Total" for each paragraph with the `total` class.
 
+Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark label for a heading. For `<h2 data-short="Rates">Shipping rates by region</h2>`, Galley displays `Rates` in the bookmarks panel and prints `Shipping rates by region`. If `data-short` is missing, Galley uses the heading text as the bookmark label.
+
+To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
+
 Set the paper size with an `@page` rule in a `<style>` element. You can set the page margins and padding in the same rule. To control text wrapping, spacing and page breaks, put the CSS in the `<style>` element or in a block's `style` attribute.
 
 Use `<pre>` to print code in Courier with the spaces and line breaks you typed. By default, Galley throws `InvalidArgumentException` if a line is too wide to fit. To wrap lines after a run of spaces, use `pre { white-space: pre-wrap }`. To wrap after any space, even in the middle of an indent, use `white-space: break-spaces`.

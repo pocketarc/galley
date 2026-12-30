@@ -340,7 +340,7 @@ final class PdfOutlineTest extends TestCase
     #[TestWith(['bookmark-label:none'])]
     #[TestWith(['bookmark-label:content (text)'])]
     #[TestWith(['bookmark-label:content(before)'])]
-    #[TestWith(['bookmark-label:"A" "B"'])]
+    #[TestWith(['bookmark-label:"A" invalid "B"'])]
     #[TestWith(['bookmark-label:"\2026"'])]
     public function testUnsupportedDeclarationsAreRejectedEvenInInactiveRules(string $css): void
     {
