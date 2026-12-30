@@ -57,7 +57,7 @@ final readonly class MarginContent
         }
     }
 
-    public function text(int $page, int $pages, array $counters = []): string
+    public function text(array $counters): string
     {
         $text = '';
         foreach ($this->parts as $part) {
@@ -65,11 +65,7 @@ final readonly class MarginContent
                 $text .= $part;
             } else {
                 [$name, $style] = $part;
-                $text .= $style->format(match ($name) {
-                    'page' => $page,
-                    'pages' => $pages,
-                    default => $counters[$name] ?? 0,
-                });
+                $text .= $style->format($counters[$name] ?? 0);
             }
         }
 

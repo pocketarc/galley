@@ -24,8 +24,13 @@ final readonly class MarginDimension
         ?int $minimumPx = null,
         ?int $maximumPx = null,
     ) {
+        $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
             $maximumPx = max($minimumPx ?? 0, $maximumPx);
+            // An automatically sized box's share of the row or column is never negative.
+            if ($maximumPx + $insetsPx + $margins < 0) {
+                $contentPx ??= $maximumPx;
+            }
         }
         if ($contentPx !== null) {
             $contentPx = max($minimumPx ?? 0, min($maximumPx ?? $contentPx, $contentPx));
@@ -34,7 +39,6 @@ final readonly class MarginDimension
         if ($limit !== null && $limit * 1000 < $measuredThousandths) {
             throw new InvalidArgumentException($error);
         }
-        $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         $this->minimumOuterPx = $minimumPx === null || $contentPx !== null ? null : $minimumPx + $insetsPx + $margins;
         $this->maximumOuterPx = $maximumPx === null || $contentPx !== null ? null : $maximumPx + $insetsPx + $margins;
         $this->borderBoxPx = $contentPx === null ? null : $contentPx + $insetsPx;
@@ -50,8 +54,7 @@ final readonly class MarginDimension
         $after = $this->afterPx;
         if ($this->borderBoxPx === null) {
             // Margins calculated for an automatic size may no longer apply once a minimum or maximum fixes that size.
-            $outer = min($this->maximumOuterPx ?? $available, $available);
-            $outer = max($this->minimumOuterPx ?? $outer, $outer);
+            $outer = max($this->minimumOuterPx ?? 0, min($this->maximumOuterPx ?? $available, $available));
             if ($outer !== $available) {
                 return $this->fixed($outer, $error)->across($origin, $available, $startsAtSheetEdge, $error);
             }

@@ -14,31 +14,32 @@ use PocketArc\Galley\Paper;
 final class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
-    private const string HEIGHT_ERROR = 'The text and its page margin box must both fit within the available height.';
+    private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
+        .' Any label must fit within the height of the box\'s content area.';
 
     private array $breakers = [];
 
     public function __construct(private readonly ?string $language) {}
 
-    public function lines(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function lines(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->items($paper, $boxes, $page, $pages, $counters) as $item) {
+        foreach ($this->items($paper, $boxes, $counters) as $item) {
             if ($item instanceof TextLine) {
                 yield $item;
             }
         }
     }
 
-    public function items(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function items(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->layers($paper, $boxes, $page, $pages, $counters) as [, $items]) {
+        foreach ($this->layers($paper, $boxes, $counters) as [, $items]) {
             foreach ($items as $item) {
                 yield $item;
             }
         }
     }
 
-    public function layers(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function layers(Paper $paper, array $boxes, array $counters): Generator
     {
         $rows = [
             'top' => [0, $paper->marginTopPx],
@@ -54,7 +55,7 @@ final class MarginLayout
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
             // A word can span several strings and counter values.
-            $original = $box['content']->text($page, $pages, $counters);
+            $original = $box['content']->text($counters);
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
             $font = $box['font'];
@@ -92,7 +93,7 @@ final class MarginLayout
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
                     letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
                     font: $font, baselineOffsetPx: $breaker->baseline,
-                    decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']]);
+                    decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
             }
         }
 

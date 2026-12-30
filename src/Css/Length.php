@@ -47,7 +47,7 @@ final class Length
             $sign = $value[0] === '-' ? -1 : 1;
             $value = substr($value, 1);
         }
-        if ($value === '0') {
+        if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
             return new self(0, '', 'px');
         }
         if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
@@ -170,7 +170,7 @@ final class Length
             return $this->cachedPixels;
         }
 
-        $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+        $error = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
         $pixels = $this->scaled($basis, $divisor, self::MAX_PIXELS, $error);
         $this->cachedBasis = $basis;
 
