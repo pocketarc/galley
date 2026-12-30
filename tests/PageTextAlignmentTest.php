@@ -19,7 +19,7 @@ final class PageTextAlignmentTest extends PaginationTestCase
             .$page.'; @top-right {content:"A B";'.$box.'}}</style>X';
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
-        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, 1, 1));
+        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
 
         return [$line->leftPx, $line->wordSpacingPx, $line->letterSpacingPx];
     }
@@ -132,7 +132,7 @@ final class PageTextAlignmentTest extends PaginationTestCase
             $counter = bin2hex('P'.($i + 1));
             self::assertStringContainsString("30.00 10.50 Tm 31.500000 Tc <{$counter}> Tj\n0 Tc\n<58> Tj", $stream);
             $boxes = $flow->marginsFor('', $i)['boxes'];
-            [$header, $footer] = iterator_to_array($layout->lines($paper, $boxes, $i + 1, 2));
+            [$header, $footer] = iterator_to_array($layout->lines($paper, $boxes, ['page' => $i + 1, 'pages' => 2]));
             self::assertSame(['A B C', 'P'.($i + 1).'X'], [$header->text, $footer->text]);
             self::assertEquals([40, 26, 30, 0],
                 [$header->leftPx, $header->baselinePx, $header->wordSpacingPx, $header->letterSpacingPx]);

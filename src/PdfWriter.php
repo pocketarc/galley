@@ -204,23 +204,18 @@ final class PdfWriter
         $margins = null;
         $labels = new PdfPageLabels();
         $index = 0;
-        $number = 0;
+        $counters = ['pages' => count($papers)];
         foreach ($deferred as $contentId => [$name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
-            $number = $rules['reset'] ?? $number;
-            $step = $rules['increment'];
-            if (($step > 0 && $number > PHP_INT_MAX - $step) || ($step < 0 && $number < PHP_INT_MIN - $step)) {
-                throw new InvalidArgumentException('The page counter is outside the supported integer range.');
-            }
-            $number = $rules['set'] ?? ($number + $step);
+            self::applyPageCounters($counters, $rules);
             $boxes = $rules['boxes'];
-            $labels->add($index, $number, $boxes);
+            $labels->add($index, $counters['page'], $boxes);
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language);
                 $below = '';
-                foreach ($margins->layers($paper, $boxes, $number, count($papers)) as [$level, $items]) {
+                foreach ($margins->layers($paper, $boxes, $counters) as [$level, $items]) {
                     $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $languageIds, $usesWave);
                     if ($level < 0) {
                         $below .= $layer;
@@ -263,6 +258,23 @@ final class PdfWriter
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
+    }
+
+    private static function applyPageCounters(array &$counters, array $rules): void
+    {
+        foreach ($rules['reset'] as [$counter, $value]) {
+            $counters[$counter] = $value;
+        }
+        foreach ($rules['increment'] as [$counter, $step]) {
+            $next = ($counters[$counter] ?? 0) + $step;
+            if (!is_int($next)) {
+                throw new InvalidArgumentException('The page counter is outside the supported integer range.');
+            }
+            $counters[$counter] = $next;
+        }
+        foreach ($rules['set'] as [$counter, $value]) {
+            $counters[$counter] = $value;
+        }
     }
 
     private static function drawMarginBox(

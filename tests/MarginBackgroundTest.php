@@ -119,7 +119,7 @@ final class MarginBackgroundTest extends PaginationTestCase
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('must fit within the height');
-        (new MarginLayout(null))->items($flow->paper, $boxes, 1, 1)->current();
+        (new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1])->current();
     }
 
     public function testPageNumberChangesTheSplitWithoutMovingBodyText(): void
@@ -226,7 +226,7 @@ final class MarginBackgroundTest extends PaginationTestCase
         $flow = Flow::read($html, new Paper(), $font);
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $rectangles = [];
-        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1) as $item) {
+        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]) as $item) {
             if ($item instanceof Rectangle) {
                 $rectangles[] = [$item->color, $item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
             }

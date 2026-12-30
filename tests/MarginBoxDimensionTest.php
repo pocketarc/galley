@@ -67,7 +67,8 @@ final class MarginBoxDimensionTest extends PaginationTestCase
         self::assertEquals([new Paper(500, 400, 100)], $pdf->papers);
         self::assertSame(4 * count($expected), substr_count($pdf->output(), ' re f'));
         $flow = Flow::read($input, new Paper(), Font::TimesRoman);
-        $items = iterator_to_array((new MarginLayout(null))->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        $items = iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
         self::assertCount(5 * count($expected), $items);
         foreach ($expected as $i => [$label, $x, $y, $w, $h]) {
             self::assertEquals([
@@ -193,7 +194,8 @@ final class MarginBoxDimensionTest extends PaginationTestCase
     private function bounds(string $css): array
     {
         $flow = Flow::read('<style>@page {size:280px 180px; margin:40px; font:20px/24px Courier;'.$css.'}</style>X', new Paper());
-        $items = (new MarginLayout(null))->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1);
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        $items = (new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]);
         $bounds = [];
         foreach ($items as $item) {
             if ($item instanceof Rectangle) {

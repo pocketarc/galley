@@ -36,6 +36,9 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['logical-page', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['page-box-sizing', ["North\nEast\nP1", "South\nWest\nP2"]])]
     #[TestWith(['page-size-limits', ["A\nB\nC\n1/2", "D\nE\n2/2"]])]
+    #[TestWith(['custom-page-counters', [
+        "Summary\nSheet 01\n1/3", "North\nEast\nSheet 02\nA / 2/3", "South\nWest\nSheet 03\nB / 3/3",
+    ]])]
     public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');

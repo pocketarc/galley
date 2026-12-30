@@ -215,7 +215,8 @@ final class TextDefaultsTest extends PaginationTestCase
     private function labels(Flow $flow): array
     {
         $boxes = $flow->marginsFor('', 0)['boxes'];
+        $counters = ['page' => 1, 'pages' => 1];
 
-        return iterator_to_array((new MarginLayout($flow->language))->lines($flow->paper, $boxes, 1, 1));
+        return iterator_to_array((new MarginLayout($flow->language))->lines($flow->paper, $boxes, $counters));
     }
 }

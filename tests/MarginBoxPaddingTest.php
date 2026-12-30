@@ -114,7 +114,7 @@ final class MarginBoxPaddingTest extends PaginationTestCase
             .' @top-left {font:20px/20px Courier; content:"A B"; text-align:inherit; padding:0 24px 0 12px}}</style>X';
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
-        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, 1, 1));
+        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
         self::assertSame(32, $line->leftPx);
         self::assertSame(48.0, $line->wordSpacingPx);
     }
@@ -160,7 +160,7 @@ final class MarginBoxPaddingTest extends PaginationTestCase
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $rectangles = $lines = [];
-        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1) as $item) {
+        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]) as $item) {
             if ($item instanceof Rectangle) {
                 $rectangles[] = [$item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
             } else {

@@ -67,7 +67,7 @@ final class MarginBoxNegativeMarginTest extends PaginationTestCase
             new Rectangle('00ffff', 0, 400, 100, 100),
             new Rectangle('ffff00', 400, 400, 100, 100),
             new Rectangle('008000', 200, 0, 100, 100),
-        ], iterator_to_array($layout->items($flow->paper, $boxes, 1, 1)));
+        ], iterator_to_array($layout->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1])));
         self::assertMatchesRegularExpression('~0.00 0.00 75.00 75.00 re f.*37.50 37.50 300.00 262.50 re f'
             .'.*300.00 0.00 75.00 75.00 re f~s', Pdf::html($html)->output());
     }
@@ -212,7 +212,8 @@ final class MarginBoxNegativeMarginTest extends PaginationTestCase
     {
         $html = '<style>@page {size:200px 140px; margin:40px; font:20px/30px Courier;'.$css.'}</style>X';
         $flow = Flow::read($html, new Paper());
+        $boxes = $flow->marginsFor('', 0)['boxes'];
 
-        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
     }
 }

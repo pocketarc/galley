@@ -137,6 +137,8 @@ sources:
   - proof/fixtures/media-ranges-ref.html
   - proof/fixtures/page-box-sizing-print.html
   - proof/fixtures/page-box-sizing-ref.html
+  - proof/fixtures/custom-page-counters-print.html
+  - proof/fixtures/custom-page-counters-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-fonts-print.html
   - proof/fixtures/page-fonts-ref.html
@@ -296,6 +298,12 @@ sources:
   - proof/wpt/css/css-inline/parsing/line-height-computed.html
   - proof/wpt/css/css-inline/parsing/line-height-invalid.html
   - proof/wpt/css/css-inline/parsing/line-height-valid.html
+  - proof/wpt/css/css-lists/parsing/counter-increment-invalid.html
+  - proof/wpt/css/css-lists/parsing/counter-increment-valid.html
+  - proof/wpt/css/css-lists/parsing/counter-reset-invalid.html
+  - proof/wpt/css/css-lists/parsing/counter-reset-valid.html
+  - proof/wpt/css/css-lists/parsing/counter-set-invalid.html
+  - proof/wpt/css/css-lists/parsing/counter-set-valid.html
   - proof/wpt/css/css-logical/cascading-001.html
   - proof/wpt/css/css-logical/cascading-001-ref.html
   - proof/wpt/css/css-logical/logicalprops-inline-size.html
@@ -628,6 +636,7 @@ sources:
   - tests/ColorTest.php
   - tests/CombinatorTest.php
   - tests/CssTest.php
+  - tests/CustomPageCounterTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
@@ -756,6 +765,16 @@ The local `page-numbering-print.html` fixture prints five footers. The two sheet
 The reference puts each label in an ordinary paragraph below a 192-pixel block. With a 48-pixel top margin and no bottom margin, that paragraph starts exactly where the fixture's bottom margin begins. The reference spells out every label, so a repeated reset on the fourth sheet or a change to the total would show up in the comparison.
 
 Proof can catch a wrong footer even if the PDF viewer shows the right number. It can't catch the reverse. `PdfPageLabelsTest.php` checks the same five footers against the PDF's [page labels](/reference/html/#pdf-page-labels). Three ranges cover the five sheets. The first uses lowercase Roman numerals, the second starts again at 1 with a leading zero, and the last gives the appendix the label `AA`. The test also checks that the next letter label would be `AB`, since PDF's built-in sequence would give `BB`.
+
+## Why the first appendix footer reads A / 2/3
+
+In `custom-page-counters-print.html`, the summary appears on the first sheet. The appendix starts on the second and continues onto the third. Each sheet has a running number, a total and a [custom counter](/reference/html/#custom-page-counters) called `sheet`. Only the two appendix sheets increment `appendix`.
+
+The first appendix footer reads `A / 2/3`. The next reads `B / 3/3`. If the appendix rule listed only `appendix` in `counter-increment`, both footers would still match. The headers would repeat `Sheet 01`, since the winning declaration replaces the whole list. The reference spells out all six labels and forces the break between East and South.
+
+In the test PDF, the appendix stays one paragraph across both sheets. `CustomPageCounterTest.php` checks that the header and footer on each sheet stay outside the document structure. `TextExtractionTest.php` checks that readers can still copy all six labels, including the leading zeros.
+
+`CustomPageCounterTest.php` also checks 77 declarations from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 19, rejects 41 invalid declarations and rejects 17 valid declarations that use `calc()`, `reversed()` or escaped names.
 
 ## How the reference checks alternating heights
 
@@ -1483,7 +1502,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 211 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 212 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

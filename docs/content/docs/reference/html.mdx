@@ -104,6 +104,7 @@ sources:
   - tests/CssTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
+  - tests/CustomPageCounterTest.php
   - tests/DisplayTest.php
   - tests/DoubleBorderTest.php
   - tests/DocumentSelectorTest.php
@@ -2084,7 +2085,7 @@ Inside a `<style>` element, `"&nbsp;"` prints six literal characters. In a `styl
 
 ## Page counters
 
-In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive.
+In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive. A [custom counter](#custom-page-counters) can track a separate sequence across selected sheets.
 
 ### Counter styles
 
@@ -2102,11 +2103,13 @@ An unknown style raises `InvalidArgumentException`.
 
 ### Counter declarations
 
-`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or one counter name (`page` or `pages`) with an optional signed integer from `-2147483648` through `2147483647`. Galley rejects lists, custom counters and counter declarations on elements or inside margin boxes.
+`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647`. Galley rejects counter declarations on elements and inside margin boxes.
+
+The winning declaration replaces the whole list for that property. If a name occurs more than once in a list, increments add together. The last reset or set for that name wins.
 
 The running number starts at zero. On every sheet, Galley applies the [winning declarations](/reference/html/#page-selectors) in the order below, even when the sheet has no visible label.
 
-| Property | Effect on `page` | With `page` alone | With `none`, a `pages` target or no declaration |
+| Property | Effect on `page` | With `page` alone | When the declaration omits `page` or the property is absent |
 | --- | --- | --- | --- |
 | `counter-reset` | Replaces the previous number before the increment | Resets to 0 | Keeps the previous number |
 | `counter-increment` | Adds the specified amount | Adds 1 | Adds 1 |
@@ -2124,6 +2127,28 @@ The result carries over to the next sheet, even across a page name change. A nam
 
 Galley checks the sum against [PHP's integer range](/reference/php/#exceptions) before applying `counter-set`. An overflow raises `InvalidArgumentException`.
 
+### Custom page counters
+
+Use a separate counter for a sequence such as appendix letters. Each custom counter starts at zero and keeps its value until a matching rule changes it. Reading a counter in several boxes on the same sheet gives the same number. For example, `counter(part)` prints `0` until a rule resets, increments or sets `part`.
+
+```css
+.appendix { page: Appendix }
+@page {
+  counter-increment: sheet;
+  @top-left { content: "Sheet " counter(sheet, decimal-leading-zero) }
+}
+@page Appendix {
+  counter-increment: sheet appendix;
+  @bottom-center { content: counter(appendix, upper-alpha) " / " counter(page) }
+}
+```
+
+If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
+
+Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. Galley rejects escaped names, `reversed()` and `calc()` in these declarations.
+
+When you omit an amount, `counter-reset` and `counter-set` use zero and `counter-increment` adds one. To subtract two from `part`, write `counter-increment: part -2`. Without the space, `part-2` is a counter name.
+
 ### PDF page labels
 
 Galley uses `counter(page)` in the sheet's margin boxes to set the page label for PDF viewers. A viewer that supports labels can show `ii` for the second sheet of a preface and `1` for the chapter on the third sheet. The sheet order, [bookmarks](/reference/html/#pdf-bookmarks) and [`$pdf->papers` indexes](/reference/php/#pdf) stay the same.
@@ -2139,7 +2164,7 @@ Only the running number contributes to the label. If a sheet uses more than one 
 
 The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
 
-In a document with printed page numbers, a sheet without `counter(page)` gets an empty label. A cover with `content: none` and a sheet showing only `counter(pages)` both follow this rule. When no sheet prints the running number, or every sheet already uses its ordinary decimal position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
+In a document with printed page numbers, a sheet without `counter(page)` gets an empty label. This applies to a cover with `content: none` and to a sheet showing only `counter(pages)` or a custom counter. When no sheet prints the running number, or every sheet already uses its ordinary decimal position, Galley omits the PDF's `/PageLabels` entry. Some viewers always show sheet positions.
 
 ## Alignment and overflow
 

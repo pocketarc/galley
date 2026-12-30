@@ -106,7 +106,8 @@ final class MarginBoxDecorationTest extends PaginationTestCase
         foreach (['Cover', 'Report'] as $index => $name) {
             $boxes = $flow->marginsFor($name, $index)['boxes'];
             $paper = $flow->paperFor($name, $index);
-            [$line] = iterator_to_array((new MarginLayout(null))->lines($paper, $boxes, $index + 1, 2));
+            $counters = ['page' => $index + 1, 'pages' => 2];
+            [$line] = iterator_to_array((new MarginLayout(null))->lines($paper, $boxes, $counters));
             self::assertEquals([new Rectangle('000000', 20, $line->baselinePx + 4, 12, 1)],
                 $line->decorations()['underline']);
         }
@@ -180,7 +181,8 @@ final class MarginBoxDecorationTest extends PaginationTestCase
     {
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor($name, $index)['boxes'];
+        $counters = ['page' => $index + 1, 'pages' => 12];
 
-        return iterator_to_array((new MarginLayout(null))->lines($flow->paperFor($name, $index), $boxes, $index + 1, 12));
+        return iterator_to_array((new MarginLayout(null))->lines($flow->paperFor($name, $index), $boxes, $counters));
     }
 }

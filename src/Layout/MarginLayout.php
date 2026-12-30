@@ -21,25 +21,25 @@ final class MarginLayout
 
     public function __construct(private readonly ?string $language) {}
 
-    public function lines(Paper $paper, array $boxes, int $page, int $pages): Generator
+    public function lines(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->items($paper, $boxes, $page, $pages) as $item) {
+        foreach ($this->items($paper, $boxes, $counters) as $item) {
             if ($item instanceof TextLine) {
                 yield $item;
             }
         }
     }
 
-    public function items(Paper $paper, array $boxes, int $page, int $pages): Generator
+    public function items(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->layers($paper, $boxes, $page, $pages) as [, $items]) {
+        foreach ($this->layers($paper, $boxes, $counters) as [, $items]) {
             foreach ($items as $item) {
                 yield $item;
             }
         }
     }
 
-    public function layers(Paper $paper, array $boxes, int $page, int $pages): Generator
+    public function layers(Paper $paper, array $boxes, array $counters): Generator
     {
         $rows = [
             'top' => [0, $paper->marginTopPx],
@@ -55,7 +55,7 @@ final class MarginLayout
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
             // A word can span several strings and counter values.
-            $original = $box['content']->text($page, $pages);
+            $original = $box['content']->text($counters);
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
             $font = $box['font'];

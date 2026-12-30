@@ -118,7 +118,8 @@ final class MarginBoxOutlineTest extends PaginationTestCase
             .' border:2px solid; outline:1px double navy; outline-offset:2px}}</style>X';
         $flow = Flow::read($html, new Paper());
         $layout = new MarginLayout(null);
-        $items = iterator_to_array($layout->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        $items = iterator_to_array($layout->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
         self::assertEquals(new Outline(51.5, 10.5, 48, 20, '000080', 1, 2, 'double'), array_pop($items));
         self::assertStringContainsString('36.875 68.625 39.500 0.250 re f', Pdf::html($html)->output());
     }

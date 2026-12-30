@@ -22,10 +22,13 @@ final readonly class MarginContent
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
                 $literal .= str_replace("\u{200b}", '', $strings[$token[1]]);
-            } elseif (preg_match('/(?i:counter)\(\s*(pages?)\s*(?:,\s*([a-zA-Z-]+)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
+            } elseif (preg_match('/(?i:counter)\(\s*([a-zA-Z0-9_-]++)\s*(?:,\s*([a-zA-Z-]+)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
                 if ($literal !== '') {
                     $parts[] = preg_replace('/[ \t\n\r\f]+/', ' ', $literal);
                     $literal = '';
+                }
+                if (!Declarations::isCounterName($token[1])) {
+                    throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 }
                 $style = CounterStyle::parse($token[2] ?? 'decimal')
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
@@ -54,7 +57,7 @@ final readonly class MarginContent
         }
     }
 
-    public function text(int $page, int $pages): string
+    public function text(array $counters): string
     {
         $text = '';
         foreach ($this->parts as $part) {
@@ -62,7 +65,7 @@ final readonly class MarginContent
                 $text .= $part;
             } else {
                 [$name, $style] = $part;
-                $text .= $style->format($name === 'page' ? $page : $pages);
+                $text .= $style->format($counters[$name] ?? 0);
             }
         }
 

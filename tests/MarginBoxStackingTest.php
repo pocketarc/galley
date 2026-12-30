@@ -78,14 +78,16 @@ final class MarginBoxStackingTest extends PaginationTestCase
         $flow = Flow::read($html, new Paper());
         $layout = new MarginLayout(null);
         $boxes = $flow->marginsFor('', 0)['boxes'];
-        $lines = iterator_to_array($layout->lines($flow->paper, $boxes, 1, 1));
+        $counters = ['page' => 1, 'pages' => 1];
+        $lines = iterator_to_array($layout->lines($flow->paper, $boxes, $counters));
         self::assertSame(['B', 'C', 'D', 'A', 'E'], array_column($lines, 'text'));
         preg_match_all('/<([0-9a-f]+)> Tj/', Pdf::html($html)->output(), $text);
         self::assertSame(['42', '43', '58', '44', '41', '45'], $text[1]);
         $plain = preg_replace('/; z-index:-?\d/', '', $html);
         self::assertIsString($plain);
         $base = Flow::read($plain, new Paper());
-        $order = iterator_to_array($layout->lines($base->paper, $base->marginsFor('', 0)['boxes'], 1, 1));
+        $baseBoxes = $base->marginsFor('', 0)['boxes'];
+        $order = iterator_to_array($layout->lines($base->paper, $baseBoxes, $counters));
         self::assertEquals([$order[1], $order[2], $order[3], $order[0], $order[4]], $lines);
     }
 
@@ -152,7 +154,7 @@ final class MarginBoxStackingTest extends PaginationTestCase
         $css = '@page {counter-set:page '.$value.'; @bottom-left {content:counter(page); z-index:'.$value.'}}';
         $flow = Flow::read('<style>'.$css.'</style>X', new Paper());
         $margins = $flow->marginsFor('', 0);
-        self::assertSame($expected, $margins['set']);
+        self::assertSame([['page', $expected]], $margins['set']);
         self::assertSame($expected, $margins['boxes']['bottom-left']['z-index']);
     }
 

@@ -150,6 +150,8 @@ final class MarginBoxMarginTest extends PaginationTestCase
 
     private function items(Flow $flow): array
     {
-        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+
+        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
     }
 }

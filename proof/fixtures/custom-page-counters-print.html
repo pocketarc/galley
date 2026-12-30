@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="custom-page-counters-ref.html">
+<style>
+  @page {
+    size: 240px 112px;
+    margin: 32px 20px;
+    font: 20px/24px Courier;
+    counter-increment: sheet;
+    @top-left { content: "Sheet " counter(sheet, decimal-leading-zero); }
+    @bottom-center { content: counter(page) "/" counter(pages); }
+  }
+  @page Appendix {
+    counter-increment: sheet appendix;
+    @bottom-center { content: counter(appendix, upper-alpha) " / " counter(page) "/" counter(pages); }
+  }
+  body { font: 20px/24px Courier; }
+  .appendix { page: Appendix; }
+</style>
+<p>Summary</p>
+<p class="appendix">North<br>East<br>South<br>West</p>

@@ -182,6 +182,6 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
 
-        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1));
+        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
     }
 }

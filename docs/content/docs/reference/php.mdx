@@ -33,6 +33,7 @@ sources:
   - tests/BorderStyleTest.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
+  - tests/CustomPageCounterTest.php
   - tests/FirstPageTest.php
   - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
@@ -94,9 +95,9 @@ With the default US Letter paper, `$pdf->papers[0]` measures 816 by 1056 pixels 
 
 ### Page numbers
 
-`Pdf::html()` applies `counter-reset`, `counter-increment` and `counter-set` in that order on each matching sheet. Each [declaration](/reference/html/#counter-declarations) accepts `none` or one target, `page` or `pages`. Targeting `pages` restores that property's default for `page` and leaves the total unchanged.
+`Pdf::html()` applies `counter-reset`, `counter-increment` and `counter-set` in that order on each matching sheet. Each [declaration](/reference/html/#counter-declarations) accepts `none` or a list of counter names with optional amounts. [Custom counters](/reference/html/#custom-page-counters) start at zero for each document. The `page` counter advances by one unless the increment list names it. The `pages` counter always holds the physical sheet count.
 
-Each margin label can format the running number and total independently. The [counter styles](/reference/html/#counter-styles) include decimal, zero-padded decimal, Roman numerals and alphabetic labels. Roman numerals fall back to decimal outside 1 through 3999. Alphabetic labels do the same for zero and negative numbers. Zero padding applies only to 0 through 9.
+Each margin label can format the running number, total and custom counters independently. The [counter styles](/reference/html/#counter-styles) include decimal, zero-padded decimal, Roman numerals and alphabetic labels. Roman numerals fall back to decimal outside 1 through 3999. Alphabetic labels do the same for zero and negative numbers. Zero padding applies only to 0 through 9.
 
 Galley marks the printed margin text as a pagination artifact in the PDF. It adds no paragraph tags. The running numbers also supply [page labels for PDF viewers](/reference/html/#pdf-page-labels). If the labels are `i`, `ii`, `1` and `2`, the sheet labeled `1` still has index `2` in `$pdf->papers`.
 
@@ -240,8 +241,8 @@ Here `$paper->printableWidthPx` is 180. The right margin becomes 20 pixels, or 1
 | `Pdf::html(...)` | `InvalidArgumentException` | An [automatic break](/reference/html/#printable-dimensions-at-page-breaks) onto the third or a later sheet changes `printableWidthPx`. Width can change between sheets one and two or at any forced break, including a change of page name. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A block violates the [layout limits](/reference/html/#block-layout), a character is wider than the block, or content overflows a fixed height or forces a break inside it. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [margin box](/reference/html/#margin-boxes) uses an unsupported position, declaration, character, counter name or style. |
-| `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has multiple targets, an unknown counter or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
-| `Pdf::html(...)` | `InvalidArgumentException` | Adding the increment would take `page` below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
+| `Pdf::html(...)` | `InvalidArgumentException` | A counter declaration has an invalid name, a malformed list or an amount outside the signed 32-bit range (`-2147483648` through `2147483647`). |
+| `Pdf::html(...)` | `InvalidArgumentException` | Adding an increment would take a counter below `PHP_INT_MIN` or above `PHP_INT_MAX`. Galley checks this before applying `counter-set`, even on sheets without labels. |
 | `Pdf::html(...)` | `InvalidArgumentException` | A [formatted margin label](/reference/html/#alignment-and-overflow) exceeds the width or height of its box on any sheet. |
 | `Pdf::html(...)` | `InvalidArgumentException` | Galley rejects markup, an attribute, a media query, a style, a language tag or a character in the page text. [CSS validation](/reference/html/#rejected-input) includes inactive groups. |
 | `Pdf::html(...)` | `InvalidArgumentException` | An [encoded PDF property or language tag](/reference/html/#document-metadata) exceeds 65,535 bytes. |
