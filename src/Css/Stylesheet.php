@@ -835,15 +835,16 @@ final class Stylesheet
         }
     }
 
-    public function hiddenStrings(Element $element): ?HiddenStrings
+    public function hiddenStrings(Element $element, string $collapse): ?HiddenStrings
     {
         if ($this->stringNames === [] || empty($this->styles[$element]['string-set'][1])
             || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName))) {
+            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName)
+                && !Markup::isInlineText($element->localName))) {
             return null;
         }
 
-        return new HiddenStrings($element, $this);
+        return new HiddenStrings($element, $this, $this->whiteSpaceCollapse($element, $collapse));
     }
 
     public function stringAssignments(Element $element): ?array
@@ -935,7 +936,7 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => ($display === 'block' && $tag !== 'html')
+                'string-set' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',

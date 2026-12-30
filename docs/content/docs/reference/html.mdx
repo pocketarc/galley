@@ -4,8 +4,11 @@ description: Supported elements, attributes, selectors and CSS properties for pa
 docType: reference
 audience: developers checking whether a template will render
 sources:
+  - README.md
   - proof/Reftest.php
   - proof/TextExtractionTest.php
+  - proof/fixtures/inline-headers-print.html
+  - proof/fixtures/inline-headers-ref.html
   - proof/fixtures/variable-height-print.html
   - src/Css/AnPlusB.php
   - src/Css/AspectRatio.php
@@ -50,10 +53,12 @@ sources:
   - src/Html/Bookmark.php
   - src/Html/BreakType.php
   - src/Html/DescriptionList.php
+  - src/Html/ElementStrings.php
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/HiddenStrings.php
+  - src/Html/InlineContent.php
   - src/Html/TextRole.php
   - src/Html/SpaceMode.php
   - src/Html/TextRun.php
@@ -513,7 +518,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment) and [background colors](/reference/html/#inline-backgrounds). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). Galley also accepts [`word-break`](#breaks-within-words) and [`overflow-wrap`](#long-words) on `<br>`, but neither has any effect. |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. Neither `word-break` nor `overflow-wrap` has any effect here. |
 
@@ -525,7 +530,7 @@ The default underline applies when the `<abbr>` itself has a `title` attribute, 
 
 ### Dates, values and edits
 
-These [inline elements](/reference/html/#inline-fonts) print the text between their tags. Their extra attributes are available to [CSS selectors](/reference/html/#attribute-selectors). Galley leaves the attribute values out of the visible text and PDF bookmarks.
+These [inline elements](/reference/html/#inline-fonts) print the text between their tags. Their extra attributes are available to [CSS selectors](/reference/html/#attribute-selectors) and [running titles](/reference/html/#inline-values-in-page-margins). Galley leaves the attribute values out of the body text and PDF bookmarks.
 
 | Element | Attribute | Meaning |
 | --- | --- | --- |
@@ -1512,7 +1517,7 @@ With no value, a feature matches if its value exists and differs from zero and `
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A block with `display: none` can still supply a [running title](/reference/html/#titles-that-appear-only-in-the-margin).
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A block or inline text element with `display: none` can still supply a [running title](/reference/html/#titles-that-appear-only-in-the-margin).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -1942,7 +1947,7 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ### Running headers and footers
 
-Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on `body`, a [content block](/reference/html/#content-blocks) or [document metadata](/reference/html/#document-metadata-in-page-margins) to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
+Use [`string-set`](https://www.w3.org/TR/css-content-3/#string-set) on `body`, a [content block](/reference/html/#content-blocks), an [inline text element](/reference/html/#inline-values-in-page-margins) or [document metadata](/reference/html/#document-metadata-in-page-margins) to save a title. Use [`string()`](https://www.w3.org/TR/css-content-3/#string-function) in a page margin box to print it.
 
 ```html
 <style>
@@ -2010,9 +2015,36 @@ For a visible section, `content()` includes the original text of its visible des
 
 An empty block can set a title from an attribute, a quoted string or a counter. Its `content()` is empty, so `string-set: chapter content()` clears the title. If the block reserves space, the assignment takes effect on the sheet with that space. A block with no row sets its title on the sheet with the next row, or on the last sheet if no row follows.
 
+#### Inline values in page margins
+
+An [inline text element](/reference/html/#inline-fonts) can set a running title without starting a new paragraph. Here the body shows the day and item names. The margins show the date and item codes.
+
+```html
+<style>
+  data { string-set: item attr(value) }
+  time { string-set: day attr(datetime) }
+  @page {
+    @top-center { content: string(item, first) " - " string(item, last) }
+    @bottom-center { content: string(day) }
+  }
+</style>
+<p><time datetime="2027-03-05">Friday</time></p>
+<p><data value="A17">Apples</data> and <data value="B21">Berries</data></p>
+```
+
+With both paragraphs on one sheet, the header reads `A17 - B21` and the footer reads `2027-03-05`. Replacing `attr(value)` with `content()` or `content(text)` gives `Apples - Berries`. Inline assignments can also combine quoted strings, `content(first-letter)` and [page counters](/reference/html/#page-counters).
+
+A visible inline element sets its title on the sheet with its first non-whitespace word, even if preserved spaces or tabs stay on the previous sheet. A phrase that spans sheets supplies its full text on that first sheet. The body keeps its own spacing, letter case and line breaks.
+
+If the first item starts the first body line, `string(item, start)` uses its code. If other words precede it on that line, `start` keeps the previous sheet's value.
+
+Nested assignments share the source text, but each reads only the text within its own tags. In `<span>by <em>Friday</em></span>`, `content()` gives `by Friday` for the `span` and `Friday` for the `em`. Galley skips hidden descendants. An empty inline element can still set a value with `attr(title)`.
+
+Galley throws an `InvalidArgumentException` for `string-set` on `<br>` or `<wbr>`, for an unsupported text source such as `content(before)` or for an unsupported second argument to `string()`, such as `next` in `string(item, next)`.
+
 #### Titles that appear only in the margin
 
-Set `display: none` and `string-set` on a block to supply a running title without adding a line, a PDF structure tag or a bookmark. The HTML [`hidden` attribute](/reference/html/#display) alone leaves the title unchanged. Galley skips assignments inside a hidden ancestor.
+Set `display: none` and `string-set` on a block or inline text element to supply a running title without adding a line, a PDF structure tag or a bookmark. The HTML [`hidden` attribute](/reference/html/#display) alone leaves the title unchanged. Galley skips assignments inside a hidden ancestor.
 
 ```html
 <style>
@@ -2031,6 +2063,8 @@ If a section between two paragraphs contains only a hidden heading, its title ta
 If several hidden blocks set strings before the first line, only the first one supplies a value for `start`. For example, if the first paragraph after `North` sets `topic` to `Orders`, `string(topic, first)` gives `Orders`. On this first sheet, `string(topic, start)` is empty because the heading already set `section`.
 
 Galley reads the original text, skips hidden descendants and treats a `<br>` as a space in the title. For `content(first-letter)`, it skips empty blocks and stops at the first `<br>` or the end of the first block with text. Use `attr(title, content())` to supply a shorter label. The [restriction on blocks inside headings](/reference/html/#headings) also applies to hidden headings.
+
+For hidden inline text, `content(first-letter)` uses the [`white-space-collapse`](/reference/html/#white-space) value in effect where the text occurs. For example, if an `em` inside a hidden `span` inherits `white-space: pre-line`, a newline before `Two` leaves the first line empty. The `span` gets no initial. If the `em` sets `white-space: normal`, Galley collapses the newline and returns `T`. `content()` gives `Two` in both cases.
 
 #### Document metadata in page margins
 
@@ -2055,7 +2089,7 @@ Galley checks the [characters](/reference/html/#text) in the title only when a m
 
 #### First letters
 
-Use [`content(first-letter)`](https://www.w3.org/TR/css-content-3/#content-function) in `string-set` to take the initial from a block. Headings and paragraphs also accept this function in [`bookmark-label`](/reference/html/#pdf-bookmarks). The following rules print a range of initials in the page header of a directory and add each initial to the corresponding bookmark.
+Use [`content(first-letter)`](https://www.w3.org/TR/css-content-3/#content-function) in `string-set` to take the initial from a block or inline text element. Headings and paragraphs also accept this function in [`bookmark-label`](/reference/html/#pdf-bookmarks). The following rules print a range of initials in the page header of a directory and add each initial to the corresponding bookmark.
 
 ```css
 h2 {
@@ -2084,7 +2118,7 @@ In Dutch, `IJ` counts as one initial when both letters appear on the first line.
 
 #### Opening page numbers
 
-In `string-set`, `counter()` and `counters()` save the value from the sheet where the block sets the string. For `title` and `meta`, they save the value from the first sheet. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
+In `string-set`, `counter()` and `counters()` save the value from the sheet where the block or inline text element sets the string. For `title` and `meta`, they save the value from the first sheet. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
 
 ```css
 h2 { string-set: Section content() " / p. " counter(page) }

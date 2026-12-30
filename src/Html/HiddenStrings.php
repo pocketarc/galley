@@ -14,11 +14,16 @@ use PocketArc\Galley\Css\TextSource;
 
 final readonly class HiddenStrings
 {
-    public function __construct(private Element $element, private Stylesheet $styles, public int $order = 0) {}
+    public function __construct(
+        private Element $element,
+        private Stylesheet $styles,
+        private string $collapse = 'collapse',
+        public int $order = 0,
+    ) {}
 
     public function at(int $order): self
     {
-        return new self($this->element, $this->styles, $order);
+        return new self($this->element, $this->styles, $this->collapse, $order);
     }
 
     public function resolve(): ?array
@@ -35,7 +40,7 @@ final readonly class HiddenStrings
         $text = '';
         $languages = [];
         if ($needsText || $needsInitial) {
-            $this->append($this->element, $text, $languages, null, $needsInitial);
+            $this->append($this->element, $text, $languages, null, $needsInitial, $needsText, $this->collapse);
         }
 
         $initial = null;
@@ -63,15 +68,30 @@ final readonly class HiddenStrings
         array &$languages,
         ?Language $language,
         bool $needsInitial,
-    ): void {
+        bool $needsText,
+        string $collapse,
+    ): bool {
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
-                $text .= GeneratedText::normalize($node->data, named: true);
+                $value = $node->data;
+                $break = $needsInitial && $collapse !== 'collapse' ? strpos($value, "\n") : false;
+                if ($break !== false) {
+                    $text .= GeneratedText::normalize(substr($value, 0, $break), named: true);
+                    if (!$needsText) {
+                        return false;
+                    }
+                    $text .= "\n";
+                    $value = substr($value, $break + 1);
+                }
+                $text .= GeneratedText::normalize($value, named: true);
             } elseif ($node instanceof Element && !$this->styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
+                    if (!$needsText) {
+                        return false;
+                    }
                     $text .= "\n";
                 } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
                     $block = Markup::isContentBlock($node->localName);
@@ -79,13 +99,17 @@ final readonly class HiddenStrings
                         $text .= "\r";
                     }
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
-                    $this->append($node, $text, $languages,
-                        $lang === null ? $language : new Language($lang), $needsInitial);
+                    if (!$this->append($node, $text, $languages, $lang === null ? $language : new Language($lang),
+                        $needsInitial, $needsText, $this->styles->whiteSpaceCollapse($node, $collapse))) {
+                        return false;
+                    }
                     if ($block) {
                         $text .= "\r";
                     }
                 }
             }
         }
+
+        return true;
     }
 }

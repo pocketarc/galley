@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\TextDecoration;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\SpaceMode;
@@ -35,6 +36,7 @@ final class InlineText
     private InlineBox $activeFont;
     private array $struts = [];
     private array $strings = [];
+    private array $inlineStrings = [];
     public private(set) bool $variableHeight = false;
 
     public function __construct(
@@ -47,20 +49,32 @@ final class InlineText
         $this->activeFont = $baseFont;
     }
 
-    public function addStrings(HiddenStrings $strings): void
+    public function addStrings(HiddenStrings|ElementStrings $strings, ?int $offset = null): void
     {
-        $this->strings[strlen($this->text)][] = $strings;
+        if ($strings instanceof HiddenStrings) {
+            $this->strings[strlen($this->text)][] = $strings;
+        } else {
+            $this->inlineStrings[$offset ?? strlen($this->text)][] = $strings;
+        }
     }
 
-    public function takeStrings(int $end, bool $last): array
+    public function placeStrings(Row $row, int $start, int $next, bool $last): void
     {
-        $result = [];
-        while (($at = key($this->strings)) !== null && ($last || $at <= $this->start + $end)) {
-            array_push($result, ...$this->strings[$at]);
+        while (($at = key($this->strings)) !== null && ($last || $at <= $this->start + $next)) {
+            array_push($row->stringsAfter, ...$this->strings[$at]);
             next($this->strings);
         }
-
-        return $result;
+        $firstWord = null;
+        $end = $this->start + $next - ($row->line->spaceAfter ? 1 : 0);
+        while (($at = key($this->inlineStrings)) !== null && ($last || $at < $end)) {
+            $firstWord ??= $this->start + $start + strspn($this->text, " \t", $start, $next - $start);
+            if ($at <= $firstWord) {
+                array_push($row->stringsBefore, ...$this->inlineStrings[$at]);
+            } else {
+                array_push($row->stringsAfter, ...$this->inlineStrings[$at]);
+            }
+            next($this->inlineStrings);
+        }
     }
 
     public function opportunity(): void

@@ -27,6 +27,7 @@ final readonly class Flow implements IteratorAggregate
 {
     private const string ZERO_WIDTH_SPACE = "\u{200b}";
 
+    private SplObjectStorage $inlineStrings;
     public Font $font;
     public int $fontSizePx;
     public int $lineHeightPx;
@@ -43,6 +44,7 @@ final readonly class Flow implements IteratorAggregate
         public ?string $background,
         private bool $ignoreAvoidance = false,
     ) {
+        $this->inlineStrings = new SplObjectStorage();
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
@@ -331,7 +333,7 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($hidden) {
-                $strings = $this->styles->hiddenStrings($node);
+                $strings = $this->styles->hiddenStrings($node, $collapse);
                 if ($strings !== null) {
                     yield $strings;
                 }
@@ -356,10 +358,20 @@ final readonly class Flow implements IteratorAggregate
                 $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
                 $empty = false;
                 if ($inlineChild) {
+                    $source = null;
+                    if (!empty($style['string-set'])) {
+                        // Rewrapping text at a different page width can delay the end of an inline title until a later layout pass.
+                        $source = $this->inlineStrings[$node] ??= new ElementStrings($this->stringAssignments($node));
+                        yield $source;
+                    }
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
                         $childTabSize, $childGroup);
+                    if ($source !== null) {
+                        yield ElementStrings::end();
+                        unset($this->inlineStrings[$node]);
+                    }
                     continue;
                 }
                 if ($this->ignoreAvoidance) {

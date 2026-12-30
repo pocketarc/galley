@@ -352,6 +352,8 @@ To repeat the current section title at the top of each page, use `h2 { string-se
 
 Start the section with `<section title="Orders">`. Use `section { string-set: chapter attr(title) }` to set the running title. Add `@page { @top-center { content: string(chapter) } }` to print the title on each page until the next section. A section can span several pages and contain other blocks. Galley creates no heading or bookmark for the `title` attribute.
 
+Use `<data value="A17">Apples</data>` to print `Apples` in the body. Add `data { string-set: item attr(value) }` to store `A17` in the named string `item`. Use `@page { @top-center { content: string(item, first) " - " string(item, last) } }` to print the first and last item codes in each page header.
+
 To print a title only in the page margin, put the heading first in its section. Use `h2.running { display: none; string-set: section content() }` and `@page { @top-center { content: string(section) } }`. If you insert a page break before the section, Galley prints the title on the new page. Galley reserves no space for the hidden heading and creates no bookmark for it. If you use only the HTML `hidden` attribute, the running title stays the same.
 
 To include a section's first page number in the header, use `h2 { string-set: section content() " / p. " counter(page) }` and `@page { @top-left { content: string(section) } }`. If the Returns section starts on page 3, you'll see `Returns / p. 3` in the header on page 4 and subsequent pages until the next section starts.
@@ -627,7 +629,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-In 100 of Proof's 226 visual comparisons, both the test and the reference are unmodified files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 227 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

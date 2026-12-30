@@ -11,8 +11,10 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\Html\InlineContent;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -35,6 +37,8 @@ final class TextLayout
     private ?Row $previousRow = null;
     private array $pendingStrings = [];
     private array $pendingHidden = [];
+    private array $pendingInline = [];
+    private ?InlineContent $inlineContent = null;
     private int $stringDepth = 0;
     private int $stringOrder = 0;
     private array $empty = [];
@@ -741,7 +745,43 @@ final class TextLayout
         $inline = new InlineText($color, $language, $base);
         foreach ($flow as $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
+                $offset = strlen($inline->text);
                 $inline->append($part);
+                if ($this->inlineContent !== null && !$part instanceof InlineBox) {
+                    $this->inlineContent->append($part->text ?? $part, $part->language ?? $parent?->language);
+                }
+                if ($this->pendingInline !== []) {
+                    // Preserved spaces can stay on the previous sheet when the first word wraps.
+                    $offset += strspn($inline->text, " \t", $offset);
+                    if ($offset < strlen($inline->text)) {
+                        foreach ($this->pendingInline as $title) {
+                            $inline->addStrings($title, $offset);
+                        }
+                        $this->pendingInline = [];
+                    }
+                }
+                continue;
+            }
+            if ($part instanceof ElementStrings) {
+                if ($part !== ElementStrings::end()) {
+                    $part->order = ++$this->stringOrder;
+                    $part->language = $language;
+                    $this->pendingInline[] = $part;
+                    $this->inlineContent ??= new InlineContent();
+                    $this->inlineContent->open($part);
+                } else {
+                    if ($this->inlineContent->close()) {
+                        $this->inlineContent = null;
+                    }
+                    if ($this->pendingInline !== []) {
+                        $title = array_pop($this->pendingInline);
+                        if ($inline->text === '') {
+                            $this->pendingStrings[] = $title;
+                        } else {
+                            $inline->addStrings($title);
+                        }
+                    }
+                }
                 continue;
             }
             if ($part instanceof HiddenStrings) {
@@ -771,13 +811,17 @@ final class TextLayout
 
             if ($part instanceof Block) {
                 ++$this->paragraph;
+                $this->inlineContent?->blockBoundary();
                 yield from $this->block($part, $parent);
+                $this->inlineContent?->blockBoundary();
                 // An empty child has no row of its own, so its width depends on the sheet its parent places it on.
                 if ($this->rowCount > $start && $this->empty !== []) {
                     $this->previousRow->error ??= $this->measureEmpty($this->empty, $this->previousRow->paper);
                     $this->empty = [];
                 }
                 ++$this->paragraph;
+            } else {
+                $this->inlineContent?->lineBreak();
             }
         }
 
@@ -980,6 +1024,7 @@ final class TextLayout
                 $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
             foreach ($lines as $result) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
+                $lineStart = $offset;
                 $source = $inline->originalFor($offset, $result->text);
                 $styles = $inline->takeStyles($offset, strlen($result->text));
                 $offset += strlen($result->text) + ($result->spaceAfter ? 1 : 0);
@@ -995,7 +1040,7 @@ final class TextLayout
                     $this->stringDepth > 0 && str_contains($result->text, InlineText::NO_BREAK_SPACE)
                         ? ($source ?? $result->text) : null, $firstInBlock);
                 $firstInBlock = false;
-                $row->stringsAfter = $inline->takeStrings($offset, !$wraps);
+                $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;

@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
+use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\HiddenStrings;
 
@@ -26,6 +27,11 @@ final class RunningStrings
         foreach ($flow->metadataStrings() as $strings) {
             $this->collectHidden(0, true, $strings);
         }
+    }
+
+    public function collectInline(int $page, bool $first, ElementStrings $source): void
+    {
+        $this->record($page, $first, $source->order, $source->assignments, $source, null);
     }
 
     public function collectHidden(int $page, bool $first, HiddenStrings $strings): bool
@@ -97,7 +103,7 @@ final class RunningStrings
         bool $atStart,
         int $order,
         array $assignments,
-        string|BlockStrings $text,
+        string|BlockStrings|ElementStrings $text,
         ?string $initial,
     ): void {
         foreach ($assignments as [$name, $parts]) {
@@ -120,7 +126,11 @@ final class RunningStrings
         [$parts, $text, $initial] = $value;
         foreach ($parts as $key => $part) {
             if ($part === TextSource::FirstLetter) {
-                $parts[$key] = $text instanceof BlockStrings ? $text->initial : $initial;
+                $parts[$key] = match (true) {
+                    $text instanceof BlockStrings => $text->initial,
+                    $text instanceof ElementStrings => $text->initial(),
+                    default => $initial,
+                };
             } elseif ($part instanceof CounterReference) {
                 $parts[$key] = $part->format($counters);
             }
@@ -153,6 +163,8 @@ final class RunningStrings
             foreach ($parts as $part) {
                 if ($part === TextSource::Text && $text instanceof BlockStrings) {
                     $text = $text->text($this->text);
+                } elseif ($part === TextSource::Text && $text instanceof ElementStrings) {
+                    $text = $text->text();
                 }
                 yield $part === TextSource::Text ? $text : $part;
             }
