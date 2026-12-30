@@ -16,11 +16,12 @@ final readonly class BookmarkLabel
         \)\s*~Ax
         REGEX;
 
-    private function __construct(private array $parts) {}
+    private function __construct(private array $parts, private array $required) {}
 
     public static function parse(string $value, array $strings): ?self
     {
         $offset = 0;
+        $required = [];
         $parts = [];
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
@@ -29,43 +30,48 @@ final readonly class BookmarkLabel
                 // Galley can resolve content() only after it has collected the element's text across all pages.
                 $parts[] = null;
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                if ($token[3] !== null && !isset($strings[$token[3]])) {
+                [, $name, $type, $string, $content] = $token;
+                if ($string !== null && !isset($strings[$string])) {
                     return null;
                 }
                 $fallback = match (true) {
-                    $token[3] !== null => self::normalize($strings[$token[3]]),
-                    $token[4] !== null => null,
-                    $token[2] !== null => false,
+                    $string !== null => self::normalize($strings[$string]),
+                    $content !== null => null,
                     default => '',
                 };
-                $parts[] = [$token[1], $fallback];
+                if ($type !== null && $string === null && $content === null) {
+                    $required[$name] = true;
+                }
+                $parts[] = [$name, $fallback];
             } else {
                 return null;
             }
             $offset += strlen($token[0]);
         }
 
-        return $parts === [] ? null : new self($parts);
+        return $parts === [] ? null : new self($parts, array_keys($required));
     }
 
     public function resolve(Element $element): array
     {
-        $attributes = [];
-        $parts = [];
-        foreach ($this->parts as $part) {
-            if (is_array($part)) {
-                [$name, $fallback] = $part;
-                if (!array_key_exists($name, $attributes)) {
-                    $value = $element->getAttribute($name);
-                    $attributes[$name] = $value === null ? null : self::normalize($value);
-                }
-                $part = $attributes[$name] ?? $fallback;
-                // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.
-                if ($part === false) {
-                    return [null];
-                }
+        foreach ($this->required as $name) {
+            if (!$element->hasAttribute($name)) {
+                return [null];
             }
-            $parts[] = $part;
+        }
+
+        $attributes = [];
+        $parts = $this->parts;
+        foreach ($this->parts as $index => $part) {
+            if (!is_array($part)) {
+                continue;
+            }
+            [$name, $fallback] = $part;
+            if (!array_key_exists($name, $attributes)) {
+                $value = $element->getAttribute($name);
+                $attributes[$name] = $value === null ? null : self::normalize($value);
+            }
+            $parts[$index] = $attributes[$name] ?? $fallback;
         }
 
         return $parts;

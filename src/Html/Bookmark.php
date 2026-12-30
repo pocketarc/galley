@@ -4,23 +4,28 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Dom\Element;
+use PocketArc\Galley\Css\BookmarkLabel;
+
 final readonly class Bookmark
 {
-    public bool $needsText;
-
     private function __construct(
         public int $level,
-        public array $label,
+        private ?BookmarkLabel $label,
+        private Element $element,
         public bool $open,
-    ) {
-        $this->needsText = in_array(null, $label, true);
-    }
+    ) {}
 
-    public static function forBlock(TextRole $role, array $style): ?self
+    public static function forBlock(TextRole $role, array $style, Element $element): ?self
     {
         $level = array_key_exists('bookmark-level', $style) ? $style['bookmark-level'] : $role->bookmarkLevel();
 
-        return $level === null ? null : new self($level, $style['bookmark-label'] ?? [null],
+        return $level === null ? null : new self($level, $style['bookmark-label'] ?? null, $element,
             ($style['bookmark-state'] ?? 'open') === 'open');
+    }
+
+    public function labelParts(): array
+    {
+        return $this->label?->resolve($this->element) ?? [null];
     }
 }

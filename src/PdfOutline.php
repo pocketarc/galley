@@ -14,18 +14,25 @@ final class PdfOutline
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
     ): void {
-        $this->entries[$structureId] ??= [
-            'level' => $bookmark->level,
-            'open' => $bookmark->open,
-            'page' => $pageId,
-            'left' => $left,
-            'top' => $top,
-            'parts' => $bookmark->label,
-            'label' => '',
-            'space' => false,
-        ];
+        if (!isset($this->entries[$structureId])) {
+            if (trim($line->text) === '') {
+                return;
+            }
+            $parts = $bookmark->labelParts();
+            $this->entries[$structureId] = [
+                'level' => $bookmark->level,
+                'open' => $bookmark->open,
+                'page' => $pageId,
+                'left' => $left,
+                'top' => $top,
+                'parts' => $parts,
+                'needsText' => in_array(null, $parts, true),
+                'label' => '',
+                'space' => false,
+            ];
+        }
         $entry = &$this->entries[$structureId];
-        if (!$bookmark->needsText || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
+        if (!$entry['needsText'] || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
