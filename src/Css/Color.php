@@ -14,6 +14,7 @@ final class Color
 
     public const string BLACK = '000000';
     public const string CURRENT = 'currentcolor';
+    public const string TRANSPARENT = 'transparent';
 
     private const array NAMED = [
         'aliceblue' => 'f0f8ff', 'antiquewhite' => 'faebd7', 'aqua' => '00ffff',

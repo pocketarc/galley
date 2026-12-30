@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="transparent-borders-ref.html">
+<style>
+  @page { size: 160px 128px; margin: 10px; }
+  body { background: navy; }
+  p { border: 4px solid transparent; padding: 4px; background: yellow; }
+  .padding { background-clip: padding-box; }
+  .content { background-clip: content-box; }
+</style>
+<p>Border</p>
+<p class="padding">Padding</p>
+<p class="content">Content</p>

@@ -26,7 +26,7 @@ final readonly class Block
     public bool $paints;
     public string $color;
     public ?string $background;
-    public bool $clipToContent;
+    public string $backgroundClip;
     public bool $borderBox;
     public int|Length|null $width;
     public int|Length|null $minimumWidth;
@@ -57,13 +57,22 @@ final readonly class Block
         $this->borderLeft = $style['border-left-width'] ?? 0;
         $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
         $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
-        $this->borderColors = isset($style['border-top-color'])
-            ? array_map(static fn (string $name) => $style[$name], Declarations::BORDER_COLORS) : [];
+        $colors = [];
+        $visibleBorder = false;
+        if (isset($style['border-top-color'])) {
+            foreach (Declarations::BORDER_COLORS as $index => $name) {
+                $color = $style[$name];
+                $colors[] = $color;
+                if ($color !== Color::TRANSPARENT && ($style[Declarations::BORDER_WIDTHS[$index]] ?? 0) > 0) {
+                    $visibleBorder = true;
+                }
+            }
+        }
+        $this->borderColors = $colors;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
-        $this->clipToContent = ($style['background-clip'] ?? null) === 'content-box';
-        $this->paints = $this->background !== null
-            || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
+        $this->backgroundClip = $style['background-clip'] ?? 'border-box';
+        $this->paints = $this->background !== null || $visibleBorder;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;

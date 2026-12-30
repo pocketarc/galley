@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Generator;
+use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
@@ -58,15 +59,25 @@ final class BlockBox
         if ($block->borderColors !== []) {
             $first = $this->top >= $pageTop ? $block->borderTop : 0;
             $last = $this->bottom !== null && $this->bottom <= $pageBottom ? $block->borderBottom : 0;
+            $outerTop = $top + $offset - $first;
+            $outerHeight = $height + $first + $last;
+            $fillBorderBox = $block->background !== null && $block->backgroundClip === 'border-box'
+                && in_array(Color::TRANSPARENT, $block->borderColors, true);
+            if ($fillBorderBox && $outerHeight > 0) {
+                yield new Rectangle($block->background, $this->left, $outerTop, $this->width, $outerHeight);
+            }
             foreach (BorderSide::shapes($block->borderColors, [$first, $block->borderRight, $last, $block->borderLeft],
-                $this->left, $top + $offset - $first, $this->width, $height + $first + $last) as $shape) {
+                $this->left, $outerTop, $this->width, $outerHeight) as $shape) {
                 yield $shape;
+            }
+            if ($fillBorderBox) {
+                return;
             }
         }
         if ($block->background === null || $height <= 0) {
             return;
         }
-        if (!$block->clipToContent) {
+        if ($block->backgroundClip !== 'content-box') {
             yield new Rectangle($block->background, $this->left + $block->borderLeft, $top + $offset,
                 $this->width - $block->borderLeft - $block->borderRight, $height);
             return;

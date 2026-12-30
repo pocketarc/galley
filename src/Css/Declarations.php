@@ -659,6 +659,11 @@ final class Declarations
         return $properties + $defaults;
     }
 
+    private static function borderColor(string $value): ?string
+    {
+        return $value === Color::TRANSPARENT ? $value : Color::parse($value);
+    }
+
     private static function borderOrOutline(string $name, string $value, bool $page): array
     {
         $viewport = !$page;
@@ -679,7 +684,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => Color::parse($token),
+                    'color' => self::borderColor($token),
                 };
                 if ($parsed === null) {
                     return [];
@@ -726,8 +731,11 @@ final class Declarations
                 $style = $part;
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
-            } elseif ($color === null && ($parsed = Color::parse($part)) !== null) {
-                $color = $parsed;
+            } elseif ($color === null) {
+                $color = $name === 'outline' ? Color::parse($part) : self::borderColor($part);
+                if ($color === null) {
+                    return [];
+                }
             } else {
                 return [];
             }
