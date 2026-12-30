@@ -55,42 +55,42 @@ final class Declarations
 
     public static function parse(
         string $css,
-        bool $page = false,
+        DeclarationContext $context = DeclarationContext::Element,
         array $strings = [],
     ): array {
-        $context = $page ? DeclarationContext::Page : DeclarationContext::Element;
+        $viewport = $context === DeclarationContext::Element;
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if ($name !== 'page' && !str_starts_with($name, 'counter-')) {
+            if ($name !== 'page' && $name !== 'content' && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
             $defaults = self::textDefaults($name, $value, $context);
             if ($defaults !== null) {
                 $properties = $defaults;
-            } elseif ($name === 'display') {
+            } elseif ($name === 'display' && $context !== DeclarationContext::MarginBox) {
                 $properties = match (preg_replace('/\s+/', ' ', $value)) {
                     'none' => [$name => 'none'],
                     'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
                     'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
                     default => [],
                 };
-                if ($page && $properties !== []) {
+                if ($context === DeclarationContext::Page && $properties !== []) {
                     continue;
                 }
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
-                $spacing = self::textSpacing($value, viewport: !$page);
+                $spacing = self::textSpacing($value, $viewport);
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
-                $properties = self::underlineOffset($value, viewport: !$page);
+                $properties = self::underlineOffset($value, $viewport);
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
-            } elseif (!$page && $name === 'bookmark-label') {
+            } elseif ($context === DeclarationContext::Element && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, $value, viewport: !$page);
+                $properties = self::borderOrOutline($name, $value, $viewport);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, $value, $context);
             } elseif ($name === 'color') {
@@ -99,9 +99,16 @@ final class Declarations
             } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
                 $properties = self::background($name, $value);
             } else {
-                $properties = $page ? self::page($name, $value) : self::element($name, $value);
+                $properties = match ($context) {
+                    DeclarationContext::Element => self::element($name, $value),
+                    DeclarationContext::Page => self::page($name, $value),
+                    DeclarationContext::MarginBox => self::marginProperty($name, $value, $strings),
+                };
             }
             if ($properties === []) {
+                if ($context === DeclarationContext::MarginBox) {
+                    throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
+                }
                 throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}.");
             }
             foreach ($properties as $property => $parsed) {
@@ -265,53 +272,40 @@ final class Declarations
     public static function marginBox(string $box, string $css, array $strings): array
     {
         $declarations = [];
-        foreach (self::split($css) as [$name, $value, $important]) {
-            $defaults = self::textDefaults($name, strtolower($value), DeclarationContext::MarginBox);
-            if ($defaults !== null) {
-                $properties = $defaults;
-            } elseif (self::isFont($name)) {
-                $properties = self::fontDeclarations($name, strtolower($value), $strings);
-            } elseif (in_array($name, self::BACKGROUND_PROPERTIES, true)) {
-                $properties = self::background($name, strtolower($value));
-            } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, strtolower($value), viewport: false);
-            } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
-                $properties = self::page($name, strtolower($value));
-            } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
-                $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), DeclarationContext::MarginBox);
-            } elseif ($name === 'text-underline-offset') {
-                $properties = self::underlineOffset(strtolower($value), viewport: false);
-            } elseif ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
-                $properties = TextDecoration::parse($name, strtolower($value), viewport: false);
-            } elseif ($name === 'box-sizing') {
-                $properties = self::element($name, strtolower($value));
-            } elseif (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-                $properties = self::pageDimension($name, strtolower($value), allowZero: true);
-            } elseif ($name === 'content') {
-                $properties = [$name => MarginContent::parse($value, $strings)];
-            } else {
-                $value = strtolower($value);
-                $value = match ($name) {
-                    'color' => Color::parse($value),
-                    'text-align' => TextAlign::position($value),
-                    'text-transform' => TextTransform::tryFrom($value),
-                    'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
-                    'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
-                    'z-index' => in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)
-                        ? 0 : self::signedInteger($value),
-                    default => null,
-                };
-                $properties = $value === null ? [] : [$name => $value];
-            }
-            if ($properties === []) {
-                throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.');
-            }
-            foreach ($properties as $property => $parsed) {
-                $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
-            }
+        foreach (self::parse($css, DeclarationContext::MarginBox, $strings) as [$property, $parsed, $important]) {
+            $declarations[] = ['@'.$box.'.'.$property, $parsed, $important];
         }
 
         return $declarations;
+    }
+
+    private static function marginProperty(string $name, string $value, array $strings): array
+    {
+        if ($name === 'outline' || str_starts_with($name, 'outline-')) {
+            return self::page($name, $value);
+        }
+        if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
+            return TextDecoration::parse($name, $value, viewport: false);
+        }
+        if ($name === 'box-sizing') {
+            return self::element($name, $value);
+        }
+        if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
+            return self::pageDimension($name, $value, allowZero: true);
+        }
+        if ($name === 'content') {
+            return [$name => MarginContent::parse($value, $strings)];
+        }
+
+        $parsed = match ($name) {
+            'text-align' => TextAlign::position($value),
+            'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
+            'z-index' => in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)
+                ? 0 : self::signedInteger($value),
+            default => null,
+        };
+
+        return $parsed === null ? [] : [$name => $parsed];
     }
 
     private static function signedInteger(string $value): ?int

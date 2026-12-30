@@ -714,7 +714,7 @@ final class Stylesheet
         while (preg_match('/([^{}]*)([{}])\s*/A', $css, $block, 0, $offset)) {
             $offset += strlen($block[0]);
             if ($block[2] === '}') {
-                array_push($declarations, ...Declarations::parse($block[1], page: true, strings: $strings));
+                array_push($declarations, ...Declarations::parse($block[1], DeclarationContext::Page, $strings));
 
                 return $declarations;
             }
@@ -727,7 +727,8 @@ final class Stylesheet
                 throw new InvalidArgumentException('The CSS @page rule is invalid.');
             }
             $offset += strlen($inner[0]);
-            array_push($declarations, ...Declarations::parse(substr($block[1], 0, $start), page: true, strings: $strings));
+            $before = substr($block[1], 0, $start);
+            array_push($declarations, ...Declarations::parse($before, DeclarationContext::Page, $strings));
             array_push($declarations, ...Declarations::marginBox($name, $inner[1], $strings));
         }
 

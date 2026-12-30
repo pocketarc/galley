@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
@@ -37,14 +38,13 @@ final class BorderResetTest extends PaginationTestCase
                     }
                 }
                 $rule = $name.($component === '' ? '' : '-'.$component).':'.$keyword.'!important';
-                foreach ([false, true] as $page) {
-                    self::assertEquals(Declarations::parse($reference, $page), Declarations::parse($rule, $page), $rule);
+                foreach (DeclarationContext::cases() as $context) {
+                    self::assertEquals(
+                        Declarations::parse($reference, $context),
+                        Declarations::parse($rule, $context),
+                        $context->name.' '.$rule,
+                    );
                 }
-                self::assertEquals(
-                    Declarations::marginBox('top-left', $reference, []),
-                    Declarations::marginBox('top-left', $rule, []),
-                    $rule,
-                );
             }
         }
     }

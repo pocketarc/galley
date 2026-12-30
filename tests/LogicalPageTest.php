@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Flow;
@@ -16,34 +17,30 @@ final class LogicalPageTest extends PaginationTestCase
 {
     private const string PARSING = __DIR__.'/../proof/wpt/css/css-logical/parsing/';
 
-    private static function parse(string $css, bool $box): array
+    private static function parse(string $css, DeclarationContext $context): array
     {
-        $rules = $box ? Declarations::marginBox('top-left', $css, []) : Declarations::parse($css, page: true);
         $properties = [];
-        foreach ($rules as [$name, $value]) {
-            if ($box) {
-                self::assertStringStartsWith('@top-left.', $name);
-                $name = substr($name, strlen('@top-left.'));
-            }
+        foreach (Declarations::parse($css, $context) as [$name, $value]) {
             $properties[$name] = $value instanceof Length ? $value->resolve(percentOf: 200) : $value;
         }
 
         return $properties;
     }
 
-    private static function assertRejected(string $css, bool $box): void
+    private static function assertRejected(string $css, DeclarationContext $context): void
     {
         try {
-            self::parse($css, $box);
+            self::parse($css, $context);
             self::fail($css);
         } catch (InvalidArgumentException $error) {
-            self::assertStringContainsString($box ? 'margin box' : $css, $error->getMessage());
+            $expected = $context === DeclarationContext::MarginBox ? 'margin box' : $css;
+            self::assertStringContainsString($expected, $error->getMessage());
         }
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testAll47UpstreamSpacingDeclarations(bool $box): void
+    #[TestWith([DeclarationContext::Page])]
+    #[TestWith([DeclarationContext::MarginBox])]
+    public function testAll47UpstreamSpacingDeclarations(DeclarationContext $context): void
     {
         $expected = [
             'margin-inline:20%' => ['margin-left' => 40, 'margin-right' => 40],
@@ -54,7 +51,7 @@ final class LogicalPageTest extends PaginationTestCase
             'padding-block:10px 20%' => ['padding-top' => 10, 'padding-bottom' => 40],
             'padding-inline:20%' => ['padding-left' => 40, 'padding-right' => 40],
         ];
-        if ($box) {
+        if ($context === DeclarationContext::MarginBox) {
             $expected += [
                 'margin-block-start:auto' => ['margin-top' => null],
                 'margin-block-end:-10px' => ['margin-bottom' => -10],
@@ -74,10 +71,10 @@ final class LogicalPageTest extends PaginationTestCase
                 foreach ($matches as [, $name, $value]) {
                     $css = $name.':'.$value;
                     if ($kind === 'valid' && isset($expected[$css])) {
-                        self::assertSame($expected[$css], self::parse($css, $box), $css);
+                        self::assertSame($expected[$css], self::parse($css, $context), $css);
                         unset($expected[$css]);
                     } else {
-                        self::assertRejected($css, $box);
+                        self::assertRejected($css, $context);
                     }
                 }
             }
@@ -85,9 +82,9 @@ final class LogicalPageTest extends PaginationTestCase
         self::assertSame([], $expected);
     }
 
-    #[TestWith([false])]
-    #[TestWith([true])]
-    public function testAll72UpstreamBorderDeclarations(bool $box): void
+    #[TestWith([DeclarationContext::Page])]
+    #[TestWith([DeclarationContext::MarginBox])]
+    public function testAll72UpstreamBorderDeclarations(DeclarationContext $context): void
     {
         $json = file_get_contents(self::PARSING.'border-values.json');
         self::assertIsString($json);
@@ -100,7 +97,7 @@ final class LogicalPageTest extends PaginationTestCase
                 $invalid = str_ends_with($file, '-invalid.html');
                 if ($invalid || !in_array($value, ['0', '10px', '10px 10px', 'thin', 'medium', 'thick',
                     'none', 'solid', 'double', 'hidden', 'hidden hidden'], true)) {
-                    self::assertRejected($css, $box);
+                    self::assertRejected($css, $context);
                     if ($invalid) {
                         ++$rejected;
                     } else {
@@ -122,11 +119,21 @@ final class LogicalPageTest extends PaginationTestCase
                         'hidden hidden' => 'hidden', default => $value,
                     };
                 }
-                self::assertSame($expected, self::parse($css, $box), $css);
+                self::assertSame($expected, self::parse($css, $context), $css);
                 ++$accepted;
             }
         }
         self::assertSame([24, 26, 22], [$accepted, $rejected, $unsupported]);
+    }
+
+    public function testExpandedDeclarationsKeepTheBoxNameOrderAndImportance(): void
+    {
+        $rules = Declarations::marginBox('top-right', 'margin-inline:-8px auto!important; margin-left:4px', []);
+        self::assertEquals([
+            ['@top-right.margin-left', Length::parse('-8px', signed: true), true],
+            ['@top-right.margin-right', null, true],
+            ['@top-right.margin-left', Length::parse('4px'), false],
+        ], $rules);
     }
 
     public function testAlternatingPageMarginsShiftTheHeaderBodyAndFooterTogether(): void
