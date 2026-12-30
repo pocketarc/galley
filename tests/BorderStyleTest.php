@@ -98,10 +98,12 @@ final class BorderStyleTest extends PaginationTestCase
         ], $pdf->papers);
     }
 
-    public function testOnlyTheVisibleSidesNeedWholePixelWidths(): void
+    #[TestWith(['@page'])]
+    #[TestWith(['p'])]
+    public function testOnlyTheVisibleSidesNeedWholePixelWidths(string $target): void
     {
         $css = 'border-width:2px .1em; border-style:solid hidden';
-        $html = '<style>@page {'.$css.'} p {'.$css.'}</style><p>A</p>';
+        $html = '<style>'.$target.' {'.$css.'}</style><p>A</p>';
         self::assertSame(Pdf::html(str_replace('.1em', '0', $html))->output(), Pdf::html($html)->output());
         $this->expectException(InvalidArgumentException::class);
         Pdf::html(str_replace('solid hidden', 'none solid', $html));
