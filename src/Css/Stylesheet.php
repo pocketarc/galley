@@ -361,8 +361,11 @@ final class Stylesheet
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
             ];
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
-                $padding = $rules[$prefix.'padding-'.$side][1] ?? null;
-                $boxes[$box]['padding'][] = $padding?->isPercentage() ? $padding : ($this->pixels($boxFont, $padding) ?? 0);
+                // Galley resolves auto margins to zero when a margin box's width and height are both auto.
+                foreach (['padding', 'margin'] as $property) {
+                    $length = $rules[$prefix.$property.'-'.$side][1] ?? null;
+                    $boxes[$box][$property][] = $length?->isPercentage() ? $length : ($this->pixels($boxFont, $length) ?? 0);
+                }
                 $style = $rules[$prefix.Declarations::BORDER_STYLES[$i]][1] ?? 'none';
                 $boxes[$box]['border-style'][] = $style;
                 $boxes[$box]['border-color'][] = Color::resolve($rules[$prefix.Declarations::BORDER_COLORS[$i]][1] ?? null, $color);

@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="margin-box-margins-ref.html">
+<style>
+  @page {
+    size: 220px 120px;
+    margin: 40px 20px;
+    font: 20px/25px Courier;
+    @top-left { content: ""; background: navy; padding: 0 1ch; margin: 5px 6px 10px 0; }
+    @top-right { content: "Code"; background: yellow; margin: 5px 6px 10px; }
+    @bottom-right { content: "P" counter(page); margin: 5px 10% 10px 0; background: #cff; }
+  }
+  body { font: 20px/25px Courier; }
+</style>
+<p>North</p>
+<p>South</p>

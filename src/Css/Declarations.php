@@ -260,8 +260,8 @@ final class Declarations
                 $properties = self::background($name, strtolower($value));
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, strtolower($value), page: true);
-            } elseif ($name === 'padding' || str_starts_with($name, 'padding-')) {
-                $properties = self::page($name, strtolower($value));
+            } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
+                $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'content') {
                 $properties = [$name => MarginContent::parse($value, $strings)];
             } else {
@@ -841,9 +841,9 @@ final class Declarations
         };
     }
 
-    private static function spacing(string $property, ?string $side, string $value): array
+    private static function spacing(string $property, ?string $side, string $value, bool $marginBox = false): array
     {
-        $edges = self::edges($side);
+        $edges = self::edges($side, page: $marginBox);
         $values = preg_split('/\s+/', $value, count($edges) + 1);
         if (!$values || count($values) > count($edges)) {
             return [];
@@ -858,12 +858,12 @@ final class Declarations
                 $declarations[$name] = null;
                 continue;
             }
-            $length = Length::parse($token, percentage: true, viewport: true);
+            $length = Length::parse($token, percentage: true, viewport: !$marginBox);
             if ($length === null) {
                 return [];
             }
             $vertical = $edge === 'top' || $edge === 'bottom';
-            if ($vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
+            if (!$marginBox && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
                 return [];
             }
             $declarations[$name] = $length;

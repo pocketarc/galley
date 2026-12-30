@@ -280,7 +280,7 @@ final class NamedPageCssTest extends TestCase
         }
         yield ['@page auto { page: Report }'];
         yield ['@page Report { display: grid }'];
-        yield ['@page Report { @top-left { margin: 0 } }'];
+        yield ['@page Report { @top-left { margin: 1vw } }'];
         yield ['p { page: Report, Cover }'];
     }
 

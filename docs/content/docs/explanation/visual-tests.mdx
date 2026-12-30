@@ -107,6 +107,8 @@ sources:
   - proof/fixtures/logical-selectors-ref.html
   - proof/fixtures/margin-box-borders-print.html
   - proof/fixtures/margin-box-borders-ref.html
+  - proof/fixtures/margin-box-margins-print.html
+  - proof/fixtures/margin-box-margins-ref.html
   - proof/fixtures/margin-box-padding-print.html
   - proof/fixtures/margin-box-padding-ref.html
   - proof/fixtures/margin-positions-print.html
@@ -293,6 +295,8 @@ sources:
   - proof/wpt/css/css-page/basic-pagination-005-print.html
   - proof/wpt/css/css-page/margin-boxes/alignment-001-print.html
   - proof/wpt/css/css-page/margin-boxes/alignment-001-print-ref.html
+  - proof/wpt/css/css-page/margin-boxes/dimensions-012-print.html
+  - proof/wpt/css/css-page/margin-boxes/dimensions-012-print-ref.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
   - proof/wpt/css/css-page/page-box-007-print.html
@@ -628,6 +632,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
+  - tests/MarginBoxMarginTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
@@ -1330,6 +1335,12 @@ The header in `margin-box-borders-print.html` has a 6-pixel [double border](/ref
 
 The footer uses `background-clip: padding-box`. Its peach background stops above the transparent bottom border, leaving the last six pixels of the sheet white. The reference leaves that space empty. `MarginBoxBorderTest.php` checks both sheets and the positions of the body text, header and page number.
 
+## Why the header has a 12-pixel gap
+
+In `margin-box-margins-print.html`, the navy box needs 24 pixels for padding and 6 for its right margin. The yellow box needs 48 pixels for `Code` and 6 on each side. The two boxes divide the 180-pixel row into 60 and 120 pixels. The [margins](/reference/html/#spacing-between-margin-boxes) stay clear, so the navy ends 6 pixels before the division and the yellow starts 6 pixels after it.
+
+The reference uses a paragraph with a 54-pixel navy border and 12 pixels of padding. Its yellow background covers only the content. In the footer a fixed 18-pixel gap checks the right margin of 10%. `MarginBoxMarginTest.php` checks both pages, including the page numbers and the body text.
+
 ## Why an empty box takes a third of the header
 
 In `margin-box-padding-print.html`, the left header has no text. Its [padding](/reference/html/#margin-box-padding) is one Courier digit on each side, or 24 pixels in total. The right header needs 36 pixels for `ABC` and 12 for padding. The two boxes split 180 pixels in the ratio of 24 to 48. The reference uses a 60-pixel navy border on a yellow paragraph to mark the same division.
@@ -1352,7 +1363,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 200 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 201 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1536,6 +1547,12 @@ The [WPT margin box test](https://github.com/web-platform-tests/wpt/blob/d581171
 In the right margin a single nonbreaking space gives the middle box a line height. It takes all 300 pixels because the other two labels are empty. At the bottom the left label contains a nonbreaking space. The empty center box keeps the two ends equal, so the pink and yellow bands each take 225 pixels.
 
 The upstream reference positions these colors with Grid and Flexbox. The local reference uses five blocks, each 100 pixels high, with fixed border widths. `MarginBackgroundTest.php` checks the nine colored rectangles and confirms that both nonbreaking spaces reach the PDF.
+
+## Why the same 25% gives four different margins
+
+In [WPT case 012](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-012-print.html), two yellow boxes use `margin: 25%`. The top row measures 20em by 4em, so its yellow box leaves 5em on each side and 1em above and below. The right column measures 5em by 16em. There the same declaration gives 1.25em on each side and 4em above and below.
+
+`MarginBoxMarginTest.php` checks the four colored rectangles on those edges against the dimensions in the Grid and Flexbox reference. It adjusts the spacing in 20-pixel Courier to match the widths in Ahem and uses one double-height line for the two-line label. It leaves out the corner that uses `fit-content`. This check runs separately from Proof.
 
 ## Why PHPUnit checks all 16 margin boxes
 
