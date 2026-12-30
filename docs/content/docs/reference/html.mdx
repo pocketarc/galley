@@ -59,6 +59,7 @@ sources:
   - src/Layout/LineStyle.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
+  - src/Layout/Outline.php
   - src/Layout/StructureGroup.php
   - src/Layout/SpaceStyle.php
   - src/Layout/TabAdvance.php
@@ -142,6 +143,7 @@ sources:
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
+  - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxTest.php
@@ -988,6 +990,7 @@ The available relative units depend on where the length appears. Galley measures
 | Block, inline text element, `@page` or margin box `font-size` | Parent font size | Parent line height | `%` of the parent font size |
 | Block, inline text element, `@page` or margin box `line-height` | Local font size | Parent line height | `%` of the local font size |
 | `@page` size, border widths, outline width and outline offset | Page font size | Page line height | None |
+| [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width and height | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
 | Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
@@ -1656,13 +1659,13 @@ Use `@page { border: 6px double navy }` for two navy lines around each sheet. Th
 
 An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin box backgrounds and labels](/reference/html/#margin-boxes).
 
-These properties apply only in `@page` rules. All four sides share the same width, style, color and offset.
+These properties apply to `@page` and to individual [margin boxes](/reference/html/#margin-box-outlines). All four sides share the same width, style, color and offset.
 
 | Property | Values | Default |
 | --- | --- | --- |
 | `outline-style` | `solid`, `double` or `none` | `none` |
 | `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
-| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the page's text color |
+| `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page or margin box |
 | `outline-offset` | A signed or unsigned length | `0` |
 
 The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages and viewport units for both width and offset.
@@ -1758,6 +1761,8 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `auto` | `auto` |
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
+| [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none currentColor` |
+| [`outline-offset`](/reference/html/#margin-box-outlines) | One signed or unsigned length | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the padded area | See the table above |
 | [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
@@ -1919,6 +1924,30 @@ For a line without text, set `content: ""` on `@top-center`. If it's the only bo
 Margin boxes accept the [physical border properties](/reference/html/#block-borders) and the same width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
 Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
+
+### Margin box outlines
+
+An outline follows the outer edge of the box's border. It takes up no space, so the label and neighboring boxes stay in place. Each box accepts the [same outline properties and values as the page](/reference/html/#page-outlines). It uses the label's text color for `currentColor`. The units `em` and `lh` use the label's font size and line height. [Root-relative units](/reference/html/#lengths) such as `rem` use the root font.
+
+```css
+@page {
+  margin: 40px;
+  @top-center {
+    content: "Orders";
+    width: 100px;
+    height: 24px;
+    margin: auto;
+    outline: 2px solid navy;
+    outline-offset: 2px;
+  }
+}
+```
+
+The automatic margins leave 8 pixels above and below the header. The gap and the line use 4 pixels on each side, leaving 4 pixels between the outline and the top of the sheet.
+
+A negative offset moves the outline inward. Galley draws it over the label and its text decorations. The outline can extend into a neighboring box or the document. The sheet edge clips it.
+
+Use `content: ""` for an empty frame. With `content: none` or `content: normal`, the box has no outline.
 
 ### Margin box backgrounds
 
@@ -2325,11 +2354,11 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
 For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
-Backgrounds, borders, text decorations and page outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. Galley rejects partial opacity and `none` in comma-separated functions.
+Backgrounds, borders, text decorations and outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. Galley rejects partial opacity and `none` in comma-separated functions.
 
 Hexadecimal values take 3, 4, 6 or 8 digits after `#`. For an opaque color, use `F` in `#RGBA` or `FF` in `#RRGGBBAA`. For a transparent color, use `0` or `00` respectively. Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
@@ -2343,7 +2372,7 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `background`, `background-color` | [Margin boxes](/reference/html/#margin-box-backgrounds) | One color. Fills the whole box behind its label by default. |
 | `background-clip` | [Margin boxes](/reference/html/#margin-box-backgrounds) | `border-box` covers the entire box. `padding-box` excludes the border. `content-box` excludes the padding and border. |
 | `background-clip` | `@page` | `border-box`, `padding-box` or `content-box`. The page background covers the full sheet with all three values. |
-| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` | One color. Omitting the color in `outline` resets it to `currentColor`. |
+| `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` and [margin boxes](/reference/html/#margin-box-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body` | With `border-box`, `padding-box` or `content-box`, the `body` background shows through the gaps in double borders on both `body` and `@page`. |
 | `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |

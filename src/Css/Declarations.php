@@ -278,6 +278,8 @@ final class Declarations
                 $properties = self::background($name, strtolower($value));
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, strtolower($value), page: true);
+            } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
+                $properties = self::page($name, strtolower($value));
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, strtolower($value), marginBox: true);
             } elseif ($name === 'text-underline-offset') {

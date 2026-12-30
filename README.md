@@ -291,7 +291,7 @@ Use `hwb()` to mix a hue with white and black. Separate the values with spaces. 
 
 In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%.
 
-For borders, backgrounds, text decorations and page outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. Text must be opaque. Galley rejects partial opacity.
+Borders, backgrounds, text decorations and outlines can be fully transparent. Use `transparent`, `#0000` or any color with zero alpha, such as `rgb(0 0 0 / 0)`. Text must be opaque. Galley rejects partially transparent colors.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
@@ -334,6 +334,25 @@ To center a title 100 pixels wide in a 50-pixel top margin, use `@page { margin-
 To limit a centered header to 120 pixels wide, use `@page { @top-center { content: "Orders"; max-width: 120px; box-sizing: border-box; padding: 0 8px; border: 2px solid } }`. With 8 pixels of padding and a 2-pixel border on each side, the title has up to 100 pixels of space. The text must fit on one line. You can also set `min-width`, `min-height` and `max-height`.
 
 To give a title a double underline, use `@page { @top-center { content: "Orders"; text-decoration: underline double 1px navy; text-underline-offset: 3px } }`. Both lines end at the last letter. To draw a rule across the full width of the box, use `border-bottom`.
+
+To frame a running header without changing its size, set `outline` on the `@top-center` margin box.
+
+```css
+@page {
+  margin: 40px;
+
+  @top-center {
+    content: "Orders";
+    width: 100px;
+    height: 24px;
+    margin: auto;
+    outline: 2px solid navy;
+    outline-offset: 2px;
+  }
+}
+```
+
+In this example, the outline starts 2px outside the box. Any part of the outline beyond the edge of the sheet is clipped.
 
 Set `font-family`, `font-weight` or `font-style` in `@page` for all margin labels on a page. To change one label, override any of these properties in its margin box. In this example, Galley prints the title "Orders" in Helvetica and the page number in bold Helvetica. The body font stays the same.
 
@@ -476,7 +495,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 204 visual comparisons.
+For 100 of its 205 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

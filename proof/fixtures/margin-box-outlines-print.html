@@ -1,0 +1,29 @@
+<!doctype html>
+<link rel="match" href="margin-box-outlines-ref.html">
+<style>
+  @page {
+    size: 200px 120px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    @top-center {
+      content: "Orders";
+      width: 100px;
+      height: 24px;
+      margin: auto;
+      background: #fc9;
+      outline: 2px solid navy;
+      outline-offset: 2px;
+    }
+    @bottom-center {
+      content: "P" counter(page);
+      width: 60px;
+      height: 24px;
+      margin: auto;
+      outline: 6px double maroon;
+    }
+  }
+  body { font: 20px/24px Courier; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>
