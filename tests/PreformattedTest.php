@@ -133,7 +133,7 @@ final class PreformattedTest extends PaginationTestCase
     #[TestWith(['inter-word', '', '   ', 48, 36, "9.000000 Tw <412042> Tj\n0 Tw\n<202020> Tj"])]
     #[TestWith(['inter-word', 'letter-spacing:1px;word-spacing:2px', '   ', 49, 44, "<412042> Tj\n1.500000 Tw\n<2020> Tj"])]
     #[TestWith(['inter-character', 'letter-spacing:1px;word-spacing:2px', '   ', 49, 44, "<4120> Tj\n0.750000 Tc\n<422020> Tj"])]
-    #[TestWith(['inter-word', 'letter-spacing:1px;word-spacing:2px', '&#9;', 49, 78, "<20> Tj\n[-3200.000000] TJ"])]
+    #[TestWith(['inter-word', 'letter-spacing:1px;word-spacing:2px', '&#9;', 49, 79, "<20> Tj\n[-3200.000000] TJ"])]
     public function testJustificationStopsBeforeHangingSpaces(
         string $method, string $spacing, string $spaces, int $left, int $width, string $operators,
     ): void {
@@ -146,9 +146,9 @@ final class PreformattedTest extends PaginationTestCase
         self::assertStringContainsString($operators, Pdf::html('<style>'.$css.'</style>'.$body)->output());
     }
 
-    #[TestWith(['&#9;', 119, "[-4600.000000] TJ\n"])]
-    #[TestWith([' ', 27, ''])]
-    public function testWordSpacingAppliesOnlyToRealTrailingSpaces(string $space, int $width, string $adjustment): void
+    #[TestWith(['&#9;', 120, "<4120> Tj\n[-4600.000000] TJ\n0 Tw\n0 Tc\n"])]
+    #[TestWith([' ', 27, "<41> Tj\n0 Tc\n<20> Tj\n0 Tw\n"])]
+    public function testWordSpacingAppliesOnlyToRealTrailingSpaces(string $space, int $width, string $operators): void
     {
         $css = 'pre {font-size:20px;letter-spacing:1px;word-spacing:2px}';
         $body = '<pre><mark>A'.$space.'</mark><br>B</pre>';
@@ -156,7 +156,7 @@ final class PreformattedTest extends PaginationTestCase
         self::assertEquals($width, $line->decorations()['background'][0]->widthPx);
         self::assertEquals($width, $line->textRightPx());
         $pdf = Pdf::html('<style>'.$css.'</style>'.$body)->output();
-        self::assertStringContainsString("1.500000 Tw 0.750000 Tc <41> Tj\n0 Tc\n<20> Tj\n".$adjustment."0 Tw\n<20> Tj", $pdf);
+        self::assertStringContainsString('1.500000 Tw 0.750000 Tc '.$operators.'<20> Tj', $pdf);
     }
 
     #[TestWith([' '])]

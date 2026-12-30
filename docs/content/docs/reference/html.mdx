@@ -58,6 +58,8 @@ sources:
   - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/StructureGroup.php
+  - src/Layout/SpaceStyle.php
+  - src/Layout/TabAdvance.php
   - src/Layout/TextLine.php
   - src/Layout/WrapPoint.php
   - src/Layout/WrappedLine.php
@@ -176,6 +178,7 @@ sources:
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
+  - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
 ---
@@ -288,7 +291,7 @@ Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The differe
 - With `break-spaces`, each space or tab takes up room on the line. Galley can wrap after each one, even within a run.
 - With `pre`, the whole line must fit, including trailing spaces.
 
-Tab stops start at the block's left content edge and repeat every eight spaces in the block font, including letter and word spacing. If the next stop is less than `0.5ch` away, Galley uses the following stop. The PDF stores a space for each tab and adjusts the width to reach the stop.
+Use [`tab-size`](/reference/html/#tab-stops) to set the distance between stops for preserved tabs.
 
 The `white-space` shorthand accepts `collapse`, `preserve-breaks`, `preserve` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
 
@@ -301,6 +304,29 @@ In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` t
 Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException`.
 
 Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). None of these properties is available in `@page` or its margin boxes.
+
+### Tab stops
+
+[`tab-size`](https://www.w3.org/TR/css-text-3/#tab-size-property) sets the interval between stops for [preserved tabs](/reference/html/#white-space). The initial value is `8`. A tab that collapses into a space ignores this property.
+
+| Value | Distance between stops |
+| --- | --- |
+| Nonnegative number | That many spaces in the block font, including letter and word spacing |
+| Nonnegative [length](/reference/html/#lengths) | The length in whole CSS pixels |
+| `0` or `0px` | No advance, even with inter-character justification |
+
+```html
+<pre style="font-size: 20px; tab-size: 4">A&#9;B
+<span style="tab-size: 2.5">C&#9;D</span></pre>
+```
+
+Each Courier space takes 12 pixels. The `B` starts 48 pixels from the block's left content edge and the `D` starts 30 pixels from that edge. An inline element can change the interval. All stops use the same origin, even when the text has a first-line indent. If the next stop is less than `0.5ch` away, Galley uses the following stop. The PDF stores a space for each tab and adjusts its width to reach the stop.
+
+A tab at the end of a line extends to its stop. For example, with `tab-size: 48px`, a line containing only a tab measures 48 pixels with either `letter-spacing: 3px` or `letter-spacing: -3px`.
+
+Children inherit a number unchanged. A child block uses its own font to measure that many spaces. With a length such as `2em`, children inherit the pixel value computed where you set it.
+
+A numeric interval must resolve to a multiple of 0.001 pixels between 0 and 19200 pixels. Galley rejects percentages, negative values and `calc()`. The property applies to text in the document and is unavailable in `@page` and its margin boxes.
 
 ### Letter case
 
@@ -626,6 +652,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`letter-spacing`, `word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` |
 | [`white-space`](/reference/html/#white-space) | `normal` |
 | [`white-space-collapse`](/reference/html/#white-space) | `collapse` |
+| [`tab-size`](/reference/html/#tab-stops) | `8` |
 | [`text-wrap` and `text-wrap-mode`](/reference/html/#white-space) | `wrap` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
 | [`overflow-wrap` and `word-wrap`](/reference/html/#long-words) | `normal` |
@@ -1334,7 +1361,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements never print and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata.
 
 ```html
 <style>

@@ -137,9 +137,15 @@ final readonly class LineBreaker
         return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
     }
 
-    private function tabAdvance(int $x): int
+    private function tabAdvance(int $x, Length|int|null $size): int
     {
-        $interval = 8 * $this->advance(' ', $this->base);
+        // For numeric tab-size, measure spaces in the block's font even when the inline font differs.
+        $space = $this->advance(' ', $this->base);
+        $interval = match (true) {
+            $size instanceof Length => $size->tabInterval($space),
+            $size === null => 8 * $space,
+            default => $size * 1000,
+        };
         if ($interval === 0) {
             return 0;
         }
@@ -266,7 +272,7 @@ final readonly class LineBreaker
         $start = 0;
         $font = $this->base;
         $mode = WrapMode::AllowSplits;
-        $spaces = SpaceMode::Collapse;
+        $spaces = new SpaceStyle();
         $trailing = 1000 * $this->letterSpacingPx;
         do {
             $limit = $start === 0 ? $first : $rest;
@@ -280,7 +286,7 @@ final readonly class LineBreaker
                 $mode = $wrapModes[$end] ?? $mode;
                 $spaces = $spaceModes[$end] ?? $spaces;
                 $glyph = $text[$end];
-                $current = $glyph === ' ' || $glyph === "\t" ? $spaces : null;
+                $current = $glyph === ' ' || $glyph === "\t" ? $spaces->mode : null;
                 $afterSpace = $previous === SpaceMode::BreakAfter
                     || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
                 if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
@@ -292,13 +298,15 @@ final readonly class LineBreaker
                     }
                 }
                 if ($glyph === "\t") {
-                    $advance = $this->tabAdvance($indent + $used);
-                    $tabs[$end - $start] = $advance - $this->advance(' ', $font);
+                    $advance = $this->tabAdvance($indent + $used, $spaces->tabSize);
+                    $tabs[$end - $start] = new TabAdvance($advance, $advance - $this->advance(' ', $font));
+                    // A zero-width tab preserves the gap after the preceding character.
+                    $retained = $advance === 0 && $end > $start ? $finalSpacing : $trailing;
                 } else {
                     $advance = $this->advance($glyph, $font);
+                    // Negative word spacing can make a space narrower than the letter spacing removed at the end of a line.
+                    $retained = max(0, $trailing - $advance);
                 }
-                // Negative word spacing can make a space or tab narrower than the letter spacing removed at the end of a line.
-                $retained = max(0, $trailing - $advance);
                 if ($current === SpaceMode::Hang) {
                     ++$hung;
                 } elseif ($used + $advance + $retained > $limit) {

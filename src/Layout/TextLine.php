@@ -62,7 +62,8 @@ final readonly class TextLine
     {
         $changes = $this->letterSpacingChanges;
         $last = strlen($this->text) - 1;
-        if ($last > 0 && ($changes === [] ? $this->letterSpacingPx : $changes[array_key_last($changes)]) != 0) {
+        if ($last > 0 && !isset($this->tabAdjustments[$last])
+            && ($changes === [] ? $this->letterSpacingPx : $changes[array_key_last($changes)]) != 0) {
             $changes[$last] ??= 0;
         }
 
@@ -136,7 +137,8 @@ final readonly class TextLine
                 }
             }
             $x = $this->leftPx + $advance / 1000 + $spacing;
-            $gap = $at === strlen($this->text) ? 0 : $letter;
+            // A highlight ending at a tab extends to the tab stop.
+            $gap = $at === strlen($this->text) || isset($this->tabAdjustments[$at - 1]) ? 0 : $letter;
             $backgrounds?->change($style?->background, $x, $gap);
             $lines?->change($style?->active, $x, $gap);
         }

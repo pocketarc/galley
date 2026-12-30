@@ -21,7 +21,7 @@ final class InlineText
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
     private array $spaceModes = [];
-    private SpaceMode $lastSpaceMode = SpaceMode::Collapse;
+    private SpaceStyle $lastSpaces;
     private ?array $pendingStrut = null;
     private array $styles = [];
     private array $fonts = [];
@@ -37,6 +37,7 @@ final class InlineText
         private readonly ?string $language,
         private readonly InlineBox $baseFont,
     ) {
+        $this->lastSpaces = new SpaceStyle();
         $this->activeColor = $baseColor;
         $this->activeFont = $baseFont;
     }
@@ -52,7 +53,7 @@ final class InlineText
 
     private function endsInCollapsedSpace(): bool
     {
-        return $this->lastSpaceMode === SpaceMode::Collapse && str_ends_with($this->text, ' ');
+        return $this->lastSpaces->mode === SpaceMode::Collapse && str_ends_with($this->text, ' ');
     }
 
     private function setWrapMode(int $offset, WrapMode $mode): void
@@ -152,8 +153,9 @@ final class InlineText
             $this->wrapping = $context;
         }
         // Style offsets refer to text after whitespace collapses across inline elements.
-        if ($spaces !== $this->lastSpaceMode) {
-            $this->spaceModes[$offset] = $this->lastSpaceMode = $spaces;
+        $tabSize = $spaces === SpaceMode::Collapse ? null : ($part->tabSize ?? null);
+        if ($spaces !== $this->lastSpaces->mode || $tabSize !== $this->lastSpaces->tabSize) {
+            $this->spaceModes[$offset] = $this->lastSpaces = new SpaceStyle($spaces, $tabSize);
         }
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
         if ($font != $previousFont) {

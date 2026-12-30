@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Layout\InlineBox;
@@ -22,6 +23,7 @@ final readonly class TextRun
         public ?TextDecoration $decoration = null,
         public ?WrapContext $wrapping = null,
         public SpaceMode $spaces = SpaceMode::Collapse,
+        public Length|int|null $tabSize = null,
     ) {}
 
     public function display(string $before, ?string $language, ?string $previousLanguage = null): string

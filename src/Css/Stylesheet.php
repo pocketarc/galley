@@ -550,6 +550,9 @@ final class Stylesheet
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent) {
                 $value = $value->computed($font, $this->rootFont, $paper);
+            } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
+                $properties[$name] = $value;
+                continue;
             } elseif ($value instanceof Length && $value->isZero()) {
                 $value = 0;
             } elseif ($value instanceof Length && !$value->isPercentage()) {
@@ -700,7 +703,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
-                'overflow-wrap', 'text-transform', 'color' => $display !== null,
+                'overflow-wrap', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => Markup::isInlineText($tag),
