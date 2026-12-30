@@ -47,28 +47,20 @@ final class BlockBox
         return $error;
     }
 
-    public function rectangles(int $pageTop, int $pageBottom, int $printableTop): Generator
+    public function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
     {
         $block = $this->block;
-        $color = $block->borderColor;
         $offset = $printableTop - $pageTop;
         $top = max($this->top + $block->borderTop, $pageTop);
         $bottom = $this->bottom === null ? $pageBottom : min($this->bottom - $block->borderBottom, $pageBottom);
         $height = $bottom - $top;
 
-        if ($color !== null) {
-            if ($block->borderTop > 0 && $this->top >= $pageTop) {
-                yield new Rectangle($color, $this->left, $this->top + $offset, $this->width, $block->borderTop);
-            }
-            if ($block->borderBottom > 0 && $this->bottom !== null && $this->bottom <= $pageBottom) {
-                yield new Rectangle($color, $this->left, $bottom + $offset, $this->width, $block->borderBottom);
-            }
-            if ($height > 0 && $block->borderLeft > 0) {
-                yield new Rectangle($color, $this->left, $top + $offset, $block->borderLeft, $height);
-            }
-            if ($height > 0 && $block->borderRight > 0) {
-                yield new Rectangle($color, $this->left + $this->width - $block->borderRight, $top + $offset,
-                    $block->borderRight, $height);
+        if ($block->borderColors !== []) {
+            $first = $this->top >= $pageTop ? $block->borderTop : 0;
+            $last = $this->bottom !== null && $this->bottom <= $pageBottom ? $block->borderBottom : 0;
+            foreach (BorderSide::shapes($block->borderColors, [$first, $block->borderRight, $last, $block->borderLeft],
+                $this->left, $top + $offset - $first, $this->width, $height + $first + $last) as $shape) {
+                yield $shape;
             }
         }
         if ($block->background === null || $height <= 0) {

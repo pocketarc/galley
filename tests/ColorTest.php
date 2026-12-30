@@ -30,7 +30,9 @@ final class ColorTest extends TestCase
             $border = array_column(Declarations::parse('border: 1px solid '.strtoupper($name)), 1, 0);
             self::assertSame($expected, $text, $name);
             self::assertSame($expected, $background, $name);
-            self::assertSame($expected, $border['border-color'], $name);
+            foreach (['top', 'right', 'bottom', 'left'] as $side) {
+                self::assertSame($expected, $border['border-'.$side.'-color'], $name);
+            }
         }
     }
 

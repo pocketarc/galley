@@ -1,0 +1,74 @@
+{
+  "border-color-valid.html": [
+    ["border-color", "currentcolor"],
+    ["border-color", "currentColor"],
+    ["border-color", "red yellow green blue"],
+    ["border-top-color", "red"],
+    ["border-right-color", "yellow"],
+    ["border-bottom-color", "green"],
+    ["border-left-color", "blue"]
+  ],
+  "border-color-invalid.html": [
+    ["border-color", "auto"],
+    ["border-color", "black, white"],
+    ["border-color", "black white red green blue"]
+  ],
+  "border-color-shorthand.html": [
+    ["currentcolor", {"border-top-color": "currentcolor", "border-right-color": "currentcolor", "border-bottom-color": "currentcolor", "border-left-color": "currentcolor"}],
+    ["red yellow", {"border-top-color": "red", "border-right-color": "yellow", "border-bottom-color": "red", "border-left-color": "yellow"}],
+    ["red yellow green", {"border-top-color": "red", "border-right-color": "yellow", "border-bottom-color": "green", "border-left-color": "yellow"}],
+    ["red yellow green blue", {"border-top-color": "red", "border-right-color": "yellow", "border-bottom-color": "green", "border-left-color": "blue"}]
+  ],
+  "border-block-color-invalid.html": [
+    ["border-block-start-color", "#12"],
+    ["border-block-start-color", "auto"],
+    ["border-block-start-color", "red green"],
+    ["border-block-start-color", "rgb"],
+    ["border-block-start-color", "rgb(1,2,3,4,5)"],
+    ["border-block-start-color", "rgb(10%, 20, 30%)"],
+    ["border-block-end-color", "#123456789"],
+    ["border-block-end-color", "123"],
+    ["border-block-end-color", "hsla(1,2,3,4,5)"],
+    ["border-block-end-color", "red, green"],
+    ["border-block-end-color", "rgb(1)"],
+    ["border-block-end-color", "rgba(-2, 300, 400%, -0.5)"],
+    ["border-block-color", "auto"],
+    ["border-block-color", "lime, transparent"],
+    ["border-block-color", "red green blue"]
+  ],
+  "border-block-color-valid.html": [
+    ["border-block-start-color", "currentcolor"],
+    ["border-block-start-color", "rgb(2, 3, 4)"],
+    ["border-block-end-color", "#234"],
+    ["border-block-end-color", "transparent"],
+    ["border-block-color", "#234"],
+    ["border-block-color", "transparent rgb(2, 3, 4)"],
+    ["border-block-color", "rgb(2, 3, 4) rgb(2, 3, 4)"]
+  ],
+  "border-inline-color-invalid.html": [
+    ["border-inline-start-color", "#12"],
+    ["border-inline-start-color", "auto"],
+    ["border-inline-start-color", "red green"],
+    ["border-inline-start-color", "rgb"],
+    ["border-inline-start-color", "rgb(1,2,3,4,5)"],
+    ["border-inline-start-color", "rgb(10%, 20, 30%)"],
+    ["border-inline-end-color", "#123456789"],
+    ["border-inline-end-color", "123"],
+    ["border-inline-end-color", "hsla(1,2,3,4,5)"],
+    ["border-inline-end-color", "red, green"],
+    ["border-inline-end-color", "rgb(1)"],
+    ["border-inline-end-color", "rgba(-2, 300, 400%, -0.5)"],
+    ["border-inline-color", "auto"],
+    ["border-inline-color", "lime, transparent"],
+    ["border-inline-color", "red green blue"]
+  ],
+  "border-inline-color-valid.html": [
+    ["border-inline-start-color", "currentcolor"],
+    ["border-inline-start-color", "rgb(2, 3, 4)"],
+    ["border-inline-end-color", "#234"],
+    ["border-inline-end-color", "transparent"],
+    ["border-inline-color", "#234"],
+    ["border-inline-color", "transparent rgb(2, 3, 4)"],
+    ["border-inline-color", "rgb(2, 3, 4) rgb(2, 3, 4)"]
+  ]
+}
