@@ -149,6 +149,7 @@ sources:
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
+  - tests/AdditiveCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
@@ -2201,10 +2202,11 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 | Descriptor | Values | Effect |
 | --- | --- | --- |
-| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic`, `numeric` or `extends decimal` | Use `extends decimal` for the digits 0 through 9. The other values select a [numbering system](#inline-counter-styles) from `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
-| `symbols` | One or more quoted strings or identifiers | Omit this descriptor with `extends decimal`. All other systems require it. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic`, `numeric`, `additive` or `extends decimal` | Use `extends decimal` for the digits 0 through 9 and `additive` for [weighted symbols](#additive-counter-styles). The other values select a [numbering system](#inline-counter-styles) from `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
+| `symbols` | One or more quoted strings or identifiers | Omit this descriptor with `extends decimal`. The `additive` system ignores it. All other systems require it. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| [`additive-symbols`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-symbols) | Comma-separated pairs of one weight and one symbol in either order | Required for `additive`. Omit it with `extends decimal`. Other systems ignore it. |
 | [`pad`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-pad) | An integer from 0 to 2147483647 and one symbol, in either order | Sets the minimum length. Galley inserts one copy of the symbol for each missing character. The default is 0. |
-| [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric`, `extends decimal` and negative values admitted by an explicit range on `alphabetic` or `symbolic`. |
+| [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric`, `extends decimal` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. |
 | [`range`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-range) | `auto` (default) or one or more pairs of bounds separated by commas | Each pair includes both endpoints. Use `infinite` for an open end. |
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
 | `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
@@ -2227,6 +2229,30 @@ With repeated descriptors, the last value wins. With repeated definitions of the
 Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. To use a style outside the [built-in table](#counter-styles) in `counter()` or `counters()`, define it in the document.
 
 The built-in `upper-latin` style uses the current definition of `upper-alpha`. For example, `@counter-style upper-alpha { symbols: X }` makes both styles print `X` for 1. Defining `upper-latin` separately changes only `upper-latin`. The same rule applies to `lower-latin` and `lower-alpha`.
+
+### Additive counter styles
+
+The [additive system](https://www.w3.org/TR/css-counter-styles-3/#additive-system) builds a label by adding the weights of its symbols. List the weights in strictly descending order. Each must be an integer from 0 through 2147483647.
+
+```css
+@counter-style Tally {
+  system: additive;
+  additive-symbols: 5 V, 1 I, 0 Z;
+}
+@page { @top-left { content: counter(page, Tally) } }
+```
+
+| Value | Label |
+| --- | --- |
+| 0 | `Z` |
+| 4 | `IIII` |
+| 5 | `V` |
+| 6 | `VI` |
+| 12 | `VVII` |
+
+Galley takes as many copies of each symbol as fit, starting with the largest weight. If a remainder is left, the [fallback](#counter-ranges-and-fallbacks) receives the original value. For example, with `3 A, 2 B`, Galley takes one `A` for 4 and has 1 left. It uses the fallback for 4 without trying two copies of `B`.
+
+A zero weight supplies a label only for zero. Without it, zero uses the fallback. The automatic range starts at zero. An explicit range can include negative values.
 
 ### Counter ranges and fallbacks
 
@@ -2312,7 +2338,7 @@ Galley uses the running number from `counter(page)` or `counters(page, ".")` in 
 
 Only the running number contributes to the viewer label. If its styles differ across the sheet, Galley uses decimal. The built-in `upper-latin` and `upper-alpha` count as one style. A separate [definition of `upper-latin`](#named-counter-styles) can make them differ.
 
-Named and inline styles agree when they use the same numbering system and the same symbol strings in the same order. Galley also compares the padding, negative signs, ranges and fallback name. For `fixed`, the starting values must match. For example, with symbols `A B`, `fixed 1` prints `B` for 2 and `fixed 2` prints `A`. A sheet that uses both for the running number gets the viewer label `2`.
+Named and inline styles agree when they use the same numbering system and the same symbol strings in the same order. Galley also compares the padding, negative signs, ranges and fallback name. For [additive styles](#additive-counter-styles), each symbol must have the same weight in both styles. For `fixed`, the starting values must match. For example, with symbols `A B`, `fixed 1` prints `B` for 2 and `fixed 2` prints `A`. A sheet that uses both for the running number gets the viewer label `2`.
 
 The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
 

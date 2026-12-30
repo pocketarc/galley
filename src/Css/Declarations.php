@@ -309,6 +309,7 @@ final class Declarations
         $system = 'symbolic';
         $first = 1;
         $symbols = [];
+        $additiveSymbols = [];
         $pad = [0, ''];
         $negative = ['-', ''];
         $ranges = [];
@@ -322,7 +323,7 @@ final class Declarations
                     $system = 'extends decimal';
                     continue;
                 }
-                if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
+                if (!preg_match('/\A(cyclic|numeric|alphabetic|symbolic|fixed|additive)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/i', $value, $match)) {
                     throw new InvalidArgumentException($error);
                 }
                 $system = strtolower($match[1]);
@@ -332,6 +333,15 @@ final class Declarations
                 $first = self::signedInteger($match[2] ?? '1') ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'symbols') {
                 $symbols = CounterSymbols::parseSymbols($value, $strings) ?? throw new InvalidArgumentException($error);
+            } elseif ($descriptor === 'additive-symbols') {
+                $additiveSymbols = [];
+                foreach (explode(',', $value) as $pair) {
+                    [$weight, $symbol] = self::weightedSymbol(trim($pair), $strings) ?? throw new InvalidArgumentException($error);
+                    if ($additiveSymbols !== [] && $weight >= array_key_last($additiveSymbols)) {
+                        throw new InvalidArgumentException($error);
+                    }
+                    $additiveSymbols[$weight] = $symbol;
+                }
             } elseif ($descriptor === 'range') {
                 $ranges = self::counterRanges($value) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'fallback') {
@@ -340,7 +350,7 @@ final class Declarations
                 }
                 $fallback = CounterStyle::fallbackName($value, $definedStyles);
             } elseif ($descriptor === 'pad') {
-                $pad = self::counterPad($value, $strings) ?? throw new InvalidArgumentException($error);
+                $pad = self::weightedSymbol($value, $strings) ?? throw new InvalidArgumentException($error);
             } elseif ($descriptor === 'negative') {
                 $parts = CounterSymbols::parseSymbols($value, $strings);
                 if (!$parts || count($parts) > 2) {
@@ -357,8 +367,10 @@ final class Declarations
             }
         }
 
-        if ($system === 'extends decimal') {
-            if ($symbols !== []) {
+        if ($system === 'additive') {
+            $symbols = $additiveSymbols;
+        } elseif ($system === 'extends decimal') {
+            if ($symbols !== [] || $additiveSymbols !== []) {
                 throw new InvalidArgumentException($error);
             }
             $system = 'numeric';
@@ -401,22 +413,22 @@ final class Declarations
         return self::signedInteger($value) ?? ($value[0] === '-' ? -2147483647 - 1 : 2147483647);
     }
 
-    private static function counterPad(string $value, array $strings): ?array
+    private static function weightedSymbol(string $value, array $strings): ?array
     {
         if (preg_match('/\A([+-]?\d++)(?:\s+|(?=\x1f))(.+)\z/', $value, $parts)) {
-            [, $width, $symbol] = $parts;
+            [, $weight, $symbol] = $parts;
         } elseif (preg_match('/\A(\x1f\d+\x1f|[a-z0-9_-]++)\s*([+-]?\d+)\z/i', $value, $parts)) {
-            [, $symbol, $width] = $parts;
+            [, $symbol, $weight] = $parts;
         } else {
             return null;
         }
         $symbols = CounterSymbols::parseSymbols($symbol, $strings);
-        $width = self::signedInteger($width);
-        if (count($symbols ?? []) !== 1 || $width === null || $width < 0) {
+        $weight = self::signedInteger($weight);
+        if (count($symbols ?? []) !== 1 || $weight === null || $weight < 0) {
             return null;
         }
 
-        return [$width, $symbols[0]];
+        return [$weight, $symbols[0]];
     }
 
     public static function marginBox(string $box, string $css, array $strings, array $counterStyles = []): array

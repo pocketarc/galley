@@ -484,6 +484,8 @@ Define `@counter-style Folio { system: extends decimal; pad: 3 "0"; }`. Use `cou
 
 Define `@counter-style Opening { system: alphabetic; symbols: A B; range: 1 2; fallback: decimal-leading-zero }`. Use `counter(page, Opening)` to label the first four sheets `A`, `B`, `03` and `04`. The page counter continues to increase when the style changes.
 
+Define `Tally` with `@counter-style Tally { system: additive; additive-symbols: 5 V, 1 I }`. List the weights in descending order. Galley starts with the largest weight that fits. Use `counter(page, Tally)` to print `IIII`, `V` and `VI` on sheets 4 through 6.
+
 To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
 
 Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
@@ -580,7 +582,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 218 visual comparisons.
+For 100 of its 219 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

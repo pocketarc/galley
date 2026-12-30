@@ -48,6 +48,7 @@ sources:
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
+  - tests/AdditiveCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
   - tests/MetadataTest.php
@@ -109,6 +110,8 @@ Each margin label can format the running number, total and custom counters indep
 [Inline counter styles](/reference/html/#inline-counter-styles) use quoted strings for symbols. For example, `counter(page, symbols(cyclic "Front" "Back"))` alternates the printed page number and viewer label between `Front` and `Back`. The sheet indexes in `$pdf->papers` stay in order. A [named counter style](/reference/html/#named-counter-styles) can supply the same symbols to several labels. Its definition applies only to the current document. With `system: extends decimal` and `pad: 3 "0"`, the first sheet shows `001` in print and in the viewer. Its index in `$pdf->papers` is still `0`.
 
 A [counter range](/reference/html/#counter-ranges-and-fallbacks) can change the numbering style partway through a document. The fallback style receives the current counter value. For example, after `A` and `B` on the first two sheets, a fallback to `decimal-leading-zero` labels the third sheet `03` in print and in the viewer.
+
+An [additive style](/reference/html/#additive-counter-styles) uses weighted symbols. With `5 V, 1 I`, a counter value of 6 prints as `VI` and gives the sheet the same viewer label. The number of sheets in `$pdf->papers` is independent of those weights.
 
 Galley marks the printed margin text as a pagination artifact in the PDF. It adds no paragraph tags. The running numbers also supply [page labels for PDF viewers](/reference/html/#pdf-page-labels). If the labels are `i`, `ii`, `1` and `2`, the sheet labeled `1` still has index `2` in `$pdf->papers`.
 

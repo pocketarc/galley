@@ -149,6 +149,8 @@ sources:
   - proof/fixtures/padded-counter-styles-ref.html
   - proof/fixtures/counter-style-ranges-print.html
   - proof/fixtures/counter-style-ranges-ref.html
+  - proof/fixtures/additive-counter-styles-print.html
+  - proof/fixtures/additive-counter-styles-ref.html
   - proof/fixtures/page-count-print.html
   - proof/fixtures/page-fonts-print.html
   - proof/fixtures/page-fonts-ref.html
@@ -314,6 +316,10 @@ sources:
   - proof/wpt/css/css-content/parsing/content-invalid.html
   - proof/wpt/css/css-counter-styles/predefined-counter-style-names-parsing.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/name-case-folding.html
+  - proof/wpt/css/css-counter-styles/counter-style-at-rule/additive-symbols-syntax.html
+  - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-invalid.html
+  - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive-ref.html
+  - proof/wpt/css/css-counter-styles/counter-style-at-rule/system-additive.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/descriptor-negative-invalid.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/descriptor-negative-ref.html
   - proof/wpt/css/css-counter-styles/counter-style-at-rule/descriptor-negative.html
@@ -671,6 +677,7 @@ sources:
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
+  - tests/AdditiveCounterStyleTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
   - tests/DisplayTest.php
@@ -838,6 +845,12 @@ The reference sets all six labels explicitly. `PaddedCounterStyleTest.php` also 
 In `counter-style-ranges-print.html`, the [opening style](/reference/html/#counter-ranges-and-fallbacks) covers 1 and 2. The third sheet falls outside that range. The fallback style pads the current value, 3, so the reference expects `03`. Restarting the count would produce `01`.
 
 The other header shows `Front`, `Back` and `Front`. Its two styles name each other as fallbacks, and one of them covers each sheet. The [WPT fallback example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/descriptor-fallback.html) also includes numbers that neither style covers. `CounterStyleRangeTest.php` checks the printed numbers and viewer labels against all 27 entries in that reference. It also checks [range syntax](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/range-syntax.html) and invalid declarations separately.
+
+## Why four prints as IIII
+
+In `additive-counter-styles-print.html`, the first sheet starts at 4. The [additive style](/reference/html/#additive-counter-styles) has two weights, 5 for `V` and 1 for `I`. Four copies of `I` fit the first value. On the next two sheets the label shrinks to `V` and then grows to `VI`. The reference sets the text on each sheet. The test also reads all three labels from the PDF page label dictionary.
+
+The [WPT example with weights 3 and 2](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/system-additive.html) leaves a remainder for 4. Its reference expects `4`, even though two copies of the second symbol would add up to 4. `AdditiveCounterStyleTest.php` checks that example, the [weight syntax cases](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-counter-styles/counter-style-at-rule/additive-symbols-syntax.html) and the rule with no weights.
 
 ## How the reference checks alternating heights
 
@@ -1583,7 +1596,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 218 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 219 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
