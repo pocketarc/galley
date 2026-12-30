@@ -453,7 +453,8 @@ final class Declarations
             return ['bookmark-label' => null];
         }
         if (preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) && isset($strings[$token[1]])) {
-            $label = str_replace(["\t", "\r", "\n", "\f"], ' ', $strings[$token[1]]);
+            $label = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $strings[$token[1]]);
+            $label = str_replace("\u{200b}", '', $label);
 
             return ['bookmark-label' => $label];
         }

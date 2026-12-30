@@ -23,7 +23,8 @@ final class TextExtractionTest extends TestCase
 
     #[TestWith(['page-text-transform', ["Order 17\norders Paid\npage i of ii", "Paid\norders Paid\npage ii of ii"]])]
     #[TestWith(['page-text-spacing', ["Order 17\na b c\nPage 1"]])]
-    public function testCopyingMarginLabelsPreservesTheOriginalCaseAndSpacesOnEachSheet(string $fixture, array $expected): void
+    #[TestWith(['css-string-spaces', ["One\nOrders\nPage 1", "Two\nOrders\nPage 2"]])]
+    public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');
         self::assertIsString($html);

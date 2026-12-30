@@ -21,10 +21,10 @@ final readonly class MarginContent
         $offset = 0;
         while ($offset < strlen($value)) {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset)) {
-                $literal .= $strings[$token[1]];
+                $literal .= str_replace("\u{200b}", '', $strings[$token[1]]);
             } elseif (preg_match('/(?i:counter)\(\s*(pages?)\s*(?:,\s*([a-zA-Z-]+)\s*)?\)\s*/A', $value, $token, 0, $offset)) {
                 if ($literal !== '') {
-                    $parts[] = preg_replace('/\s+/', ' ', $literal);
+                    $parts[] = preg_replace('/[ \t\n\r\f]+/', ' ', $literal);
                     $literal = '';
                 }
                 $style = CounterStyle::parse($token[2] ?? 'decimal')
@@ -39,7 +39,7 @@ final readonly class MarginContent
             throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
         }
         if ($literal !== '') {
-            $parts[] = preg_replace('/\s+/', ' ', $literal);
+            $parts[] = preg_replace('/[ \t\n\r\f]+/', ' ', $literal);
         }
 
         return new self($parts);
@@ -66,6 +66,6 @@ final readonly class MarginContent
             }
         }
 
-        return trim($text);
+        return str_replace("\u{00a0}", ' ', trim($text));
     }
 }

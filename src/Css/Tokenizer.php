@@ -8,6 +8,8 @@ use InvalidArgumentException;
 
 final class Tokenizer
 {
+    private const string STRING_ERROR = 'Use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces in CSS strings.';
+
     public static function prepare(string $css, ?array &$strings = null): string
     {
         // Rule, selector and declaration delimiters are literal inside CSS strings.
@@ -77,14 +79,14 @@ final class Tokenizer
                     return '';
                 }
                 $code = hexdec($escape[1]);
-                if ($code > 127) {
-                    throw new InvalidArgumentException('Galley supports only printable ASCII text.');
-                }
-
-                return chr($code);
+                return match ($code) {
+                    0x00a0 => "\u{00a0}",
+                    0x200b => "\u{200b}",
+                    default => $code <= 127 ? chr($code) : throw new InvalidArgumentException(self::STRING_ERROR),
+                };
             }, $raw);
-        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e]/', $value)) {
-            throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+        if ($value === null || preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
+            throw new InvalidArgumentException(self::STRING_ERROR);
         }
 
         return $value;
