@@ -33,6 +33,7 @@ final class BorderStyleTest extends PaginationTestCase
     #[TestWith(['border-style:hidden', '0'])]
     #[TestWith(['border-style:SOLID none', '1px 0 3px 0'])]
     #[TestWith(['border-style:hidden solid none', '0 2px 0 4px'])]
+    #[TestWith(['border-style:hidden solid solid', '0 2px 3px 4px'])]
     #[TestWith(['border-style:solid hidden none solid', '1px 0 0 4px'])]
     #[TestWith(['border-left-style:solid', '0 0 0 4px'])]
     #[TestWith(['border-top-style:solid; border-right-style:solid', '1px 2px 0 0'])]
