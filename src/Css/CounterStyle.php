@@ -15,6 +15,14 @@ enum CounterStyle: string
     case LowerAlpha = 'lower-alpha';
     case UpperAlpha = 'upper-alpha';
 
+    public const array ROMAN = [
+        1000 => 'M', 900 => 'CM', 500 => 'D', 400 => 'CD',
+        100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
+        10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
+    ];
+
+    private const array LATIN = ['lower-latin' => 'lower-alpha', 'upper-latin' => 'upper-alpha'];
+
     private const array PREDEFINED = [
         'decimal', 'decimal-leading-zero', 'arabic-indic', 'armenian', 'upper-armenian', 'lower-armenian',
         'bengali', 'cambodian', 'khmer', 'cjk-decimal', 'devanagari', 'georgian', 'gujarati', 'gurmukhi',
@@ -40,25 +48,29 @@ enum CounterStyle: string
         };
     }
 
-    public static function fallbackName(string $name, array $definedStyles): string
+    public static function referenceName(string $name, array $definedStyles): string
     {
         $name = self::key($name);
-        if (!isset($definedStyles[$name]) && in_array($name, self::PREDEFINED, true) && self::parse($name) === null) {
+        if (!isset($definedStyles[$name]) && in_array($name, self::PREDEFINED, true)
+            && self::tryFrom(self::LATIN[$name] ?? $name) === null) {
             throw new InvalidArgumentException("Galley does not support the predefined counter style \"{$name}\".");
         }
 
         return $name;
     }
 
+    public static function resolveName(string $name, array $styles): string
+    {
+        $name = self::referenceName($name, $styles);
+
+        return isset($styles[$name]) ? $name : (self::LATIN[$name] ?? $name);
+    }
+
     public static function parse(string $name, array $styles = []): self|CounterSymbols|null
     {
-        $name = self::key($name);
+        $name = self::resolveName($name, $styles);
 
-        return $styles[$name] ?? match ($name) {
-            'lower-latin' => $styles['lower-alpha'] ?? self::LowerAlpha,
-            'upper-latin' => $styles['upper-alpha'] ?? self::UpperAlpha,
-            default => self::tryFrom($name),
-        };
+        return $styles[$name] ?? self::tryFrom($name);
     }
 
     public function format(int $number): string
@@ -79,13 +91,8 @@ enum CounterStyle: string
             return strval($number);
         }
 
-        $symbols = [
-            1000 => 'M', 900 => 'CM', 500 => 'D', 400 => 'CD',
-            100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
-            10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
-        ];
         $text = '';
-        foreach ($symbols as $value => $symbol) {
+        foreach (self::ROMAN as $value => $symbol) {
             while ($number >= $value) {
                 $text .= $symbol;
                 $number -= $value;

@@ -782,7 +782,9 @@ final class Stylesheet
         }
         $this->pendingCounterStyles = [];
 
-        return [$active, $active + $inactive];
+        $active = CounterExtension::resolve($active);
+
+        return [$active, $inactive === [] ? $active : CounterExtension::resolve($active + $inactive)];
     }
 
     private function applyPages(): void

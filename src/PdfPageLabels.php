@@ -67,10 +67,12 @@ final class PdfPageLabels
             foreach ($box['content']->pageStyles() as $candidate) {
                 // PDF allows only one label per page, even when the margins show the same counter in different styles.
                 if ($style !== null && $style !== $candidate
-                    && !($style instanceof CounterSymbols && $candidate instanceof CounterSymbols && $style->matches($candidate))) {
+                    && !CounterSymbols::fromStyle($style)->matches(CounterSymbols::fromStyle($candidate))) {
                     return CounterStyle::Decimal;
                 }
-                $style = $candidate;
+                if ($style === null || $candidate instanceof CounterStyle) {
+                    $style = $candidate;
+                }
             }
         }
 

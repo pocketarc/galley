@@ -1,0 +1,34 @@
+<!doctype html>
+<link rel="match" href="extended-counter-styles-ref.html">
+<style>
+  @page {
+    size: 280px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    counter-increment: ticket;
+    @top-left { content: counter(page, Intro); }
+    @top-right { content: counters(ticket, ".", Ticket); }
+  }
+  @counter-style Intro {
+    system: extends Roman;
+    range: 1 2;
+  }
+  @counter-style Ticket {
+    system: extends Folio;
+    pad: 4 "0";
+  }
+  @counter-style Roman {
+    system: extends upper-roman;
+    fallback: Folio;
+  }
+  @counter-style Folio {
+    system: extends decimal;
+    pad: 3 "0";
+  }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<p class="one">North</p>
+<p class="two">South</p>
+<p class="three">East</p>
