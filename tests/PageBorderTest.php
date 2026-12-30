@@ -303,7 +303,7 @@ final class PageBorderTest extends TestCase
     #[TestWith(['@page {background-clip:text}'])]
     #[TestWith(['@page {background-clip:content-box, border-box}'])]
     #[TestWith(['@page {display:none block}'])]
-    #[TestWith(['@page {@bottom-center {border:solid}}'])]
+    #[TestWith(['@page {@bottom-center {border:solid 10%}}'])]
     #[TestWith(['body {background-clip:text}'])]
     public function testUnsupportedSyntaxFailsEvenInInactiveMedia(string $css): void
     {

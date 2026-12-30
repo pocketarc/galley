@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\BorderSide;
+use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLine;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class MarginBoxBorderTest extends PaginationTestCase
+{
+    public function testTheHeaderAndFooterRepeatWithoutMovingTheBody(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/margin-box-borders-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
+        self::assertCount(2, $streams[1]);
+        foreach (['North', 'South'] as $i => $text) {
+            $stream = $streams[1][$i];
+            self::assertSame(1, substr_count($stream, '/MCID '));
+            self::assertSame(5, substr_count($stream, '/Artifact BMC'));
+            self::assertSame(2, substr_count($stream, '/Type /Pagination'));
+            self::assertStringContainsString('15.00 35.25 Tm <'.bin2hex($text).'> Tj', $stream);
+            self::assertStringContainsString('55.50 58.50 Tm <'.bin2hex('Orders').'> Tj', $stream);
+            self::assertStringContainsString('123.00 9.75 Tm <'.bin2hex('P'.($i + 1)).'> Tj', $stream);
+            preg_match_all('/^([\d. ]+) re f$/m', $stream, $fills);
+            self::assertSame([
+                '15.00 48.75 135.00 30.00', '15.00 48.75 135.00 1.50', '15.00 51.75 135.00 1.50',
+                '15.00 4.50 135.00 23.25', '15.00 27.75 135.00 2.25',
+            ], $fills[1]);
+        }
+    }
+
+    #[TestWith(['', '', [[20, 38, 180, 2]]])]
+    #[TestWith(['@top-left {content:"Title"}', '', []])]
+    #[TestWith(['@top-left {content:"Title"}', 'padding:0 12px', [[95, 38, 30, 2]]])]
+    public function testTheLineUnderAnEmptyCenterBoxUsesItsShareOfTheRow(
+        string $neighbor,
+        string $padding,
+        array $expected,
+    ): void {
+        $html = '<style>@page {size:220px 105px; margin:40px 20px; font:20px/25px Courier;'.$neighbor
+            .'@top-center {content:""; border-bottom:2px solid navy; '.$padding.'}}</style>X';
+        $lines = [];
+        foreach ($this->items($html) as $item) {
+            if ($item instanceof Rectangle) {
+                $lines[] = [$item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
+            }
+        }
+        self::assertSame($expected, $lines);
+        self::assertSame(count($expected), substr_count(Pdf::html($html)->output(), ' re f'));
+    }
+
+    public function testATransparentSideClipsTheAdjacentBorderDiagonally(): void
+    {
+        $html = '<style>@page {size:220px 105px; margin:40px 20px;'
+            .' @bottom-right {content:"P1"; border-top:3px solid navy; border-right:12px solid transparent}}'
+            .'</style>X';
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("15.00 30.00 m 15.00 27.75 l 141.00 27.75 l 150.00 30.00 l h W n\n"
+            .'15.00 27.75 135.00 2.25 re f', $pdf);
+        self::assertSame(1, substr_count($pdf, ' re f'));
+        self::assertStringContainsString('126.60 10.875000 Tm <5031> Tj', $pdf);
+    }
+
+    public function testFractionalPositionsAndSizesSurviveOnBothAxes(): void
+    {
+        $css = '';
+        foreach (['top-left', 'top-right', 'right-top', 'right-bottom'] as $box) {
+            $css .= '@'.$box.' {content:""; border:1px solid}';
+        }
+        $html = '<style>@page {size:121px 101px; margin:20px;'.$css.'}</style>X';
+        $items = $this->items($html);
+        self::assertCount(16, $items);
+        self::assertEquals(new Rectangle('000000', 20, 0, 40.5, 1), $items[0]);
+        self::assertEquals(new Rectangle('000000', 60.5, 0, 40.5, 1), $items[4]);
+        self::assertEquals(new Rectangle('000000', 101, 21, 1, 28.5), $items[10]);
+        self::assertEquals(new Rectangle('000000', 101, 50.5, 20, 1), $items[12]);
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString('45.375000 75.00 30.375000 0.75 re f', $pdf);
+        self::assertStringContainsString('75.75 37.125000 15.00 0.75 re f', $pdf);
+    }
+
+    #[TestWith(['border-box', [40, 0, 120, 40]])]
+    #[TestWith(['padding-box', [44, 1, 114, 36]])]
+    #[TestWith(['content-box', [52, 6, 100, 24]])]
+    public function testEachClipUsesTheFinalWidthsAndPadding(string $clip, array $bounds): void
+    {
+        $html = '<style>@page {size:200px 140px; margin:40px;'
+            .' @top-center {content:"X"; font:20px/24px Courier; padding:5px 6px 7px 8px;'
+            .' border:solid transparent; border-width:1px 2px 3px 4px; background:navy '.$clip.'}}</style>X';
+        [$background, $line] = $this->items($html);
+        self::assertEquals(new Rectangle('000080', ...$bounds), $background);
+        self::assertInstanceOf(TextLine::class, $line);
+        self::assertSame(96, $line->leftPx);
+        self::assertSame(24, $line->baselinePx);
+    }
+
+    public function testAsymmetricCornerJoinsUseTheFinalTextColorAndBoxFont(): void
+    {
+        $html = '<style>@page {size:200px 140px; margin:40px; color:red;'
+            .' @top-right-corner {content:"X"; border:solid; border-width:thin 0.5em medium 0.5ch;'
+            .' border-left-color:blue; border-right-color:lime; font:20px/24px Courier; color:navy}}</style>X';
+        [$top, $bottom, $left, $right, $line] = $this->items($html);
+        self::assertEquals(new Rectangle('000080', 160, 0, 40, 1), $top);
+        self::assertEquals(new Rectangle('000080', 160, 37, 40, 3), $bottom);
+        self::assertInstanceOf(BorderSide::class, $left);
+        self::assertInstanceOf(BorderSide::class, $right);
+        self::assertSame('0000ff', $left->bounds->color);
+        self::assertSame('00ff00', $right->bounds->color);
+        self::assertSame([[160, 0], [166, 1], [166, 37], [160, 40]], $left->corners);
+        self::assertSame([[200, 0], [190, 1], [190, 37], [200, 40]], $right->corners);
+        self::assertSame([166, 25], [$line->leftPx, $line->baselinePx]);
+    }
+
+    public function testOuterWidthsDetermineTheHeaderSplitEvenForEmptyLabels(): void
+    {
+        $html = '<style>@page {size:160px 120px; margin:20px;'
+            .' @top-left {content:""; border-left:3px solid blue; border-right:1px solid blue; background:yellow}'
+            .' @top-right {content:""; border:4px solid transparent; background:red}}</style>X';
+        self::assertEquals([
+            new Rectangle('ffff00', 20, 0, 40, 20),
+            new Rectangle('0000ff', 20, 0, 3, 20),
+            new Rectangle('0000ff', 59, 0, 1, 20),
+            new Rectangle('ff0000', 60, 0, 80, 20),
+        ], $this->items($html));
+    }
+
+    public function testBoxBordersDoNotAffectPageBordersOrRequireSectionPlanning(): void
+    {
+        $html = '<style>@page {margin:40px; border:4px solid green; @top-left {content:"A"; border:solid}}'
+            .'@page :first {@top-left {border:none}} @page :left {@top-left {border-top:6px double red !important}}'
+            .'@page Notes {@top-left {border:2px solid navy}}</style>A';
+        $flow = Flow::read($html, new Paper());
+        self::assertFalse($flow->needsSectionPlan());
+        self::assertSame(4, $flow->paper->borderTopPx);
+        self::assertSame([0, 0, 0, 0], $flow->marginsFor('', 0)['boxes']['top-left']['border-width']);
+        self::assertSame([3, 3, 3, 3], $flow->marginsFor('', 2)['boxes']['top-left']['border-width']);
+        $box = $flow->marginsFor('Notes', 1)['boxes']['top-left'];
+        self::assertSame([6, 2, 2, 2], $box['border-width']);
+        self::assertSame(['double', 'solid', 'solid', 'solid'], $box['border-style']);
+        self::assertSame(['ff0000', '000080', '000080', '000080'], $box['border-color']);
+    }
+
+    #[TestWith(['border:initial'])]
+    #[TestWith(['border:unset'])]
+    #[TestWith(['border-style:none'])]
+    #[TestWith(['border-style:hidden'])]
+    #[TestWith(['border-width:0'])]
+    public function testSuppressedBordersReleaseTheirSpace(string $reset): void
+    {
+        $prefix = '<style>@page {margin:20px; @top-center {content:"A";';
+        $suffix = '}}</style>X';
+        self::assertSame(Pdf::html($prefix.$suffix)->output(),
+            Pdf::html($prefix.'border:100px double red;'.$reset.$suffix)->output());
+    }
+
+    #[TestWith(['@top-left {content:"A"; border-bottom:1px solid}'])]
+    #[TestWith(['@bottom-right-corner {content:"A"; border-left:11px solid transparent}'])]
+    #[TestWith(['@right-top {content:""; border-top:40px solid} @right-bottom {content:""; border-bottom:21px solid}'])]
+    #[TestWith(['@top-left {content:""; border-left:61px solid} @top-center {content:""}'])]
+    #[TestWith(['@bottom-center {content:""; border-width:.1em; border-style:solid}'])]
+    public function testBordersAndContentMustFitTogether(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@page {size:160px 100px; margin:20px;'.$css.'}</style>X');
+    }
+
+    private function items(string $html): array
+    {
+        $flow = Flow::read($html, new Paper());
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+
+        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1));
+    }
+}

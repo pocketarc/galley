@@ -234,7 +234,7 @@ final class PdfWriter
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language);
                 foreach ($margins->items($paper, $boxes, $number, count($papers)) as $item) {
-                    if ($item instanceof Rectangle) {
+                    if ($item instanceof Rectangle || $item instanceof BorderSide) {
                         $stream .= self::drawShape($item, $paper);
                         continue;
                     }

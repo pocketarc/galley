@@ -42,7 +42,7 @@ final class MarginLayout
         ];
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
-        $lines = $advances = $heights = $padding = [];
+        $lines = $advances = $heights = $insets = [];
         foreach ($boxes as $name => $box) {
             // A word can span several strings and counter values.
             $original = $box['content']->text($page, $pages);
@@ -58,18 +58,18 @@ final class MarginLayout
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
             $height = $rows[$edge][1] ?? $columnHeight;
-            $padding[$name] = self::padding($box['padding'], $width, $height);
-            [$padTop, $padRight, $padBottom, $padLeft] = $padding[$name];
-            $heights[$name] = $padTop + ($text === '' ? 0 : $box['line-height']) + $padBottom;
+            $insets[$name] = self::insets($box, $width, $height);
+            [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
+            $heights[$name] = $insetTop + ($text === '' ? 0 : $box['line-height']) + $insetBottom;
             if ($heights[$name] > $height) {
                 throw new InvalidArgumentException(self::HEIGHT_ERROR);
             }
-            if ($padLeft + $padRight > $width) {
+            if ($insetLeft + $insetRight > $width) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
-            $advance = $breaker->advanceIfFits($text, ($width - $padLeft - $padRight) * 1000)
+            $advance = $breaker->advanceIfFits($text, ($width - $insetLeft - $insetRight) * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-            $advances[$name] = max(0, $advance) + ($padLeft + $padRight) * 1000;
+            $advances[$name] = max(0, $advance) + ($insetLeft + $insetRight) * 1000;
             if ($text !== '') {
                 $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
@@ -110,14 +110,21 @@ final class MarginLayout
         foreach ($boxes as $name => $box) {
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
-            [$padTop, $padRight, $padBottom, $padLeft] = $padding[$name];
             if (isset($box['background-color'])) {
-                $clip = $box['background-clip'] === 'content-box';
-                $paintWidth = $clip ? $width - $padLeft - $padRight : $width;
-                $paintHeight = $clip ? $height - $padTop - $padBottom : $height;
-                if ($paintWidth > 0 && $paintHeight > 0) {
-                    yield new Rectangle($box['background-color'], $clip ? $left + $padLeft : $left,
-                        $clip ? $top + $padTop : $top, $paintWidth, $paintHeight);
+                [$clipTop, $clipRight, $clipBottom, $clipLeft] = match ($box['background-clip']) {
+                    'content-box' => $insets[$name],
+                    'padding-box' => $box['border-width'],
+                    default => [0, 0, 0, 0],
+                };
+                if ($width > $clipLeft + $clipRight && $height > $clipTop + $clipBottom) {
+                    yield new Rectangle($box['background-color'], $left + $clipLeft, $top + $clipTop,
+                        $width - $clipLeft - $clipRight, $height - $clipTop - $clipBottom);
+                }
+            }
+            if ($width > 0 && $height > 0 && array_sum($box['border-width']) > 0) {
+                foreach (BorderSide::shapes($box['border-color'], $box['border-width'], $left, $top,
+                    $width, $height, $box['border-style']) as $shape) {
+                    yield $shape;
                 }
             }
             if (!isset($lines[$name])) {
@@ -131,28 +138,30 @@ final class MarginLayout
             [$shift, $word, $letter] = $align instanceof TextAlignment
                 ? $align->offsets($line->text, $space, wraps: false)
                 : [$align->offset($space), 0, 0];
-            $y = $top + $padTop + $line->baselinePx + match ($box['vertical-align']) {
+            $y = $top + $insets[$name][0] + $line->baselinePx + match ($box['vertical-align']) {
                 'top' => 0,
                 'middle' => $spare / 2,
                 'bottom' => $spare,
                 default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
             };
-            yield $line->at($left + $padLeft + $shift, $y, $word, $letter);
+            yield $line->at($left + $insets[$name][3] + $shift, $y, $word, $letter);
         }
     }
 
-    private static function padding(array $padding, int $width, int $height): array
+    private static function insets(array $box, int $width, int $height): array
     {
         // For the variable dimension of a non-corner margin box, percentage padding
         // is relative to the full distance between the corner boxes.
-        foreach ($padding as $i => $length) {
+        $insets = $box['border-width'];
+        foreach ($box['padding'] as $i => $length) {
             if ($length instanceof Length) {
                 $basis = $i % 2 === 0 ? $height : $width;
-                $padding[$i] = $basis === 0 ? 0 : $length->resolve(percentOf: $basis);
+                $length = $basis === 0 ? 0 : $length->resolve(percentOf: $basis);
             }
+            $insets[$i] += $length;
         }
 
-        return $padding;
+        return $insets;
     }
 
     private static function sizes(?int $first, ?int $middle, ?int $last, int $available, int $limit, string $error): array
