@@ -618,7 +618,9 @@ final class Declarations
     private static function paintParts(string $value, int $limit): array
     {
         // Spaces inside a color function don't separate shorthand components.
-        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, $limit + 1, PREG_SPLIT_NO_EMPTY);
+        // The dot starts a width after the color in red.5em and #000080.5em but falls within the width in 0.5em.
+        $pattern = '/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))|(?:[a-z]|#[0-9a-f]++)\K(?=\.\d)/';
+        $parts = preg_split($pattern, $value, $limit + 1, PREG_SPLIT_NO_EMPTY);
 
         return !$parts || count($parts) > $limit ? [] : $parts;
     }
@@ -693,7 +695,7 @@ final class Declarations
 
             return $declarations;
         }
-        if ($name !== 'border' && $name !== 'outline') {
+        if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
                 'outline-color' => Color::parse($value),
@@ -704,11 +706,20 @@ final class Declarations
             return $parsed === null ? [] : [$name => $parsed];
         }
 
+        $prefixes = ['outline'];
+        if ($name !== 'outline') {
+            $edges = self::edges($name === 'border' ? null : substr($name, 7), $page);
+            if ($edges === []) {
+                return [];
+            }
+            $prefixes = array_map(static fn (string $edge) => 'border-'.$edge, $edges);
+        }
+
         $parts = self::paintParts($value, 3);
         if ($parts === []) {
             return [];
         }
-        $allowed = $name === 'border' ? self::LINE_STYLES : ['solid', 'none'];
+        $allowed = $name === 'outline' ? ['solid', 'none'] : self::LINE_STYLES;
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, $allowed, true)) {
@@ -722,13 +733,19 @@ final class Declarations
             }
         }
 
-        $widths = $name === 'border' ? self::BORDER_WIDTHS : ['outline-width'];
-        $styles = $name === 'border' ? self::BORDER_STYLES : ['outline-style'];
-        $colors = $name === 'border' ? self::BORDER_COLORS : ['outline-color'];
+        $components = [
+            'width' => $width ?? self::lineWidth('medium', $viewport),
+            'style' => $style ?? 'none',
+            'color' => $color ?? Color::CURRENT,
+        ];
+        $declarations = [];
+        foreach ($components as $property => $component) {
+            foreach ($prefixes as $prefix) {
+                $declarations[$prefix.'-'.$property] = $component;
+            }
+        }
 
-        return array_fill_keys($widths, $width ?? self::lineWidth('medium', $viewport))
-            + array_fill_keys($styles, $style ?? 'none')
-            + array_fill_keys($colors, $color ?? Color::CURRENT);
+        return $declarations;
     }
 
     private static function alignment(string $name, string $value): array
