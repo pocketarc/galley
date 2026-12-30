@@ -81,7 +81,7 @@ final readonly class CounterSymbols
 
     public function withFallbacks(array $styles): self
     {
-        if (!isset($styles[$this->fallback])) {
+        if (!(CounterStyle::parse($this->fallback, $styles) instanceof self)) {
             return $this;
         }
 
@@ -103,11 +103,11 @@ final readonly class CounterSymbols
             if (isset($seen[$name])) {
                 return strval($number);
             }
-            if (!isset($this->styles[$name])) {
-                return (CounterStyle::parse($name) ?? CounterStyle::Decimal)->format($number);
-            }
             $seen[$name] = true;
-            $style = $this->styles[$name];
+            $style = CounterStyle::parse($name, $this->styles) ?? CounterStyle::Decimal;
+            if ($style instanceof CounterStyle) {
+                return $style->format($number);
+            }
         }
     }
 

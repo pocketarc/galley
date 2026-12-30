@@ -89,11 +89,68 @@ final class HeadingTest extends TestCase
         self::assertSame(1, substr_count($pdf->output(), '/Artifact << /Type /Pagination >> BDC'));
     }
 
-    public function testHeadingsAndParagraphsShareThePageTagLimit(): void
+    #[TestWith(['<h1><br></h1>'])]
+    #[TestWith(["<h2 style=\"white-space:pre-line\">\n</h2>"])]
+    #[TestWith(['<p><br></p>'])]
+    #[TestWith(["<p style=\"white-space:pre-line\">\n</p>"])]
+    public function testBlankBlocksReserveSpaceWithoutAddingTags(string $block): void
+    {
+        $pdf = Pdf::html($block.'<p>B</p>')->output();
+        self::assertStringNotContainsString('/S /H', $pdf);
+        self::assertSame(1, substr_count($pdf, '/S /P '));
+        self::assertSame(1, substr_count($pdf, '/Type /MCR '));
+        self::assertStringContainsString('/P << /MCID 0 >> BDC', $pdf);
+        self::assertMatchesRegularExpression('~/Nums \[0 \[\d+ 0 R\]\]~', $pdf);
+        self::assertStringContainsString('36.00 730.50 Tm', $pdf);
+    }
+
+    #[TestWith(['h1', 'H1'])]
+    #[TestWith(['p', 'P'])]
+    public function testAnEmptyFirstPageDoesNotBecomePartOfTheTag(string $element, string $role): void
+    {
+        $pdf = Pdf::html("<{$element}><br>Stock</{$element}>", new Paper(120, 20, 0));
+        self::assertCount(2, $pdf->papers);
+        self::assertStringContainsString('/Nums [0 [] 1 [', $pdf->output());
+        self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
+        self::assertSame(1, substr_count($pdf->output(), "/S /{$role} "));
+    }
+
+    #[TestWith(['<h2>A<div>B</div>C</h2>'])]
+    #[TestWith(['<h2><div>B</div></h2>'])]
+    #[TestWith(['<h6><span><section>B</section></span></h6>'])]
+    #[TestWith(['<h1>A<h2>B</h2>C</h1>'])]
+    #[TestWith(['<H1 hidden>Draft<h2>Secret</h2>Tail</H1>'])]
+    #[TestWith(['<h3 hidden>Draft<h3>Secret</h3></h3>'])]
+    public function testBlockDescendantsOfHeadingsAreRejected(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('8,191 paragraph and heading tags');
-        Pdf::html('<style>html {font-size:1px}</style>'.str_repeat('<h2>A</h2><p>B</p>', 4096),
+        Pdf::html($html);
+    }
+
+    public function testHeadingMarkupInCommentsAndAttributesIsNotParsedAsAHeading(): void
+    {
+        $pdf = Pdf::html('<h1><!-- <h2> --><span title="<h2>">A</span></h1><h2>B</h2>')->output();
+        self::assertSame(1, substr_count($pdf, '/S /H1 '));
+        self::assertSame(1, substr_count($pdf, '/S /H2 '));
+    }
+
+    #[TestWith(['<h2><br></h2>'])]
+    #[TestWith(['<p><br></p>'])]
+    public function testBlankBlocksDoNotCountTowardsThePageTagLimit(string $block): void
+    {
+        $html = '<style>html {font-size:1px}</style>'.str_repeat($block, 8191).'<p>B</p>';
+        $pdf = Pdf::html($html, new Paper(100, 19200, 0));
+        self::assertCount(1, $pdf->papers);
+        self::assertSame(1, substr_count($pdf->output(), '/Type /MCR '));
+    }
+
+    #[TestWith(['<h2>A</h2><p>B</p>'])]
+    #[TestWith(['<h2>A</h2><hr>'])]
+    public function testHeadingsParagraphsAndRulesShareThePageTagLimit(string $pair): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('8,191 paragraph, heading, list label and horizontal rule tags');
+        Pdf::html('<style>html {font-size:1px}</style>'.str_repeat($pair, 4096),
             new Paper(100, 19200, 0));
     }
 
