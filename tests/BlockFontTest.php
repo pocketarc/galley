@@ -74,6 +74,20 @@ final class BlockFontTest extends PaginationTestCase
         self::assertEquals([12, 0], array_column($page, 'letterSpacingPx'));
     }
 
+    public function testInheritedSpacingUsesRootUnitsAndTheIndentUsesTheSectionFont(): void
+    {
+        $html = '<style>html {font-family:serif; font-size:100px}'
+            .'section {font-family:monospace; text-indent:5ex; word-spacing:1rch; letter-spacing:1rex}'
+            .'p {font-family:Helvetica} p + p {word-spacing:normal; letter-spacing:normal}</style>'
+            .'<section><p>A B</p><p>A B</p></section>';
+        [$page] = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(marginPx: 0))));
+
+        self::assertSame([Font::Helvetica, Font::Helvetica], array_column($page, 'font'));
+        self::assertEquals([213, 213], array_column($page, 'leftPx'));
+        self::assertEquals([50, 0], array_column($page, 'wordSpacingPx'));
+        self::assertEquals([45, 0], array_column($page, 'letterSpacingPx'));
+    }
+
     public function testPercentageIndentStillUsesTheChildWidth(): void
     {
         $html = '<section style="text-indent:25%;font-family:Courier;width:240px">'
@@ -155,6 +169,8 @@ final class BlockFontTest extends PaginationTestCase
     #[TestWith(['<p>X</p><p style="font-family:Courier;width:4px"></p><p style="width:4px"></p><p>A</p>'])]
     #[TestWith(['<div style="font-family:Courier;width:4px"><p style="font-family:Times">\'</p></div>'])]
     #[TestWith(['<p style="font-family:Helvetica;width:10ch">A</p>'])]
+    #[TestWith(['<div style="font-family:Helvetica;text-indent:10ch"><p style="text-indent:0">A</p></div>'])]
+    #[TestWith(['<div style="font-family:Helvetica;word-spacing:10ch"></div>'])]
     #[TestWith(['<div style="font-family:Courier;letter-spacing:-4px"><p style="font-family:Times">X</p></div>'])]
     public function testEachBlockChecksItsOwnWidthAndSpacing(string $html): void
     {
