@@ -28,6 +28,7 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['margin-box-borders', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['margin-box-margins', ["North\nCode\nP1", "South\nCode\nP2"]])]
     #[TestWith(['margin-box-dimensions', ["North\nCode\nP1", "South\nCode\nP2"]])]
+    #[TestWith(['margin-box-size-limits', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');

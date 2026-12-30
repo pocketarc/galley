@@ -63,17 +63,11 @@ final class MarginLayout
             foreach ($box['padding'] as $i => $padding) {
                 $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
             }
-            [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets[$name];
-            [$marginTop, $marginRight, $marginBottom, $marginLeft] = $box['margin'];
-            $boxWidth = self::pixels($box['width'], $width);
-            $boxHeight = self::pixels($box['height'], $height);
-            $advance = $breaker->advanceIfFits($text, min($width, $boxWidth ?? $width) * 1000)
+            $advance = $breaker->advanceIfFits($text, $width * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             $advances[$name] = max(0, $advance);
-            $x = new MarginDimension($boxWidth, $advances[$name], $insetLeft + $insetRight,
-                self::pixels($marginLeft, $width), self::pixels($marginRight, $width), self::WIDTH_ERROR);
-            $y = new MarginDimension($boxHeight, $text === '' ? 0 : $box['line-height'] * 1000, $insetTop + $insetBottom,
-                self::pixels($marginTop, $height), self::pixels($marginBottom, $height), self::HEIGHT_ERROR);
+            $x = self::dimension($box, 'width', $width, $insets[$name], $advances[$name]);
+            $y = self::dimension($box, 'height', $height, $insets[$name], $text === '' ? 0 : $box['line-height'] * 1000);
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
             } else {
@@ -141,6 +135,23 @@ final class MarginLayout
             };
             yield $line->at($left + $insetLeft + $shift, $y, $word, $letter);
         }
+    }
+
+    private static function dimension(array $box, string $axis, int $basis, array $insets, int $measured): MarginDimension
+    {
+        [$start, $end, $error] = $axis === 'width' ? [3, 1, self::WIDTH_ERROR] : [0, 2, self::HEIGHT_ERROR];
+        $edges = $insets[$start] + $insets[$end];
+        $subtract = $box['box-sizing'] === 'border-box' ? $edges : 0;
+        $sizes = [];
+        foreach ([$axis, 'min-'.$axis, 'max-'.$axis] as $property) {
+            $length = self::pixels($box[$property], $basis);
+            // Padding and borders can force the border box past its specified size because the content box can't shrink below zero.
+            $sizes[] = $length === null ? null : max(0, $length - $subtract);
+        }
+
+        return new MarginDimension($sizes[0], $measured, $edges,
+            self::pixels($box['margin'][$start], $basis), self::pixels($box['margin'][$end], $basis),
+            $error, $sizes[1], $sizes[2]);
     }
 
     private static function pixels(Length|int|null $length, int $basis): ?int

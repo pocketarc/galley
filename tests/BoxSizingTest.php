@@ -32,6 +32,8 @@ final class BoxSizingTest extends TestCase
     {
         foreach ($this->upstreamValues('valid', 2) as $value) {
             self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value));
+            self::assertSame([['@top-left.box-sizing', $value, false]],
+                Declarations::marginBox('top-left', 'box-sizing: '.$value, []));
         }
         foreach ($this->upstreamValues('invalid', 7) as $value) {
             try {
@@ -39,6 +41,12 @@ final class BoxSizingTest extends TestCase
                 self::fail($value);
             } catch (InvalidArgumentException $exception) {
                 self::assertStringContainsString($value, $exception->getMessage());
+            }
+            try {
+                Declarations::marginBox('top-left', 'box-sizing: '.$value, []);
+                self::fail($value);
+            } catch (InvalidArgumentException $exception) {
+                self::assertStringContainsString('page margin box', $exception->getMessage());
             }
         }
     }
@@ -153,7 +161,7 @@ final class BoxSizingTest extends TestCase
         yield ['<style>@page :left { width:20px }</style>A<p style="break-before:page; box-sizing:border-box; width:100%; padding:0 6px">B</p>'];
         yield ['<style>@media screen { p { box-sizing:padding-box } }</style>'];
         yield ['<style>@page { box-sizing:border-box }</style>'];
-        yield ['<style>@page { @top-left { box-sizing:border-box } }</style>'];
+        yield ['<style>@page { @top-left { box-sizing:padding-box } }</style>'];
         yield ['<html style="box-sizing:border-box">X</html>'];
         yield ['<style>.word { box-sizing:content-box }</style><span class="word">X</span>'];
     }

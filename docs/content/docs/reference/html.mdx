@@ -142,6 +142,7 @@ sources:
   - tests/MarginBoxDimensionTest.php
   - tests/MarginBoxMarginTest.php
   - tests/MarginBoxPaddingTest.php
+  - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1750,7 +1751,10 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
-| [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` for the content area | `auto` |
+| [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
+| [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` | `auto` |
+| [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `auto` | `auto` |
+| [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | `left`, `start`, `center`, `right` or `end` within the padded area | See the table above |
@@ -1772,7 +1776,7 @@ Galley omits the box if no `content` declaration applies or the winning value is
 
 ### Margin box dimensions
 
-Set `width` and `height` to size the content area. Galley adds padding and borders on the outside. Each dimension accepts `auto`, a nonnegative length or a percentage. Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
+By default, `width` and `height` set the size of the content area. Galley adds padding and borders on the outside. Use [`box-sizing: border-box`](/reference/html/#margin-box-size-limits) to include both in the dimensions. Each dimension accepts `auto`, a nonnegative length or a percentage. Font units use the box's own font. Percentages use the same [dimensions as padding](/reference/html/#margin-box-padding) on the current sheet. Galley rejects viewport units, fractional pixel lengths and sizing keywords such as `fit-content`.
 
 ```css
 @page {
@@ -1793,7 +1797,9 @@ The row measures 200 pixels across. The title gets 100 pixels of content width, 
 
 Along a row, `width: auto` lets the box [share the space with its neighbors](/reference/html/#alignment-and-overflow). Along a column, `height: auto` does the same. Automatic margins in that direction take zero space.
 
-Across a row, `height: auto` fills the row after subtracting margins, borders and padding. The same rule applies to `width: auto` across a column. A corner follows these rules in both directions. With an explicit size across the margin, Galley positions the box as follows.
+Across a row, `height: auto` fills the row after subtracting margins, borders and padding. The same rule applies to `width: auto` across a column. A corner follows these rules in both directions.
+
+The table shows how Galley positions a box with an explicit size across the margin. If a [minimum or maximum](#margin-box-size-limits) changes the automatic size across the margin, Galley recalculates the margins as if you had set that size explicitly.
 
 | Margins across the row or column | Position |
 | --- | --- |
@@ -1802,6 +1808,34 @@ Across a row, `height: auto` fills the row after subtracting margins, borders an
 | Neither `auto` | Galley keeps the margin on the side facing the page area and adjusts the one nearest the sheet edge. |
 
 The box must fit the available space. Text must fit the content area on one line. For a [line without text](#margin-box-borders) that spans the full row, use `@top-center { content: ""; height: 0; border-bottom: 1px solid }` as the only header box between the corners.
+
+### Margin box size limits
+
+Use `min-width`, `max-width`, `min-height` and `max-height` to limit the size of a page label. They accept the same lengths and percentages as [width and height](/reference/html/#margin-box-dimensions). Set a minimum to `auto` or a maximum to `none` to remove that limit. When the minimum exceeds the maximum, the minimum wins.
+
+```css
+@page {
+  size: 240px 160px;
+  margin: 50px 20px;
+  @top-center {
+    content: "Orders";
+    box-sizing: border-box;
+    max-width: 60%;
+    max-height: 28px;
+    margin: auto;
+    padding: 0 8px;
+    border: 2px solid navy;
+  }
+}
+```
+
+The row is 200 pixels wide. The 60% limit gives the header 120 pixels including its padding and border. That leaves 100 pixels for the text. With the default `content-box`, the same limits would allow 120 by 28 pixels for the text alone.
+
+Without a height limit, the header would fill the 50-pixel top margin. With `max-height: 28px`, the header is 28 pixels high including its borders, leaving 24 pixels for one line. The automatic top and bottom margins split the remaining 22 pixels evenly, centering the header with 11 pixels above and below.
+
+Each box has its own `box-sizing`. Margins sit outside either box. With `border-box`, padding and borders keep their full sizes even if they exceed the specified dimensions. The content area can shrink to zero for an empty label. Galley throws `InvalidArgumentException` if the text or the box no longer fits.
+
+When a box reaches a limit, Galley [divides the space](/reference/html/#alignment-and-overflow) again. For example, two equal labels would each get 100 pixels in a 200-pixel row. If the left label has a maximum width of 70 pixels, the right label gets the other 130. If the right label also has a minimum width of 150 pixels, the left gets 50. This example assumes no margins, padding or borders.
 
 ### Spacing between margin boxes
 
@@ -1817,7 +1851,9 @@ Use `margin` to leave a gap outside a label's border and background. Adjacent ma
 
 The outer `margin` reserves space for all the page labels. The inner declarations use part of that space. They leave the page dimensions, body text and page breaks unchanged.
 
-The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a nonnegative length, a percentage or `auto`. With automatic box dimensions, `auto` gives zero on that side. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
+The shorthand follows the [page margin order](/reference/html/#page-size-and-margins). Each side accepts a nonnegative length, a percentage or `auto`. Percentages use the same [widths and heights as padding](/reference/html/#margin-box-padding). Font units use the box's font. Galley rejects fractional pixel results, viewport units and logical margin properties.
+
+Along a row or column, automatic margins take no space. Across it, they start at zero when the size is automatic. If a [size limit](#margin-box-size-limits) changes that size, the automatic margins take the remaining space according to the [positioning rules](#margin-box-dimensions).
 
 ### Margin box padding
 
@@ -1941,7 +1977,7 @@ In a document with printed page numbers, a sheet without `counter(page)` gets an
 
 ## Alignment and overflow
 
-Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. The outer width includes the [content width](/reference/html/#margin-box-dimensions) plus [padding](/reference/html/#margin-box-padding), [borders](/reference/html/#margin-box-borders) and [margins](/reference/html/#spacing-between-margin-boxes) on the left and right. The outer height includes the content height plus the same three layers above and below. With automatic dimensions, an empty label needs only its padding, borders and margins. Galley aligns the text in the remaining space.
+Galley formats the counters and applies `text-transform` on each sheet before measuring each label in its [margin box’s font](/reference/html/#page-fonts). Each visible label needs one full [line height](/reference/html/#font-size-and-line-height-in-page-margins), or 20 pixels with the default settings. The outer width includes the [content width](/reference/html/#margin-box-dimensions) plus [padding](/reference/html/#margin-box-padding), [borders](/reference/html/#margin-box-borders) and [margins](/reference/html/#spacing-between-margin-boxes) on the left and right. The outer height includes the content height plus the same three layers above and below. With automatic dimensions and no minimum size, an empty label needs only its padding, borders and margins. Galley aligns the text in the remaining space.
 
 Each corner has the width of its side margin and the height of its top or bottom margin. For example, with `margin: 24px 36px`, each corner measures 36 by 24 pixels.
 
@@ -1952,7 +1988,7 @@ The top and bottom rows each span the full width between the corners. Each row h
 
 The same rules apply to heights in a side column. The top and bottom boxes sit at opposite ends. A middle box stays halfway between the corners. Each box must also fit the width of that side margin.
 
-Galley divides a row by position when every box has `width: auto` and needs zero outer width. The same rule applies to a column when every box has `height: auto` and needs zero outer height. A single box fills the edge. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
+Before applying [size limits](#margin-box-size-limits), Galley divides a row by position when every box has `width: auto` and needs zero outer width. The same rule applies to a column when every box has `height: auto` and needs zero outer height. A single box fills the edge. Two end boxes split it in half. With a center or middle box and at least one end box, each position gets one third. An absent box leaves its share clear. A [nonbreaking space](/reference/html/#css-strings) has a width and a line height, so its box counts as a box with text.
 
 If a label would overflow on any sheet, `Pdf::html()` throws `InvalidArgumentException`. For example, a side margin that fits page number `9` may be too narrow for `10`. Labels never wrap or move body text onto another sheet.
 
