@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\Color;
+use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\Bookmark;
@@ -52,14 +53,29 @@ final readonly class TextLine
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges);
     }
 
-    public function textTopPx(): int|float
+    public function textRightPx(): float
+    {
+        $font = $this->font;
+        $size = $this->fontSizePx;
+        $advance = 0;
+        for ($i = 0; $i < strlen($this->text); ++$i) {
+            $font = $this->fontChanges[$i] ?? $font;
+            $size = $this->sizeChanges[$i] ?? $size;
+            $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
+        }
+
+        return $this->leftPx + $advance / 1000 + substr_count($this->text, ' ') * $this->wordSpacingPx
+            + max(0, strlen($this->text) - 1) * $this->letterSpacingPx;
+    }
+
+    public function verticalTextEdgePx(bool $bottom): int|float
     {
         $size = $this->fontSizePx;
         $rise = 0;
         $sizes = $this->sizeChanges;
         $rises = $this->riseChanges;
         $at = 0;
-        $top = PHP_INT_MAX;
+        $edge = $bottom ? PHP_INT_MIN : PHP_INT_MAX;
         do {
             if (key($sizes) === $at) {
                 $size = $sizes[$at];
@@ -69,11 +85,12 @@ final readonly class TextLine
                 $rise = $rises[$at];
                 next($rises);
             }
-            $top = min($top, $this->baselinePx - $rise - LineBreaker::normalBaseline($size));
+            $top = $this->baselinePx - $rise - LineBreaker::normalBaseline($size);
+            $edge = $bottom ? max($edge, $top + Length::normalLineHeight($size)) : min($edge, $top);
             $at = min(key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
         } while ($at < strlen($this->text));
 
-        return $top;
+        return $edge;
     }
 
     public function decorations(): array

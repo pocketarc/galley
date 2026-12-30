@@ -1,6 +1,6 @@
 ---
 title: PHP API and paper sizes
-description: The public API includes Pdf, Paper and Font in the PocketArc\Galley namespace.
+description: The public API includes Pdf, Paper, PageOrientation and Font in the PocketArc\Galley namespace.
 docType: reference
 audience: PHP developers rendering and saving documents
 sources:
@@ -10,6 +10,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Pdf.php
+  - src/PageOrientation.php
   - src/Paper.php
   - src/Css/Length.php
   - src/Css/MediaMatch.php
@@ -49,6 +50,7 @@ sources:
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageOrientationTest.php
   - tests/PagePaddingTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
@@ -160,26 +162,51 @@ All dimensions are in CSS pixels. The sheet width and height, including margins,
 | `int $borderRightPx` | `0` | Width of the right page border |
 | `int $borderBottomPx` | `0` | Width of the bottom page border |
 | `int $borderLeftPx` | `0` | Width of the left page border |
+| `PageOrientation $orientation` | `PageOrientation::Upright` | Default [page rotation](/reference/php/#pageorientation) after layout |
 
 ### Read-only properties
 
 | Property | Value |
 | --- | --- |
-| `widthPx`, `heightPx` | Full sheet dimensions |
+| `widthPx`, `heightPx` | Full sheet dimensions before rotation |
+| `orientation` | The `PageOrientation` the PDF viewer applies to the sheet |
+| `displayWidthPx`, `displayHeightPx` | Full sheet dimensions after rotation, in CSS pixels |
 | `marginTopPx`, `marginRightPx`, `marginBottomPx`, `marginLeftPx` | Actual margin on each side |
 | `marginPx` | Common value if all four margins are equal, otherwise `null` |
 | `paddingTopPx`, `paddingRightPx`, `paddingBottomPx`, `paddingLeftPx` | Actual page padding on each side |
-| `borderTopPx`, `borderRightPx`, `borderBottomPx`, `borderLeftPx` | Actual page border widths. A side with no visible border has width zero. |
+| `borderTopPx`, `borderRightPx`, `borderBottomPx`, `borderLeftPx` | Actual page border widths. The styles `none` and `hidden` give zero width. A transparent solid border keeps its width. |
 | `widthInsideMarginsPx`, `heightInsideMarginsPx` | Dimensions between the margins, including page borders and padding |
 | `printableLeftPx`, `printableTopPx` | Distances from the left and top edges of the sheet to the printable area, including margins, borders and padding |
 | `printableWidthPx` | Width between the margins minus the left and right borders and padding |
 | `printableHeightPx` | Height between the margins minus the top and bottom borders and padding |
 
-All properties are public. Only `marginPx` can be `null`. All other values are integers.
+All properties are public. Only `marginPx` can be `null`. All values except `orientation` are integers when present. Margins, borders, padding and the printable area use the coordinates before rotation.
 
 `$paper->hasBorder()` returns `true` if at least one page border has a positive width. A border on an HTML element has no effect on this method.
 
 The default printable area measures 720 by 960 pixels. With 16-pixel Courier and no block styles, it fits 75 characters per line and 48 lines per page. See [how Galley counts lines](/explanation/pagination/#counting-lines).
+
+### PageOrientation
+
+`PocketArc\Galley\PageOrientation` is a string-backed enum. Its values match the [CSS keywords](/reference/html/#page-rotation). Its `clockwiseDegrees(): int` method returns the rotation in PDF coordinates.
+
+| Case | Value | Clockwise degrees |
+| --- | --- | --- |
+| `Upright` | `upright` | 0 |
+| `RotateRight` | `rotate-right` | 90 |
+| `RotateLeft` | `rotate-left` | 270 |
+
+```php
+use PocketArc\Galley\PageOrientation;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+$paper = new Paper(orientation: PageOrientation::RotateRight);
+$pdf = Pdf::html('<style>@page :first { page-orientation: upright }</style>'
+    . '<p>Cover</p><p style="break-before: page">Details</p>', $paper);
+```
+
+Both pages have a `widthPx` of 816 and a `heightPx` of 1056. The cover stays upright. On the second page, `$pdf->papers[1]->displayWidthPx` is 1056 and `$pdf->papers[1]->displayHeightPx` is 816.
 
 ### CSS overrides
 

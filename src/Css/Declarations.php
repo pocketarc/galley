@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\PageOrientation;
 
 final class Declarations
 {
@@ -202,6 +203,14 @@ final class Declarations
         }
         if ($name === 'margin' || $name === 'padding') {
             return self::sideLengths($name, $value);
+        }
+        if ($name === 'page-orientation') {
+            $orientation = match ($value) {
+                'initial', 'unset' => PageOrientation::Upright,
+                default => PageOrientation::tryFrom($value),
+            };
+
+            return $orientation === null ? [] : [$name => $orientation];
         }
         if ($name === 'size') {
             return self::pageSize($value);

@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
 
@@ -96,8 +97,10 @@ final class Stylesheet
     public function paperFor(string $name, int $index): Paper
     {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
+        $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
+        $variant .= ':'.$orientation->value;
 
-        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font);
+        return $this->papers[$key][$variant] ??= $this->resolvePaper($rules, $font, $orientation);
     }
 
     public function pageBackgroundFor(string $name, int $index): ?string
@@ -385,7 +388,7 @@ final class Stylesheet
         return $widths;
     }
 
-    private function resolvePaper(array $rules, ComputedFont $font): Paper
+    private function resolvePaper(array $rules, ComputedFont $font, PageOrientation $orientation): Paper
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
         $defaults = $this->defaults;
@@ -415,7 +418,8 @@ final class Stylesheet
         return new Paper($width, $height, 0, $top, $right, $bottom, $left,
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
             paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
-            borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft);
+            borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
+            orientation: $orientation);
     }
 
     private function sheetLength(ComputedFont $font, ?Length $content, int $size, int $insets): int

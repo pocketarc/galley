@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="page-orientation-ref.html">
+<style>
+  @page { size: 96px 64px; margin: 8px; background: #ff9; page-orientation: rotate-right; }
+  @page :left { page-orientation: rotate-left; }
+  section { break-before: page; }
+  .red { background: red; width: 32px; height: 16px; margin-left: 4px; }
+  .gap { height: 8px; }
+  .blue { background: blue; width: 24px; height: 12px; margin-left: 48px; }
+</style>
+<section><div class="red"></div><div class="gap"></div><div class="blue"></div></section>
+<section><div class="red"></div><div class="gap"></div><div class="blue"></div></section>

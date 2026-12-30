@@ -335,6 +335,8 @@ Use `@page { margin: 24px; padding: 8px 12px }` to leave space between the page 
 
 Use `@page { margin: 24px; border: 2px solid navy; padding: 8px }` to draw a navy border on every sheet. The outer edge of the border is 24 pixels from the edge of the sheet. With a 2-pixel border and 8 pixels of padding, the text starts 34 pixels from the sheet edge. On a fixed-size sheet, thicker borders leave less room for text. A border on `body` extends across page breaks. Its top edge appears only on the first sheet and its bottom edge only on the last.
 
+Use `@page :first { page-orientation: rotate-right }` to rotate the first page 90 degrees clockwise after layout. The text and margin labels rotate together. Line breaks and page breaks stay the same. Use `rotate-left` for a counterclockwise rotation or `upright` to cancel a rotation. To give the text more horizontal space during layout, use `size: landscape`.
+
 To draw an outline on each page, use `@page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }`. The outer edge of the outline is 16 pixels from the edge of the sheet. There are 6 pixels between the inner edge of the outline and the area inside the page margins. You can change the outline without moving the text or changing the page breaks.
 
 Use `width: 10ch` to fit ten digits on one line. One `ch` is the width of the digit `0` in the selected font. At a font size of 16 pixels, `10ch` is 96 pixels in Courier and 80 pixels in Times-Roman. In Helvetica at the same size, `10ch` is 88.96 pixels. Galley rejects this width because lengths must resolve to a whole number of pixels. At a font size of 25 pixels, `10ch` in Helvetica is exactly 139 pixels. In both Helvetica and Times-Roman, `W` is wider than `0`.
@@ -415,7 +417,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 180 visual comparisons.
+For 100 of its 181 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

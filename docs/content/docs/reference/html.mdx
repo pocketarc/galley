@@ -62,6 +62,7 @@ sources:
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
   - src/Layout/Rectangle.php
+  - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
   - src/PdfOutline.php
@@ -135,6 +136,7 @@ sources:
   - tests/PageFontSizeTest.php
   - tests/PageGeometryTest.php
   - tests/PageNumberingTest.php
+  - tests/PageOrientationTest.php
   - tests/PageOutlineTest.php
   - tests/PagePaddingTest.php
   - tests/PdfOutlineTest.php
@@ -1283,6 +1285,7 @@ From the sheet edge inward, each side has a margin, a [page border](/reference/h
 | `size` | `legal` | 8.5 by 14 inches in portrait. |
 | `size` | `ledger` | 11 by 17 inches in portrait. |
 | `size` | One or two positive lengths | One length gives a square. Two give width then height. |
+| [`page-orientation`](/reference/html/#page-rotation) | `upright`, `rotate-left` or `rotate-right` | Turns the entire sheet after layout. |
 | `margin` | One to four lengths | Sets all four page margins. |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | One length | Sets the margin on that edge. |
 | [`border`](/reference/html/#page-borders) | A width, style or color, or any combination in any order | Sets all four page borders. |
@@ -1307,7 +1310,7 @@ The `margin` and `padding` shorthands expand to four values in the same order.
 
 Each side cascades separately. An earlier `margin-left: 7px !important` survives a later `margin: 0`. Unspecified margins and padding keep the values on the corresponding edges of the supplied paper, even when the orientation changes.
 
-The paper size and orientation cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. Percentages for `width` and the left and right margins and padding use the starting width. Percentages for `height` and the top and bottom margins and padding use the starting height.
+The paper size and the choice of portrait or landscape cascade together as one `size` value. If `size: letter` wins over `size: legal landscape`, the sheet starts in Letter portrait. Galley calculates percentages once per sheet. Percentages for `width` and the left and right margins and padding use the starting width. Percentages for `height` and the top and bottom margins and padding use the starting height.
 
 By default, the printable area takes the space left after subtracting margins, borders and padding. An explicit `width` or `height` sets that printable dimension directly. Galley adds the margins, borders and padding on both sides to get the final sheet dimension.
 
@@ -1353,6 +1356,27 @@ Printable width can change at an automatic break from sheet one to sheet two. La
 ```
 
 Both sides have 96 pixels of printable width. In the default 16-pixel Courier, the paragraph wraps to eight lines, each 20 pixels high. Sheets one and three have 60 pixels of printable height and hold three lines each. Sheets two and four have 20 pixels and hold one line each.
+
+### Page rotation
+
+The [`page-orientation` descriptor](https://www.w3.org/TR/css-page-3/#page-orientation-prop) applies directly inside `@page`. Galley lays out the sheet first. The PDF viewer then rotates the whole page, including its borders, outline and margin labels, for display and printing.
+
+| Value | Rotation |
+| --- | --- |
+| `upright` | None. This is the default on a new [Paper](/reference/php/#paper). |
+| `rotate-left` | 90 degrees counterclockwise |
+| `rotate-right` | 90 degrees clockwise |
+
+`initial` and `unset` both select `upright`. Omitting the property keeps the rotation supplied in PHP.
+
+```css
+@page { size: letter; margin: 48px }
+@page :first { page-orientation: rotate-right }
+```
+
+Every sheet has 720 pixels for a line of text. The first sheet displays at 1056 by 816 pixels, with the top margin on the right. The remaining sheets display at 816 by 1056 pixels. The [PHP API](/reference/php/#pageorientation) reports both sets of dimensions.
+
+Use `size: letter landscape` to lay out text across the long edge instead. With the same margins, that gives each line 960 pixels. Rotation leaves line breaks, page breaks, [viewport units](/reference/html/#viewport-units) and [media queries](/reference/html/#media-queries) unchanged.
 
 ### Page rules in media queries
 

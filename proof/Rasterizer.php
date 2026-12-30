@@ -58,7 +58,7 @@ enum Rasterizer: string
     {
         $pages = [];
         foreach ($papers as $index => $paper) {
-            $size = "{$paper->widthPx} {$paper->heightPx}";
+            $size = "{$paper->displayWidthPx} {$paper->displayHeightPx}";
             $magic = fgets($output);
             // Ghostscript writes a comment before each page's dimensions in PPM output.
             do {
@@ -70,7 +70,7 @@ enum Rasterizer: string
 
             $digest = hash_init('sha256');
             $blank = true;
-            $remaining = $paper->widthPx * $paper->heightPx * 3;
+            $remaining = $paper->displayWidthPx * $paper->displayHeightPx * 3;
             while ($remaining > 0) {
                 $pixels = fread($output, min(65536, $remaining));
                 if ($pixels === false || $pixels === '') {

@@ -11,6 +11,8 @@ final readonly class Paper
     public const int MIN_DIMENSION_PX = 4;
     public const int MAX_DIMENSION_PX = 19200;
 
+    public int $displayWidthPx;
+    public int $displayHeightPx;
     public ?int $marginPx;
     public int $marginTopPx;
     public int $marginRightPx;
@@ -39,11 +41,14 @@ final readonly class Paper
         public int $borderRightPx = 0,
         public int $borderBottomPx = 0,
         public int $borderLeftPx = 0,
+        public PageOrientation $orientation = PageOrientation::Upright,
     ) {
         if (min($widthPx, $heightPx) < self::MIN_DIMENSION_PX || max($widthPx, $heightPx) > self::MAX_DIMENSION_PX) {
             throw new InvalidArgumentException('The sheet width and height, including margins, must each be between 4 and 19,200 pixels.');
         }
 
+        $this->displayWidthPx = $orientation === PageOrientation::Upright ? $widthPx : $heightPx;
+        $this->displayHeightPx = $orientation === PageOrientation::Upright ? $heightPx : $widthPx;
         $this->marginTopPx = $marginTopPx ?? $marginPx;
         $this->marginRightPx = $marginRightPx ?? $marginPx;
         $this->marginBottomPx = $marginBottomPx ?? $marginPx;

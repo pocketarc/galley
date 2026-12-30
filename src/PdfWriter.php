@@ -79,6 +79,9 @@ final class PdfWriter
             $papers[] = $paper;
             $override = $paper->widthPx !== $flow->paper->widthPx || $paper->heightPx !== $flow->paper->heightPx
                 ? ' /MediaBox '.self::mediaBox($paper) : '';
+            if ($paper->orientation !== PageOrientation::Upright) {
+                $override .= ' /Rotate '.$paper->orientation->clockwiseDegrees();
+            }
             $objects[$pageId] = "<< /Type /Page /Parent 2 0 R{$override} /StructParents {$pageIndex} /Contents {$contentId} 0 R >>";
             $objects[$contentId] = '';
 
@@ -148,9 +151,12 @@ final class PdfWriter
                 $foreground .= $underlines.$overlines."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
-                        $textTop = max(0, $line->textTopPx());
-                        $top = ($paper->heightPx - $textTop) * self::POINTS_PER_PX;
-                        $bookmarks->add($id, $bookmark, $pageId, $line->leftPx * self::POINTS_PER_PX, $top, $line);
+                        // PDF destinations use unrotated page coordinates.
+                        $left = $paper->orientation === PageOrientation::RotateLeft ? $line->textRightPx() : $line->leftPx;
+                        $edge = $line->verticalTextEdgePx(bottom: $paper->orientation === PageOrientation::RotateRight);
+                        $top = $paper->heightPx - max(0, min($edge, $paper->heightPx));
+                        $bookmarks->add($id, $bookmark, $pageId,
+                            $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
                     $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
                 }
