@@ -354,6 +354,17 @@ To frame a running header without changing its size, set `outline` on the `@top-
 
 In this example, the outline starts 2px outside the box. Any part of the outline beyond the edge of the sheet is clipped.
 
+Use `z-index` to control which margin box appears on top. In this example, the navy outline remains visible where it overlaps the yellow background.
+
+```css
+@page {
+  @top-left { content: "Orders"; outline: 2px solid navy; z-index: 1 }
+  @top-right { content: counter(page); background: yellow }
+}
+```
+
+Use a negative `z-index` to place the entire margin box, including its background, behind the document.
+
 Set `font-family`, `font-weight` or `font-style` in `@page` for all margin labels on a page. To change one label, override any of these properties in its margin box. In this example, Galley prints the title "Orders" in Helvetica and the page number in bold Helvetica. The body font stays the same.
 
 ```css
@@ -495,7 +506,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 205 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 206 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

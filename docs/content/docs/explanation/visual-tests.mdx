@@ -119,6 +119,8 @@ sources:
   - proof/fixtures/margin-box-padding-ref.html
   - proof/fixtures/margin-box-size-limits-print.html
   - proof/fixtures/margin-box-size-limits-ref.html
+  - proof/fixtures/margin-box-z-index-print.html
+  - proof/fixtures/margin-box-z-index-ref.html
   - proof/fixtures/margin-positions-print.html
   - proof/fixtures/margin-positions-ref.html
   - proof/fixtures/nonbreaking-space-print.html
@@ -381,6 +383,8 @@ sources:
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-style-values.json
   - proof/wpt/css/css-text-decor/parsing/text-decoration-valid.html
+  - proof/wpt/css/css-position/parsing/z-index-invalid.html
+  - proof/wpt/css/css-position/parsing/z-index-valid.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-003.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-007.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-011.html
@@ -651,6 +655,7 @@ sources:
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxSizeLimitTest.php
+  - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1388,6 +1393,16 @@ In `margin-box-padding-print.html`, the left header has no text. Its [padding](/
 
 The footer has 20% padding on the left and 10% on the right. That leaves 126 pixels for the background because `background-clip: content-box` excludes the padding. The reference centers the page number between margins of 66 and 48 pixels. `MarginBoxPaddingTest.php` checks the background rectangles, the label positions and the body text on both sheets.
 
+## Why the navy line disappears on the second sheet
+
+In `margin-box-z-index-print.html`, a green header fills the left half of the row. Its 6-pixel outline extends into the yellow box on the right and the gray document below. On the first sheet, [`z-index: 1`](/reference/html/#margin-box-paint-order) puts the outline in front of both. The reference uses a navy border beside the green block and a separate strip below it.
+
+On the second sheet, `z-index: -1` lets the yellow and gray backgrounds cover the outline. The footer sits behind the document on both sheets. Its peach background and page number remain visible over the pink page background.
+
+The footer prints at the bottom of each sheet, but Galley draws it before the body text. In `TextExtractionTest.php`, `pdftotext -raw` reads the text in that order. It returns `1` before `North` and `2` before `South`. Only the two body paragraphs appear in the PDF structure tree.
+
+`MarginBoxStackingTest.php` checks the structure tree and the order of the rectangles in both PDF streams. It also runs all eight [WPT parsing examples for `z-index`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-position/parsing) in a margin box.
+
 ## How the reference distinguishes a corner from a side margin
 
 In `margin-positions-print.html`, the letter `A` sits in `@top-left-corner` and `B` sits just below it in `@left-top`. Both [boxes](/reference/html/#margin-boxes) are 36 pixels wide. Each letter takes 12 pixels in 20-pixel Courier. The corner aligns `A` to the right, 24 pixels from the sheet edge. The side box centers `B`, leaving 12 pixels on either side.
@@ -1404,7 +1419,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 205 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 206 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

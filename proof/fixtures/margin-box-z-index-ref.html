@@ -1,0 +1,20 @@
+<!doctype html>
+<style>
+  @page { size: 180px 120px; margin: 0; }
+  body { font: 20px/30px Courier; }
+  .head { padding-right: 84px; background: yellow; }
+  .head div { height: 30px; background: green; border-right: 6px solid navy; }
+  .rule { height: 6px; background: navy; border-right: 84px solid #ddd; }
+  .body { background: #ddd; height: 48px; padding-top: 6px; }
+  .page { background: #fc9; text-align: center; }
+  .second { break-before: page; padding-right: 90px; }
+  .second div { border: none; }
+  .second + .body { padding-top: 12px; }
+</style>
+<div class="head"><div></div></div>
+<div class="rule"></div>
+<p class="body">North</p>
+<p class="page">1</p>
+<div class="head second"><div></div></div>
+<p class="body">South</p>
+<p class="page">2</p>

@@ -637,12 +637,13 @@ final class MarginBoxCssTest extends TestCase
             self::assertEqualsCanonicalizing([
                 'font', 'font-size', 'line-height', 'content', 'text-align', 'text-transform', 'vertical-align', 'color',
                 'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height',
-                'decorations', 'outline', 'border-width', 'border-style', 'border-color', 'box-sizing',
+                'decorations', 'outline', 'z-index', 'border-width', 'border-style', 'border-color', 'box-sizing',
                 'min-width', 'max-width', 'min-height', 'max-height',
             ], array_keys($box));
             self::assertNull($box['background-color']);
             self::assertNull($box['decorations']);
             self::assertNull($box['outline']);
+            self::assertSame(0, $box['z-index']);
             self::assertSame('border-box', $box['background-clip']);
             self::assertSame([0, 0, 0, 0], $box['padding']);
             self::assertSame([0, 0, 0, 0], $box['margin']);

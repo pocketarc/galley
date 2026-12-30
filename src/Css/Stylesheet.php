@@ -370,6 +370,7 @@ final class Stylesheet
                 'background-color' => $background === Color::CURRENT ? $color : $background,
                 'background-clip' => $rules[$prefix.'background-clip'][1] ?? 'border-box',
                 'box-sizing' => $rules[$prefix.'box-sizing'][1] ?? 'content-box',
+                'z-index' => $rules[$prefix.'z-index'][1] ?? 0,
                 'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];

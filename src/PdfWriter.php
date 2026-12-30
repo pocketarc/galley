@@ -72,7 +72,7 @@ final class PdfWriter
         $languageIds = [];
         $mapped = [];
         $usesWave = false;
-        $pageNames = [];
+        $deferred = [];
         foreach ($pages as [$paper, $page, $pageName]) {
             $pageIndex = count($kids);
             // PDF 1.4 Appendix C limits arrays to 8,191 elements. Both the page tree's Kids array
@@ -98,6 +98,7 @@ final class PdfWriter
             if ($pageBackground !== null) {
                 $stream .= self::drawShape(new Rectangle($pageBackground, 0, 0, $paper->widthPx, $paper->heightPx), $paper);
             }
+            $backgroundLength = strlen($stream);
             if ($bodyBackground !== null) {
                 $stream .= self::drawShape(new Rectangle($bodyBackground, $paper->marginLeftPx, $paper->marginTopPx,
                     $paper->widthInsideMarginsPx, $paper->heightInsideMarginsPx), $paper);
@@ -196,7 +197,7 @@ final class PdfWriter
                 continue;
             }
             // Keep each page's body stream so we can free its layout before counter(pages) is known.
-            $pageNames[$contentId] = $pageName;
+            $deferred[$contentId] = [$pageName, $backgroundLength];
             $objects[$contentId] = $stream;
         }
 
@@ -204,7 +205,7 @@ final class PdfWriter
         $labels = new PdfPageLabels();
         $index = 0;
         $number = 0;
-        foreach ($pageNames as $contentId => $name) {
+        foreach ($deferred as $contentId => [$name, $backgroundLength]) {
             $paper = $papers[$index];
             $rules = $flow->marginsFor($name, $index);
             $number = $rules['reset'] ?? $number;
@@ -218,24 +219,25 @@ final class PdfWriter
             $stream = $objects[$contentId];
             if ($boxes !== []) {
                 $margins ??= new MarginLayout($flow->language);
-                foreach ($margins->items($paper, $boxes, $number, count($papers)) as $item) {
-                    if ($item instanceof Rectangle || $item instanceof BorderSide) {
-                        $stream .= self::drawShape($item, $paper);
-                        continue;
+                $below = '';
+                foreach ($margins->layers($paper, $boxes, $number, count($papers)) as [$level, $items]) {
+                    $layer = self::drawMarginBox($items, $paper, $fontIds, $mapped, $languageIds, $usesWave);
+                    if ($level < 0) {
+                        $below .= $layer;
+                    } else {
+                        $stream .= $layer;
                     }
-                    if ($item instanceof Outline) {
-                        $stream .= self::drawOutline($paper, $item);
-                        continue;
-                    }
-                    [$behind, $strikes] = self::drawDecorations([$item], $paper, $stream, $usesWave);
-                    $stream .= $behind."/Artifact << /Type /Pagination >> BDC\nBT\n"
-                        .self::drawLine($item, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n".$strikes;
+                }
+                if ($below !== '') {
+                    // The page border and document share stack level zero.
+                    // Margin boxes with a negative z-index still paint above the page background.
+                    $stream = substr_replace($stream, $below, $backgroundLength, 0);
                 }
             }
             $objects[$contentId] = self::contentStream($stream);
             ++$index;
         }
-        unset($pageNames);
+        unset($deferred);
 
         $fonts = self::fontResources($objects, $fontIds, $mapped);
         $properties = self::languageResources($languageIds);
@@ -261,6 +263,25 @@ final class PdfWriter
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
+    }
+
+    private static function drawMarginBox(
+        array $items, Paper $paper, array &$fontIds, array &$mapped, array &$languageIds, bool &$usesWave,
+    ): string {
+        $stream = '';
+        foreach ($items as $item) {
+            if ($item instanceof Rectangle || $item instanceof BorderSide) {
+                $stream .= self::drawShape($item, $paper);
+            } elseif ($item instanceof Outline) {
+                $stream .= self::drawOutline($paper, $item);
+            } else {
+                [$behind, $strikes] = self::drawDecorations([$item], $paper, $stream, $usesWave);
+                $stream .= $behind."/Artifact << /Type /Pagination >> BDC\nBT\n"
+                    .self::drawLine($item, $paper, $fontIds, $mapped, $languageIds)."ET\nEMC\n".$strikes;
+            }
+        }
+
+        return $stream;
     }
 
     private static function contentStream(string $stream): string

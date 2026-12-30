@@ -192,13 +192,14 @@ final class Declarations
             if (strtolower($value) === 'none') {
                 return [$name => $initial];
             }
-            if (!preg_match('/\A(pages?)(?:(?:\s+|(?=\+))([+-]?\d+))?\z/', $value, $parts)
-                || (isset($parts[2]) && ($parts[2] < -2147483648 || $parts[2] > 2147483647))) {
-                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+            if (preg_match('/\A(pages?)(?:(?:\s+|(?=\+))(\S+))?\z/', $value, $parts)) {
+                $amount = isset($parts[2]) ? self::signedInteger($parts[2]) : ($initial ?? 0);
+                if ($amount !== null) {
+                    return [$name => $parts[1] === 'pages' ? $initial : $amount];
+                }
             }
-            $amount = isset($parts[2]) ? intval($parts[2]) : ($initial ?? 0);
 
-            return [$name => $parts[1] === 'pages' ? $initial : $amount];
+            throw new InvalidArgumentException('Galley does not support this page counter declaration.');
         }
         if ($name === 'width' || $name === 'height') {
             return self::pageDimension($name, $value);
@@ -300,6 +301,8 @@ final class Declarations
                     'text-transform' => TextTransform::tryFrom($value),
                     'letter-spacing', 'word-spacing' => self::textSpacing($value, viewport: false),
                     'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
+                    'z-index' => in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)
+                        ? 0 : self::signedInteger($value),
                     default => null,
                 };
                 $properties = $value === null ? [] : [$name => $value];
@@ -313,6 +316,12 @@ final class Declarations
         }
 
         return $declarations;
+    }
+
+    private static function signedInteger(string $value): ?int
+    {
+        return preg_match('/\A[+-]?\d+\z/', $value) && $value >= -2147483648 && $value <= 2147483647
+            ? intval($value) : null;
     }
 
     private static function isFont(string $name): bool

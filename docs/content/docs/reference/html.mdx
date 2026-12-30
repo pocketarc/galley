@@ -146,6 +146,7 @@ sources:
   - tests/MarginBoxOutlineTest.php
   - tests/MarginBoxPaddingTest.php
   - tests/MarginBoxSizeLimitTest.php
+  - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
@@ -1657,7 +1658,7 @@ Use `@page { border: 6px double navy }` for two navy lines around each sheet. Th
 
 ## Page outlines
 
-An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content and under the [margin box backgrounds and labels](/reference/html/#margin-boxes).
+An outline frames the area inside the page margins, including any border and padding. It takes up no space. Changing the outline leaves the printable dimensions, line breaks and page breaks unchanged. Galley draws it over the document content. By default, [margin boxes](/reference/html/#margin-box-paint-order) appear above the outline.
 
 These properties apply to `@page` and to individual [margin boxes](/reference/html/#margin-box-outlines). All four sides share the same width, style, color and offset.
 
@@ -1769,6 +1770,7 @@ Each box accepts only the properties in this table. You can use `initial`, `inhe
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length or a percentage | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
+| [`z-index`](/reference/html/#margin-box-paint-order) | `auto` or a signed integer from `-2147483648` through `2147483647` | `auto` |
 | [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal` or one signed length | Inherited from the page |
 
 Each margin box has its own alignment. For example, `@top-right` defaults to `right` even when `html` or `body` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
@@ -1966,7 +1968,24 @@ The following header spans the top margin between the corners. On the first shee
 
 Use `content: none` to remove the entire box. To keep the title and clear the background, set `background: none` or `background-color: transparent` and choose a text color that contrasts with the page. A box starts with a transparent background. In its background, `currentColor` uses the box's final text color.
 
-Galley paints margin boxes clockwise from the top left corner, after the page outline. Each box's background goes behind its border and label. Changing the color leaves the box size and page breaks unchanged.
+Each box's background goes behind its border and label. Changing the color leaves the box size and page breaks unchanged.
+
+### Margin box paint order
+
+When margin boxes overlap, the box with the higher `z-index` appears on top. Its background, border, text, decorations and outline move together. Changing the order leaves the box dimensions and text positions unchanged.
+
+```css
+@page {
+  @top-left { content: "Orders"; outline: 2px solid navy; z-index: 1 }
+  @top-right { content: counter(page); background: yellow }
+}
+```
+
+Here the navy outline covers the first 2 pixels of the yellow background. With equal values, Galley draws the boxes clockwise starting at `@top-left-corner`, regardless of the order of the CSS rules. Removing `z-index: 1` lets the yellow background cover the right edge of the outline.
+
+A negative value puts the box behind the body background, page border, document text and page outline. The page background stays behind every box. Zero and positive values put the box in front of the document. The keywords `auto`, `initial`, `unset` and `inherit` all give the box the same position as zero. Galley accepts `z-index` only inside margin boxes.
+
+Galley marks margin labels as pagination artifacts, so changing their `z-index` leaves the tagged reading order intact. Tools that extract text in paint order can return a label with a negative `z-index` before the body text, even when the label appears at the bottom of the sheet.
 
 ### CSS strings
 

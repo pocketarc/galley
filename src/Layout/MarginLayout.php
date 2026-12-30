@@ -32,6 +32,15 @@ final class MarginLayout
 
     public function items(Paper $paper, array $boxes, int $page, int $pages): Generator
     {
+        foreach ($this->layers($paper, $boxes, $page, $pages) as [, $items]) {
+            foreach ($items as $item) {
+                yield $item;
+            }
+        }
+    }
+
+    public function layers(Paper $paper, array $boxes, int $page, int $pages): Generator
+    {
         $rows = [
             'top' => [0, $paper->marginTopPx],
             'bottom' => [$paper->heightPx - $paper->marginBottomPx, $paper->marginBottomPx],
@@ -96,7 +105,9 @@ final class MarginLayout
                 $paper->marginTopPx, $columnHeight, self::HEIGHT_ERROR);
         }
 
+        uasort($boxes, static fn (array $a, array $b) => $a['z-index'] <=> $b['z-index']);
         foreach ($boxes as $name => $box) {
+            $items = [];
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
             if (isset($box['background-color'])) {
@@ -106,14 +117,14 @@ final class MarginLayout
                     default => [0, 0, 0, 0],
                 };
                 if ($width > $clipLeft + $clipRight && $height > $clipTop + $clipBottom) {
-                    yield new Rectangle($box['background-color'], $left + $clipLeft, $top + $clipTop,
+                    $items[] = new Rectangle($box['background-color'], $left + $clipLeft, $top + $clipTop,
                         $width - $clipLeft - $clipRight, $height - $clipTop - $clipBottom);
                 }
             }
             if ($width > 0 && $height > 0 && array_sum($box['border-width']) > 0) {
                 foreach (BorderSide::shapes($box['border-color'], $box['border-width'], $left, $top,
                     $width, $height, $box['border-style']) as $shape) {
-                    yield $shape;
+                    $items[] = $shape;
                 }
             }
             if (isset($lines[$name])) {
@@ -132,11 +143,12 @@ final class MarginLayout
                     'bottom' => $spare,
                     default => throw new InvalidArgumentException('Galley does not support this declaration in a page margin box.'),
                 };
-                yield $line->at($left + $insetLeft + $shift, $y, $word, $letter);
+                $items[] = $line->at($left + $insetLeft + $shift, $y, $word, $letter);
             }
             if (isset($box['outline'])) {
-                yield new Outline($left, $top, $width, $height, ...$box['outline']);
+                $items[] = new Outline($left, $top, $width, $height, ...$box['outline']);
             }
+            yield [$box['z-index'], $items];
         }
     }
 
