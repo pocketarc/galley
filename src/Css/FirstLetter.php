@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Html\Language;
+
 final class FirstLetter
 {
-    public static function from(string $text, string $base, array $languageChanges = []): string
+    public static function range(string $text, ?string $base, array $languageChanges = []): array
     {
-        $start = strspn($text, ' ');
-        if (!preg_match('/[\p{P} ]*+[\p{L}\p{N}\p{S}]/Au', $text, $match, 0, $start)) {
-            return '';
+        if (!preg_match('/\A(\p{Zs}*+)[\p{P}\p{Zs}]*+[\p{L}\p{N}\p{S}]/u', $text, $match)) {
+            return [0, 0];
         }
-        $end = $start + strlen($match[0]);
+        $start = strlen($match[1]);
+        $end = strlen($match[0]);
         if (strtolower(substr($text, $end - 1, 2)) === 'ij') {
             $language = $base;
             foreach ($languageChanges as $offset => $change) {
@@ -23,13 +25,13 @@ final class FirstLetter
             }
             $next = array_key_exists($end, $languageChanges)
                 ? ($languageChanges[$end]->tag ?? $base) : $language;
-            if (preg_match('/\Anl(?:-|\z)/i', $language) && preg_match('/\Anl(?:-|\z)/i', $next)) {
+            if (Language::isDutch($language) && Language::isDutch($next)) {
                 ++$end;
             }
         }
         // CSS counts opening punctuation and dashes only before the first letter.
         preg_match('/[^\P{P}(\[{\-]*+/Au', $text, $suffix, 0, $end);
 
-        return substr($text, $start, $end - $start).$suffix[0];
+        return [$start, $end - $start + strlen($suffix[0])];
     }
 }

@@ -8,67 +8,153 @@ use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\ElementStrings;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 
 final class RunningStrings
 {
     private array $pages = [];
-    private array $blocks = [];
     private array $current = [];
     private array $last = [];
+    private array $blocks = [];
+    private int $textDepth = 0;
+    private string $text = '';
+    private ?int $paragraph = null;
+    private bool $space = false;
 
-    public function collect(int $page, bool $first, ElementStrings|BlockStrings $item): void
+    public function __construct(private readonly Flow $flow)
     {
-        if ($item instanceof BlockStrings) {
-            $this->blocks[$item->id] = $item;
-        }
-        $this->pages[$page][] = [$item, $first];
-    }
-
-    public function append(TextLine $line, string $language): void
-    {
-        // A running title can include text from several paragraphs across multiple pages.
-        foreach ($line->stringBlocks as $id) {
-            $this->blocks[$id]->append($line, $language);
+        foreach ($flow->metadataStrings() as $strings) {
+            $this->collectHidden(0, true, $strings);
         }
     }
 
-    public function advance(int $page, int $pages, array $counters, iterable $metadata = []): void
+    public function collectInline(int $page, bool $first, ElementStrings $source): void
     {
-        $this->current = [];
-        // Named strings from <head> take effect before the first line of body text on the first sheet.
-        foreach ($metadata as $item) {
-            $this->assign($item->assignments, $item->text, $item->initial, true, $pages, $counters);
+        $this->record($page, $first, $source->order, $source->assignments, $source, null);
+    }
+
+    public function collectHidden(int $page, bool $first, HiddenStrings $strings): bool
+    {
+        $value = $strings->resolve();
+        if ($value === null) {
+            return false;
         }
-        foreach ($this->pages[$page] ?? [] as [$item, $first]) {
-            if ($item instanceof BlockStrings) {
-                unset($this->blocks[$item->id]);
+        $this->record($page, $first, $strings->order, ...$value);
+
+        return true;
+    }
+
+    public function collectBlock(int $page, bool $first, BlockStrings $block): void
+    {
+        if ($block->source === null) {
+            $closed = array_pop($this->blocks);
+            if ($closed->needsText) {
+                $closed->end = strlen($this->text);
+                --$this->textDepth;
             }
-            $this->assign($item->assignments, MarginContent::collapse($item->text), $item->initial, $first, $pages, $counters);
+            return;
         }
-        unset($this->pages[$page]);
+
+        $assignments = $this->flow->stringAssignments($block->source);
+        $block->bind($assignments);
+        if ($block->needsText) {
+            ++$this->textDepth;
+        }
+        $this->blocks[] = $block;
+        $this->record($page, $first, $block->order, $assignments, $block, null);
     }
 
-    private function assign(
-        array $assignments, string $text, ?string $initial, bool $first, int $pages, array $counters,
+    public function append(TextLine $line): void
+    {
+        if ($this->blocks === []) {
+            return;
+        }
+        // The space between paragraphs belongs to the outer title. The next paragraph's title starts after it.
+        $collect = $this->textDepth > 0 && ($line->label?->text !== '' || $line->label->endsLine);
+        if ($collect) {
+            if ($this->paragraph !== null && $this->paragraph !== $line->paragraph) {
+                $this->text .= "\r";
+            } elseif ($this->space) {
+                $this->text .= ' ';
+            }
+        }
+        $initial = null;
+        for ($i = count($this->blocks) - 1; $i >= 0; --$i) {
+            $block = $this->blocks[$i];
+            if ($block->start !== null) {
+                break;
+            }
+            $block->start = strlen($this->text);
+            if ($block->needsInitial) {
+                $block->initial = $initial ??= MarginContent::collapseWhitespace(
+                    $line->firstLetter($this->flow->language, named: true)
+                );
+            }
+        }
+        if ($collect) {
+            $this->text .= $line->label === null ? $line->stringValue()
+                : str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $line->label->text);
+            $this->paragraph = $line->paragraph;
+            $this->space = $line->label->spaceAfter ?? $line->spaceAfter;
+        }
+    }
+
+    private function record(
+        int $page,
+        bool $atStart,
+        int $order,
+        array $assignments,
+        string|BlockStrings|ElementStrings $text,
+        ?string $initial,
     ): void {
         foreach ($assignments as [$name, $parts]) {
-            // A named string keeps the counter value from the sheet where the element starts.
-            foreach ($parts as $key => $part) {
-                if ($part === TextSource::FirstLetter) {
-                    $parts[$key] = $initial;
-                } elseif ($part instanceof CounterReference) {
-                    $parts[$key] = MarginContent::collapse($part->format($counters['page'], $pages, $counters));
-                }
+            $value = [$parts, $text, $initial];
+            $entry = &$this->pages[$page][$name];
+            if ($entry === null || $order < $entry['firstOrder']) {
+                $entry['first'] = $value;
+                $entry['firstOrder'] = $order;
+                $entry['atStart'] = $atStart;
             }
-            $value = [$parts, $text];
-            // `start` keeps the previous value unless the first element on the page sets the string.
-            $this->current[$name] ??= [
-                'first' => $value,
-                'start' => $first ? $value : ($this->last[$name] ?? []),
+            if (!isset($entry['lastOrder']) || $order >= $entry['lastOrder']) {
+                $entry['last'] = $value;
+                $entry['lastOrder'] = $order;
+            }
+        }
+    }
+
+    private static function capture(array $value, array $counters): array
+    {
+        [$parts, $text, $initial] = $value;
+        foreach ($parts as $key => $part) {
+            if ($part === TextSource::FirstLetter) {
+                $parts[$key] = match (true) {
+                    $text instanceof BlockStrings => $text->initial,
+                    $text instanceof ElementStrings => $text->initial(),
+                    default => $initial,
+                };
+            } elseif ($part instanceof CounterReference) {
+                $parts[$key] = $part->format($counters);
+            }
+        }
+
+        return [$parts, $text];
+    }
+
+    public function advance(int $page, array $counters): void
+    {
+        $this->current = [];
+        foreach ($this->pages[$page] ?? [] as $name => $entry) {
+            // A title takes its counter values from the sheet where its block starts.
+            $first = self::capture($entry['first'], $counters);
+            $this->current[$name] = [
+                'first' => $first,
+                'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
                 'first-except' => [],
             ];
-            $this->last[$name] = $value;
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
         }
+        unset($this->pages[$page]);
     }
 
     public function fragments(string $name, string $position): iterable
@@ -77,6 +163,11 @@ final class RunningStrings
         if ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
+                if ($part === TextSource::Text && $text instanceof BlockStrings) {
+                    $text = $text->text($this->text);
+                } elseif ($part === TextSource::Text && $text instanceof ElementStrings) {
+                    $text = $text->text();
+                }
                 yield $part === TextSource::Text ? $text : $part;
             }
         }

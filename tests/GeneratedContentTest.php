@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Selector;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -86,7 +87,14 @@ final class GeneratedContentTest extends TestCase
         $html = '<style>div::after {content:"One two three four"}</style><div></div><p>Body</p>';
         $pdf = Pdf::html($css.$html);
         self::assertSame(70, $pdf->papers[0]->widthPx);
-        self::assertGreaterThan(2, count($pdf->papers));
+        self::assertCount(4, $pdf->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('/<([0-9a-f]+)> Tj/', $stream, $words);
+            $pages[] = hex2bin(implode('', $words[1]));
+        }
+        self::assertSame(['One two ', 'three ', 'four', 'Body'], $pages);
         self::assertSame(Pdf::html($css.'<div>One two three four</div><p>Body</p>')->output(), $pdf->output());
     }
 
@@ -104,6 +112,29 @@ final class GeneratedContentTest extends TestCase
             HTML;
         $control = 'Start <span>one two three</span> stop';
         self::assertSame(Pdf::html($control, $paper)->output(), Pdf::html($html, $paper)->output());
+    }
+
+    #[TestWith(['" "'])]
+    #[TestWith(['attr(title)'])]
+    public function testRepeatedPrefixesUseBoundedMemory(string $middle): void
+    {
+        $spaces = str_repeat(' ', 32500);
+        $html = '<style>p::before {content:"'.$spaces.'" '.$middle.' "'.$spaces.'"}</style>'
+            .str_repeat('<p title=" "></p>', 300).'<div>End</div>';
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $flow = Flow::read($html, new Paper());
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame('', $flow->firstPageName);
+        self::assertSame(Pdf::html('<div>End</div>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testEachMatchUsesItsOwnAttributeForBothSides(): void
+    {
+        $html = '<style>p::before {content:attr(title) ": "} p::after {content:" " attr(data-end)}</style>'
+            .'<p title="First" data-end="A">Item</p><p title="Last" data-end="B">Item</p>';
+        self::assertSame(Pdf::html('<p>First: Item A</p><p>Last: Item B</p>')->output(), Pdf::html($html)->output());
     }
 
     public function testRepeatedAttributeExpansionIsBounded(): void
