@@ -31,7 +31,7 @@ final class Length
     private ?string $key = null;
 
     private function __construct(
-        private readonly int $whole,
+        private readonly string $whole,
         private readonly string $fraction,
         private readonly string $unit,
         private readonly int $sign = 1,
@@ -50,7 +50,7 @@ final class Length
             $value = substr($value, 1);
         }
         if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
-            return new self(0, '', 'px');
+            return new self('0', '', 'px');
         }
         if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
             return null;
@@ -71,7 +71,7 @@ final class Length
             return null;
         }
         $number = explode('.', $parts[1], 2);
-        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit, $sign);
+        $length = new self(ltrim($number[0], '0') ?: '0', rtrim($number[1] ?? '', '0'), $unit, $sign);
         if ($absolute) {
             $length->resolve();
         }
@@ -93,7 +93,7 @@ final class Length
 
     public function isZero(): bool
     {
-        return $this->whole === 0 && $this->fraction === '';
+        return $this->whole === '0' && $this->fraction === '';
     }
 
     public function isNumber(): bool
@@ -185,12 +185,8 @@ final class Length
         }
         // The sheet limits keep these products below 2^53, so doubles represent them exactly.
         $divisor = 100 * $denominator;
-        $limit = self::MAX_PIXELS * $divisor;
-        if ($numerator < 0 || $this->whole * $numerator > $limit) {
-            throw new InvalidArgumentException(self::PIXEL_ERROR);
-        }
-        $scaled = $this->product($numerator, self::PIXEL_ERROR);
-        if ($scaled > $limit || fmod($scaled, $divisor) !== 0.0) {
+        $scaled = $this->product($numerator, self::MAX_PIXELS * $divisor, self::PIXEL_ERROR);
+        if (fmod($scaled, $divisor) !== 0.0) {
             throw new InvalidArgumentException(self::PIXEL_ERROR);
         }
 
@@ -205,21 +201,24 @@ final class Length
 
     private function scaled(?int $basis, int $divisor, int $limit, string $error): int
     {
-        if ($basis === null || $basis <= 0 || $basis > intdiv(PHP_INT_MAX, 10)
-            || $this->whole > intdiv($limit * $divisor, $basis)) {
+        if ($basis === null || $basis > intdiv(PHP_INT_MAX, 10)) {
             throw new InvalidArgumentException($error);
         }
 
-        $scaled = $this->product($basis, $error);
-        if (!is_int($scaled) || $scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
+        $scaled = $this->product($basis, $limit * $divisor, $error);
+        if (!is_int($scaled) || $scaled % $divisor !== 0) {
             throw new InvalidArgumentException($error);
         }
 
         return intdiv($scaled, $divisor);
     }
 
-    private function product(int|float $basis, string $error): int|float
+    private function product(int|float $basis, int|float $limit, string $error): int|float
     {
+        if ($basis <= 0 || !is_numeric($this->whole) || $this->whole > $limit / $basis) {
+            throw new InvalidArgumentException($error);
+        }
+
         // Rounding could hide a fraction of a pixel and let an invalid length pass validation.
         $scaled = 0;
         for ($index = strlen($this->fraction) - 1; $index >= 0; --$index) {
@@ -230,6 +229,11 @@ final class Length
             $scaled /= 10;
         }
 
-        return $scaled + $this->whole * $basis;
+        $scaled += $this->whole * $basis;
+        if ($scaled > $limit) {
+            throw new InvalidArgumentException($error);
+        }
+
+        return $scaled;
     }
 }

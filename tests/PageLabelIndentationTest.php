@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\TextLine;
@@ -155,6 +156,28 @@ final class PageLabelIndentationTest extends PaginationTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('whole number of pixels');
         Pdf::html(str_replace('0.6250667%', '0.625066700000000001%', $html));
+    }
+
+    public function testLargePercentagesCanIndentNarrowLabelsByWholePixels(): void
+    {
+        // After padding, the left box's content width is 1/171251 px.
+        [$left, $right] = $this->labels('margin:40px 16px 40px 150px; font:1px/2px Helvetica;'
+            .'@top-left {content:"t"; padding-right:1px; text-indent:-2157762600%}'
+            .'@top-right {content:"*+"; text-align:left; letter-spacing:37px; padding-right:132px; text-indent:-13700.08%}');
+
+        self::assertEquals(24, $left->leftPx);
+        self::assertEqualsWithDelta(14 + 1 / 171251, $right->leftPx, 1e-10);
+    }
+
+    public function testThePercentageAndItsDivisorCanBothExceedThe32BitIntegerLimit(): void
+    {
+        $indent = TextIndent::parse('-2500000000%');
+        self::assertNotNull($indent);
+        self::assertEquals(-1, $indent->labelOffset(1, 25000000));
+        self::assertEquals(-19200, $indent->labelOffset(19200, 25000000));
+
+        $this->expectException(InvalidArgumentException::class);
+        $indent->labelOffset(19201, 25000000);
     }
 
     public function testNegativeIndentsCanUseSpaceToTheLeftOfTheContentBox(): void
