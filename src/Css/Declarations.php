@@ -78,7 +78,7 @@ final class Declarations
             } elseif (!$page && $name === 'bookmark-label') {
                 $properties = self::bookmarkLabel($value, $strings);
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
-                $properties = self::borderOrOutline($name, $value, viewport: !$page);
+                $properties = self::borderOrOutline($name, $value, $page);
             } elseif ($name === 'background') {
                 $properties = self::background($value);
             } elseif ($name === 'background-clip') {
@@ -169,7 +169,7 @@ final class Declarations
             return $offset === null ? [] : [$name => $offset];
         }
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::borderOrOutline($name, $value, viewport: false);
+            return self::borderOrOutline($name, $value, page: true);
         }
         if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
             $initial = $name === 'counter-increment' ? 1 : null;
@@ -655,8 +655,22 @@ final class Declarations
         return $properties + $defaults;
     }
 
-    private static function borderOrOutline(string $name, string $value, bool $viewport): array
+    private static function borderOrOutline(string $name, string $value, bool $page): array
     {
+        $viewport = !$page;
+        if (!$page && preg_match('/\Aborder-((?:inline|block)(?:-start|-end)?)-(width|style)\z/', $name, $parts)) {
+            $declarations = [];
+            foreach (self::edgeValues($parts[1], $value) as $edge => $token) {
+                $parsed = $parts[2] === 'width' ? self::lineWidth($token, $viewport)
+                    : (in_array($token, self::LINE_STYLES, true) ? $token : null);
+                if ($parsed === null) {
+                    return [];
+                }
+                $declarations['border-'.$edge.'-'.$parts[2]] = $parsed;
+            }
+
+            return $declarations;
+        }
         if ($name === 'border-width') {
             return self::sideLengths($name, $value, $viewport);
         }
@@ -731,7 +745,7 @@ final class Declarations
         return $name === 'text-align' ? ['text-align-all' => $align, 'text-align-last' => TextAlign::Auto] : [$name => $align];
     }
 
-    private static function spacing(string $property, ?string $side, string $value): array
+    private static function edgeValues(?string $side, string $value): array
     {
         $edges = match ($side) {
             null => ['top', 'right', 'bottom', 'left'],
@@ -748,10 +762,13 @@ final class Declarations
             return [];
         }
 
+        return array_combine($edges, array_slice(self::expandSides($values), 0, count($edges)));
+    }
+
+    private static function spacing(string $property, ?string $side, string $value): array
+    {
         $declarations = [];
-        $values = self::expandSides($values);
-        foreach ($edges as $index => $edge) {
-            $token = $values[$index];
+        foreach (self::edgeValues($side, $value) as $edge => $token) {
             $name = $property.'-'.$edge;
             if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
