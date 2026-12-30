@@ -350,6 +350,8 @@ To print a white heading on a navy band between the two top corners, use `@page 
 
 To repeat the current section title at the top of each page, use `h2 { string-set: section content() }` and `@page { @top-center { content: string(section) } }`. Galley prints the text of the first `h2` on each page. If a page has no new `h2`, Galley repeats the most recent title from an earlier page. Use `string(section, first-except)` to hide the title on pages where a new section begins.
 
+To print a title only in the page margin, put the heading first in its section. Use `h2.running { display: none; string-set: section content() }` and `@page { @top-center { content: string(section) } }`. If you insert a page break before the section, Galley prints the title on the new page. Galley reserves no space for the hidden heading and creates no bookmark for it. If you use only the HTML `hidden` attribute, the running title stays the same.
+
 To include a section's first page number in the header, use `h2 { string-set: section content() " / p. " counter(page) }` and `@page { @top-left { content: string(section) } }`. If the Returns section starts on page 3, you'll see `Returns / p. 3` in the header on page 4 and subsequent pages until the next section starts.
 
 If each directory entry starts with an `h2`, use these CSS rules to print the range of initials in each page header.
@@ -623,7 +625,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 224 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses test and reference files from Web Platform Tests (WPT) for 100 of its 225 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

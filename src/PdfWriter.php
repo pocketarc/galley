@@ -7,6 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -115,6 +116,10 @@ final class PdfWriter
             foreach ($page as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
+                } elseif ($item instanceof HiddenStrings) {
+                    if ($strings->collectHidden($pageIndex, $firstLine, $item)) {
+                        $firstLine = false;
+                    }
                 } elseif ($item instanceof HorizontalRule) {
                     // The rule's ID must follow the PDF reading order even though we paint the rule
                     // with the other block borders.

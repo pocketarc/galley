@@ -39,6 +39,8 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['string-set-005', [['1']]])]
     #[TestWith(['string-set-008', [['Chapter Title', 'C', 'Chapter Title']]])]
     #[TestWith(['string-set-009', [['1 of 1']]])]
+    #[TestWith(['string-set-010', [['Chapter Title']]])]
+    #[TestWith(['string-set-011', [['Chapter One Title'], ['Chapter Two Title']]])]
     #[TestWith(['string-set-012', [['Hello, World']]])]
     #[TestWith(['using-strings-001', [['Section One']]])]
     #[TestWith(['using-strings-002', [['Section Six']]])]
@@ -50,12 +52,210 @@ final class RunningHeaderTest extends TestCase
         $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-gcpm/'.$name.'.html');
         self::assertIsString($source);
         self::assertSame(1, preg_match('~<style[^>]*>(.*?)</style>~s', $source, $style));
-        preg_match_all('~<h[12][^>]*>.*?</h[12]>|<p\b[^>]*>.*?</p>~s', $source, $blocks);
+        preg_match_all('~<h[12][^>]*>.*?</h[12]>|<p\b[^>]*>.*?</p>|</?div\b[^>]*>~s', $source, $blocks);
         $html = '<style>'.$style[1].'</style>';
         foreach ($blocks[0] as $block) {
             $html .= str_starts_with($block, '<p') ? '<p>X</p>' : $block;
         }
         self::assertSame($expected, $this->margins(Pdf::html($html)));
+    }
+
+    public function testHiddenTitlesDoNotAddTagsOrOutlineEntries(): void
+    {
+        $fixture = file_get_contents(__DIR__.'/../proof/fixtures/hidden-headers-print.html');
+        self::assertIsString($fixture);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([['North', 'From 1'], ['South', 'From 2'], ['South', 'From 2']], $this->margins($pdf));
+        self::assertStringNotContainsString('/Outlines', $pdf->output());
+        self::assertStringNotContainsString('/H2 ', $pdf->output());
+        self::assertSame(3, substr_count($pdf->output(), '/MCID 0 >> BDC'));
+    }
+
+    #[TestWith(['<section style="break-before:page">', ''])]
+    #[TestWith(['<section style="page:Details">', ''])]
+    #[TestWith(['<section>', 'break-after:page'])]
+    #[TestWith(['<section>', 'height:60px'])]
+    public function testSectionStartUsesItsActualSheet(string $section, string $before): void
+    {
+        $styles = '<style>@page {size:280px 120px; margin:30px 0; @top-center { content:string(t,start) }}'
+            .'h2 {display:none; string-set:t content() " " counter(page)} @page Details {counter-set:page 2}</style>';
+        $pdf = Pdf::html($styles.'<p style="'.$before.'">Cover</p>'.$section.'<h2>New</h2><p>Details</p></section>');
+        self::assertSame([[], ['New 2']], $this->margins($pdf));
+    }
+
+    public function testOnlyTheFirstHiddenAssignmentCanSetTheStartValueForItsName(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:"[" string(x,start) "/" string(y,start) "/" string(z,start) "]"
+                  string(x) "/" string(y) "/" string(z)} }
+              h1 {display:none; string-set:x content()}
+              h2 {display:none; string-set:y content()}
+              p {string-set:z content()}
+              section {break-before:page}
+            </style>
+            <h1>A</h1><h2>B</h2><p>C</p>
+            <section><h1>D</h1><h2>E</h2><p>F</p></section>
+            HTML;
+        self::assertSame([['[A//]A/B/C'], ['[D/B/C]D/E/F']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['x content()', '[]Body'])]
+    #[TestWith(['x attr(data-code raw-string)', '[Body]Body'])]
+    #[TestWith(['none', '[Body]Body'])]
+    public function testAnUnusedHiddenTitleCountsForStartWithoutReadingItsText(string $value, string $label): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(y,start) "]" string(y)}}'
+            .'h2 {display:none;string-set:'.$value.'} p {string-set:y content()}</style>'
+            .'<h2>Caf&eacute;</h2><p>Body</p>';
+        self::assertSame([[$label]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<section><h2>B</h2></section><p style="break-before:page">Next</p>'])]
+    #[TestWith(['<section><h2>B</h2></section><p style="page:Details">Next</p>'])]
+    #[TestWith(['<article><section><h2>B</h2></section><p style="break-before:page">Next</p></article>'])]
+    #[TestWith(['<section style="break-after:page"><div><h2>B</h2></div></section><p>Next</p>'])]
+    #[TestWith(['<section><h2>B</h2><div style="break-before:page"></div></section><p>Next</p>'])]
+    public function testEmptySectionDoesNotMoveItsTitleAcrossALaterBreak(string $body): void
+    {
+        $style = '<style>@page {@top-left {content:"[" string(t,last) "]"}}'
+            .'h2 {display:none;string-set:t content() counter(page)}</style>';
+        self::assertSame([['[B1]'], ['[B1]']], $this->margins(Pdf::html($style.'<p>Cover</p>'.$body)));
+    }
+
+    #[TestWith(['<p style="break-after:page">Cover</p><section><h2>B</h2></section>', '[]'])]
+    #[TestWith(['<p>Cover</p><section style="break-before:page"><h2>B</h2></section>', '[]'])]
+    #[TestWith(['<p>Cover</p><section><h2>A</h2><div style="break-before:page"><h2>B</h2></div></section>', '[A1]'])]
+    public function testEmptySectionPreservesBreaksBeforeItsTitle(string $body, string $cover): void
+    {
+        $style = '<style>@page {@top-left {content:"[" string(t,last) "]"}}'
+            .'h2 {display:none;string-set:t content() counter(page)}</style>';
+        self::assertSame([[$cover], ['[B2]']], $this->margins(Pdf::html($style.$body.'<p>Next</p>')));
+    }
+
+    public function testEmptyChildCannotMoveItsParentsTitleAheadOfTheFirstRow(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:240px 84px; margin:30px 0; @top-left {content:"[" string(t,start) "/" string(t,last) "]"}}
+              h2 {display:none;string-set:t content() counter(page)}
+            </style>
+            <p>Cover</p><section><h2>A</h2><div><h2>B</h2></div><p>Next</p></section>
+            HTML;
+        self::assertSame([['[/]'], ['[A2/B2]']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testVisibleAndHiddenTitlesFollowSourceOrder(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content: string(t) "/" string(t,last) "/" string(t,start) "/" string(t,first-except)} }
+              h1, h2 {string-set:t content()}
+              h2 {display:none}
+              .next {break-before:page}
+            </style>
+            <h2>First</h2><h1>Second</h1><h2>Last</h2>
+            <p class="next">Text</p><h2>New</h2><h2>End</h2>
+            <p class="next">More</p>
+            HTML;
+        self::assertSame([['First/Last/First/'], ['New/End/Last/'], ['End/End/End/End']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testOnlyTheWinningExplicitDisplayNoneCanSupplyHiddenBodyText(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content: string(t) "/" string(t,last)} }
+              h2 {string-set:t content()}
+              @media print { .label { display:none !important } }
+            </style>
+            <h2 hidden>Draft</h2><div hidden><h2 class="label">Internal</h2></div>
+            <h2 class="label" style="display:block">Short</h2><p>Details</p>
+            <h2 style="display:none; string-set:none">Removed</h2>
+            <h2 hidden>Private</h2>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame([['Short/Short']], $this->margins($pdf));
+        self::assertStringNotContainsString('/Outlines', $pdf->output());
+    }
+
+    public function testHiddenTextUsesOriginalCaseAndSkipsHiddenDescendants(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content: string(t) "/" string(first)} }
+              h2 {display:none; text-transform:uppercase; string-set:t attr(title,content()), first content(first-letter)}
+            </style>
+            <section lang="nl">
+              <h2><span hidden>Draft</span>I<em>J</em>ssel<br>and&nbsp; We<wbr>st</h2>
+              <p>Details</p>
+            </section>
+            HTML;
+        self::assertSame([['IJssel and  West/IJ']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testAnAttributeCanReplaceNonAsciiTextInAHiddenParagraph(): void
+    {
+        $html = '<style>@page { @top-left {content:string(x)} }'
+            .'p {display:none; string-set:x attr(title, content())}</style>'
+            .'<p title="Cafe">Caf&eacute;</p><div>Visible</div>';
+        self::assertSame([['Cafe']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNoBodyRowsAreRequiredToSetAString(): void
+    {
+        $html = '<style>@page { @top-center {content:string(h)} }'
+            .'h1 {display:none; string-set:h content(); page:Wide; break-before:page; height:3000px}</style><h1>Only</h1>';
+        $pdf = Pdf::html($html);
+        self::assertCount(1, $pdf->papers);
+        self::assertStringContainsString('<'.bin2hex('Only').'> Tj', $pdf->output());
+        self::assertStringNotContainsString('/MCID ', $pdf->output());
+        self::assertStringNotContainsString('/Outlines', $pdf->output());
+    }
+
+    public function testHiddenHeadingBetweenWordsDoesNotSplitTheText(): void
+    {
+        $style = '<style>@page {size:200px 120px; margin:30px 0; @top-center {content:string(t)}}'
+            .'h1 {display:none; string-set:t content(); break-before:page; break-after:page}</style>';
+        $actual = Pdf::html($style.'<div>Ship<h1>Title</h1>ping</div>');
+        $expected = Pdf::html(str_replace('string(t)', '"Title"', $style).'<div>Shipping</div>');
+        self::assertSame($expected->output(), $actual->output());
+    }
+
+    public function testAChangeInWidthKeepsEachAssignmentWithItsWord(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:110px 84px; margin:30px 0; @top-center {content:string(t,last)}}
+              @page :first {size:70px 84px}
+              h1 {display:none; string-set:t content() counter(page)}
+            </style>
+            <div>One two three<h1>A</h1> four five six<h1>B</h1> seven</div>
+            HTML;
+        self::assertSame([[], ['A2'], ['B3'], ['B3']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testHiddenTitleFollowsAPrecedingForcedBreak(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t,last)}}'
+            .'h2 {display:none; string-set:t content()}</style>'
+            .'<h2>A</h2><p style="break-after:page">First</p><h2>B</h2><p>Second</p>';
+        self::assertSame([['A'], ['B']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testAHiddenInitialRespectsTheFirstBreakAndInlineLanguage(): void
+    {
+        $html = '<style>@page {@top-left {content:string(t) "/" string(t,last)}}'
+            .'h2 {display:none; string-set:t content(first-letter)}</style>'
+            .'<h2 lang="nl">I<span lang="en">J</span>ssel</h2><h2><br>Second</h2><p>Body</p>';
+        self::assertSame([['I/']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testHeadingAfterTheLastRowChangesOnlyTheLastSheet(): void
+    {
+        $html = '<style>@page {size:200px 84px; margin:30px 0; @top-center {content:string(t,last)}}'
+            .'h2 {display:none; string-set:t content()}</style><p>A</p><p>B</p><section><h2>End</h2></section>';
+        self::assertSame([[], ['End']], $this->margins(Pdf::html($html)));
     }
 
     public function testTitleAndAuthorCanBeRepeatedWithoutChangingTheDocumentProperties(): void
@@ -422,12 +622,14 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['A Red Fox B']], $this->margins(Pdf::html($html)));
     }
 
-    public function testRunningTitlesRejectBlocksInsideHeadings(): void
+    #[TestWith([''])]
+    #[TestWith(['display:none'])]
+    public function testRunningTitlesRejectBlocksInsideHeadings(string $display): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Use only text and inline elements inside a heading.');
         Pdf::html('<style>@page { @top-left {content:string(x) "/" string(x, last)} }'
-            .'h1 {string-set:x content()}</style><h1>A<div>B</div>C</h1>');
+            .'h1 {string-set:x content();'.$display.'}</style><h1>A<div>B</div>C</h1>');
     }
 
     public function testOnlyTheFirstAndLastTitlesOnEachSheetAffectLaterSheets(): void

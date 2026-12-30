@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -820,34 +821,31 @@ final class Stylesheet
         }
     }
 
-    public function metadataStrings(?string $language): iterable
+    public function metadataStrings(): iterable
     {
         if ($this->stringNames === []) {
             return;
         }
         $first = $this->document->head?->firstElementChild;
         for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
-            if (empty($this->styles[$element]['string-set'][1])) {
-                continue;
+            if (!empty($this->styles[$element]['string-set'][1])) {
+                yield new HiddenStrings($element, $this);
             }
-            $assignments = $this->stringAssignments($element);
-            $text = $initial = null;
-            foreach ($assignments as [, $parts]) {
-                $needsInitial = in_array(TextSource::FirstLetter, $parts, true);
-                if (!$needsInitial && !in_array(TextSource::Text, $parts, true)) {
-                    continue;
-                }
-                $text ??= trim(GeneratedText::normalize($element->textContent, named: true), ' ');
-                if ($needsInitial && $initial === null) {
-                    [$start, $length] = FirstLetter::range($text, $language);
-                    $initial = substr($text, $start, $length);
-                }
-            }
-            yield [$assignments, $text ?? '', $initial];
         }
     }
 
-    public function stringAssignments(Element $element): array
+    public function hiddenStrings(Element $element): ?HiddenStrings
+    {
+        if ($this->stringNames === [] || empty($this->styles[$element]['string-set'][1])
+            || ($this->styles[$element]['display'][1] ?? null) !== 'none'
+            || TextRole::tryFrom($element->localName) === null) {
+            return null;
+        }
+
+        return new HiddenStrings($element, $this);
+    }
+
+    public function stringAssignments(Element $element): ?array
     {
         return GeneratedText::resolveAssignments($this->styles[$element]['string-set'][1], $element, $this->stringNames);
     }

@@ -97,12 +97,12 @@ final readonly class GeneratedText
         return strtolower($argument) === 'first-letter' ? TextSource::FirstLetter : TextSource::Text;
     }
 
-    public static function resolveAssignments(array $assignments, Element $element, array $names): array
+    public static function resolveAssignments(array $assignments, Element $element, array $names): ?array
     {
         // A missing required attribute invalidates the entire list, even if the margin never uses the affected name.
         foreach ($assignments as [, $source]) {
             if (!$source->hasRequiredAttributes($element)) {
-                return [];
+                return null;
             }
         }
 

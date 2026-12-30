@@ -119,7 +119,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function metadataStrings(): iterable
     {
-        return $this->styles->metadataStrings($this->language);
+        return $this->styles->metadataStrings();
     }
 
     public function metadata(): array
@@ -231,7 +231,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function stringAssignments(Element $element): array
     {
-        return $this->styles->stringAssignments($element);
+        return $this->styles->stringAssignments($element) ?? [];
     }
 
     public function needsPageNumbers(): bool
@@ -331,6 +331,10 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($hidden) {
+                $strings = $this->styles->hiddenStrings($node);
+                if ($strings !== null) {
+                    yield $strings;
+                }
                 continue;
             }
             $inlineChild = Markup::isInlineText($tag);

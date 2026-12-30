@@ -9,6 +9,7 @@ use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 
 final class RunningStrings
 {
@@ -25,9 +26,21 @@ final class RunningStrings
 
     public function __construct(private readonly Flow $flow)
     {
-        foreach ($flow->metadataStrings() as [$assignments, $text, $initial]) {
-            $this->record(0, true, $assignments, $text, $initial);
+        foreach ($flow->metadataStrings() as $strings) {
+            $this->collectHidden(0, true, $strings);
         }
+    }
+
+    public function collectHidden(int $page, bool $first, HiddenStrings $strings): bool
+    {
+        $value = $strings->resolve();
+        if ($value === null) {
+            return false;
+        }
+        $this->finish();
+        $this->record($page, $first, ...$value);
+
+        return true;
     }
 
     public function collect(int $page, bool $first, TextLine $line): void

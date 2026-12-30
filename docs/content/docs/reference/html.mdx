@@ -53,6 +53,7 @@ sources:
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/Flow.php
+  - src/Html/HiddenStrings.php
   - src/Html/TextRole.php
   - src/Html/SpaceMode.php
   - src/Html/TextRun.php
@@ -1510,7 +1511,7 @@ With no value, a feature matches if its value exists and differs from zero and `
 
 ## Display
 
-`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units).
+`display: none` hides an element and all its descendants. They take up no space, force no breaks and add no paragraph or heading tags to the PDF. A hidden block's `page` value cannot select the first sheet or change the dimensions used for [viewport units](/reference/html/#viewport-units). A heading or paragraph with `display: none` can still supply a [running title](/reference/html/#titles-that-appear-only-in-the-margin).
 
 The HTML `hidden` attribute sets the default display to `none`. The forms `hidden`, `hidden=""` and `hidden="hidden"` all hide the element. Unrecognized values such as `hidden="false"` also hide it. Remove the attribute to restore the usual default.
 
@@ -1961,10 +1962,10 @@ If both headings fit on the first sheet, the header reads `Rates` and the footer
 | --- | --- |
 | `string(Section)` or `string(Section, first)` | The first value set on this sheet |
 | `string(Section, last)` | The last value set on this sheet |
-| `string(Section, start)` | The first value if metadata sets it at the start of the first sheet or a heading or paragraph sets it on the first line. Otherwise the value carried over from the previous sheet. |
+| `string(Section, start)` | The first value if metadata sets it at the start of the first sheet or the first body line sets it. A [hidden title](/reference/html/#titles-that-appear-only-in-the-margin) before that line takes its place for `start`. Otherwise the value carries over from the previous sheet. |
 | `string(Section, first-except)` | An empty string |
 
-On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A heading or paragraph sets a string on the sheet where its first line appears. Galley skips hidden headings and paragraphs and those with no lines.
+On a sheet with no assignment, all four forms use the most recent value from earlier sheets. Before the first assignment the value is empty. A visible heading or paragraph sets a string on the sheet where its first line appears. If it has no lines, it makes no assignment.
 
 Names are case-sensitive unescaped ASCII identifiers. The keyword `none` and CSS-wide keywords are reserved, as is `default`. A name can match a [page counter](/reference/html/#page-counters) without changing it. To set multiple strings on one element, separate the assignments with commas.
 
@@ -1982,6 +1983,28 @@ A missing `raw-string` attribute without a fallback cancels all assignments on t
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
 The complete label must fit on one line. If spaces take up no width, Galley also limits the number of characters in a label that uses `string()`. For example, with `font: 20px Courier` and `word-spacing: -12px`, the limit is 65,535 characters after whitespace processing. Galley throws an `InvalidArgumentException` with the limit if the label exceeds it.
+
+#### Titles that appear only in the margin
+
+Set `display: none` and `string-set` on a heading or paragraph to supply a running title without adding a line, a PDF structure tag or a bookmark. The HTML [`hidden` attribute](/reference/html/#display) alone leaves the title unchanged. Galley skips assignments inside a hidden ancestor.
+
+```html
+<style>
+  @page { @top-center { content: string(section) } }
+  h2.running { display: none; string-set: section content() }
+  section + section { break-before: page }
+</style>
+<section><h2 class="running">North</h2><p>Open orders</p></section>
+<section><h2 class="running">South</h2><p>Returned orders</p></section>
+```
+
+The headers read `North` and `South`. A title at the start of a section follows the section's first row onto a new sheet. Put the page break on the section. A break on the hidden heading itself has no effect.
+
+If a section between two paragraphs contains only a hidden heading, its title takes effect on the first paragraph's sheet. A page break before the second paragraph leaves the title on the earlier sheet. A page break before the section moves the title to the next sheet with the second paragraph. Page counters in the title keep their values from the sheet where it takes effect.
+
+If several hidden headings or paragraphs set strings before the first line, only the first one supplies a value for `start`. For example, if the first paragraph after `North` sets `topic` to `Orders`, `string(topic, first)` gives `Orders`. On this first sheet, `string(topic, start)` is empty because the heading already set `section`.
+
+Galley reads the original text, skips hidden descendants and treats a `<br>` as a space in the title. For `content(first-letter)`, it stops at the first `<br>`. Use `attr(title, content())` to supply a shorter label. The [restriction on blocks inside headings](/reference/html/#headings) also applies to hidden headings.
 
 #### Document metadata in page margins
 

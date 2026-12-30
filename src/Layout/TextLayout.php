@@ -12,6 +12,7 @@ use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\BreakType;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
@@ -32,6 +33,8 @@ final class TextLayout
     private int $sheetIndex;
     private int $rowCount = 0;
     private ?Row $previousRow = null;
+    private array $pendingStrings = [];
+    private array $stringsAfterBreak = [];
     private array $empty = [];
     private array $afterBreak = [];
     private array $forcedSheets = [];
@@ -73,7 +76,7 @@ final class TextLayout
         foreach ($layout->groups($sections) as $rows) {
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
-            yield [$paper, Paginator::place($rows, $paper), $name];
+            yield [$paper, $rows === [] ? $layout->takeStrings() : Paginator::place($rows, $paper), $name];
         }
     }
 
@@ -670,6 +673,10 @@ final class TextLayout
                 yield $row;
             }
         }
+        // The final string assignment can affect the page header even if no row follows it.
+        if ($this->previousRow !== null && ($this->pendingStrings !== [] || $this->stringsAfterBreak !== [])) {
+            array_push($this->previousRow->stringsAfter, ...$this->takeStrings());
+        }
         $error = $this->measureEmpty($this->empty, $this->paper) ?? $this->measureEmpty($this->afterBreak, $this->paper);
         if ($error !== null) {
             if (!$this->measuringSections) {
@@ -697,10 +704,21 @@ final class TextLayout
     {
         $row->error ??= $this->measureEmpty($this->empty, $row->paper) ?? $this->measureEmpty($this->afterBreak, $row->paper);
         $this->empty = $this->afterBreak = [];
+        if ($this->pendingStrings !== [] || $this->stringsAfterBreak !== []) {
+            $row->stringsBefore = $this->takeStrings();
+        }
         $this->previousRow = $row;
         ++$this->rowCount;
 
         return $row;
+    }
+
+    private function takeStrings(): array
+    {
+        $strings = [...$this->pendingStrings, ...$this->stringsAfterBreak];
+        $this->pendingStrings = $this->stringsAfterBreak = [];
+
+        return $strings;
     }
 
     private function takeBreak(): PageBreak
@@ -722,6 +740,20 @@ final class TextLayout
         foreach ($flow as $part) {
             if (is_string($part) || $part instanceof TextRun || $part instanceof InlineBox) {
                 $inline->append($part);
+                continue;
+            }
+            if ($part instanceof HiddenStrings) {
+                if ($inline->text !== '') {
+                    // A hidden block can change the running title without interrupting the surrounding text.
+                    $inline->addStrings($part);
+                } elseif ($this->pendingAfter === PageBreak::Forced || $this->pendingBefore === PageBreak::Forced) {
+                    $this->stringsAfterBreak[] = $part;
+                } elseif ($this->rowCount === $start) {
+                    // Applying a hidden heading's title before paginating the section's first row can put the title on the previous page.
+                    $this->pendingStrings[] = $part;
+                } else {
+                    $this->previousRow->stringsAfter[] = $part;
+                }
                 continue;
             }
             if ($part === BreakType::Opportunity) {
@@ -754,6 +786,7 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
+        $hasPendingTitle = $this->pendingStrings !== [];
         $reservesSpace = $block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0;
         $incoming = $reservesSpace ? $this->takeBreak() : $this->pendingBefore;
         $this->pendingBefore = $incoming->combine($block->breakBefore);
@@ -767,6 +800,11 @@ final class TextLayout
             yield from $children;
         } else {
             yield from $this->blockRows($block, $children, $box);
+        }
+        // An empty child has no row to anchor its title.
+        if (!$hasPendingTitle && $this->pendingStrings !== [] && $this->previousRow !== null) {
+            array_push($this->previousRow->stringsAfter, ...$this->pendingStrings);
+            $this->pendingStrings = [];
         }
         if ($start === $this->cursor && $box->constraint->needsMeasurement()) {
             if ($this->rowCount === 0) {
@@ -937,6 +975,7 @@ final class TextLayout
                     $parent?->stringSource !== null && str_contains($result->text, InlineText::NO_BREAK_SPACE)
                         ? ($source ?? $result->text) : null, $firstInBlock);
                 $firstInBlock = false;
+                $row->stringsAfter = $inline->takeStrings($offset, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
