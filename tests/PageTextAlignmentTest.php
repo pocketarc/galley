@@ -6,13 +6,12 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class PageTextAlignmentTest extends TestCase
+final class PageTextAlignmentTest extends PaginationTestCase
 {
     private function position(string $page, string $box, string $root = ''): array
     {
@@ -70,6 +69,8 @@ final class PageTextAlignmentTest extends TestCase
 
     #[TestWith(['', 84, 0, 0])]
     #[TestWith(['text-align:initial', 0, 0, 0])]
+    #[TestWith(['text-align:inherit; content:"X"', 54, 0, 0])]
+    #[TestWith(['text-align:inherit; text-justify:inter-word; content:"AB"', 48, 0, 0])]
     #[TestWith(['text-align:inherit', 0, 0, 42])]
     #[TestWith(['text-align:unset; text-justify:initial', 0, 84, 0])]
     #[TestWith(['text-align:match-parent; text-justify:none', 42, 0, 0])]
@@ -85,6 +86,14 @@ final class PageTextAlignmentTest extends TestCase
         self::assertEquals([$left, $word, $letter], $this->position($page, $box, 'text-align:left'));
     }
 
+    public function testThePageCanResetTheRootJustificationMethodWithoutResettingAlignment(): void
+    {
+        $root = 'text-align:justify-all; text-justify:inter-character';
+        self::assertEquals([0, 84, 0], $this->position('text-justify:initial', 'text-align:inherit', $root));
+        self::assertEquals([0, 0, 42], $this->position('text-justify:unset', 'text-align:inherit', $root));
+        self::assertEquals([0, 0, 0], $this->position('text-align:initial', 'text-align:inherit', $root));
+    }
+
     public function testNamedPageAlignmentChangesDoNotMoveTheBody(): void
     {
         $html = '<style>html {text-align:center} body {text-align:left} @page {size:120px 100px; margin:30px 0;'
@@ -93,7 +102,7 @@ final class PageTextAlignmentTest extends TestCase
             .'p {page:Report} p + p {break-before:page}</style><p>X</p><p>Y</p>';
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams));
         self::assertStringContainsString('63.00 59.25 Tm <412042> Tj', $streams[1][0]);
         self::assertStringContainsString('0.00 59.25 Tm 63.000000 Tw <412042> Tj', $streams[1][1]);
         foreach (['X', 'Y'] as $i => $text) {
@@ -110,10 +119,18 @@ final class PageTextAlignmentTest extends TestCase
         self::assertIsString($ref);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        self::assertSame(Pdf::html($ref)->output(), $pdf->output());
+        $bytes = $pdf->output();
+        self::assertSame(Pdf::html($ref)->output(), $bytes);
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $bytes, $streams));
         $flow = Flow::read($html, new Paper());
         $layout = new MarginLayout(null);
         foreach ($pdf->papers as $i => $paper) {
+            $stream = $streams[1][$i];
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertStringContainsString('30.00 88.50 Tm 22.500000 Tw <4120422043> Tj', $stream);
+            $counter = bin2hex('P'.($i + 1));
+            self::assertStringContainsString("30.00 10.50 Tm 31.500000 Tc <{$counter}> Tj\n0 Tc\n<58> Tj", $stream);
             $boxes = $flow->marginsFor('', $i)['boxes'];
             [$header, $footer] = iterator_to_array($layout->lines($paper, $boxes, $i + 1, 2));
             self::assertSame(['A B C', 'P'.($i + 1).'X'], [$header->text, $footer->text]);

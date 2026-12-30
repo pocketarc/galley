@@ -6,7 +6,6 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -15,7 +14,7 @@ use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxNegativeMarginTest extends TestCase
+final class MarginBoxNegativeMarginTest extends PaginationTestCase
 {
     public function testTheHeaderSpansBothSheetsAndTheFooterCornersOverlapTheBody(): void
     {
@@ -23,9 +22,13 @@ final class MarginBoxNegativeMarginTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         foreach (['North', 'South'] as $i => $body) {
             $stream = $streams[1][$i];
+            preg_match_all('/<([0-9a-f]*)>\s+Tj\b/i', $stream, $text);
+            self::assertSame([$body, 'Orders'], array_map(hex2bin(...), $text[1]));
             preg_match_all('/^([\d. ]+) re f$/m', $stream, $fills);
             self::assertSame([
                 '0.00 0.00 45.00 45.00', '30.00 30.00 90.00 45.00',
@@ -94,6 +97,10 @@ final class MarginBoxNegativeMarginTest extends TestCase
         .'@top-right {content:""; margin-left:-20px; background:blue}', [40, 0, 80, 40], [80, 0, 80, 40]])]
     #[TestWith(['@top-left {content:""; margin-right:-20px; background:red}'
         .'@top-right {content:""; padding-left:5px; background:blue}', [40, 0, 20, 40], [40, 0, 120, 40]])]
+    #[TestWith(['@top-left {content:""; max-width:10px; padding:0 10px; margin-right:-20px; background:red}'
+        .'@top-right {content:""; width:115px; background:blue}', [40, 0, 25, 40], [45, 0, 115, 40]])]
+    #[TestWith(['@top-left {content:""; width:5px; max-width:10px; margin-right:-20px; background:red}'
+        .'@top-right {content:""; background:blue}', [40, 0, 5, 40], [25, 0, 135, 40]])]
     #[TestWith(['@left-top {content:""; margin-bottom:-10px; background:red}'
         .'@left-bottom {content:""; height:20px; background:blue}', [0, 40, 40, 50], [0, 80, 40, 20]])]
     public function testOverlappingBoxesShareTheAvailableLength(string $css, array $red, array $blue): void
@@ -114,6 +121,33 @@ final class MarginBoxNegativeMarginTest extends TestCase
             $this->items('@'.$box.' {content:""; background:green; width:60px; height:60px;'.$margin.'}'));
     }
 
+    #[TestWith(['max-width:10px'])]
+    #[TestWith(['min-width:10px; max-width:10px'])]
+    #[TestWith(['min-width:10px; max-width:5px'])]
+    public function testANegativeOuterMaximumMakesRoomForTheOppositeBox(string $limit): void
+    {
+        $css = '@top-left {content:""; background:red; margin-right:-20px; %s}'
+            .'@top-right {content:""; background:blue; width:130px}';
+        $fixed = $this->items(sprintf($css, 'width:10px'));
+        self::assertEquals([
+            new Rectangle('ff0000', 40, 0, 10, 40),
+            new Rectangle('0000ff', 30, 0, 130, 40),
+        ], $fixed);
+        self::assertEquals($fixed, $this->items(sprintf($css, $limit)));
+    }
+
+    public function testANegativeOuterMaximumInTheMiddleLeavesEqualSpaceAtBothEnds(): void
+    {
+        $css = '@right-top {content:""; background:red; height:35px}'
+            .'@right-middle {content:""; background:green; margin:-10px 0; max-height:10px}'
+            .'@right-bottom {content:""; background:blue; height:35px}';
+        self::assertEquals([
+            new Rectangle('ff0000', 160, 40, 40, 35),
+            new Rectangle('008000', 160, 65, 40, 10),
+            new Rectangle('0000ff', 160, 65, 40, 35),
+        ], $this->items($css));
+    }
+
     public function testAnAutomaticMarginAndAHeightLimitUseTheSignedOppositeMargin(): void
     {
         self::assertEquals([new Rectangle('008000', 40, 20, 120, 30)],
@@ -129,6 +163,8 @@ final class MarginBoxNegativeMarginTest extends TestCase
             self::assertSame(-intdiv($size, 4), $value->resolve(percentOf: $size));
         }
         self::assertSame(Length::parse('0px')?->key(), Length::parse('-0px', signed: true)?->key());
+        self::assertSame(0, Length::parse('-.0', signed: true)?->resolve());
+        self::assertSame(0, Length::parse('+0.0', signed: true)?->resolve());
         self::assertNull(Length::parse('-1px'));
     }
 
@@ -138,14 +174,25 @@ final class MarginBoxNegativeMarginTest extends TestCase
     #[TestWith(['@right-middle {margin-bottom:-41px}'])]
     #[TestWith(['@top-left-corner {margin-left:-1px}'])]
     #[TestWith(['@bottom-left-corner {margin-bottom:-1px}'])]
-    #[TestWith(['@top-center {margin-bottom:-.1px}'])]
-    #[TestWith(['@top-center {margin-bottom:-1%}'])]
+    #[TestWith(['@top-left {max-width:10px; margin-right:-20px} @top-right {width:131px}'])]
     #[TestWith(['@top-center {margin:0 -10px; width:141px}'])]
     #[TestWith(['@top-center {margin:0 -25%; content:"0123456789012345"}'])]
     public function testTheBorderMustStayOnTheSheetAndTheLabelMustFit(string $box): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->items(str_replace('{', '{content:""; ', $box));
+    }
+
+    #[TestWith(['-.1px'])]
+    #[TestWith(['-1%'])]
+    #[TestWith(['-19201px'])]
+    public function testInvalidSignedMarginsReportThePixelLimits(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.'
+        );
+        $this->items('@top-center {content:""; margin-bottom:'.$value.'}');
     }
 
     #[TestWith(['@page {margin:-1px}'])]

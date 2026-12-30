@@ -14,6 +14,9 @@ final class PdfOutline
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
     ): void {
+        if (!isset($this->entries[$structureId]) && trim($line->text) === '') {
+            return;
+        }
         $this->entries[$structureId] ??= [
             'level' => $bookmark->level,
             'open' => $bookmark->open,
