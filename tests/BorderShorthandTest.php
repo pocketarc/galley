@@ -93,6 +93,22 @@ final class BorderShorthandTest extends PaginationTestCase
         }
     }
 
+    public function testInlineBordersFollowTheParagraphAcrossBothSheets(): void
+    {
+        $output = Pdf::html('<style>@page {size:64px 25px; margin:0 4px}'
+            .'p {border-inline:solid.25em navy}</style><p>ABCDEFGHIJ</p>')->output();
+        self::assertSame(1, substr_count($output, '/S /P '));
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $output, $streams);
+        self::assertCount(2, $streams[1]);
+        foreach (['ABCDE', 'FGHIJ'] as $index => $text) {
+            $stream = $streams[1][$index];
+            self::assertSame(2, substr_count($stream, ' re f'));
+            self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n3.00 3.75 3.00 15.00 re f", $stream);
+            self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n42.00 3.75 3.00 15.00 re f", $stream);
+            self::assertStringContainsString('6.00 8.25 Tm <'.bin2hex($text).'> Tj', $stream);
+        }
+    }
+
     #[TestWith(['border-bottom:solid', '3px solid navy'])]
     #[TestWith(['border-block-end:lime; border-bottom-style:solid', '3px solid lime'])]
     #[TestWith(['border-bottom:7px; border-bottom-style:solid', '7px solid navy'])]
