@@ -872,7 +872,7 @@ final class Declarations
         foreach ($edges as $index => $edge) {
             $token = $values[$index];
             $name = $property.'-'.$edge;
-            if ($context !== DeclarationContext::Page && $property === 'margin' && $token === 'auto') {
+            if ($property === 'margin' && $token === 'auto') {
                 $declarations[$name] = null;
                 continue;
             }

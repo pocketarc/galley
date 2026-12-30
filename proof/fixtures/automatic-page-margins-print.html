@@ -1,0 +1,20 @@
+<!doctype html>
+<link rel="match" href="automatic-page-margins-ref.html">
+<style>
+  @page {
+    size: 300px 200px;
+    margin: auto;
+    width: 160px;
+    max-height: 84px;
+    border: 2px solid navy;
+    padding: 8px;
+    font: 20px/24px Courier;
+    @top-left { content: "Orders"; }
+    @bottom-right { content: "P" counter(page); }
+  }
+  @page :left { margin-top: 32px; margin-inline-end: 24px; }
+  body { font: 20px/24px Courier; background: #fc9; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>

@@ -13,6 +13,8 @@ sources:
   - proof/fixtures/abbreviation-ref.html
   - proof/fixtures/absolute-lengths-print.html
   - proof/fixtures/absolute-lengths-ref.html
+  - proof/fixtures/automatic-page-margins-print.html
+  - proof/fixtures/automatic-page-margins-ref.html
   - proof/fixtures/attribute-selectors-print.html
   - proof/fixtures/attribute-selectors-ref.html
   - proof/fixtures/block-background-clip-print.html
@@ -620,6 +622,7 @@ sources:
   - tests/AbsoluteLengthTest.php
   - tests/AnPlusBTest.php
   - tests/AttributeSelectorTest.php
+  - tests/AutomaticPageMarginTest.php
   - tests/BlockBackgroundClipTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
@@ -1258,6 +1261,14 @@ The paragraph has 8 pixels of padding on the left and 16 on the right. That leav
 
 The reference uses two paragraphs with fixed left margins and forces the page break. It puts all four pixels of top padding on the first sheet and all six pixels of bottom padding on the second. `LogicalBoxTest.php` also checks that Galley tags the original paragraph only once.
 
+## How the page frame stays the same size as the margins change
+
+In `automatic-page-margins-print.html`, the printable area measures 160 by 84 pixels. The 2-pixel border and 8 pixels of padding on each side bring the frame to 180 by 104 pixels. On a 300 by 200 pixel sheet, [automatic page margins](/reference/html/#automatic-page-margins) split the remaining space into 60 pixels on each side and 48 above and below.
+
+On the second sheet, the top margin takes 32 pixels and the right margin takes 24. That leaves 64 pixels at the bottom and 96 on the left. The frame moves 36 pixels to the right and 16 pixels up. The top margin shrinks by 16 pixels and the bottom margin grows by 16. The header and footer sit at the centers of those margins, so both move up just 8 pixels.
+
+The reference sets all four margins directly on each sheet. `AutomaticPageMarginTest.php` checks the printable area and the positions of the header, body text and page number on both sheets. Only `North` and `South` appear in the PDF structure tree. `TextExtractionTest.php` checks that readers can still copy `Orders` and the page number from each sheet.
+
 ## Why the header moves 20 pixels to the right
 
 In `logical-page-print.html`, the [page margins](/reference/html/#page-size-and-margins) swap from 20 pixels on the left and 40 on the right to 40 on the left and 20 on the right. Both sheets have 180 pixels between the corners. The header, body and footer keep their widths and move 20 pixels to the right on the second sheet.
@@ -1502,7 +1513,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 212 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 213 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -1586,7 +1597,7 @@ The reference uses only physical dimensions. Both files still depend on Galley g
 
 PHPUnit also checks five widths from [the inline size test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/logicalprops-inline-size.html), skipping its table cells. Four [parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical/parsing) supply 47 margin and padding declarations. On document blocks Galley accepts nine and rejects 24 invalid declarations and 14 that use unsupported CSS.
 
-`LogicalPageTest.php` checks the same 47 declarations in `@page` and in a margin box. Seven work on the page and 14 work in a margin box. The extra seven use automatic or negative margins. Both contexts reject all 24 invalid declarations.
+`LogicalPageTest.php` checks the same 47 declarations in `@page` and in a margin box. Ten work on the page and 14 work in a margin box. The extra four use negative margins. Both contexts reject all 24 invalid declarations.
 
 ### Why the border tests use unequal widths
 
