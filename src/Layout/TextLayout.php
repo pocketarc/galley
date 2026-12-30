@@ -181,6 +181,9 @@ final class TextLayout
     private static function skipOpeningRows(Generator $rows, PageCapacity $capacity): SectionFailure|string|null
     {
         while (($row = $rows->current()) instanceof Row) {
+            if ($row->retryOnNextPage) {
+                return SectionFailure::Width;
+            }
             if (($failure = $capacity->add($row)) !== null) {
                 return $failure;
             }
@@ -905,8 +908,8 @@ final class TextLayout
             }
             $breaker = $breaker->withFonts($inline->fonts());
             $breaks = $alignment->anywhere ? [] : $inline->breaks;
-            $noWrap = $inline->noWrapFrom(0, strlen($text));
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $noWrap);
+            $wrapModes = $inline->wrapModes();
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $wrapModes);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->originalFor($offset, $line);
@@ -930,7 +933,7 @@ final class TextLayout
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 $row->variableHeight = $inline->variableHeight;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $noWrap === [];
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === [];
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];
@@ -952,7 +955,19 @@ final class TextLayout
                 $parent, $constraint, original: $inline->originalFor($offset, $remaining),
                 styles: $inline->takeStyles($offset, strlen($remaining)));
             $row->breaker = $breaker;
+            if ($error === null && $this->sheetIndex === 0 && $this->rowCount > 1) {
+                $row->retryOnNextPage = $this->secondPageIsWider($name);
+            }
             yield $row;
+        }
+    }
+
+    private function secondPageIsWider(string $name): bool
+    {
+        try {
+            return $this->paperFor($name, 1)->printableWidthPx > $this->paper->printableWidthPx;
+        } catch (InvalidArgumentException) {
+            return false;
         }
     }
 

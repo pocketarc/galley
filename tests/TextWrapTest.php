@@ -119,11 +119,11 @@ final class TextWrapTest extends PaginationTestCase
     {
         $box = new InlineBox(Font::Courier, 10, 12);
         $inline = new InlineText('#000000', null, $box);
-        $nowrap = WrapContext::child(null, true);
+        $nowrap = WrapContext::child(null, ['text-wrap-mode' => true]);
         $inline->append(new TextRun('AA BB', TextTransform::None, '#000000', wrapping: $nowrap));
         $inline->append(new TextRun(' ABCDEFGHIJ', TextTransform::None, '#000000'));
 
-        self::assertSame([], $inline->noWrapFrom(5, 10));
+        self::assertSame([], $inline->slice(6)->wrapModes());
     }
 
     #[TestWith(['<p>ABC DEF</p>'])]

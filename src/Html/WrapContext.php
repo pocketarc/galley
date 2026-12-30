@@ -8,17 +8,24 @@ final readonly class WrapContext
 {
     private int $depth;
 
-    private function __construct(private ?self $parent, public bool $noWrap)
+    public WrapMode $mode;
+
+    private function __construct(private ?self $parent, public bool $noWrap, private bool $keepWords)
     {
         $this->depth = ($parent->depth ?? 0) + 1;
+        $this->mode = $noWrap ? WrapMode::NoWrap : ($keepWords ? WrapMode::KeepWords : WrapMode::AllowSplits);
     }
 
-    public static function child(?self $parent, ?bool $noWrap): ?self
+    public static function child(?self $parent, array $style): ?self
     {
-        return $noWrap === null || $noWrap === ($parent->noWrap ?? false) ? $parent : new self($parent, $noWrap);
+        $noWrap = $style['text-wrap-mode'] ?? $parent->noWrap ?? false;
+        $keepWords = isset($style['overflow-wrap']) ? $style['overflow-wrap'] === 'normal' : ($parent->keepWords ?? false);
+
+        return $noWrap === ($parent->noWrap ?? false) && $keepWords === ($parent->keepWords ?? false)
+            ? $parent : new self($parent, $noWrap, $keepWords);
     }
 
-    public static function preventsBreak(?self $left, ?self $right): bool
+    public static function between(?self $left, ?self $right): WrapMode
     {
         while ($left !== $right) {
             $a = $left->depth ?? 0;
@@ -31,6 +38,6 @@ final readonly class WrapContext
             }
         }
 
-        return $left->noWrap ?? false;
+        return $left->mode ?? WrapMode::AllowSplits;
     }
 }
