@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Generator;
+use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
@@ -18,11 +19,12 @@ final class BlockBox
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
+    public ?StructureGroup $group { get => $this->block->group; }
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
     public ?Bookmark $bookmark { get => $this->block->bookmark; }
-    public array $strings { get => $this->block->strings; }
+    public ?Element $stringSource { get => $this->block->stringSource; }
     public private(set) int|float $contentLeft;
     public private(set) int $contentWidth;
     private int|float $left;
@@ -34,7 +36,7 @@ final class BlockBox
         private readonly int $top,
         public readonly LineBreaker $breaker,
     ) {
-        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
+        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
     }
 
@@ -49,7 +51,23 @@ final class BlockBox
         return $error;
     }
 
-    public function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
+    public function items(int $pageTop, int $pageBottom, int $printableTop): Generator
+    {
+        $shapes = $this->shapes($pageTop, $pageBottom, $printableTop);
+        if (!$this->block->isRule) {
+            yield from $shapes;
+            return;
+        }
+
+        $parts = iterator_to_array($shapes);
+        if ($parts === []) {
+            $parts[] = new Rectangle(Color::TRANSPARENT, $this->left, $this->top + $printableTop - $pageTop,
+                $this->width, ($this->bottom ?? $pageBottom) - $this->top);
+        }
+        yield new HorizontalRule($this->group, $parts);
+    }
+
+    private function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
     {
         $block = $this->block;
         $offset = $printableTop - $pageTop;

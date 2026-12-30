@@ -12,22 +12,31 @@ final class PdfOutline
 {
     private array $entries = [];
 
+    public function __construct(private readonly ?string $language = null) {}
+
     public function add(
-        int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line, string $initial,
+        int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
     ): void {
-        $this->entries[$structureId] ??= [
-            'level' => $bookmark->level,
-            'open' => $bookmark->open,
-            'page' => $pageId,
-            'left' => $left,
-            'top' => $top,
-            'parts' => $bookmark->label,
-            'initial' => $initial,
-            'label' => '',
-            'space' => false,
-        ];
+        if (!isset($this->entries[$structureId])) {
+            if (trim($line->text) === '') {
+                return;
+            }
+            $parts = $bookmark->labelParts();
+            $this->entries[$structureId] = [
+                'level' => $bookmark->level,
+                'open' => $bookmark->open,
+                'page' => $pageId,
+                'left' => $left,
+                'top' => $top,
+                'parts' => $parts,
+                'needsText' => in_array(TextSource::Text, $parts, true),
+                'initial' => in_array(TextSource::FirstLetter, $parts, true) ? $line->firstLetter($this->language) : '',
+                'label' => '',
+                'space' => false,
+            ];
+        }
         $entry = &$this->entries[$structureId];
-        if (!$bookmark->needsText || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
+        if (!$entry['needsText'] || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 

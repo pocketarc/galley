@@ -16,7 +16,7 @@ final readonly class GeneratedText
         \)\s*~Aix
         REGEX;
 
-    private function __construct(private array $parts) {}
+    private function __construct(private array $parts, private array $required) {}
 
     public static function parse(string $value, array $strings): ?self
     {
@@ -58,6 +58,7 @@ final readonly class GeneratedText
     {
         $named = $styles !== null;
         $parts = [];
+        $required = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = self::normalize($strings[$token[1]], $named);
@@ -66,16 +67,20 @@ final readonly class GeneratedText
                 // Galley can resolve content() only after it has collected the element's text across all pages.
                 $parts[] = self::source($token[1] ?? '');
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                if ($token[3] !== null && !isset($strings[$token[3]])) {
+                [, $name, $type, $string, $content, $argument] = $token;
+                $name = strtolower($name);
+                if ($string !== null && !isset($strings[$string])) {
                     return null;
                 }
                 $fallback = match (true) {
-                    $token[3] !== null => self::normalize($strings[$token[3]], $named),
-                    $token[4] !== null => self::source($token[5] ?? ''),
-                    $token[2] !== null => false,
+                    $string !== null => self::normalize($strings[$string], $named),
+                    $content !== null => self::source($argument ?? ''),
                     default => '',
                 };
-                $parts[] = [strtolower($token[1]), $fallback];
+                if ($type !== null && $string === null && $content === null) {
+                    $required[$name] = true;
+                }
+                $parts[] = [$name, $fallback];
             } elseif ($styles !== null && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 $parts[] = $counter;
                 continue;
@@ -85,7 +90,7 @@ final readonly class GeneratedText
             $offset += strlen($token[0]);
         }
 
-        return $parts === [] ? null : new self($parts);
+        return $parts === [] ? null : new self($parts, array_keys($required));
     }
 
     private static function source(string $argument): TextSource
@@ -93,58 +98,74 @@ final readonly class GeneratedText
         return strtolower($argument) === 'first-letter' ? TextSource::FirstLetter : TextSource::Text;
     }
 
-    public static function resolveAssignments(array $assignments, Element $element): array
+    public static function resolveAssignments(array $assignments, Element $element, array $names): array
     {
+        // A missing required attribute invalidates the entire list, even if the margin never uses the affected name.
+        foreach ($assignments as [, $source]) {
+            if (!$source->hasRequiredAttributes($element)) {
+                return [];
+            }
+        }
+
         $result = [];
         $attributes = [];
         foreach ($assignments as [$name, $source]) {
-            $parts = $source->bind($element, $attributes, true);
-            if ($parts === null) {
-                return [];
+            if (isset($names[$name])) {
+                $result[] = [$name, $source->bind($element, $attributes, true)];
             }
-            $result[] = [$name, $parts];
         }
 
         return $result;
     }
 
-    public function resolve(Element $element): ?array
+    private function hasRequiredAttributes(Element $element): bool
+    {
+        foreach ($this->required as $name) {
+            if (!$element->hasAttribute($name)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function resolve(Element $element): array
     {
         $attributes = [];
 
-        return $this->bind($element, $attributes, false);
+        return $this->hasRequiredAttributes($element) ? $this->bind($element, $attributes, false) : [TextSource::Text];
     }
 
-    private function bind(Element $element, array &$attributes, bool $collapse): ?array
+    private function bind(Element $element, array &$attributes, bool $named): array
     {
-        $parts = [];
-        foreach ($this->parts as $part) {
-            if (is_array($part)) {
-                [$name, $fallback] = $part;
-                if (!array_key_exists($name, $attributes)) {
-                    $value = $element->getAttribute($name);
-                    $attributes[$name] = $value === null ? null : self::normalize($value, $collapse);
-                }
-                $part = $attributes[$name] ?? $fallback;
-                // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.
-                if ($part === false) {
-                    return null;
-                }
+        $parts = $this->parts;
+        foreach ($this->parts as $index => $part) {
+            if (!is_array($part)) {
+                continue;
             }
-            $parts[] = $part;
+            [$name, $fallback] = $part;
+            if (!array_key_exists($name, $attributes)) {
+                $value = $element->getAttribute($name);
+                $attributes[$name] = $value === null ? null : self::normalize($value, $named);
+            }
+            $parts[$index] = $attributes[$name] ?? $fallback;
         }
 
         return $parts;
     }
 
-    private static function normalize(string $value, bool $collapse): string
+    private static function normalize(string $value, bool $named): string
     {
-        $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
-        $value = str_replace("\u{200b}", '', $value);
-        if (preg_match('/[^\x20-\x7e]/', $value)) {
+        if (preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
             throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');
         }
 
-        return $collapse ? preg_replace('/ +/', ' ', $value) : $value;
+        if ($named) {
+            return MarginContent::collapseWhitespace($value);
+        }
+
+        $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
+
+        return str_replace("\u{200b}", '', $value);
     }
 }
