@@ -15,7 +15,7 @@ final readonly class TextIndent
         private bool $eachLine,
     ) {}
 
-    public static function parse(string $value): ?self
+    public static function parse(string $value, bool $viewport = true): ?self
     {
         $length = null;
         $negative = $hanging = $eachLine = false;
@@ -27,7 +27,7 @@ final readonly class TextIndent
             } elseif ($length === null) {
                 $negative = str_starts_with($token, '-');
                 $number = $negative || str_starts_with($token, '+') ? substr($token, 1) : $token;
-                $length = Length::parse($number, percentage: true, viewport: true);
+                $length = Length::parse($number, percentage: true, viewport: $viewport);
                 if ($length === null) {
                     return null;
                 }
@@ -39,7 +39,7 @@ final readonly class TextIndent
         return $length === null ? null : new self($length, $negative, $hanging, $eachLine);
     }
 
-    public function computed(ComputedFont $font, ComputedFont $root, Paper $paper): self
+    public function computed(ComputedFont $font, ComputedFont $root, ?Paper $paper = null): self
     {
         if (is_int($this->length) || $this->length->isPercentage()) {
             return $this;
@@ -47,6 +47,13 @@ final readonly class TextIndent
         $pixels = $font->pixels($this->length, $root, viewport: $paper);
 
         return new self($pixels, $this->negative, $this->hanging, $this->eachLine);
+    }
+
+    public function labelOffset(int|float $numerator = 0, int $scale = 1): int|float
+    {
+        $pixels = $this->length instanceof Length ? $this->length->percentageOf($numerator, $scale) : $this->length;
+
+        return $this->hanging ? 0 : ($this->negative ? -$pixels : $pixels);
     }
 
     public function offsets(int $width, bool $firstInBlock, bool $continuation): array

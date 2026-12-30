@@ -667,6 +667,7 @@ final class MarginBoxCssTest extends TestCase
             self::assertSame(Font::Courier, $box['font']);
             self::assertSame(16, $box['font-size']);
             self::assertSame(20, $box['line-height']);
+            self::assertNull($box['text-align']->indent);
             self::assertSame('none', $box['text-transform']->value);
             self::assertSame(0, $box['letter-spacing']);
             self::assertSame(0, $box['word-spacing']);

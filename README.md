@@ -383,6 +383,8 @@ This rule places the first and last letters of `ORDERS` at opposite ends of a 12
 
 A page label occupies a single line. With `text-align: justify` alone, that line is left-aligned. To inherit the alignment set on `@page`, use `text-align: inherit` in the margin box.
 
+Use `@page { @top-left { content: "Orders"; text-indent: 12px } }` to indent the top-left header by 12 pixels. Set `text-indent` on `@page` to indent every label. Galley calculates percentage indents from the width of each margin box's content area, excluding padding and borders.
+
 To give a title a double underline, use `@page { @top-center { content: "Orders"; text-decoration: underline double 1px navy; text-underline-offset: 3px } }`. Both lines end at the last letter. To draw a rule across the full width of the box, use `border-bottom`.
 
 To frame a running header without changing its size, set `outline` on the `@top-center` margin box.
@@ -568,7 +570,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 213 visual comparisons.
+For 100 of its 214 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

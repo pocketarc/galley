@@ -34,6 +34,7 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['margin-box-outlines', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['margin-box-z-index', ["1\nNorth", "2\nSouth"]])]
     #[TestWith(['logical-page', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
+    #[TestWith(['page-label-indentation', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['automatic-page-margins', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['page-box-sizing', ["North\nEast\nP1", "South\nWest\nP2"]])]
     #[TestWith(['page-size-limits', ["A\nB\nC\n1/2", "D\nE\n2/2"]])]

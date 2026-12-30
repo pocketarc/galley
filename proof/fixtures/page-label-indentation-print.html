@@ -1,0 +1,31 @@
+<!doctype html>
+<link rel="match" href="page-label-indentation-ref.html">
+<style>
+  @page {
+    size: 280px 160px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    text-indent: 1em;
+    @top-left {
+      content: "Orders";
+      font-size: 15px;
+      padding: 0 20px;
+      background: #fc9;
+    }
+    @bottom-center {
+      content: "P" counter(page);
+      width: 120px;
+      box-sizing: border-box;
+      padding: 0 10px;
+      background: #cf9;
+      text-indent: 20%;
+    }
+  }
+  @page :left {
+    @top-left { text-indent: 25%; }
+    @bottom-center { text-indent: 1em hanging; }
+  }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>

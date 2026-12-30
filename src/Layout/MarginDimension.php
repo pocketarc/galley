@@ -8,7 +8,8 @@ use InvalidArgumentException;
 
 final readonly class MarginDimension
 {
-    private int $required;
+    private int $requiredPx;
+    private int $weight;
     private ?int $borderBoxPx;
     private ?int $outerPx;
     private ?int $minimumOuterPx;
@@ -20,7 +21,6 @@ final readonly class MarginDimension
         private int $insetsPx,
         private ?int $beforePx,
         private ?int $afterPx,
-        string $error,
         ?int $minimumPx = null,
         ?int $maximumPx = null,
     ) {
@@ -35,17 +35,13 @@ final readonly class MarginDimension
         if ($contentPx !== null) {
             $contentPx = max($minimumPx ?? 0, min($maximumPx ?? $contentPx, $contentPx));
         }
-        $limit = $contentPx ?? $maximumPx;
-        if ($limit !== null && $limit * 1000 < $measuredThousandths) {
-            throw new InvalidArgumentException($error);
-        }
         $this->minimumOuterPx = $minimumPx === null || $contentPx !== null ? null : $minimumPx + $insetsPx + $margins;
         $this->maximumOuterPx = $maximumPx === null || $contentPx !== null ? null : $maximumPx + $insetsPx + $margins;
         $this->borderBoxPx = $contentPx === null ? null : $contentPx + $insetsPx;
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
-        $this->required = $this->outerPx === null
-            ? max(0, $measuredThousandths + ($insetsPx + $margins) * 1000)
-            : $this->outerPx * 1000;
+        // A negative percentage indent can make the text fit once the box reaches its final width.
+        $this->requiredPx = $this->outerPx ?? max(0, $insetsPx + $margins);
+        $this->weight = max(0, $measuredThousandths + ($insetsPx + $margins) * 1000);
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -56,13 +52,15 @@ final readonly class MarginDimension
             // Margins calculated for an automatic size may no longer apply once a minimum or maximum fixes that size.
             $outer = max($this->minimumOuterPx ?? 0, min($this->maximumOuterPx ?? $available, $available));
             if ($outer !== $available) {
-                return $this->fixed($outer, $error)->across($origin, $available, $startsAtSheetEdge, $error);
+                return $this->fixed($outer)->across($origin, $available, $startsAtSheetEdge, $error);
             }
-            if ($this->required > $available * 1000) {
+            if ($this->requiredPx > $available) {
                 throw new InvalidArgumentException($error);
             }
 
-            return [$origin + ($before ?? 0), $available - ($before ?? 0) - ($after ?? 0)];
+            $size = $available - ($before ?? 0) - ($after ?? 0);
+
+            return [$origin + ($before ?? 0), $size, $size, 1];
         }
 
         $free = $available - $this->borderBoxPx;
@@ -76,7 +74,7 @@ final readonly class MarginDimension
             throw new InvalidArgumentException($error);
         }
 
-        return [$origin + $offset, $this->borderBoxPx];
+        return [$origin + $offset, $this->borderBoxPx, $this->borderBoxPx, 1];
     }
 
     public static function along(array $dimensions, array $names, int $origin, int $available, string $error): array
@@ -92,20 +90,23 @@ final readonly class MarginDimension
         }
         do {
             // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
-            $sizes = self::applyMaximums($boxes, $available, $error);
+            [$sizes, $scale] = self::applyMaximums($boxes, $available, $error);
             $changed = false;
             foreach ($boxes as $i => $box) {
-                if ($box->minimumOuterPx !== null && $sizes[$i] < $box->minimumOuterPx) {
-                    $boxes[$i] = $box->fixed($box->minimumOuterPx, $error);
+                if ($box->minimumOuterPx !== null && $sizes[$i] < $box->minimumOuterPx * $scale) {
+                    $boxes[$i] = $box->fixed($box->minimumOuterPx);
                     $changed = true;
                 }
             }
         } while ($changed);
 
-        $offsets = [0, ($available - $sizes[1]) / 2, $available - $sizes[2]];
+        $offsets = [0, ($available - $sizes[1] / $scale) / 2, $available - $sizes[2] / $scale];
         $bounds = [];
         foreach ($boxes as $i => $box) {
-            $bounds[$names[$i]] = $box->bounds($origin + $offsets[$i], $sizes[$i]);
+            if ($sizes[$i] < $box->requiredPx * $scale) {
+                throw new InvalidArgumentException($error);
+            }
+            $bounds[$names[$i]] = $box->bounds($origin + $offsets[$i], $sizes[$i], $scale);
         }
 
         return $bounds;
@@ -114,72 +115,97 @@ final readonly class MarginDimension
     private static function applyMaximums(array $boxes, int $available, string $error): array
     {
         do {
-            $sizes = self::sizes($boxes[0] ?? null, $boxes[1] ?? null, $boxes[2] ?? null, $available, $error);
+            [$sizes, $scale] = self::sizes($boxes[0] ?? null, $boxes[1] ?? null, $boxes[2] ?? null, $available, $error);
             $changed = false;
             foreach ($boxes as $i => $box) {
-                if ($box->maximumOuterPx !== null && $sizes[$i] > $box->maximumOuterPx) {
-                    $boxes[$i] = $box->fixed($box->maximumOuterPx, $error);
+                if ($box->maximumOuterPx !== null && $sizes[$i] > $box->maximumOuterPx * $scale) {
+                    $boxes[$i] = $box->fixed($box->maximumOuterPx);
                     $changed = true;
                 }
             }
         } while ($changed);
 
-        return $sizes;
+        return [$sizes, $scale];
     }
 
-    private function fixed(int $outer, string $error): self
+    private function fixed(int $outer): self
     {
         $content = $outer - $this->insetsPx - ($this->beforePx ?? 0) - ($this->afterPx ?? 0);
 
-        return new self($content, $this->measuredThousandths, $this->insetsPx, $this->beforePx, $this->afterPx, $error);
+        return new self($content, $this->measuredThousandths, $this->insetsPx, $this->beforePx, $this->afterPx);
     }
 
     private static function sizes(?self $first, ?self $middle, ?self $last, int $available, string $error): array
     {
-        $left = $first->required ?? 0;
-        $right = $last->required ?? 0;
+        $left = $first->requiredPx ?? 0;
+        $right = $last->requiredPx ?? 0;
         // An empty label still requires a centered middle box.
-        $total = $middle === null ? $left + $right : 2 * max($left, $right) + $middle->required;
-        if ($total > $available * 1000) {
+        $required = $middle === null ? $left + $right : 2 * max($left, $right) + $middle->requiredPx;
+        if ($required > $available) {
             throw new InvalidArgumentException($error);
         }
+        // A fractional box width can yield a whole-pixel indent if the ratio stays exact.
         if ($middle === null) {
-            $start = match (true) {
-                $first === null => 0,
-                $first->outerPx !== null => $first->outerPx,
-                $last === null => $available,
-                $last->outerPx !== null => $available - $last->outerPx,
-                $total === 0 => $available / 2,
-                default => $available * $left / $total,
-            };
-            $end = $last->outerPx ?? ($available - $start);
-            $center = 0;
-        } else {
-            // An auto-sized box needs equal space on both sides to stay centered, even when only one adjacent box has a fixed size.
-            $center = $middle->outerPx ?? min($middle->share($first, $available), $middle->share($last, $available));
-            $start = $first->outerPx ?? ($available - $center) / 2;
-            $end = $last->outerPx ?? ($available - $center) / 2;
+            if ($first !== null && $last !== null && $first->outerPx === null && $last->outerPx === null) {
+                $total = $first->weight + $last->weight;
+                [$start, $scale] = $total === 0 ? [$available, 2] : self::proportion($available, $first->weight, $total);
+
+                return [[$start, 0, $available * $scale - $start], $scale];
+            }
+            $start = $first === null ? 0 : ($first->outerPx ?? $available - ($last->outerPx ?? 0));
+
+            return [[$start, 0, $last->outerPx ?? ($available - $start)], 1];
         }
 
-        return [$start, $center, $end];
+        // An auto-sized box needs equal space on both sides to stay centered, even when only one adjacent box has a fixed size.
+        if ($middle->outerPx === null) {
+            [$center, $scale] = $middle->share($first, $available);
+            [$other, $otherScale] = $middle->share($last, $available);
+            // Cross products of valid shares can overflow even 64-bit integers.
+            if ($other / $otherScale < $center / $scale) {
+                [$center, $scale] = [$other, $otherScale];
+            }
+        } else {
+            [$center, $scale] = [$middle->outerPx, 1];
+        }
+        $remaining = $available * $scale - $center;
+        $scale *= 2;
+        $start = $first?->outerPx === null ? $remaining : $first->outerPx * $scale;
+        $end = $last?->outerPx === null ? $remaining : $last->outerPx * $scale;
+
+        return [[$start, $center * 2, $end], $scale];
     }
 
-    private function share(?self $side, int $available): int|float
+    private function share(?self $side, int $available): array
     {
         if ($side === null) {
-            return $available;
+            return [$available, 1];
         }
         if ($side->outerPx !== null) {
-            return $available - 2 * $side->outerPx;
+            return [$available - 2 * $side->outerPx, 1];
         }
-        $total = $this->required + 2 * $side->required;
+        $total = $this->weight + 2 * $side->weight;
 
         // In WPT dimensions-010, each position occupies one third of the available space when all three labels are empty.
-        return $total === 0 ? $available / 3 : $available * $this->required / $total;
+        return $total === 0 ? [$available, 3] : self::proportion($available, $this->weight, $total);
     }
 
-    private function bounds(int|float $origin, int|float $size): array
+    private static function proportion(int $available, int $weight, int $total): array
     {
-        return [$origin + ($this->beforePx ?? 0), $size - ($this->beforePx ?? 0) - ($this->afterPx ?? 0)];
+        $gcd = $total;
+        $remainder = $weight;
+        while ($remainder !== 0) {
+            [$gcd, $remainder] = [$remainder, $gcd % $remainder];
+        }
+
+        return [$available * intdiv($weight, $gcd), intdiv($total, $gcd)];
+    }
+
+    private function bounds(int|float $origin, int|float $size, int $scale): array
+    {
+        $before = $this->beforePx ?? 0;
+        $size -= ($before + ($this->afterPx ?? 0)) * $scale;
+
+        return [$origin + $before, $size / $scale, $size, $scale];
     }
 }

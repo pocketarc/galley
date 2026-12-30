@@ -251,8 +251,8 @@ final class TextIndentTest extends TestCase
     #[TestWith(['<p style="text-indent:1/**/px">X</p>'])]
     #[TestWith(['<span style="text-indent:2px">X</span>'])]
     #[TestWith(['<br style="text-indent:2px">'])]
-    #[TestWith(['<style>@page {text-indent:2px}</style>'])]
-    #[TestWith(['<style>@page {@top-left {text-indent:2px}}</style>'])]
+    #[TestWith(['<style>@page {text-indent:2vw}</style>'])]
+    #[TestWith(['<style>@page {@top-left {text-indent:2vh}}</style>'])]
     public function testUnsupportedValuesAndOverflowFail(string $html): void
     {
         foreach (Font::cases() as $font) {

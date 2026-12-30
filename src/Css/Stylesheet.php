@@ -344,7 +344,7 @@ final class Stylesheet
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
         $viewport ??= $this->paperFor($name, 0);
         $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $viewport);
-        $alignment = $this->pageAlignment($rootAlignment, $rules);
+        $alignment = $this->pageAlignment($rootAlignment, $rules, $font);
         $spacing = [
             'word-spacing' => $rootAlignment->wordSpacingPx,
             'letter-spacing' => $rootAlignment->letterSpacingPx,
@@ -364,7 +364,7 @@ final class Stylesheet
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $this->pageAlignment($alignment, $rules, $prefix, $horizontal),
+                'text-align' => $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal),
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
@@ -410,13 +410,15 @@ final class Stylesheet
     }
 
     private function pageAlignment(
-        TextAlignment $parent, array $rules, string $prefix = '', ?TextAlign $default = null,
+        TextAlignment $parent, array $rules, ComputedFont $font, string $prefix = '', ?TextAlign $default = null,
     ): TextAlignment {
         $all = $rules[$prefix.'text-align-all'] ?? null;
         $last = $rules[$prefix.'text-align-last'] ?? null;
         $lastValue = $last === null && $default !== null ? TextAlign::Auto : ($last[1] ?? null);
 
         return $parent->forChild([
+            'font' => $font,
+            'text-indent' => ($rules[$prefix.'text-indent'][1] ?? null)?->computed($font, $this->rootFont),
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,

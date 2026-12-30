@@ -81,6 +81,9 @@ final class Declarations
                 if ($context === DeclarationContext::Page && $properties !== []) {
                     continue;
                 }
+            } elseif ($name === 'text-indent') {
+                $indent = TextIndent::parse($value, $viewport);
+                $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
                 $spacing = self::textSpacing($value, $viewport);
                 $properties = $spacing === null ? [] : [$name => $spacing];
@@ -150,6 +153,7 @@ final class Declarations
         $shared = match ($name) {
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'text-justify' => [$name => $initial ? 'auto' : null],
             'text-align' => [
                 'text-align-all' => $initial ? TextAlign::Left : null,
@@ -172,7 +176,6 @@ final class Declarations
             'word-break' => [$name => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
-            'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
             'writing-mode' => [$name => $initial ? 'horizontal-tb' : null],
             'direction' => [$name => $initial ? 'ltr' : null],
             default => null,
@@ -610,11 +613,6 @@ final class Declarations
         }
         if ($name === 'white-space-collapse') {
             return in_array($value, self::WHITE_SPACE_COLLAPSE, true) ? [$name => $value] : [];
-        }
-        if ($name === 'text-indent') {
-            $indent = TextIndent::parse($value);
-
-            return $indent === null ? [] : [$name => $indent];
         }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
