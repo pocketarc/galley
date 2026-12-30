@@ -137,7 +137,7 @@ final class MarginBoxMarginTest extends PaginationTestCase
         Pdf::html('<style>@page {size:280px 180px; margin:40px; font:20px/25px Courier;'.$css.'}</style>X');
     }
 
-    #[TestWith(['margin-block:1px'])]
+    #[TestWith(['margin-block:1px 2px 3px'])]
     #[TestWith(['margin-left:1vw'])]
     #[TestWith(['margin-bottom:1px auto'])]
     #[TestWith(['margin:0 auto 0 auto 0'])]

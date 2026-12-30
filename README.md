@@ -275,6 +275,19 @@ To center a paragraph horizontally and add padding above and below the text, use
 
 Galley divides the remaining width equally between the left and right margins. The paragraph has 4 pixels of padding above the text and 6 below.
 
+On pages and in margin boxes, the `inline` direction is left to right and the `block` direction is top to bottom. In this example, the left page margin is 24 pixels and the right page margin is 40 pixels. The header has a 2-pixel navy border along its bottom edge.
+
+```css
+@page {
+  margin-inline: 24px 40px;
+
+  @top-center {
+    content: "Orders";
+    border-block-end: 2px solid navy;
+  }
+}
+```
+
 For a paragraph with horizontal, left-to-right text, set `border-inline-style: solid; border-inline-width: 4px 1px`. The paragraph has a solid `4px` left border and a solid `1px` right border. Use `border-block-style` and `border-block-width` for the top and bottom borders.
 
 Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
@@ -522,7 +535,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 207 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 208 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

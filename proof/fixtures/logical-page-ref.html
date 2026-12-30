@@ -1,0 +1,35 @@
+<!doctype html>
+<style>
+  @page {
+    size: 240px 160px;
+    margin: 44px 40px 36px 20px;
+    padding: 4px 10px 8px 6px;
+    border-top: 4px solid navy;
+    border-right: 2px solid blue;
+    border-left: 2px solid blue;
+    font: 20px/24px Courier;
+    @top-center {
+      content: "Orders";
+      width: 104px;
+      height: 24px;
+      padding: 0 8px;
+      margin: 8px 30px;
+      border-bottom: 4px solid navy;
+      background: #fc9;
+    }
+    @bottom-right {
+      content: "P" counter(page);
+      width: 36px;
+      height: 24px;
+      margin: 6px 0;
+      padding-right: 6px;
+      border-left: 2px solid green;
+      background: yellow;
+    }
+  }
+  @page :left { margin: 44px 20px 36px 40px; }
+  body { font: 20px/24px Courier; }
+  p + p { break-before: page; }
+</style>
+<p>North</p>
+<p>South</p>

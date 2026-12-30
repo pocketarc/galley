@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
@@ -27,7 +28,6 @@ final class BorderResetTest extends PaginationTestCase
         ];
         $defaults = ['width' => '3px', 'style' => 'none', 'color' => 'currentColor'];
         foreach ($sides as $name => $edges) {
-            $logical = str_starts_with($name, 'border-inline') || str_starts_with($name, 'border-block');
             foreach (['', 'width', 'style', 'color'] as $component) {
                 $reference = '';
                 foreach ($defaults as $property => $value) {
@@ -38,8 +38,12 @@ final class BorderResetTest extends PaginationTestCase
                     }
                 }
                 $rule = $name.($component === '' ? '' : '-'.$component).':'.$keyword.'!important';
-                foreach ($logical ? [false] : [false, true] as $page) {
-                    self::assertEquals(Declarations::parse($reference, $page), Declarations::parse($rule, $page), $rule);
+                foreach (DeclarationContext::cases() as $context) {
+                    self::assertEquals(
+                        Declarations::parse($reference, $context),
+                        Declarations::parse($rule, $context),
+                        $context->name.' '.$rule,
+                    );
                 }
             }
         }
@@ -104,8 +108,8 @@ final class BorderResetTest extends PaginationTestCase
     #[TestWith(['p {border-north:initial}'])]
     #[TestWith(['p {border-image:unset}'])]
     #[TestWith(['span {border:unset}'])]
-    #[TestWith(['@page {border-block:initial}'])]
-    #[TestWith(['@page {border-inline-end-color:unset}'])]
+    #[TestWith(['@page {border-block:initial solid}'])]
+    #[TestWith(['@page {border-inline-end-color:unset red}'])]
     public function testResetKeywordsDoNotBypassPropertyOrValueChecks(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

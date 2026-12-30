@@ -121,6 +121,7 @@ final class LogicalBoxTest extends PaginationTestCase
 
     #[TestWith(['padding-inline:15px 25px; padding-left:10px', 'padding:0 25px 0 10px'])]
     #[TestWith(['padding-inline-end:2ch; padding:0 5px', 'padding:0 5px'])]
+    #[TestWith(['padding-inline:5vw 10vw', 'padding:0 20px 0 10px'])]
     #[TestWith(['margin-inline-start:auto; margin-inline-end:5%; inline-size:5ch', 'margin:0 5% 0 auto; width:48px'])]
     #[TestWith(['padding-block-start:4px; padding-block-end:8px', 'padding:4px 0 8px'])]
     #[TestWith(['margin-block-start:auto; margin-block-end:0%; margin-block:0 auto', 'margin:0'])]
@@ -153,9 +154,9 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {padding-inline-left:1px}'])]
     #[TestWith(['p {direction:rtl}'])]
     #[TestWith(['@media screen {p {writing-mode:vertical-lr}}'])]
-    #[TestWith(['@page {margin-inline:10px}'])]
-    #[TestWith(['@page {inline-size:100px}'])]
-    #[TestWith(['@page {@top-left {padding-block:0}}'])]
+    #[TestWith(['@page {margin-inline:auto}'])]
+    #[TestWith(['@page {inline-size:0}'])]
+    #[TestWith(['@page {@top-left {padding-block:auto}}'])]
     public function testUnsupportedNamesValuesAndContextsFail(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

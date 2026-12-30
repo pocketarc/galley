@@ -146,7 +146,7 @@ final class MarginBoxPaddingTest extends PaginationTestCase
     #[TestWith(['padding:5px 1px 2px 1px 0'])]
     #[TestWith(['padding-top:10px 20px'])]
     #[TestWith(['padding-right:auto'])]
-    #[TestWith(['padding-inline:1px'])]
+    #[TestWith(['padding-inline:1px -1px'])]
     #[TestWith(['padding-bottom:-1%'])]
     public function testInvalidPaddingFailsInInactiveRules(string $css): void
     {

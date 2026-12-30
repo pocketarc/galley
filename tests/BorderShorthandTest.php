@@ -85,13 +85,11 @@ final class BorderShorthandTest extends PaginationTestCase
     #[TestWith(['inline-end', ['right']])]
     public function testEveryOrderOfTheThreeComponentsMatchesPhysicalLonghands(string $name, array $edges): void
     {
-        $targets = str_starts_with($name, 'block') || str_starts_with($name, 'inline')
-            ? ['body', 'p'] : ['@page', 'body', 'p'];
         $longhands = '';
         foreach ($edges as $edge) {
             $longhands .= "border-{$edge}-width:4px;border-{$edge}-style:solid;border-{$edge}-color:navy;";
         }
-        foreach ($targets as $target) {
+        foreach (['@page', 'body', 'p'] as $target) {
             $render = static fn (string $style) => Pdf::html('<style>@page {size:132px 56px; margin:4px}'
                 .$target.' {border:2px solid red;'.$style.'}</style><p>A<br>B<br>C</p>')->output();
             $expected = $render($longhands);
@@ -162,11 +160,11 @@ final class BorderShorthandTest extends PaginationTestCase
     #[TestWith(['p {border-inline-top:solid}'])]
     #[TestWith(['html {border-top:solid}'])]
     #[TestWith(['span {border-inline:solid}'])]
-    #[TestWith(['@page {border-block-end:1px solid}'])]
+    #[TestWith(['@page {border-block-end:1vw solid}'])]
     #[TestWith(['@page {border-left:1vw solid}'])]
     #[TestWith(['@page {outline-left:solid}'])]
     #[TestWith(['@page {@top-left {border-right:solid dotted}}'])]
-    #[TestWith(['@page {@top-left {border-inline-start:1px solid}}'])]
+    #[TestWith(['@page {@top-left {border-inline-start:1px 2px solid}}'])]
     public function testInvalidShorthandsFailEvenInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
