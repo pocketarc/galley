@@ -126,12 +126,15 @@ final class TextExtractionTest extends TestCase
         ], $this->extractPages($pdf));
     }
 
-    public function testCopyingAHeadingAcrossAnOptionalPageBreakPreservesTheOriginalWord(): void
-    {
-        $html = file_get_contents(__DIR__.'/fixtures/word-breaks-print.html');
+    #[TestWith(['word-breaks', ['book', "shop sale\nBOX-123456\nNorth\nEast"]])]
+    #[TestWith(['zero-width-space', ['ord-', "57a9\nABCD\nE F"]])]
+    public function testCopyingAcrossAnOptionalBreakKeepsTheOriginalCaseAndOmitsTheMarker(
+        string $fixture,
+        array $expected,
+    ): void {
+        $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');
         self::assertIsString($html);
-        $pages = $this->extractPages(Pdf::html($html)->output());
-        self::assertSame(['book', "shop sale\nBOX-123456\nNorth\nEast"], $pages);
+        self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
     public function testCopyingAHeadingWithLineBreakAnywherePreservesTheOriginalCaseAcrossPages(): void

@@ -185,11 +185,12 @@ sources:
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
+  - tests/ZeroWidthSpaceTest.php
 ---
 
 ## Text
 
-Galley parses the input as UTF-8. Body text supports printable ASCII from space through `~` (U+0020 to U+007E) and [nonbreaking spaces](#nonbreaking-spaces) (U+00A0). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
+Galley parses the input as UTF-8. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
 
 By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
@@ -227,6 +228,10 @@ In Courier the first paragraph prints `BOX-` above `123456`. The second prints `
 Galley adds no space to the PDF text at a `<wbr>` break. A text extractor may include a line break between the two parts of the word. [Bookmark labels](/reference/html/#headings) keep the word intact.
 
 A break at `<wbr>` counts as a wrapped line for [indentation](/reference/html/#text-indentation) and [alignment](/reference/html/#text-alignment). A hidden `<wbr>` has no effect on wrapping.
+
+A zero-width space (U+200B) marks the same break in HTML text. You can write `BOX-&#8203;123456`, `BOX-&#x200B;123456` or `BOX-&ZeroWidthSpace;123456`. The marker takes no width, receives no word spacing and adds no character to copied text or bookmarks. The surrounding [white space rules](#white-space) control wrapping. With `white-space: nowrap` or `pre`, Galley skips the marker.
+
+Zero-width spaces count as text for `:empty`. They add no element for a selector such as `p > span:first-child` to count.
 
 ### Wrapping between characters
 

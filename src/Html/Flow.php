@@ -25,6 +25,8 @@ use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
 {
+    private const string ZERO_WIDTH_SPACE = "\u{200b}";
+
     public Font $font;
     public int $fontSizePx;
     public int $lineHeightPx;
@@ -95,7 +97,7 @@ final readonly class Flow implements IteratorAggregate
             default => '/./s',
         };
         foreach ($parent->childNodes as $node) {
-            if ($node instanceof Text && preg_match($content, $node->data)) {
+            if ($node instanceof Text && preg_match($content, str_replace(self::ZERO_WIDTH_SPACE, '', $node->data))) {
                 return $name;
             }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
@@ -254,20 +256,25 @@ final readonly class Flow implements IteratorAggregate
         foreach ($parent->childNodes as $node) {
             if ($node instanceof Text) {
                 $text = $node->data;
-                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}]/u', $text) !== 0) {
-                    throw new InvalidArgumentException('Use only printable ASCII characters and nonbreaking spaces in the document body.');
+                if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{200b}]/u', $text) !== 0) {
+                    throw new InvalidArgumentException('Use only printable ASCII characters, nonbreaking spaces and zero-width spaces in body text.');
                 }
-                $spaces = SpaceMode::forText($collapse, $wrapping->noWrap ?? false);
-                if ($list !== null && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $text))) {
-                    $list->interrupt();
+                $noWrap = $wrapping->noWrap ?? false;
+                $spaces = SpaceMode::forText($collapse, $noWrap);
+                if ($list !== null) {
+                    $content = str_replace(self::ZERO_WIDTH_SPACE, '', $text);
+                    if ($content !== '' && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $content))) {
+                        $list->interrupt();
+                    }
                 }
 
-                $empty = false;
+                $breaks = $collapse === 'collapse' ? '/'.self::ZERO_WIDTH_SPACE.'/' : '/'.self::ZERO_WIDTH_SPACE.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
-                    $break = $collapse !== 'collapse' ? strpos($text, "\n", $start) : false;
-                    $end = $break === false ? strlen($text) : $break;
+                    $end = preg_match($breaks, $text, $match, PREG_OFFSET_CAPTURE, $start)
+                        ? $match[0][1] : strlen($text);
                     if ($end > $start) {
+                        $empty = false;
                         $part = substr($text, $start, $end - $start);
                         yield $inline === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
@@ -275,13 +282,22 @@ final readonly class Flow implements IteratorAggregate
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
                                 $inline, $decoration, $wrapping, $spaces, $tabSize);
                     }
-                    if ($break !== false) {
+                    if ($end === strlen($text)) {
+                        break;
+                    }
+                    $marker = $match[0][0];
+                    if ($marker === self::ZERO_WIDTH_SPACE) {
+                        if (!$noWrap) {
+                            yield BreakType::Opportunity;
+                        }
+                    } else {
+                        $empty = false;
                         if ($inline !== null) {
                             yield $inline;
                         }
                         yield BreakType::Line;
                     }
-                    $start = $end + 1;
+                    $start = $end + strlen($marker);
                 }
                 continue;
             }

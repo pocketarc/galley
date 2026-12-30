@@ -157,6 +157,8 @@ Write `12&nbsp;kg` to keep the number and unit on the same line. If there is too
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
+Use a zero-width space (U+200B) to mark an optional line break. In both `BOX-&#8203;123456` and `BOX-&ZeroWidthSpace;123456`, Galley can break the line after the hyphen. Galley omits zero-width spaces from copied text and PDF bookmarks.
+
 By default, Galley splits a word if it's too wide for a line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split a word when no other break fits.
 
 Set `overflow-wrap: normal` to prevent that split. Galley can still break the line at `<wbr>` after `BOX-`. With `line-break: anywhere`, Galley can also break the line between characters. To keep `BOX-123456` on one line, use `white-space: nowrap`.
@@ -456,7 +458,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 194 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+For 100 of its 195 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

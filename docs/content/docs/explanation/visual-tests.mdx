@@ -174,6 +174,8 @@ sources:
   - proof/fixtures/width-limits-ref.html
   - proof/fixtures/word-breaks-print.html
   - proof/fixtures/word-breaks-ref.html
+  - proof/fixtures/zero-width-space-print.html
+  - proof/fixtures/zero-width-space-ref.html
   - proof/fixtures/wrap-print.html
   - proof/fixtures/wrap-ref.html
   - proof/wpt/css/css-borders/parsing/border-color-values.json
@@ -657,6 +659,7 @@ sources:
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
+  - tests/ZeroWidthSpaceTest.php
 ---
 
 ## Two ways to put the tenth line on page two
@@ -919,7 +922,15 @@ On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the mar
 
 The page images show where the heading wraps. They can't tell you whether copying it recovers the original lowercase letters. `TextExtractionTest.php` uses Poppler's `pdftotext` to check that the two parts of `bookshop` keep their spelling and case, with no extra space or hyphen between them.
 
-`WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
+`WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths twice, first with the original `<wbr>` elements and then with zero-width spaces in their place. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
+
+## Where a zero-width space lets the code wrap
+
+In `zero-width-space-print.html`, the cover fits six characters. The first [zero-width space](/reference/html/#optional-line-breaks) follows `ord-` and the second follows `57a`. Only the first fits on the cover. The wider sheet holds the remaining four characters together. The reference forces a page break and highlights just `57A`.
+
+In the next paragraph, two markers fit on the first line. Galley uses the last one, after `ABCD`, and keeps `E` and `F` together around a nonbreaking space. The reference sets the left margins to 24 and 36 pixels to check both lines against the right edge of the paragraph.
+
+`ZeroWidthSpaceTest.php` checks that both pages share one heading and that its bookmark reads `ord-57a9`. The heading prints in capitals. To check which letters readers can copy, `TextExtractionTest.php` runs `pdftotext` on the PDF. It expects `ord-` on the first page and `57a9` on the second, with no zero-width spaces in either part.
 
 ## Why a heading splits after three letters of a code
 
@@ -1297,7 +1308,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 194 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 195 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
