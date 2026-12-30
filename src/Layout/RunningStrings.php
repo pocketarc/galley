@@ -4,57 +4,73 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
+use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Html\Flow;
+
 final class RunningStrings
 {
     private array $pages = [];
-    private array $texts = [];
     private array $current = [];
     private array $last = [];
+    private ?Element $source = null;
+    private array $assignments = [];
+    private int $page;
+    private bool $first;
+    private ?string $text = null;
+    private bool $space = false;
 
-    public function collect(int $page, bool $first, array $lines): void
+    public function __construct(private readonly Flow $flow) {}
+
+    public function collect(int $page, bool $first, TextLine $line): void
     {
-        $id = $lines[0]->paragraph;
-        if (!isset($this->texts[$id])) {
-            $this->pages[$page][] = [$id, $first, $lines[0]->strings];
-            $this->texts[$id] = [];
-            foreach ($lines[0]->strings as [, $parts]) {
-                if (in_array(null, $parts, true)) {
-                    $this->texts[$id] = ['text' => '', 'space' => false];
-                    break;
-                }
-            }
+        // Restarting layout at a different sheet width can give fragments of the same element distinct block objects.
+        if ($line->stringSource !== $this->source) {
+            $this->finish();
+            $this->source = $line->stringSource;
+            $this->page = $page;
+            $this->first = $first;
+            $this->assignments = $this->flow->stringAssignments($this->source);
+            $this->text = array_any($this->assignments, static fn (array $entry) => in_array(null, $entry[1], true))
+                ? '' : null;
+            $this->space = false;
         }
 
-        // A running title must include the full heading even when it spans several pages.
-        $entry = &$this->texts[$id];
-        if ($entry === []) {
+        if ($this->text !== null) {
+            if ($this->space) {
+                $this->text .= ' ';
+            }
+            $this->text .= $line->stringText ?? $line->original ?? $line->text;
+            $this->space = $line->spaceAfter;
+        }
+    }
+
+    private function finish(): void
+    {
+        if ($this->assignments === []) {
             return;
         }
-        foreach ($lines as $line) {
-            if ($entry['space']) {
-                $entry['text'] .= ' ';
-            }
-            $entry['text'] .= $line->original ?? $line->text;
-            $entry['space'] = $line->spaceAfter;
+        $text = MarginContent::collapseWhitespace($this->text ?? '');
+        foreach ($this->assignments as [$name, $parts]) {
+            $value = [$parts, $text];
+            $this->pages[$this->page][$name] ??= ['first' => $value, 'atStart' => $this->first];
+            $this->pages[$this->page][$name]['last'] = $value;
         }
+        $this->assignments = [];
+        $this->text = null;
     }
 
     public function advance(int $page): void
     {
+        $this->finish();
         $this->current = [];
-        foreach ($this->pages[$page] ?? [] as [$id, $first, $assignments]) {
-            $text = preg_replace('/\s+/', ' ', $this->texts[$id]['text'] ?? '');
-            foreach ($assignments as [$name, $parts]) {
-                $value = [$parts, $text];
-                // `start` keeps the previous value unless the first element on the page sets the string.
-                $this->current[$name] ??= [
-                    'first' => $value,
-                    'start' => $first ? $value : ($this->last[$name] ?? []),
-                    'first-except' => [],
-                ];
-                $this->last[$name] = $value;
-            }
-            unset($this->texts[$id]);
+        foreach ($this->pages[$page] ?? [] as $name => $entry) {
+            $this->current[$name] = [
+                'first' => $entry['first'],
+                'start' => $entry['atStart'] ? $entry['first'] : ($this->last[$name] ?? []),
+                'first-except' => [],
+            ];
+            $this->last[$name] = $entry['last'];
         }
         unset($this->pages[$page]);
     }

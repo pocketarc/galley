@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use PocketArc\Galley\Paper;
+
 final readonly class TextIndent
 {
     private function __construct(
-        public Length $length,
+        public int|Length $length,
         public bool $negative,
         private bool $hanging,
         private bool $eachLine,
@@ -37,8 +39,26 @@ final readonly class TextIndent
         return $length === null ? null : new self($length, $negative, $hanging, $eachLine);
     }
 
-    public function offsets(int $pixels, bool $firstInBlock, bool $continuation): array
+    public function computed(ComputedFont $font, ComputedFont $root, ?Paper $paper = null): self
     {
+        if (is_int($this->length) || $this->length->isPercentage()) {
+            return $this;
+        }
+        $pixels = $font->pixels($this->length, $root, viewport: $paper);
+
+        return new self($pixels, $this->negative, $this->hanging, $this->eachLine);
+    }
+
+    public function labelOffset(int|float $numerator = 0, int $scale = 1): int|float
+    {
+        $pixels = $this->length instanceof Length ? $this->length->percentageOf($numerator, $scale) : $this->length;
+
+        return $this->hanging ? 0 : ($this->negative ? -$pixels : $pixels);
+    }
+
+    public function offsets(int $width, bool $firstInBlock, bool $continuation): array
+    {
+        $pixels = $this->length instanceof Length ? $this->length->resolve(percentOf: $width) : $this->length;
         $indent = $this->negative ? -$pixels : $pixels;
         $start = $firstInBlock || ($this->eachLine && !$continuation);
 

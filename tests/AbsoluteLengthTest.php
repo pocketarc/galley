@@ -30,7 +30,9 @@ final class AbsoluteLengthTest extends TestCase
         foreach (['508cm', '5080mm', '20320q', '14400pt', '1200pc'] as $value) {
             yield [$value, 19200];
         }
-        yield ['0.00mm', 0];
+        foreach (['0', '00', '.0', '0.00', '00.00', '0.00mm'] as $value) {
+            yield [$value, 0];
+        }
         yield ['.079375cm', 3];
         yield ['.79375mm', 3];
         yield ['3.175q', 3];
@@ -62,6 +64,7 @@ final class AbsoluteLengthTest extends TestCase
 
     public function testOnlyRecognizedUnitsCanFollowTheNumber(): void
     {
+        self::assertNull(Length::parse('0.'.str_repeat('0', 1000).'1'));
         foreach (['12', '12 pt', '12pts', '12pc3pt', '12pxq', '25.4m', '1e2pt', '0unknown'] as $value) {
             self::assertNull(Length::parse($value), $value);
         }
