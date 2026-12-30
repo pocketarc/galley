@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
+
 enum CounterStyle: string
 {
     case Decimal = 'decimal';
@@ -36,6 +38,16 @@ enum CounterStyle: string
             'trad-chinese-informal', 'cjk-ideographic' => 'trad-chinese',
             default => in_array($lower, self::PREDEFINED, true) ? $lower : $name,
         };
+    }
+
+    public static function fallbackName(string $name, array $definedStyles): string
+    {
+        $name = self::key($name);
+        if (!isset($definedStyles[$name]) && in_array($name, self::PREDEFINED, true) && self::parse($name) === null) {
+            throw new InvalidArgumentException("Galley does not support the predefined counter style \"{$name}\".");
+        }
+
+        return $name;
     }
 
     public static function parse(string $name, array $styles = []): self|CounterSymbols|null

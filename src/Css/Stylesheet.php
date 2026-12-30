@@ -46,8 +46,7 @@ final class Stylesheet
     private readonly SignedLength|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
     private array $pendingPages = [];
-    private array $counterStyles = [];
-    private array $inactiveStyles = [];
+    private array $pendingCounterStyles = [];
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
@@ -745,12 +744,7 @@ final class Stylesheet
 
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = CounterStyle::key($parts[1]);
-                $style = Declarations::counterStyle($name, $block[1], $strings);
-                if ($media === MediaMatch::None) {
-                    $this->inactiveStyles[$name] = $style;
-                } else {
-                    $this->counterStyles[$name] = $style;
-                }
+                $this->pendingCounterStyles[] = [$name, $block[1], $strings, $media];
                 continue;
             }
 
@@ -767,12 +761,35 @@ final class Stylesheet
         }
     }
 
-    private function applyPages(): void
+    private function counterStyles(): array
     {
         // A counter style can be defined after its first use, even in a later <style> element.
-        $allStyles = $this->counterStyles + $this->inactiveStyles;
+        $activeNames = $allNames = [];
+        foreach ($this->pendingCounterStyles as [$name, , , $media]) {
+            $allNames[$name] = true;
+            if ($media !== MediaMatch::None) {
+                $activeNames[$name] = true;
+            }
+        }
+
+        $active = $inactive = [];
+        foreach ($this->pendingCounterStyles as [$name, $css, $strings, $media]) {
+            if ($media === MediaMatch::None) {
+                $inactive[$name] = Declarations::counterStyle($name, $css, $strings, $allNames);
+            } else {
+                $active[$name] = Declarations::counterStyle($name, $css, $strings, $activeNames);
+            }
+        }
+        $this->pendingCounterStyles = [];
+
+        return [$active, $active + $inactive];
+    }
+
+    private function applyPages(): void
+    {
+        [$activeStyles, $allStyles] = $this->counterStyles();
         foreach ($this->pendingPages as [$list, $blocks, $strings, $media]) {
-            $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
+            $styles = $media === MediaMatch::None ? $allStyles : $activeStyles;
             $declarations = [];
             foreach ($blocks as [$box, $css]) {
                 $parsed = $box === null ? Declarations::parse($css, DeclarationContext::Page, $strings)
@@ -781,7 +798,7 @@ final class Stylesheet
             }
             $this->readPage($list, $declarations, $media);
         }
-        $this->pendingPages = $this->counterStyles = $this->inactiveStyles = [];
+        $this->pendingPages = [];
     }
 
     private static function pageBlocks(string $css, int &$offset): array

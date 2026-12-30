@@ -15,6 +15,9 @@ final readonly class CounterSymbols
         private int $first,
         private array $pad,
         private array $negative,
+        private array $ranges,
+        private string $fallback,
+        private array $styles = [],
     ) {}
 
     public static function parse(string $value, array $strings): ?self
@@ -53,6 +56,8 @@ final readonly class CounterSymbols
         int $first = 1,
         array $pad = [0, ''],
         array $negative = ['-', ''],
+        array $ranges = [],
+        string $fallback = 'decimal',
     ): ?self {
         $minimum = match ($system) {
             'cyclic', 'fixed', 'symbolic' => 1,
@@ -60,25 +65,67 @@ final readonly class CounterSymbols
             default => null,
         };
 
-        return $minimum === null || count($symbols) < $minimum ? null : new self($system, $symbols, $first, $pad, $negative);
+        if ($minimum === null || count($symbols) < $minimum) {
+            return null;
+        }
+
+        return new self($system, $symbols, $first, $pad, $negative, $ranges, $fallback);
     }
 
     public function matches(self $other): bool
     {
         return $this->system === $other->system && $this->symbols === $other->symbols
-            && $this->first === $other->first && $this->pad === $other->pad && $this->negative === $other->negative;
+            && $this->first === $other->first && $this->pad === $other->pad && $this->negative === $other->negative
+            && $this->ranges === $other->ranges && $this->fallback === $other->fallback;
+    }
+
+    public function withFallbacks(array $styles): self
+    {
+        if (!(CounterStyle::parse($this->fallback, $styles) instanceof self)) {
+            return $this;
+        }
+
+        return new self($this->system, $this->symbols, $this->first, $this->pad, $this->negative,
+            $this->ranges, $this->fallback, $styles);
     }
 
     public function format(int $number): string
     {
+        $style = $this;
+        $seen = [];
+        while (true) {
+            $label = $style->representation($number);
+            if ($label !== null) {
+                return $label;
+            }
+            $name = $style->fallback;
+            // Styles can fall back to each other across different ranges. A cycle occurs only when a lookup revisits a style for the same value.
+            if (isset($seen[$name])) {
+                return strval($number);
+            }
+            $seen[$name] = true;
+            $style = CounterStyle::parse($name, $this->styles) ?? CounterStyle::Decimal;
+            if ($style instanceof CounterStyle) {
+                return $style->format($number);
+            }
+        }
+    }
+
+    private function representation(int $number): ?string
+    {
+        if ($this->ranges !== [] && !array_any($this->ranges, static fn (array $range) =>
+            $number >= $range[0] && $number <= $range[1])) {
+            return null;
+        }
         $result = $this->initial($number);
         if ($result === null || !self::fits($result)) {
-            return strval($number);
+            return null;
         }
 
-        [$before, $after] = $number < 0 && $this->system === 'numeric' ? $this->negative : ['', ''];
+        [$before, $after] = $number < 0 && $this->system !== 'fixed' && $this->system !== 'cyclic'
+            ? $this->negative : ['', ''];
         if (!self::fits($before) || !self::fits($after)) {
-            return strval($number);
+            return null;
         }
         [$width, $symbol] = $this->pad;
         if ($width > 0 && $symbol !== '') {
@@ -86,14 +133,14 @@ final readonly class CounterSymbols
             $copies = $width - self::length($result) - self::length($before) - self::length($after);
             if ($copies > 0) {
                 if (!self::fits($symbol, $copies)) {
-                    return strval($number);
+                    return null;
                 }
                 $result = str_repeat($symbol, $copies).$result;
             }
         }
         $result = $before.$result.$after;
 
-        return self::fits($result) ? $result : strval($number);
+        return self::fits($result) ? $result : null;
     }
 
     private static function length(string $value): int
@@ -115,15 +162,20 @@ final readonly class CounterSymbols
 
             return $this->symbols[$number - $this->first];
         }
-        if ($this->system !== 'numeric' && $number < 1) {
+        if ($this->system !== 'numeric' && ($number === 0 || ($number < 0 && $this->ranges === []))) {
             return null;
         }
         if ($this->system === 'symbolic') {
-            $symbol = $this->symbols[($number - 1) % $base];
+            $index = $number < 0 ? -($number + 1) : $number - 1;
+            $symbol = $this->symbols[$index % $base];
             if ($symbol === '') {
                 return '';
             }
-            $copies = intdiv($number - 1, $base) + 1;
+            $repeats = intdiv($index, $base);
+            if ($repeats >= self::LIMIT) {
+                return null;
+            }
+            $copies = $repeats + 1;
 
             return self::fits($symbol, $copies) ? str_repeat($symbol, $copies) : null;
         }
@@ -131,7 +183,7 @@ final readonly class CounterSymbols
         $result = '';
         do {
             if ($this->system === 'alphabetic') {
-                --$number;
+                $number += $number < 0 ? 1 : -1;
             }
             $digit = $this->symbols[abs($number % $base)];
             if (!self::fits($digit) || !self::fits($digit.$result)) {

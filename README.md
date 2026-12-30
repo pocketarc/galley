@@ -482,6 +482,8 @@ Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `
 
 Define `@counter-style Folio { system: extends decimal; pad: 3 "0"; }`. Use `counter(page, Folio)` to print page numbers as `001`, `002` and `003`. To print `-2` as `(2)`, add `negative: "(" ")";` to `Folio`. Both parentheses count toward the minimum length of three characters.
 
+Define `@counter-style Opening { system: alphabetic; symbols: A B; range: 1 2; fallback: decimal-leading-zero }`. Use `counter(page, Opening)` to label the first four sheets `A`, `B`, `03` and `04`. The page counter continues to increase when the style changes.
+
 To start numbering at 10, use `@page :first { counter-set: page 10 }`. The second page is numbered 11. Restarting page numbering leaves `counter(pages)` unchanged. It always counts every page in the document.
 
 Galley uses the page numbers printed in the margins as PDF page labels. Suppose the front matter is numbered `i` and `ii`, and page numbering restarts at `1` in Chapter 1. In a PDF viewer that supports page labels, you can enter `1` to go straight to Chapter 1. For a footer like `Page 7 of 12`, Galley uses only the current page number (`7`) as the label.
@@ -578,7 +580,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 100 of its 217 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 218 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
