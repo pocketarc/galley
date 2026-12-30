@@ -196,6 +196,8 @@ sources:
   - proof/fixtures/section-headers-ref.html
   - proof/fixtures/inline-headers-print.html
   - proof/fixtures/inline-headers-ref.html
+  - proof/fixtures/generated-content-print.html
+  - proof/fixtures/generated-content-ref.html
   - proof/fixtures/second-page-print.html
   - proof/fixtures/quotation-print.html
   - proof/fixtures/quotation-ref.html
@@ -345,6 +347,8 @@ sources:
   - proof/wpt/css/css-gcpm/string-set-003.html
   - proof/wpt/css/css-gcpm/string-set-004.html
   - proof/wpt/css/css-gcpm/string-set-005.html
+  - proof/wpt/css/css-gcpm/string-set-006.html
+  - proof/wpt/css/css-gcpm/string-set-007.html
   - proof/wpt/css/css-gcpm/string-set-008.html
   - proof/wpt/css/css-gcpm/string-set-009.html
   - proof/wpt/css/css-gcpm/string-set-010.html
@@ -537,6 +541,8 @@ sources:
   - proof/wpt/css/css-ui/parsing/outline-style-valid.html
   - proof/wpt/css/css-ui/parsing/outline-width-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-width-valid.html
+  - proof/wpt/css/css-values/attr-notype-fallback.html
+  - proof/wpt/css/css-values/attr-notype-fallback-ref.html
   - proof/wpt/css/css-values/ch-unit-001.html
   - proof/wpt/css/css-values/lh-rlh-on-root-001.html
   - proof/wpt/css/css-values/lh-unit-003.html
@@ -662,6 +668,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/Bookmark.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
   - src/Html/HiddenStrings.php
@@ -680,6 +687,7 @@ sources:
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
+  - src/Layout/LabelText.php
   - src/Layout/LineBreaker.php
   - src/Layout/LineSpacing.php
   - src/Layout/LineStyle.php
@@ -699,6 +707,7 @@ sources:
   - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
+  - src/PdfOutline.php
   - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
@@ -730,6 +739,8 @@ sources:
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
+  - tests/GeneratedContentTest.php
+  - tests/BookmarkLabelTest.php
   - tests/FirstLetterContentTest.php
   - tests/CssStringSpaceTest.php
   - tests/CssWordBreakTest.php
@@ -917,7 +928,7 @@ In `running-headers-print.html`, the first sheet starts with North and ends with
 
 Only the third sheet has no new heading. Its left footer shows the title that `first-except` leaves out on the first two sheets. The reference sets each label explicitly. `RunningHeaderTest.php` checks the PDF text, viewer page numbers and bookmark titles separately.
 
-The test also takes the styles and headings from 15 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
+The test also takes the styles and headings from 17 [Web Platform Tests for named strings](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-gcpm). It omits instruction lists and replaces each paragraph with a single letter to preserve the order of the headings and paragraphs without adding page breaks.
 
 ## Why the second header still shows page 1
 
@@ -958,6 +969,24 @@ In `inline-headers-print.html`, a single paragraph lists six items. Each sheet f
 A separate test puts the space inside the element: `One<span> Two</span>`. With `white-space: pre-wrap` or `break-spaces`, the space can stay on the first sheet while `Two` moves to the second. The rule `span { string-set: t content() counter(page) }` saves the word and its page number together.
 
 The header prints `string(t, start) "/" string(t)`. The first sheet shows only `/`, so the space did not set the title. The second shows `Two2/Two2`, so the title took effect before the first body line and saved the second sheet's number. The test also covers a tab, a preserved newline, `<br>` and `<wbr>`.
+
+## Why the bookmark leaves out the heading number
+
+In `generated-content-print.html`, [`::before`](/reference/html/#generated-text) adds `3. ` to the heading and `::after` adds ` days` to a number in the paragraph. The header combines `content(before)` with `content()` to print `3. Returns`. The default bookmark uses just the original text, `Returns`.
+
+The reference puts both additions directly in the HTML. The number now belongs to the heading text, so the reference sets `bookmark-label` to `"Returns"` and the header to `"3. Returns"`. Page images can't show a bookmark. `RunningHeaderTest.php` checks the header and bookmark separately and compares the two PDFs byte for byte.
+
+The WPT cases `string-set-006.html` and `string-set-007.html` isolate each side. The first header must read `before-` and the second `-after`.
+
+`BookmarkLabelTest.php` checks four [WPT attribute fallbacks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) in both a bookmark and a generated suffix. It substitutes supported `data-*` names for the custom attributes. Only a missing attribute triggers the fallback. A present attribute supplies its own value. Both `data-value=""` and `data-value` give an empty string.
+
+## Why the generated suffix takes three sheets
+
+In `GeneratedContentTest.php`, an empty `<div>` has `page: Intro`. Its `::after` supplies `One two three four`, so Galley starts the document on the [named page](/reference/html/#named-pages) `Intro`. Each `Intro` sheet measures 70 by 24 pixels and holds one line. The following paragraph prints `Body` on the fourth sheet, which uses the default size of 200 by 60 pixels.
+
+The test compares the PDF with one that puts the same words inside the `<div>`. Both documents use the same line breaker and page layout. If both put `four` on the wrong sheet, the PDFs could still match.
+
+The test checks the first sheet's width to confirm that the generated text selected `Intro`. It also counts four sheets and decodes the text in each PDF content stream. It expects `One two `, `three `, `four` and `Body` in order, including the spaces at the ends of the first two lines.
 
 ## How the reference checks alternating heights
 
@@ -1703,7 +1732,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 227 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 228 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

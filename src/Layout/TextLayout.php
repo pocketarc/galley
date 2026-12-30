@@ -34,6 +34,7 @@ final class TextLayout
     private string $pageName;
     private int $sheetIndex;
     private int $rowCount = 0;
+    private int $sourceLine = 0;
     private ?Row $previousRow = null;
     private array $pendingStrings = [];
     private array $pendingHidden = [];
@@ -748,7 +749,8 @@ final class TextLayout
                 $offset = strlen($inline->text);
                 $inline->append($part);
                 if ($this->inlineContent !== null && !$part instanceof InlineBox) {
-                    $this->inlineContent->append($part->text ?? $part, $part->language ?? $parent?->language);
+                    $this->inlineContent->append($part->text ?? $part, $part->language ?? $parent?->language,
+                        $part->generated ?? false);
                 }
                 if ($this->pendingInline !== []) {
                     // Preserved spaces can stay on the previous sheet when the first word wraps.
@@ -805,9 +807,13 @@ final class TextLayout
                 continue;
             }
 
-            yield from $this->lines($inline, $parent, $part === BreakType::Line, $name, $firstInBlock);
+            $next = new InlineText($color, $language, $base);
+            if ($part === BreakType::GeneratedLine) {
+                $inline->continueLabel($next);
+            }
+            yield from $this->lines($inline, $parent, $part instanceof BreakType, $name, $firstInBlock);
             $firstInBlock = false;
-            $inline = new InlineText($color, $language, $base);
+            $inline = $next;
 
             if ($part instanceof Block) {
                 ++$this->paragraph;
@@ -821,7 +827,10 @@ final class TextLayout
                 }
                 ++$this->paragraph;
             } else {
-                $this->inlineContent?->lineBreak();
+                if ($part === BreakType::Line) {
+                    ++$this->sourceLine;
+                }
+                $this->inlineContent?->lineBreak($part === BreakType::GeneratedLine);
             }
         }
 
@@ -1038,7 +1047,7 @@ final class TextLayout
                     $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
                     $source === null ? null : $result->printable($source), $styles,
                     $this->stringDepth > 0 && str_contains($result->text, InlineText::NO_BREAK_SPACE)
-                        ? ($source ?? $result->text) : null, $firstInBlock);
+                        ? ($source ?? $result->text) : null, $firstInBlock, $inline->labelFor($wraps, $keepEmpty));
                 $firstInBlock = false;
                 $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;
@@ -1099,6 +1108,7 @@ final class TextLayout
         ?LineStyle $styles = null,
         ?string $stringText = null,
         bool $firstInBlock = false,
+        ?LabelText $label = null,
     ): Row {
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1113,7 +1123,7 @@ final class TextLayout
             blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group,
             tabAdjustments: $spacing->tabAdjustments ?? [], wordSpacingChanges: $spacing->wordChanges ?? [],
             letterSpacingChanges: $spacing->letterChanges ?? [],
-            stringText: $stringText, firstInBlock: $firstInBlock);
+            stringText: $stringText, firstInBlock: $firstInBlock, label: $label, sourceLine: $this->sourceLine);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

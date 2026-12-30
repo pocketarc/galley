@@ -22,6 +22,10 @@ final class InlineText
     public private(set) array $breaks = [];
     public private(set) int $start = 0;
     private ?string $original = null;
+    private ?string $label = null;
+    private bool $labelSpace = false;
+    private bool $continuedLabel = false;
+    private bool $generatedBreak = false;
     private bool $pendingBreak = false;
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
@@ -151,6 +155,17 @@ final class InlineText
         $offset = strlen($this->text);
         $spaces = $part->spaces ?? SpaceMode::Collapse;
         $afterSpace = $this->endsInCollapsedSpace();
+        if ($part->generated ?? false) {
+            $this->beginLabel();
+        } elseif ($this->label !== null) {
+            $trimLabel = $spaces === SpaceMode::Collapse
+                && ($this->labelSpace || ($this->label === '' && !$this->continuedLabel));
+            $value = self::normalize($raw, $spaces, $trimLabel);
+            if ($value !== '') {
+                $this->label .= $value;
+                $this->labelSpace = $spaces === SpaceMode::Collapse && str_ends_with($value, ' ');
+            }
+        }
         $piece = self::normalize($display, $spaces);
         $leadingSpace = $spaces === SpaceMode::Collapse && str_starts_with($piece, ' ');
         // When a line ends at a collapsed space, each inline box that contributed
@@ -214,6 +229,41 @@ final class InlineText
             $this->original .= $piece;
         }
         $this->text .= $piece;
+    }
+
+    private function beginLabel(): void
+    {
+        // content() and default bookmark labels need the original text even when generated text changes the first letter.
+        if ($this->label === null) {
+            $this->label = $this->original ?? $this->text;
+            $this->labelSpace = $this->endsInCollapsedSpace();
+        }
+    }
+
+    public function continueLabel(self $next): void
+    {
+        // Generated line breaks must leave words in the original title intact.
+        $this->beginLabel();
+        $this->generatedBreak = true;
+        $next->continuedLabel = $this->continuedLabel || $this->label !== '';
+        $next->label = $this->labelSpace ? ' ' : '';
+        $next->labelSpace = $this->labelSpace;
+    }
+
+    public function labelFor(bool $wraps, bool $keepEmpty): ?LabelText
+    {
+        if ($this->label === null) {
+            return null;
+        }
+        // When a line spans sheets, only one row should supply its original text.
+        if ($wraps) {
+            return new LabelText('', false);
+        }
+        $text = $this->labelSpace ? substr($this->label, 0, -1) : $this->label;
+
+        $endsLine = $keepEmpty && !$this->generatedBreak;
+
+        return new LabelText($text, $endsLine && ($text !== '' || $this->continuedLabel), $endsLine);
     }
 
     private static function normalize(string $text, SpaceMode $spaces, bool $trim = false): string

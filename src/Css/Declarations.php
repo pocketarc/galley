@@ -57,6 +57,26 @@ final class Declarations
         }
     }
 
+    public static function pseudo(string $css, array $strings): array
+    {
+        $declarations = [];
+        foreach (self::split($css) as $declaration => [$name, $value, $important]) {
+            $keyword = strtolower($value);
+            if ($name === 'content') {
+                $value = in_array($keyword, ['normal', 'none'], true) ? null
+                    : (GeneratedText::parse($value, $strings, pseudo: true)
+                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
+            } elseif ($name === 'display' && in_array($keyword, ['inline', 'none'], true)) {
+                $value = $keyword;
+            } else {
+                throw new InvalidArgumentException('On ::before and ::after, Galley supports only the content and display properties. Set display to inline or none.');
+            }
+            $declarations[] = [$name, $value, $important];
+        }
+
+        return $declarations;
+    }
+
     public static function parse(
         string $css,
         DeclarationContext $context = DeclarationContext::Element,

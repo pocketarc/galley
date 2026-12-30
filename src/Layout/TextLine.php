@@ -44,6 +44,8 @@ final readonly class TextLine
         private array $letterSpacingChanges = [],
         private ?string $stringText = null,
         private bool $firstInBlock = true,
+        public ?LabelText $label = null,
+        public int $sourceLine = 0,
     ) {}
 
     public function at(
@@ -59,7 +61,7 @@ final readonly class TextLine
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
             $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
-            $this->firstInBlock);
+            $this->firstInBlock, $this->label, $this->sourceLine);
     }
 
     public function letterSpacingChanges(): array

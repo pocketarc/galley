@@ -22,6 +22,7 @@ final readonly class TextRun
         public ?WrapContext $wrapping = null,
         public SpaceMode $spaces = SpaceMode::Collapse,
         public Length|int|null $tabSize = null,
+        public bool $generated = false,
     ) {}
 
     public function display(string $before, ?string $language, ?string $previousLanguage = null): string

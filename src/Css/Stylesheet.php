@@ -8,7 +8,6 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -42,6 +41,7 @@ final class Stylesheet
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
     public private(set) bool $needsPageNumbers = false;
+    public private(set) array $stringNames = [];
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly SignedLength|string $rootUnderlineOffset;
@@ -49,11 +49,11 @@ final class Stylesheet
     private array $pendingRules = [];
     private array $pendingCounterStyles = [];
     private array $pageRules = [];
-    private array $stringNames = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
     private SplObjectStorage $styles;
+    private SplObjectStorage $pseudo;
     private bool $mayHideElements;
     private readonly bool $mayHavePageBorder;
 
@@ -64,6 +64,7 @@ final class Stylesheet
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
+        $this->pseudo = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
@@ -154,6 +155,11 @@ final class Stylesheet
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
 
+    public function display(Element $element): ?string
+    {
+        return $this->styles[$element]['display'][1] ?? null;
+    }
+
     public function hidesSubtree(Element $element): bool
     {
         if (!$this->mayHideElements) {
@@ -161,7 +167,7 @@ final class Stylesheet
         }
 
         // Authors must be able to override [hidden] with a type selector alone.
-        $display = $this->styles[$element]['display'][1] ?? null;
+        $display = $this->display($element);
 
         return $display === 'none' || ($display === null && $element->hasAttribute('hidden'));
     }
@@ -564,6 +570,11 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
+    public function stringSet(Element $element): array
+    {
+        return $this->styles[$element]['string-set'][1] ?? [];
+    }
+
     public function whiteSpaceCollapse(Element $element, string $inherited): string
     {
         if ($element->localName === 'body') {
@@ -788,8 +799,14 @@ final class Stylesheet
         foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $activeStyles;
             if (is_string($blocks)) {
-                $declarations = Declarations::parse($blocks, strings: $strings, counterStyles: $styles);
+                $declarations = $generated = null;
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
+                    if ($selector->pseudoElement !== null) {
+                        $generated ??= Declarations::pseudo($blocks, $strings);
+                        $this->applyPseudo($selector, $generated, $media);
+                        continue;
+                    }
+                    $declarations ??= Declarations::parse($blocks, strings: $strings, counterStyles: $styles);
                     foreach ($selector->elements($this->document) as $element) {
                         $this->apply($element, $declarations, $selector->specificity, $media);
                     }
@@ -822,34 +839,33 @@ final class Stylesheet
         }
     }
 
-    public function metadataStrings(): iterable
+    private function applyPseudo(Selector $selector, array $declarations, MediaMatch $media): void
     {
-        if ($this->stringNames === []) {
-            return;
-        }
-        $first = $this->document->head?->firstElementChild;
-        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
-            if (!empty($this->styles[$element]['string-set'][1])) {
-                yield new HiddenStrings($element, $this);
+        $side = $selector->pseudoElement;
+        foreach ($selector->elements($this->document) as $element) {
+            $tag = $element->localName;
+            if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
+                throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
+            }
+            if ($media !== MediaMatch::None) {
+                $rules = $this->pseudo[$element] ?? [];
+                $rules[$side] ??= [];
+                self::cascade($rules[$side], $declarations, $selector->specificity);
+                $this->pseudo[$element] = $rules;
             }
         }
     }
 
-    public function hiddenStrings(Element $element, string $collapse): ?HiddenStrings
+    public function pseudoElements(Element $element): array
     {
-        if ($this->stringNames === [] || empty($this->styles[$element]['string-set'][1])
-            || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName)
-                && !Markup::isInlineText($element->localName))) {
-            return null;
+        $sides = [];
+        foreach ($this->pseudo[$element] ?? [] as $side => $style) {
+            if (isset($style['content'][1]) && ($style['display'][1] ?? null) !== 'none') {
+                $sides[$side] = $style['content'][1];
+            }
         }
 
-        return new HiddenStrings($element, $this, $this->whiteSpaceCollapse($element, $collapse));
-    }
-
-    public function stringAssignments(Element $element): ?array
-    {
-        return GeneratedText::resolveAssignments($this->styles[$element]['string-set'][1], $element, $this->stringNames);
+        return $sides;
     }
 
     private static function pageBlocks(string $css, int &$offset): array

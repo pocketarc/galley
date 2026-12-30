@@ -11,6 +11,7 @@ final class InlineContent
 {
     private array $ranges = [];
     private string $buffer = '';
+    private string $initials = '';
     private array $languages = [];
     private int $textDepth = 0;
     private int $initialDepth = 0;
@@ -25,46 +26,57 @@ final class InlineContent
             ++$this->initialDepth;
         }
 
-        $this->ranges[] = [$source, strlen($this->buffer), count($this->languages), $this->line];
+        $this->ranges[] = [$source, strlen($this->buffer), strlen($this->initials), count($this->languages), $this->line];
     }
 
     public function close(): bool
     {
-        [$source, $start, $firstRun, $line] = array_pop($this->ranges);
+        [$source, $start, $initial, $firstRun, $line] = array_pop($this->ranges);
         if ($source->needsText) {
             --$this->textDepth;
         }
         if ($source->needsInitial && $line === $this->line) {
             --$this->initialDepth;
         }
-        $source->finish($this, $start, strlen($this->buffer), $firstRun);
+        $source->finish($this, $start, strlen($this->buffer), $initial, strlen($this->initials), $firstRun);
 
         return $this->ranges === [];
     }
 
-    public function append(string $text, ?Language $language): void
+    public function append(string $text, ?Language $language, bool $generated): void
     {
-        if ($this->initialDepth > 0) {
-            $this->languages[] = [strlen($this->buffer), $language];
-        } elseif ($this->textDepth === 0) {
+        if ($this->initialDepth === 0 && ($this->textDepth === 0 || $generated)) {
             return;
         }
-        $this->buffer .= MarginContent::collapseWhitespace($text);
+        $text = MarginContent::collapseWhitespace($text);
+        if ($this->initialDepth > 0) {
+            $this->languages[] = [strlen($this->initials), $language];
+            $this->initials .= $text;
+        }
+        if (!$generated && $this->textDepth > 0) {
+            $this->buffer .= $text;
+        }
     }
 
     public function blockBoundary(): void
     {
-        if ($this->textDepth > 0 || $this->initialDepth > 0) {
+        if ($this->initialDepth > 0) {
+            $this->initials .= "\r";
+        }
+        if ($this->textDepth > 0) {
             $this->buffer .= "\r";
         }
     }
 
-    public function lineBreak(): void
+    public function lineBreak(bool $generated): void
     {
-        if ($this->textDepth > 0 || $this->initialDepth > 0) {
+        if ($this->initialDepth > 0) {
+            $this->initials .= "\n";
+            $this->initialDepth = 0;
+        }
+        if (!$generated && $this->textDepth > 0) {
             $this->buffer .= "\n";
         }
-        $this->initialDepth = 0;
         ++$this->line;
     }
 
@@ -75,9 +87,9 @@ final class InlineContent
 
     public function initial(int $start, int $end, int $firstRun, ?string $language): string
     {
-        $leading = strspn($this->buffer, " \r", $start, $end - $start);
-        $length = $leading + strcspn($this->buffer, "\n\r", $start + $leading, $end - $start - $leading);
-        $line = str_repeat(' ', $leading).substr($this->buffer, $start + $leading, $length - $leading);
+        $leading = strspn($this->initials, " \r", $start, $end - $start);
+        $length = $leading + strcspn($this->initials, "\n\r", $start + $leading, $end - $start - $leading);
+        $line = str_repeat(' ', $leading).substr($this->initials, $start + $leading, $length - $leading);
         $languages = [];
         for ($i = $firstRun; isset($this->languages[$i]) && $this->languages[$i][0] < $start + $length; ++$i) {
             [$offset, $change] = $this->languages[$i];

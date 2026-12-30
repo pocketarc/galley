@@ -10,6 +10,7 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
@@ -86,6 +87,24 @@ final readonly class Flow implements IteratorAggregate
         return new self($document, $styles, $first, $name, $languages, $document->title, $background);
     }
 
+    private static function nodes(HTMLDocument|Element $parent, Stylesheet $styles): iterable
+    {
+        $sides = $parent instanceof Element ? $styles->pseudoElements($parent) : [];
+
+        return $sides === [] ? $parent->childNodes : self::withGeneratedText($parent, $sides);
+    }
+
+    private static function withGeneratedText(Element $element, array $sides): Generator
+    {
+        if (isset($sides['before'])) {
+            yield $sides['before']->expand($element);
+        }
+        yield from $element->childNodes;
+        if (isset($sides['after'])) {
+            yield $sides['after']->expand($element);
+        }
+    }
+
     private static function firstPageName(
         Element $parent,
         Stylesheet $styles,
@@ -98,9 +117,13 @@ final readonly class Flow implements IteratorAggregate
             'preserve-breaks' => '/\S|\n/',
             default => '/./s',
         };
-        foreach ($parent->childNodes as $node) {
-            if ($node instanceof Text && preg_match($content, str_replace(self::ZERO_WIDTH_SPACE, '', $node->data))) {
-                return $name;
+        foreach (self::nodes($parent, $styles) as $node) {
+            if ($node instanceof Text || is_string($node)) {
+                $text = is_string($node) ? $node : $node->data;
+                if (preg_match($content, str_replace(self::ZERO_WIDTH_SPACE, '', $text))) {
+                    return $name;
+                }
+                continue;
             }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
                 continue;
@@ -121,7 +144,15 @@ final readonly class Flow implements IteratorAggregate
 
     public function metadataStrings(): iterable
     {
-        return $this->styles->metadataStrings();
+        if ($this->styles->stringNames === []) {
+            return;
+        }
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($this->styles->stringSet($element) !== []) {
+                yield new HiddenStrings($element, $this->styles);
+            }
+        }
     }
 
     public function metadata(): array
@@ -233,7 +264,8 @@ final readonly class Flow implements IteratorAggregate
 
     public function stringAssignments(Element $element): array
     {
-        return $this->styles->stringAssignments($element) ?? [];
+        return GeneratedText::resolveAssignments($this->styles->stringSet($element), $element,
+            $this->styles->stringNames, $this->styles->pseudoElements($element)) ?? [];
     }
 
     public function needsPageNumbers(): bool
@@ -265,9 +297,10 @@ final readonly class Flow implements IteratorAggregate
         ?DescriptionList $list = null,
     ): Generator {
         $empty = true;
-        foreach ($parent->childNodes as $node) {
-            if ($node instanceof Text) {
-                $text = $node->data;
+        foreach (self::nodes($parent, $this->styles) as $node) {
+            $generated = is_string($node);
+            if ($generated || $node instanceof Text) {
+                $text = $generated ? $node : $node->data;
                 if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{200b}]/u', $text) !== 0) {
                     throw new InvalidArgumentException('Use only printable ASCII characters, nonbreaking spaces and zero-width spaces in body text.');
                 }
@@ -288,11 +321,11 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
-                        yield $inline === null && $transform === TextTransform::None
+                        yield !$generated && $inline === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
                             && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration, $wrapping, $spaces, $tabSize);
+                                $inline, $decoration, $wrapping, $spaces, $tabSize, $generated);
                     }
                     if ($end === strlen($text)) {
                         break;
@@ -307,7 +340,7 @@ final readonly class Flow implements IteratorAggregate
                         if ($inline !== null) {
                             yield $inline;
                         }
-                        yield BreakType::Line;
+                        yield $generated ? BreakType::GeneratedLine : BreakType::Line;
                     }
                     $start = $end + strlen($marker);
                 }
@@ -333,9 +366,9 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($hidden) {
-                $strings = $this->styles->hiddenStrings($node, $collapse);
-                if ($strings !== null) {
-                    yield $strings;
+                if ($this->styles->stringNames !== [] && $this->styles->stringSet($node) !== []
+                    && $this->styles->display($node) === 'none' && !Markup::isMetadata($tag)) {
+                    yield new HiddenStrings($node, $this->styles, $this->styles->whiteSpaceCollapse($node, $collapse));
                 }
                 continue;
             }
@@ -398,9 +431,10 @@ final readonly class Flow implements IteratorAggregate
                     decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     group: $childGroup, list: $childList);
                 $role = TextRole::tryFrom($tag) ?? TextRole::P;
+                $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node));
                 yield new Block($style, $children, $pageName, $childAlignment, $role,
-                    Bookmark::forBlock($role, $style, $node), $this->languages[$node] ?? $inlineLanguage,
-                    $childGroup, isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node);
+                    $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
+                    isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

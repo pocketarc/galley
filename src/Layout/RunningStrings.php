@@ -71,7 +71,8 @@ final class RunningStrings
             return;
         }
         // The space between paragraphs belongs to the outer title. The next paragraph's title starts after it.
-        if ($this->textDepth > 0) {
+        $collect = $this->textDepth > 0 && ($line->label?->text !== '' || $line->label->endsLine);
+        if ($collect) {
             if ($this->paragraph !== null && $this->paragraph !== $line->paragraph) {
                 $this->text .= "\r";
             } elseif ($this->space) {
@@ -91,10 +92,11 @@ final class RunningStrings
                 );
             }
         }
-        if ($this->textDepth > 0) {
-            $this->text .= $line->stringValue();
+        if ($collect) {
+            $this->text .= $line->label === null ? $line->stringValue()
+                : str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $line->label->text);
             $this->paragraph = $line->paragraph;
-            $this->space = $line->spaceAfter;
+            $this->space = $line->label->spaceAfter ?? $line->spaceAfter;
         }
     }
 

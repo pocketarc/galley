@@ -35,6 +35,9 @@ final class BookmarkLabelTest extends TestCase
             $markup = '<style>h1 {bookmark-label:'.$value.'}</style><h1'.$tag[1].'>Title</h1>';
             $markup = str_replace(['does-exist', 'does-not-exist'], ['data-value', 'data-absent'], $markup);
             self::assertSame([$label[1]], self::labels(Pdf::html($markup)), $id);
+            $generated = '<style>div::after {content:'.$value.'}</style><div'.$tag[1].'>Value: </div>';
+            $generated = str_replace(['does-exist', 'does-not-exist'], ['data-value', 'data-absent'], $generated);
+            self::assertSame(Pdf::html('<div>Value: '.$label[1].'</div>')->output(), Pdf::html($generated)->output(), $id);
         }
     }
 
@@ -57,6 +60,56 @@ final class BookmarkLabelTest extends TestCase
     {
         $html = '<style>h1 {bookmark-label:'.$rule.'}</style><h1 data-key="AbC" id="A1">Orders</h1>';
         self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
+    #[TestWith(['normal', ' A&nbsp; B '])]
+    #[TestWith(['normal', '&nbsp;A<span>  </span>B&nbsp;'])]
+    #[TestWith(['normal', 'A<span style="white-space:pre">    B </span>C'])]
+    #[TestWith(['pre', "  A  \n  B\tC "])]
+    #[TestWith(['pre-line', "  A \n\n  B <br>  C "])]
+    #[TestWith(['pre-wrap', ' A<span>  </span>B '])]
+    #[TestWith(['break-spaces', '  A<span>  </span>B  '])]
+    public function testGeneratedTextLeavesBookmarkSpacingIntact(string $mode, string $content): void
+    {
+        $html = '<section style="white-space:'.$mode.'"><h2>'.$content.'</h2></section>';
+        $css = '<style>h2::before {content:"1. "} span::after {content:"!"}</style>';
+        $labels = self::labels(Pdf::html($html));
+        self::assertCount(1, $labels);
+        self::assertSame($labels, self::labels(Pdf::html($css.$html)));
+    }
+
+    #[TestWith(['One<span><br></span>Two', 'One Two'])]
+    #[TestWith(['One<span>Two</span>Three', 'OneTwoThree'])]
+    #[TestWith(['<span>  </span>One', '  One'])]
+    #[TestWith(['  <br>One', 'One'])]
+    #[TestWith(['One<br>', 'One'])]
+    public function testGeneratedLineBreaksLeaveTheOriginalBookmarkIntact(string $body, string $expected): void
+    {
+        $html = '<style>h2 {white-space:pre} h2::before {content:"#"} h2::after {content:"!"}'
+            .'span::before, span::after {content:"\a "}</style><h2>'.$body.'</h2>';
+        self::assertSame([$expected], self::labels(Pdf::html($html)));
+    }
+
+    public function testGeneratedTextInBookmarks(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              h2::before {content:attr(data-id) ". "}
+              span::before {content:"X"}
+              h2::after {content:"  Total   amount  "}
+              p {bookmark-level:2}
+              .custom {bookmark-label:content(first-letter) "/" attr(title,content(before)) " " content() " " content(AFTER)}
+              .invalid {bookmark-label:attr(title raw-string)}
+              .absent {bookmark-label:"[" content(before) content(after) "]"}
+            </style>
+            <h2 data-id="1">Or<span>ders</span></h2>
+            <h2 class="custom" data-id="2">Mixed<span hidden>Draft</span><br>Case</h2>
+            <h2 class="invalid" data-id="3">Returns</h2>
+            <p>Para<span>graph</span></p>
+            <p class="absent">Empty</p>
+            HTML;
+        self::assertSame(['Orders', '2./2. Mixed Case Total amount', 'Returns', 'Paragraph', '[]'],
+            self::labels(Pdf::html($html)));
     }
 
     public function testPresentAttributesKeepTheirLiteralValueAndSpacing(): void
@@ -323,7 +376,7 @@ final class BookmarkLabelTest extends TestCase
     #[TestWith(['attr(data-title.key)'])]
     #[TestWith(['attr (title)'])]
     #[TestWith(['attr(data-title) url("x")'])]
-    #[TestWith(['attr(title, content(before))'])]
+    #[TestWith(['attr(title, content(marker))'])]
     public function testUnsupportedSyntaxFailsEvenInInactiveMedia(string $value): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -15,6 +15,8 @@ final class ElementStrings
     private InlineContent $content;
     private int $start;
     private int $end;
+    private int $initialStart;
+    private int $initialEnd;
     private int $firstRun;
 
     public static function end(): self
@@ -30,11 +32,14 @@ final class ElementStrings
         $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
 
-    public function finish(InlineContent $content, int $start, int $end, int $firstRun): void
-    {
+    public function finish(
+        InlineContent $content, int $start, int $end, int $initialStart, int $initialEnd, int $firstRun,
+    ): void {
         $this->content = $content;
         $this->start = $start;
         $this->end = $end;
+        $this->initialStart = $initialStart;
+        $this->initialEnd = $initialEnd;
         $this->firstRun = $firstRun;
     }
 
@@ -45,6 +50,6 @@ final class ElementStrings
 
     public function initial(): string
     {
-        return $this->content->initial($this->start, $this->end, $this->firstRun, $this->language);
+        return $this->content->initial($this->initialStart, $this->initialEnd, $this->firstRun, $this->language);
     }
 }

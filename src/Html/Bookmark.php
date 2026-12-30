@@ -15,18 +15,19 @@ final readonly class Bookmark
         private ?GeneratedText $label,
         private Element $element,
         public bool $open,
+        private array $pseudo,
     ) {}
 
-    public static function forBlock(TextRole $role, array $style, Element $element): ?self
+    public static function forBlock(TextRole $role, array $style, Element $element, array $pseudo = []): ?self
     {
         $level = array_key_exists('bookmark-level', $style) ? $style['bookmark-level'] : $role->bookmarkLevel();
 
         return $level === null ? null : new self($level, $style['bookmark-label'] ?? null, $element,
-            ($style['bookmark-state'] ?? 'open') === 'open');
+            ($style['bookmark-state'] ?? 'open') === 'open', $pseudo);
     }
 
     public function labelParts(): array
     {
-        return $this->label?->resolve($this->element) ?? [TextSource::Text];
+        return $this->label?->resolve($this->element, $this->pseudo) ?? [TextSource::Text];
     }
 }

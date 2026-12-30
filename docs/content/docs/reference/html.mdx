@@ -7,6 +7,8 @@ sources:
   - README.md
   - proof/Reftest.php
   - proof/TextExtractionTest.php
+  - proof/fixtures/generated-content-print.html
+  - proof/fixtures/generated-content-ref.html
   - proof/fixtures/inline-headers-print.html
   - proof/fixtures/inline-headers-ref.html
   - proof/fixtures/variable-height-print.html
@@ -68,6 +70,7 @@ sources:
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
+  - src/Layout/LabelText.php
   - src/Layout/LineBreaker.php
   - src/Layout/LineSpacing.php
   - src/Layout/LineStyle.php
@@ -200,6 +203,7 @@ sources:
   - tests/PageTextAlignmentTest.php
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
+  - tests/GeneratedContentTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
   - tests/PdfPageLabelsTest.php
@@ -530,7 +534,7 @@ The default underline applies when the `<abbr>` itself has a `title` attribute, 
 
 ### Dates, values and edits
 
-These [inline elements](/reference/html/#inline-fonts) print the text between their tags. Their extra attributes are available to [CSS selectors](/reference/html/#attribute-selectors) and [running titles](/reference/html/#inline-values-in-page-margins). Galley leaves the attribute values out of the body text and PDF bookmarks.
+These [inline elements](/reference/html/#inline-fonts) print the text between their tags. Their extra attributes are available to [CSS selectors](/reference/html/#attribute-selectors) and [running titles](/reference/html/#inline-values-in-page-margins). Use [`attr()` with `::before` or `::after`](#generated-text) to print an attribute value beside the text.
 
 | Element | Attribute | Meaning |
 | --- | --- | --- |
@@ -712,6 +716,8 @@ Galley nests each bookmark under the nearest preceding bookmark with a smaller l
 
 Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
 
+The default label omits [generated text](#generated-text). A heading that prints only generated text creates a bookmark with a blank label.
+
 The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If a label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full text still prints.
 
 #### Bookmark properties
@@ -721,7 +727,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](/reference/html/#first-letters), [`attr()`](/reference/html/#bookmark-labels-from-attributes) or [page counters](/reference/html/#page-numbers-in-bookmarks). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](/reference/html/#first-letters), [`attr()`](/reference/html/#bookmark-labels-from-attributes) or [page counters](/reference/html/#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
 A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In quoted strings, attribute values and counter symbols, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
@@ -777,7 +783,9 @@ The bookmarks read `Rates`, `A1 - North` and `Returns`. All three headings print
 | `attr(title raw-string)` | The whole label reverts to the element's text |
 | `attr(title raw-string, "Details")` | `Details` |
 
-Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type and a single quoted string, `content()`, `content(text)` or [`content(first-letter)`](/reference/html/#first-letters) as the fallback.
+Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. The `raw-string` type is optional.
+
+In `bookmark-label` and `string-set`, the fallback can be a single quoted string, `content()`, `content(text)`, [`content(first-letter)`](/reference/html/#first-letters), [`content(before)` or `content(after)`](#generated-text). For example, `attr(data-short, content(before))` uses the element's prefix when `data-short` is missing.
 
 If any `raw-string` attribute without a fallback is missing, Galley uses the element's text for the whole label. For example, with `bookmark-label: attr(title) attr(data-code raw-string)`, a heading without `data-code` uses its text even if it has a `title`.
 
@@ -804,7 +812,39 @@ Selectors can combine a type with classes, IDs and attribute selectors, as in `p
 
 You can select content based on document metadata. For example, `html:has(> head > meta[name="author"]) body { color: green }` makes the body text green when the head contains an author entry. The [PDF document properties](/reference/html/#document-metadata) keep the author's name.
 
-Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+Galley chooses a value for each property separately. `!important` beats a normal declaration. At equal importance, inline styles beat selectors. Galley compares the number of IDs first, then the number of classes, attribute selectors and pseudo-classes, then the number of types and pseudo-elements. For example, `p:only-child` has the same specificity as `p.note`. [Logical pseudo-classes](/reference/html/#logical-pseudo-classes) have their own rules. Combinators and `*` add no specificity. The last declaration wins a tie, even if it appears in a later `<style>` element after the text it affects.
+
+### Generated text
+
+Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Put the pseudo-element at the end of the selector, outside any function. A bare `::before` or `::after` matches `html`, which cannot take generated text. The same restriction applies to metadata, `br` and `wbr`.
+
+```html
+<style>
+  h2::before { content: attr(data-number) ". " }
+  h2 { string-set: section content(before) " " content() }
+  @page { @top-center { content: string(section) } }
+  data::after { content: " " attr(data-unit, "days") }
+</style>
+<h2 data-number="3">Returns</h2>
+<p>Send within <data value="14">14</data>.</p>
+```
+
+Both the heading and the page header read `3. Returns`. The default PDF bookmark reads `Returns`. The paragraph reads `Send within 14 days.` because the `data` element has no `data-unit` attribute.
+
+| Property | Values on the pseudo-element |
+| --- | --- |
+| `content` | One or more [quoted strings](#css-strings) and [`attr()` expressions](#bookmark-labels-from-attributes) in any order. `none` and `normal` each suppress the text. |
+| `display` | `inline` (default) or `none` to suppress the text |
+
+Galley accepts only these two properties on `::before` and `::after`. It applies the cascade separately to each property on each side. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix.
+
+Galley joins the parts without adding spaces. On a pseudo-element, `attr()` reads the element's own attribute and accepts only a quoted string as a fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. An empty attribute gives an empty string even with a fallback.
+
+Galley expands only the winning `content` value for each visible prefix or suffix. It throws an `InvalidArgumentException` if either side exceeds 65,535 bytes after expansion. Generated text inherits the element's text styles, wraps with the surrounding text and leaves selectors such as `:empty` unchanged.
+
+In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. Galley collapses ASCII whitespace and trims it at both ends. In the example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. An absent or suppressed side gives an empty string.
+
+`content()` and `content(text)` omit generated text on the element and its descendants. The original text keeps its own whitespace rules. For example, in `One<em>Two</em>Three`, a line break from `em::after` leaves `content()` equal to `OneTwoThree`. [`content(first-letter)`](#first-letters) can take its initial from generated text.
 
 ### Text resets and inheritance
 
@@ -1982,6 +2022,8 @@ h2.appendix { string-set: none }
 
 Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. A [heading](/reference/html/#headings) can contain text and inline elements only.
 
+Use [`content(before)` or `content(after)`](#generated-text) for the element's generated prefix or suffix. Use [`content(first-letter)`](#first-letters) for its initial.
+
 The margin box applies its own letter case and spacing. Galley collapses ASCII whitespace across the whole label and removes zero-width spaces. It keeps every nonbreaking space, including those at the start and end of a title.
 
 A missing `raw-string` attribute without a fallback cancels all assignments on that element, even if no margin box uses the name that requires the attribute. Galley checks the [characters](/reference/html/#text) in attribute values only for names that a page margin rule uses.
@@ -2040,7 +2082,7 @@ If the first item starts the first body line, `string(item, start)` uses its cod
 
 Nested assignments share the source text, but each reads only the text within its own tags. In `<span>by <em>Friday</em></span>`, `content()` gives `by Friday` for the `span` and `Friday` for the `em`. Galley skips hidden descendants. An empty inline element can still set a value with `attr(title)`.
 
-Galley throws an `InvalidArgumentException` for `string-set` on `<br>` or `<wbr>`, for an unsupported text source such as `content(before)` or for an unsupported second argument to `string()`, such as `next` in `string(item, next)`.
+Galley throws an `InvalidArgumentException` for `string-set` on `<br>` or `<wbr>`, for an unsupported text source such as `content(marker)` or for an unsupported second argument to `string()`, such as `next` in `string(item, next)`.
 
 #### Titles that appear only in the margin
 
@@ -2103,7 +2145,7 @@ h2 {
 
 On a page with headings `Apples` and `Oranges`, the header reads `A - O`. The bookmarks read `A / Apples` and `O / Oranges`.
 
-Galley uses the original case of the first letter, number or symbol on the first formatted line. [CSS first-letter rules](https://www.w3.org/TR/css-pseudo-4/#first-letter-pseudo) include punctuation before it and adjacent punctuation after it. An opening bracket or hyphen after the letter ends the selection. A blank first line or one containing only punctuation gives an empty string, even if the heading continues on another sheet.
+Galley uses the original case of the first letter, number or symbol on the first formatted line. That line includes [generated text](#generated-text), even on nested inline elements. [CSS first-letter rules](https://www.w3.org/TR/css-pseudo-4/#first-letter-pseudo) include punctuation before it and adjacent punctuation after it. An opening bracket or hyphen after the letter ends the selection. A blank first line or one containing only punctuation gives an empty string, even if the heading continues on another sheet.
 
 In Dutch, `IJ` counts as one initial when both letters appear on the first line. The [language rules for capitalization](/reference/html/#letter-case) apply to each letter separately. For example, with `lang="nld"` on the heading, `i<span lang="dut-BE">j</span>ssel` gives `ij`. Changing the span to `lang="en"` gives `i`.
 
@@ -2375,7 +2417,7 @@ Galley marks margin labels as pagination artifacts, so changing their `z-index` 
 
 ### CSS strings
 
-Use single or double quotes for margin box `content`, [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, tabs, nonbreaking spaces (`\A0`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+Use single or double quotes for [generated text](#generated-text), margin box `content`, [running titles](#running-headers-and-footers), [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, tabs, nonbreaking spaces (`\A0`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
 
 A hexadecimal escape consumes up to six digits and one optional whitespace character. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
 
