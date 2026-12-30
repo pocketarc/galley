@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Html;
 
 use Dom\Element;
 use PocketArc\Galley\Css\GeneratedText;
+use PocketArc\Galley\Css\TextSource;
 
 final readonly class Bookmark
 {
@@ -26,6 +27,6 @@ final readonly class Bookmark
 
     public function labelParts(): array
     {
-        return $this->label?->resolve($this->element) ?? [null];
+        return $this->label?->resolve($this->element) ?? [TextSource::Text];
     }
 }

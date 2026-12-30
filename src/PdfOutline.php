@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley;
 
+use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Layout\TextLine;
 
 final class PdfOutline
 {
     private array $entries = [];
+
+    public function __construct(private readonly ?string $language = null) {}
 
     public function add(
         int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line,
@@ -26,7 +29,8 @@ final class PdfOutline
                 'left' => $left,
                 'top' => $top,
                 'parts' => $parts,
-                'needsText' => in_array(null, $parts, true),
+                'needsText' => in_array(TextSource::Text, $parts, true),
+                'initial' => in_array(TextSource::FirstLetter, $parts, true) ? $line->firstLetter($this->language) : '',
                 'label' => '',
                 'space' => false,
             ];
@@ -77,7 +81,12 @@ final class PdfOutline
                 if ($remaining === 0) {
                     break;
                 }
-                $label .= substr($part ?? $entry['label'], 0, $remaining);
+                $text = match ($part) {
+                    TextSource::Text => $entry['label'],
+                    TextSource::FirstLetter => $entry['initial'],
+                    default => $part,
+                };
+                $label .= substr($text, 0, $remaining);
             }
             if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
                 $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';

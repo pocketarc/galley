@@ -64,6 +64,9 @@ final class InlineLanguageTest extends TestCase
     #[TestWith(['<span lang=nl>i<span lang="">j</span>s</span>', 'Ijs'])]
     #[TestWith(['<span lang=nl-BE>i</span><span lang=NL>js</span>', 'IJs'])]
     #[TestWith(['<span lang=nl>i</span><span lang=dut>js</span>', 'IJs'])]
+    #[TestWith(['<span lang=NLD>i</span><span lang=dut-BE>js</span>', 'IJs'])]
+    #[TestWith(['<span lang=dut-BE>i</span><span lang=nld>js</span>', 'IJs'])]
+    #[TestWith(['<span lang=nld>i</span>js', 'Ijs'])]
     #[TestWith(['bi<span lang=nl>j</span>', 'Bij'])]
     #[TestWith(["l'<span lang=nl>ijs</span>", "L'ijs"])]
     public function testDutchCapitalizationRespectsTheLanguageOfBothLetters(string $body, string $expected): void

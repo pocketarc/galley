@@ -60,6 +60,9 @@ final class TextExtractionTest extends TestCase
         "Orders\nOrders - 001 / p. 1\ni / 3", "Quantities\nOrders - 001 / p. 1\nii / 3",
         "Returns\nReturns - 003 / p. 3\niii / 3",
     ]])]
+    #[TestWith(['first-letter-content', [
+        "Apples\nOranges\nA - O", "IJssel\nKiwi\nIJ - K", "(P)ears\nZ-star\n(P) - Z",
+    ]])]
     public function testCopiedMarginLabelsKeepTheirOriginalCaseAndWordBoundaries(string $fixture, array $expected): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/'.$fixture.'-print.html');

@@ -19,6 +19,16 @@ final readonly class Language
         }
     }
 
+    public static function primary(?string $tag): string
+    {
+        return $tag === null ? '' : strtolower(substr($tag, 0, strcspn($tag, '-')));
+    }
+
+    public static function isDutch(?string $tag): bool
+    {
+        return in_array(self::primary($tag), ['nl', 'nld', 'dut'], true);
+    }
+
     public static function subtags(string $tag): ?array
     {
         if ($tag === '') {

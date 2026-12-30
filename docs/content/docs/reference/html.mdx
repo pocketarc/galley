@@ -18,6 +18,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/TextSource.php
   - src/Css/ComputedFont.php
   - src/Css/DeclarationContext.php
   - src/Css/Declarations.php
@@ -192,6 +193,7 @@ sources:
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
   - tests/RunningHeaderTest.php
+  - tests/FirstLetterContentTest.php
   - tests/PdfPageLabelsTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
@@ -424,7 +426,7 @@ A numeric interval must resolve to a multiple of 0.001 pixels between 0 and 1920
 
 `capitalize` changes the initial letter of each word and preserves the case of the remaining letters. Letters, digits and underscores belong to the same word. An apostrophe inside a word keeps it together. A hyphen starts a new word. For example, `john's red-book_id` prints as `John's Red-Book_id`. A change of font or a line break caused by wrapping leaves a word intact.
 
-In a Dutch [block](/reference/html/#block-languages) or [inline text element](/reference/html/#inline-languages), `capitalize` changes an initial `ij` to `IJ`. If the letters belong to different elements, both must be in Dutch text. For example, `i<em lang="nl">js</em>` prints as `Ijs` in an English paragraph and `IJs` in a Dutch paragraph.
+In a Dutch [block](/reference/html/#block-languages) or [inline text element](/reference/html/#inline-languages), `capitalize` changes an initial `ij` to `IJ`. Both letters must be in Dutch text, even when they belong to different elements. Galley recognizes the primary language tags `nl`, `nld` and `dut`, including regional variants such as `dut-BE`. For example, `i<em lang="nl">js</em>` prints as `Ijs` in an English paragraph and `IJs` in a Dutch paragraph.
 
 For Turkish (`tr`) and Azerbaijani (`az`), Galley rejects a case change that would require a dotted capital I or a dotless small i. Both characters fall outside [printable ASCII](/reference/html/#text).
 
@@ -711,7 +713,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | Property | Values | Default |
 | --- | --- | --- |
 | `bookmark-level` | `none` omits the entry. An integer from 1 through 2,147,483,647 sets its level. | The heading level, or `none` for a paragraph |
-| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)` or [`attr()`](/reference/html/#bookmark-labels-from-attributes). | `content(text)` |
+| [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(first-letter)`](/reference/html/#first-letters) or [`attr()`](/reference/html/#bookmark-labels-from-attributes). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
 A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In a quoted string or attribute value, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
@@ -754,7 +756,7 @@ The bookmarks read `Rates`, `A1 - North` and `Returns`. All three headings print
 | `attr(title raw-string)` | The whole label reverts to the element's text |
 | `attr(title raw-string, "Details")` | `Details` |
 
-Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type and a single quoted string, `content()` or `content(text)` as the fallback.
+Use an unescaped ASCII identifier for the attribute name. HTML attribute names ignore case. A leading `|` selects the empty namespace. Galley accepts the optional `raw-string` type and a single quoted string, `content()`, `content(text)` or [`content(first-letter)`](/reference/html/#first-letters) as the fallback.
 
 If any `raw-string` attribute without a fallback is missing, Galley uses the element's text for the whole label. For example, with `bookmark-label: attr(title) attr(data-code raw-string)`, a heading without `data-code` uses its text even if it has a `title`.
 
@@ -1966,6 +1968,35 @@ A missing `raw-string` attribute without a fallback cancels all assignments on t
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
 The complete label must fit on one line. If spaces take up no width, Galley also limits the number of characters in a label that uses `string()`. For example, with `font: 20px Courier` and `word-spacing: -12px`, the limit is 65,535 characters after whitespace processing. Galley throws an `InvalidArgumentException` with the limit if the label exceeds it.
+
+#### First letters
+
+Use [`content(first-letter)`](https://www.w3.org/TR/css-content-3/#content-function) in `string-set` or [`bookmark-label`](/reference/html/#pdf-bookmarks) to take the initial from a heading or paragraph. The following rules print a range of initials in the page header of a directory and add each initial to the corresponding bookmark.
+
+```css
+h2 {
+  string-set: Letter content(first-letter);
+  bookmark-label: content(first-letter) " / " content();
+}
+@page {
+  @top-center { content: string(Letter, first) " - " string(Letter, last) }
+}
+```
+
+On a page with headings `Apples` and `Oranges`, the header reads `A - O`. The bookmarks read `A / Apples` and `O / Oranges`.
+
+Galley uses the original case of the first letter, number or symbol on the first formatted line. [CSS first-letter rules](https://www.w3.org/TR/css-pseudo-4/#first-letter-pseudo) include punctuation before it and adjacent punctuation after it. An opening bracket or hyphen after the letter ends the selection. A blank first line or one containing only punctuation gives an empty string, even if the heading continues on another sheet.
+
+In Dutch, `IJ` counts as one initial when both letters appear on the first line. The [language rules for capitalization](/reference/html/#letter-case) apply to each letter separately. For example, with `lang="nld"` on the heading, `i<span lang="dut-BE">j</span>ssel` gives `ij`. Changing the span to `lang="en"` gives `i`.
+
+| First line | Result |
+| --- | --- |
+| `(P)ears` | `(P)` |
+| `3:45` | `3:` |
+| `$120` | `$` |
+| `Z-star` | `Z` |
+| `IJssel` with `lang="nl"` | `IJ` |
+| `IJssel` with `lang="en"` | `I` |
 
 #### Opening page numbers
 

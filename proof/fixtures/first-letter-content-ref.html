@@ -1,0 +1,20 @@
+<!doctype html>
+<style>
+  @page {
+    size: 300px 148px;
+    margin: 32px 20px;
+    font: 16px/20px Courier;
+  }
+  @page First { @top-center { content: "A - O"; } }
+  @page Second { @top-center { content: "IJ - K"; } }
+  @page Third { @top-center { content: "(P) - Z"; } }
+  .one { page: First; }
+  .two { page: Second; }
+  .three { page: Third; }
+</style>
+<h2 class="one">Apples</h2>
+<h2 class="one">Oranges</h2>
+<h2 class="two" lang="nl">IJssel</h2>
+<h2 class="two">Kiwi</h2>
+<h2 class="three">(P)ears</h2>
+<h2 class="three">Z-star</h2>

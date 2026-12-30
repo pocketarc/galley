@@ -43,7 +43,8 @@ final readonly class TextLine
         public array $wordSpacingChanges = [],
         private array $letterSpacingChanges = [],
         public ?Element $stringSource = null,
-        public ?string $stringText = null,
+        private ?string $stringText = null,
+        private bool $firstInBlock = true,
     ) {}
 
     public function at(
@@ -58,7 +59,8 @@ final readonly class TextLine
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
-            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringSource, $this->stringText);
+            $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringSource, $this->stringText,
+            $this->firstInBlock);
     }
 
     public function letterSpacingChanges(): array
@@ -101,6 +103,51 @@ final readonly class TextLine
         } while ($at < strlen($this->text));
 
         return $edge;
+    }
+
+    public function stringValue(int $start = 0, ?int $length = null): string
+    {
+        $text = $this->stringText ?? $this->original ?? $this->text;
+        if ($length !== null || $start !== 0) {
+            $text = substr($text, $start, $length);
+        }
+
+        return $this->stringText === null ? $text : str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $text);
+    }
+
+    public function firstLetter(?string $defaultLanguage, bool $named = false): string
+    {
+        // If the first line is empty, a later line can hold the bookmark destination but cannot supply the initial.
+        if (!$this->firstInBlock) {
+            return '';
+        }
+        $text = $this->original ?? $this->text;
+        $start = strspn($text, ' ');
+        if (!preg_match('/[\p{P} ]*+[\p{L}\p{N}\p{S}]/Au', $text, $match, 0, $start)) {
+            return '';
+        }
+        $end = $start + strlen($match[0]);
+        if (strtolower(substr($text, $end - 1, 2)) === 'ij') {
+            $base = $this->language->tag ?? $defaultLanguage;
+            $language = $base;
+            foreach ($this->languageChanges as $offset => $change) {
+                if ($offset >= $end) {
+                    break;
+                }
+                $language = $change->tag ?? $base;
+            }
+            $next = array_key_exists($end, $this->languageChanges)
+                ? ($this->languageChanges[$end]->tag ?? $base) : $language;
+            if (Language::isDutch($language) && Language::isDutch($next)) {
+                ++$end;
+            }
+        }
+        // CSS includes opening punctuation and dashes in the initial only when they precede the first letter.
+        preg_match('/[^\P{P}(\[{\-]*+/Au', $text, $suffix, 0, $end);
+
+        $length = $end - $start + strlen($suffix[0]);
+
+        return $named ? $this->stringValue($start, $length) : substr($text, $start, $length);
     }
 
     public function decorations(): array

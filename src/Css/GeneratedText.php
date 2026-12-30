@@ -12,7 +12,7 @@ final readonly class GeneratedText
     private const string ATTRIBUTE = <<<'REGEX'
         ~attr\(\s*\|?((?:--|-?[a-z_])[a-z0-9_-]*+)
           (?:\s+(raw-string))?\s*
-          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:text\s*)?\)))\s*)?
+          (?:,\s*(?:\x1f(\d+)\x1f|(content\(\s*(?:(text|first-letter)\s*)?\)))\s*)?
         \)\s*~Aix
         REGEX;
 
@@ -62,19 +62,19 @@ final readonly class GeneratedText
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = self::normalize($strings[$token[1]], $named);
-            } elseif (preg_match('/content\(\s*(?:text\s*)?\)\s*/Ai', $value, $token, 0, $offset)
+            } elseif (preg_match('/content\(\s*(?:(text|first-letter)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset))) {
                 // Galley can resolve content() only after it has collected the element's text across all pages.
-                $parts[] = null;
+                $parts[] = self::source($token[1] ?? '');
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                [, $name, $type, $string, $content] = $token;
+                [, $name, $type, $string, $content, $argument] = $token;
                 $name = strtolower($name);
                 if ($string !== null && !isset($strings[$string])) {
                     return null;
                 }
                 $fallback = match (true) {
                     $string !== null => self::normalize($strings[$string], $named),
-                    $content !== null => null,
+                    $content !== null => self::source($argument ?? ''),
                     default => '',
                 };
                 if ($type !== null && $string === null && $content === null) {
@@ -91,6 +91,11 @@ final readonly class GeneratedText
         }
 
         return $parts === [] ? null : new self($parts, array_keys($required));
+    }
+
+    private static function source(string $argument): TextSource
+    {
+        return strtolower($argument) === 'first-letter' ? TextSource::FirstLetter : TextSource::Text;
     }
 
     public static function resolveAssignments(array $assignments, Element $element, array $names): array
@@ -128,7 +133,7 @@ final readonly class GeneratedText
     {
         $attributes = [];
 
-        return $this->hasRequiredAttributes($element) ? $this->bind($element, $attributes, false) : [null];
+        return $this->hasRequiredAttributes($element) ? $this->bind($element, $attributes, false) : [TextSource::Text];
     }
 
     private function bind(Element $element, array &$attributes, bool $named): array

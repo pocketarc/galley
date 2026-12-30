@@ -59,7 +59,7 @@ final class PdfWriter
             $infoId = count($objects);
         }
 
-        $bookmarks = new PdfOutline();
+        $bookmarks = new PdfOutline($flow->language);
         $strings = new RunningStrings($flow);
         $kids = [];
         $parentTree = [];

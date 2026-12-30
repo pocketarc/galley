@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use Dom\Element;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Flow;
 
 final class RunningStrings
@@ -19,6 +20,7 @@ final class RunningStrings
     private int $page;
     private bool $first;
     private ?string $text = null;
+    private ?string $initial = null;
     private bool $space = false;
 
     public function __construct(private readonly Flow $flow) {}
@@ -32,8 +34,16 @@ final class RunningStrings
             $this->page = $page;
             $this->first = $first;
             $this->assignments = $this->flow->stringAssignments($this->source);
-            $this->text = array_any($this->assignments, static fn (array $entry) => in_array(null, $entry[1], true))
-                ? '' : null;
+            foreach ($this->assignments as [, $parts]) {
+                if (in_array(TextSource::Text, $parts, true)) {
+                    $this->text = '';
+                }
+                if (in_array(TextSource::FirstLetter, $parts, true)) {
+                    $this->initial ??= MarginContent::collapseWhitespace(
+                        $line->firstLetter($this->flow->language, named: true)
+                    );
+                }
+            }
             $this->space = false;
         }
 
@@ -41,7 +51,7 @@ final class RunningStrings
             if ($this->space) {
                 $this->text .= ' ';
             }
-            $this->text .= $line->stringText ?? $line->original ?? $line->text;
+            $this->text .= $line->stringValue();
             $this->space = $line->spaceAfter;
         }
     }
@@ -53,19 +63,22 @@ final class RunningStrings
         }
         $text = MarginContent::collapseWhitespace($this->text ?? '');
         foreach ($this->assignments as [$name, $parts]) {
-            $value = [$parts, $text];
+            $value = [$parts, $text, $this->initial];
             $this->pages[$this->page][$name] ??= ['first' => $value, 'atStart' => $this->first];
             $this->pages[$this->page][$name]['last'] = $value;
         }
         $this->assignments = [];
         $this->text = null;
+        $this->initial = null;
     }
 
     private static function capture(array $value, array $counters): array
     {
-        [$parts, $text] = $value;
+        [$parts, $text, $initial] = $value;
         foreach ($parts as $key => $part) {
-            if ($part instanceof CounterReference) {
+            if ($part === TextSource::FirstLetter) {
+                $parts[$key] = $initial;
+            } elseif ($part instanceof CounterReference) {
                 $parts[$key] = $part->format($counters);
             }
         }
@@ -96,7 +109,7 @@ final class RunningStrings
         if ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
-                yield $part ?? $text;
+                yield $part === TextSource::Text ? $text : $part;
             }
         }
     }
