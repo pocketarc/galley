@@ -420,7 +420,7 @@ final class CssTest extends TestCase
         yield ['<p style="width: 48/**/px">Text</p>'];
         yield ['<style>.note { width: 40px }</style><span class=note>Text</span>'];
         yield ['<style>@page { size: 90px 70px; margin: 35px }</style>Text'];
-        yield ['<style>@page { min-width: 20px }</style>Text'];
+        yield ['<style>@page { min-width: none }</style>Text'];
         yield ['<style>body { background: url(test.png) }</style>Text'];
         yield ['<style>p { margin-left: 5px !urgent }</style>Text'];
         yield ['<div style="height: 81px"></div>'];

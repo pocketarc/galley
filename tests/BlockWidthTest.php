@@ -176,7 +176,7 @@ final class BlockWidthTest extends TestCase
         yield ['<div style="min-width:101%"></div>'];
         yield ['<div style="width:99px"><p style="min-width:50%">X</p></div>'];
         yield ['<div style="width:99px"><p style="width:10px; max-width:50%">X</p></div>'];
-        yield ['<style>@page { max-width:50% }</style>'];
+        yield ['<style>@page { max-width:-50% }</style>'];
         yield ['<style>@page { @top-left { min-width:10vw } }</style>'];
         yield ['<html style="max-width:50px">X</html>'];
         yield ['<style>.word { min-width:10px }</style><span class="word">X</span>'];

@@ -12,6 +12,9 @@ final class Declarations
 {
     private const array WHITE_SPACE_COLLAPSE = ['collapse', 'preserve-breaks', 'preserve', 'break-spaces'];
 
+    public const array PAGE_DIMENSIONS = [
+        'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+    ];
     public const array BORDER_WIDTHS = [
         'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
     ];
@@ -93,6 +96,8 @@ final class Declarations
                 $properties = self::borderOrOutline($name, $value, $viewport);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, $value, $context);
+            } elseif ($context !== DeclarationContext::Element && in_array($name, self::PAGE_DIMENSIONS, true)) {
+                $properties = self::pageDimension($name, $value, $context);
             } elseif ($name === 'color') {
                 $color = Color::parse($value);
                 $properties = $color === null ? [] : [$name => $color];
@@ -212,9 +217,6 @@ final class Declarations
 
             throw new InvalidArgumentException('Galley does not support this page counter declaration.');
         }
-        if ($name === 'width' || $name === 'height') {
-            return self::pageDimension($name, $value);
-        }
         if ($name === 'page-orientation') {
             $orientation = match ($value) {
                 'initial', 'unset' => PageOrientation::Upright,
@@ -230,14 +232,15 @@ final class Declarations
         return [];
     }
 
-    private static function pageDimension(string $name, string $value, bool $allowZero = false): array
+    private static function pageDimension(string $name, string $value, DeclarationContext $context): array
     {
         if ($value === (str_starts_with($name, 'max-') ? 'none' : 'auto')) {
             return [$name => null];
         }
         $length = Length::parse($value, percentage: true);
+        $mustBePositive = $context === DeclarationContext::Page && ($name === 'width' || $name === 'height');
 
-        return $length === null || (!$allowZero && $length->isZero()) ? [] : [$name => $length];
+        return $length === null || ($mustBePositive && $length->isZero()) ? [] : [$name => $length];
     }
 
     private static function pageSize(string $value): array
@@ -289,9 +292,6 @@ final class Declarations
         }
         if ($name === 'box-sizing') {
             return self::element($name, $value);
-        }
-        if (preg_match('/\A(?:(?:min|max)-)?(?:width|height)\z/', $name)) {
-            return self::pageDimension($name, $value, allowZero: true);
         }
         if ($name === 'content') {
             return [$name => MarginContent::parse($value, $strings)];
