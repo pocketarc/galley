@@ -6,14 +6,13 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxSizeLimitTest extends TestCase
+final class MarginBoxSizeLimitTest extends PaginationTestCase
 {
     public function testTheHeaderShrinksToItsMaximumAndTheFooterGrowsToItsMinimum(): void
     {
@@ -21,17 +20,34 @@ final class MarginBoxSizeLimitTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         self::assertCount(2, $streams[1]);
         foreach (['North', 'South'] as $i => $body) {
             $stream = $streams[1][$i];
+            $page = 'P'.($i + 1);
+            preg_match_all('/<([0-9a-f]*)>\s+Tj\b/i', $stream, $text);
+            self::assertSame([$body, 'Orders', $page], array_map(hex2bin(...), $text[1]));
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertSame(6, substr_count($stream, '/Artifact BMC'));
             self::assertSame(6, substr_count($stream, ' re f'));
             self::assertStringContainsString('45.00 90.75 90.00 21.00 re f', $stream);
             self::assertStringContainsString('121.50 15.00 36.00 18.00 re f', $stream);
             self::assertStringContainsString('63.00 96.75 Tm <4f7264657273> Tj', $stream);
             self::assertStringContainsString('15.00 69.00 Tm <'.bin2hex($body).'> Tj', $stream);
-            self::assertStringContainsString('139.50 19.50 Tm <'.bin2hex('P'.($i + 1)).'> Tj', $stream);
+            self::assertStringContainsString('139.50 19.50 Tm <'.bin2hex($page).'> Tj', $stream);
         }
+    }
+
+    public function testAutoMarginsUseTheLimitedHeightOfTheHeader(): void
+    {
+        $header = '@top-center {content:"Orders"; background:navy; margin:auto; %s}';
+        self::assertSame([[40, 0, 200, 40]], $this->bounds(sprintf($header, 'max-height:50px')));
+        $limited = $this->bounds(sprintf($header, 'max-height:28px'));
+        self::assertSame([[40, 6, 200, 28]], $limited);
+        self::assertSame($this->bounds(sprintf($header, 'height:28px')), $limited);
+        self::assertSame([[40, 9, 200, 28]], $this->bounds(sprintf($header, 'max-height:28px; margin-bottom:3px')));
     }
 
     public function testTheRightMinimumLeavesTheLeftBelowItsMaximum(): void
