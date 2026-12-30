@@ -84,6 +84,8 @@ Use `text-decoration: underline wavy 2px` to draw a wavy underline. The stroke i
 
 To remove the default underline from inserted text, use `ins { text-decoration: none }`. You can remove a decoration only on the element where it starts.
 
+Use `ins { text-decoration-color: transparent }` to hide the underline on inserted text. Any underline from a parent element remains visible.
+
 This CSS draws a navy underline 2 pixels thick and 4 pixels below the baseline.
 
 ```css
@@ -260,7 +262,7 @@ For a paragraph with horizontal, left-to-right text, set `border-inline-style: s
 
 Galley applies the same cascade rules to logical properties and their physical equivalents. For example, `padding-left: 8px; padding-inline-start: 12px` sets the left padding to 12 pixels because `padding-inline-start` comes last.
 
-Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()` and `color(srgb …)`. Use three or six hex digits. You can also use four or eight digits if the alpha channel is fully opaque.
+Galley supports all 148 [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hex values, `rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()` and `color(srgb …)`. Three-digit and six-digit hex colors are opaque. In a four-digit color, the last digit specifies alpha. In an eight-digit color, the last two digits specify alpha. Use `F` or `FF` for full opacity and `0` or `00` for full transparency.
 
 Both `rgb()` and `rgba()` accept spaces or commas between channels. With spaces, you can mix numbers and percentages, as in `rgb(0 50% 0 / 1)`. With commas, use three numbers or three percentages. In either syntax, omit the alpha channel or set it to `1` or `100%` for full opacity.
 
@@ -270,7 +272,9 @@ Use `hsl()` or `hsla()` to set hue, saturation and lightness. `hsl(270 50% 40%)`
 
 Use `hwb()` to mix a hue with white and black. Separate the values with spaces. For example, `hwb(270 20% 40%)` and `#663399` specify the same purple. If white and black total 100% or more, the shade of gray depends only on their ratio.
 
-In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%. With any color function, the resulting color must be fully opaque.
+In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%.
+
+For borders, backgrounds, text decorations and page outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. Text must be opaque. Galley rejects partial opacity.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 

@@ -165,6 +165,7 @@ sources:
   - tests/TextWrapTest.php
   - tests/TransparentBackgroundTest.php
   - tests/TransparentBorderTest.php
+  - tests/TransparentPaintTest.php
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
@@ -322,7 +323,7 @@ Galley tags the paragraph as a whole. The PDF tags do not identify insertions or
 | Property | Supported values | Initial value |
 | --- | --- | --- |
 | `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
-| `text-decoration-color` | One [color](/reference/html/#color) | `currentColor` |
+| `text-decoration-color` | One [color](/reference/html/#color), including `transparent` | `currentColor` |
 | `text-decoration-style` | `solid`, `double`, `dashed`, `dotted` or `wavy` | `solid` |
 | `text-decoration-thickness` | `auto`, `from-font`, a nonnegative length or a nonnegative percentage of the font size | `auto` |
 
@@ -331,6 +332,8 @@ The shorthand accepts these four components in any order. Keep the line names to
 These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. Setting `text-decoration: none` on a child removes only that child's own lines.
 
 A line that starts on a parent continues through its children. A child's own underline covers the parent's underline only under the child's text. If justification adds space between the last letter in the child and the next letter outside it, only the parent's underline crosses that gap.
+
+Use `text-decoration-color: transparent` to hide an element's own lines. A line from an ancestor stays visible. A child can copy the hidden lines with `text-decoration: inherit` and make its copy visible with `text-decoration-color: navy`.
 
 Galley paints underlines and overlines behind the letters and strikethroughs in front. Lines run continuously across the letters and internal spaces. They stop before any space dropped at a line break. Galley rejects decoration properties in `@page` and [margin boxes](/reference/html/#margin-boxes).
 
@@ -1490,7 +1493,7 @@ These properties apply only in `@page` rules. All four sides share the same widt
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the page's text color |
 | `outline-offset` | A signed or unsigned length | `0` |
 
-The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width or `outline-style: none` hides the outline. Galley rejects percentages and viewport units for both width and offset.
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages and viewport units for both width and offset.
 
 ```css
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
@@ -1964,11 +1967,13 @@ When a line has no gaps to expand or `text-justify` is `none`, Galley uses `text
 
 ## Color
 
-Text, backgrounds, borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
+Text, [text decorations](/reference/html/#text-decorations), backgrounds, borders and [page outlines](/reference/html/#page-outlines) accept all 148 opaque [CSS named colors](https://www.w3.org/TR/css-color-4/#named-colors), hexadecimal values, [RGB functions](/reference/html/#rgb-functions), [HSL functions](/reference/html/#hsl-functions), [`hwb()`](/reference/html/#hwb-colors), [`color(srgb …)`](/reference/html/#srgb-coordinates) and the keyword `currentColor`. Color names, function names, hexadecimal digits and keywords are case-insensitive.
 
-All color functions require full opacity. Omit alpha or supply a number of at least `1` or a percentage of at least `100%`. Galley rejects lower values and `none` as alpha. The alpha unit is independent of the three color channels.
+For full opacity, omit [alpha](https://www.w3.org/TR/css-color-4/#alpha-syntax) or supply a number of at least `1` or a percentage of at least `100%`. Text must be opaque, including text in margin boxes.
 
-Hexadecimal values take 3, 4, 6 or 8 digits after `#`. The alpha channel must be fully opaque (`F` in `#RGBA` or `FF` in `#RRGGBBAA`). Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
+Backgrounds, borders, text decorations and page outlines also accept fully transparent colors. Use `transparent` or set alpha to zero, as in `rgb(0 0 0 / 0%)`. Negative alpha values count as zero. With space-separated channels, an explicit `none` after the slash also counts as zero. Galley rejects partial opacity and `none` in comma-separated functions.
+
+Hexadecimal values take 3, 4, 6 or 8 digits after `#`. For an opaque color, use `F` in `#RGBA` or `FF` in `#RRGGBBAA`. For a transparent color, use `0` or `00` respectively. Galley expands `#RGB` and `#RGBA` by repeating each digit. For example, `RebeccaPurple`, `#639`, `#639F`, `#663399` and `#663399ff` all give the same purple.
 
 Text defaults to black. After the [cascade](/reference/html/#css-rules), an element inherits its parent's text color if no `color` declaration applies or if `color: currentColor` wins. On `html`, both cases give black. Changing the text color leaves sheet dimensions, margins, line wrapping and page breaks unchanged.
 
@@ -2086,7 +2091,7 @@ Above 100% saturation, Galley keeps extra digits of lightness because a small di
 
 ### HWB colors
 
-`hwb()` takes three space-separated values in order. Hue accepts the same angles as [`hsl()`](/reference/html/#hsl-functions). Whiteness and blackness each accept a percentage or a number on the same scale, so `20` means `20%`. In any of these three positions, `none` means zero. Optional alpha follows a slash and must give full opacity. Galley rejects commas and the function name `hwba()`.
+`hwb()` takes three space-separated values in order. Hue accepts the same angles as [`hsl()`](/reference/html/#hsl-functions). Whiteness and blackness each accept a percentage or a number on the same scale, so `20` means `20%`. In any of these three positions, `none` means zero. Optional alpha follows a slash. Galley rejects commas and the function name `hwba()`.
 
 In `hwb(270 20% 40%)`, the mixture contains 20% white, 40% black and 40% of the hue at 270 degrees. The result is `#663399`. The same color can be written as `hwb(-90deg 20 40% / 1)`.
 
@@ -2139,7 +2144,7 @@ Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-foun
 
 Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
 
-Backgrounds and borders accept the keyword `transparent`. Galley rejects it for text and page outlines. Galley rejects hexadecimal values and color functions with less than full opacity, including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
+Galley rejects transparent text and partially transparent [colors](/reference/html/#color), including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
 Galley rejects the page names `initial`, `inherit`, `unset`, `revert`, `revert-layer` and `default` regardless of case. Quoted names, names starting with a digit and lists such as `page: Report, Notes` are invalid. The `page` property is invalid inside an `@page` rule.
 

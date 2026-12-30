@@ -141,8 +141,9 @@ final class Stylesheet
         }
         $color = Color::resolve($rules['outline-color'][1] ?? null, $this->pageColor($rules));
         $offset = $rules['outline-offset'][1] ?? null;
+        $distance = $offset?->resolveForFont($font, $this->rootFont) ?? 0;
 
-        return [$color, $width, $offset?->resolveForFont($font, $this->rootFont) ?? 0];
+        return $color === Color::TRANSPARENT ? null : [$color, $width, $distance];
     }
 
     public function hidesSubtree(Element $element): bool

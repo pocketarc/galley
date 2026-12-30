@@ -27,6 +27,8 @@ final class TransparentBorderTest extends PaginationTestCase
     }
 
     #[TestWith(['border-inline:4px solid transparent', false])]
+    #[TestWith(['border-inline:4px solid red; border-inline-color:#abc0 rgb(1 2 3 / 0)', false])]
+    #[TestWith(['border-inline:4px solid red; border-inline-color:#abc0 rgb(1 2 3 / 1)', true])]
     #[TestWith(['border-inline:4px solid transparent; border-bottom:0 solid red', false])]
     #[TestWith(['border-inline:4px solid transparent; border-right-color:red', true])]
     #[TestWith(['border-inline:4px solid transparent; background:lime', true])]
@@ -121,10 +123,10 @@ final class TransparentBorderTest extends PaginationTestCase
 
     #[TestWith(['p {border-left:solid transparent red}'])]
     #[TestWith(['p {border:solid transparent transparent}'])]
-    #[TestWith(['p {border:solid #fff0}'])]
-    #[TestWith(['p {border-color:rgb(255 0 0 / 0)}'])]
+    #[TestWith(['p {border:solid #fff1}'])]
+    #[TestWith(['p {border-color:rgb(255 0 0 / 0.001)}'])]
     #[TestWith(['p {border-top-color:rgba(0,0,0,.2)}'])]
-    #[TestWith(['@page {outline:2px solid transparent}'])]
+    #[TestWith(['@page {outline:2px solid transparent red}'])]
     public function testUnsupportedColorsFailEvenInInactiveRules(string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);

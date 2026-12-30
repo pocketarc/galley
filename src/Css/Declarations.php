@@ -96,11 +96,15 @@ final class Declarations
                 $box = $value === 'initial' || $value === 'unset' ? 'border-box' : $value;
                 $properties = in_array($box, self::BACKGROUND_BOXES, true) ? [$name => $box] : [];
             } elseif ($name === 'color' || $name === 'background-color') {
-                if ($name === 'background-color' && in_array($value, ['transparent', 'initial', 'unset'], true)) {
+                if ($name === 'background-color' && in_array($value, ['initial', 'unset'], true)) {
                     $properties = [$name => null];
                 } else {
-                    $color = Color::parse($value);
-                    $properties = $color === null ? [] : [$name => $color];
+                    $color = $name === 'color' ? Color::parse($value) : Color::parsePaint($value);
+                    $properties = match ($color) {
+                        null => [],
+                        Color::TRANSPARENT => [$name => null],
+                        default => [$name => $color],
+                    };
                 }
             } else {
                 $properties = $page ? self::page($name, $value) : self::element($name, $value);
@@ -664,20 +668,15 @@ final class Declarations
             } elseif ($part === 'none' && !$none) {
                 $none = true;
             } else {
-                $color = Color::parse($part);
-                if (array_key_exists('background-color', $properties) || ($color === null && $part !== 'transparent')) {
+                $color = Color::parsePaint($part);
+                if (array_key_exists('background-color', $properties) || $color === null) {
                     return [];
                 }
-                $properties['background-color'] = $color;
+                $properties['background-color'] = $color === Color::TRANSPARENT ? null : $color;
             }
         }
 
         return $properties + $defaults;
-    }
-
-    private static function borderColor(string $value): ?string
-    {
-        return $value === Color::TRANSPARENT ? $value : Color::parse($value);
     }
 
     private static function borderOrOutline(string $name, string $value, bool $page): array
@@ -700,7 +699,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => self::borderColor($token),
+                    'color' => Color::parsePaint($token),
                 };
                 if ($parsed === null) {
                     return [];
@@ -719,7 +718,7 @@ final class Declarations
         if (str_starts_with($name, 'outline-')) {
             $parsed = match ($name) {
                 'outline-style' => in_array($value, ['solid', 'none'], true) ? $value : null,
-                'outline-color' => Color::parse($value),
+                'outline-color' => Color::parsePaint($value),
                 'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };
@@ -748,7 +747,7 @@ final class Declarations
             } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
-                $color = $name === 'outline' ? Color::parse($part) : self::borderColor($part);
+                $color = Color::parsePaint($part);
                 if ($color === null) {
                     return [];
                 }
