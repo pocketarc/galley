@@ -35,6 +35,8 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['string-set-001', [['hello, world']]])]
     #[TestWith(['string-set-002', [['Chapter Title']]])]
     #[TestWith(['string-set-003', [['Chapter Title']]])]
+    #[TestWith(['string-set-005', [['1']]])]
+    #[TestWith(['string-set-009', [['1 of 1']]])]
     #[TestWith(['string-set-012', [['Hello, World']]])]
     #[TestWith(['using-strings-001', [['Section One']]])]
     #[TestWith(['using-strings-002', [['Section Six']]])]
@@ -74,6 +76,123 @@ final class RunningHeaderTest extends TestCase
         preg_match_all('/^stream\n(.*?)endstream/ms', $fixed->output(), $expected);
         preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $actual);
         self::assertSame($expected[1], $actual[1]);
+    }
+
+    public function testOnlyLiveCountersDetermineViewerLabels(): void
+    {
+        $fixture = file_get_contents(__DIR__.'/../proof/fixtures/running-counters-print.html');
+        self::assertIsString($fixture);
+        $pdf = Pdf::html($fixture);
+        self::assertSame([
+            ['Orders - 001 / p. 1', 'i / 3'],
+            ['Orders - 001 / p. 1', 'ii / 3'],
+            ['Returns - 003 / p. 3', 'iii / 3'],
+        ], $this->margins($pdf));
+        self::assertStringContainsString('/PageLabels << /Nums [0 << /S /r >>] >>', $pdf->output());
+    }
+
+    public function testAHeadingThatSpansPagesKeepsItsFirstPageNumber(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                size: 360px 84px; margin: 30px 10px;
+                @top-left { content: string(Title, first-except) }
+              }
+              @page :first { counter-set: page 21 }
+              h2 { string-set: Title content() " / " counter(page) " of " counter(pages) }
+            </style>
+            <h2>North<br>West</h2><p>Report</p>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertSame([[], ['North West / 21 of 3'], ['North West / 21 of 3']], $this->margins($pdf));
+        self::assertStringNotContainsString('/PageLabels', $pdf->output());
+    }
+
+    public function testCounterValuesAreCapturedAfterPageRulesEvenWithoutBoxes(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {counter-increment: Seq 2}
+              @page :first {counter-reset: Seq 4; counter-set: page 7}
+              @page :left { @top-left {content: string(A) "/" string(B) "/" string(C) "/" counter(Seq)} }
+              h2 { string-set: A counter(page, Code), B counters(Seq, ".", upper-alpha),
+                               C counter(seq) ":" counter(pages, symbols(cyclic "Less" "More")) }
+              p { break-before: page }
+            </style>
+            <style>@counter-style Code {system: extends decimal; pad: 2 "0"}</style>
+            <h2>First</h2><p>Next</p>
+            HTML;
+        self::assertSame([[], ['07/F/0:More/8']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([' ', 'A'])]
+    #[TestWith(['\200b ', 'A'])]
+    #[TestWith(['\a0 ', '  A'])]
+    public function testAStoredCounterUsesTheSameSpacingAsALiveCounter(string $space, string $expected): void
+    {
+        $symbol = str_repeat($space, $space === '\a0 ' ? 2 : 42).'A';
+        $counter = 'counter(page, symbols(cyclic "'.$symbol.'"))';
+        $html = '<style>@page {size:120px 80px; margin:30px 0;'
+            .'@top-left {content:string(x)} @bottom-left {content:'.$counter.'}}'
+            .'h1 {string-set:x '.$counter.'}</style><h1>A</h1>';
+        self::assertSame([[$expected, $expected]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([-6])]
+    #[TestWith([-5])]
+    public function testNegativeWordSpacingFitsTheSameSavedAndLiveCounter(int $spacing): void
+    {
+        $symbol = str_repeat(' \a0 ', 27).'A';
+        $counter = 'counter(page, symbols(cyclic "'.$symbol.'"))';
+        $html = '<style>@page {size:60px 80px; margin:30px 0; font:10px Courier; word-spacing:'.$spacing.'px;'
+            .'@top-left {content:string(x)} @bottom-left {content:'.$counter.'}}'
+            .'h1 {string-set:x '.$counter.'}</style><h1>A</h1>';
+        $expected = str_repeat(' ', 53).'A';
+        self::assertSame([[$expected, $expected]], $this->margins(Pdf::html($html)));
+    }
+
+    public function testSavedCounterSpacesStillCountWhenTheyExceedTheSheetWidth(): void
+    {
+        $symbol = str_repeat(' \a0 ', 28).'A';
+        $html = '<style>@page {size:60px 80px; margin:30px 0; font:10px Courier; word-spacing:-5px;'
+            .'@top-left {content:string(x)}} h1 {string-set:x counter(page, symbols(cyclic "'.$symbol.'"))}</style>'
+            .'<h1>A</h1>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must fit on one line');
+        Pdf::html($html);
+    }
+
+    public function testFirstAndLastTitlesKeepTheirOpeningPageAndCounterStyleFallback(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                @top-left { content: string(x, start) "/" string(x) "/" string(x, last) "/" counter(page, UPPER-LATIN) }
+              }
+              h2 { string-set: x content() counter(page, upper-latin) }
+              p { break-before: page }
+              @counter-style upper-alpha { system: extends decimal; pad: 2 "0"; range: 1 1; fallback: More }
+              @counter-style More { system: extends upper-roman }
+            </style>
+            <h2>A</h2><h2>B</h2><p>Next</p><h2>C</h2><h2>D</h2><p>End</p>
+            HTML;
+        self::assertSame([['A01/A01/B01/01'], ['B01/CII/DII/II'], ['DII/DII/DII/III']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineAndStylesheetCountersUseTheSamePrintStyle(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left { content: string(item) } }
+              h1 { string-set: item counter(page, Code) }
+              p { break-before: page; string-set: item "old" }
+            </style>
+            <style media="print">@counter-style Code {symbols: North South}</style>
+            <style media="screen">@counter-style Code {symbols: East West}</style>
+            <h1>One</h1><p style="string-set: item COUNTER(page, Code)">Two</p>
+            HTML;
+        self::assertSame([['North'], ['South']], $this->margins(Pdf::html($html)));
     }
 
     public function testSplitHeadingSetsTheWholeTitleOnlyOnItsFirstSheet(): void
@@ -298,6 +417,13 @@ final class RunningHeaderTest extends TestCase
             .str_repeat('attr(title) ', 1000).'}</style><h1 title="'.str_repeat('X', 50000).'">Heading</h1>');
     }
 
+    #[TestWith(['p { string-set: h counter() }'])]
+    #[TestWith(['p { string-set: h counter(page, "x") }'])]
+    #[TestWith(['p { string-set: h counter(page, Missing) }'])]
+    #[TestWith(['p { string-set: h counters(page) }'])]
+    #[TestWith(['p { string-set: h counters(page, upper-roman) }'])]
+    #[TestWith(['@media screen { p { string-set: h counter(page, Missing) } }'])]
+    #[TestWith(['@media screen { @counter-style Code { symbols: X } } p { string-set: h counter(page, Code) }'])]
     #[TestWith(['p { string-set: heading }'])]
     #[TestWith(['span { string-set: heading content() }'])]
     #[TestWith(['p { string-set: 1heading content() }'])]

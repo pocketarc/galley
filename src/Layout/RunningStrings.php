@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Dom\Element;
+use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Html\Flow;
 
@@ -60,17 +61,31 @@ final class RunningStrings
         $this->text = null;
     }
 
-    public function advance(int $page): void
+    private static function capture(array $value, array $counters): array
+    {
+        [$parts, $text] = $value;
+        foreach ($parts as $key => $part) {
+            if ($part instanceof CounterReference) {
+                $parts[$key] = $part->format($counters);
+            }
+        }
+
+        return [$parts, $text];
+    }
+
+    public function advance(int $page, array $counters): void
     {
         $this->finish();
         $this->current = [];
         foreach ($this->pages[$page] ?? [] as $name => $entry) {
+            // A running title takes its counter values from the sheet where its heading or paragraph starts.
+            $first = self::capture($entry['first'], $counters);
             $this->current[$name] = [
-                'first' => $entry['first'],
-                'start' => $entry['atStart'] ? $entry['first'] : ($this->last[$name] ?? []),
+                'first' => $first,
+                'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
                 'first-except' => [],
             ];
-            $this->last[$name] = $entry['last'];
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
         }
         unset($this->pages[$page]);
     }

@@ -28,6 +28,7 @@ sources:
   - src/Css/ColorDecimal.php
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
+  - src/Css/CounterReference.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
@@ -1956,7 +1957,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes) and text in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. A [heading](/reference/html/#headings) can contain text and inline elements only.
+Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. A [heading](/reference/html/#headings) can contain text and inline elements only.
 
 The margin box applies its own letter case and spacing. Galley collapses ASCII whitespace across the whole label and removes zero-width spaces. It keeps every nonbreaking space, including those at the start and end of a title.
 
@@ -1965,6 +1966,22 @@ A missing `raw-string` attribute without a fallback cancels all assignments on t
 The winning declaration replaces the whole list. `string-set: none` skips the assignment and leaves the previous value in effect. Use `string-set: Section ""` to clear a title.
 
 The complete label must fit on one line. If spaces take up no width, Galley also limits the number of characters in a label that uses `string()`. For example, with `font: 20px Courier` and `word-spacing: -12px`, the limit is 65,535 characters after whitespace processing. Galley throws an `InvalidArgumentException` with the limit if the label exceeds it.
+
+#### Opening page numbers
+
+In `string-set`, `counter()` and `counters()` save the value from the sheet where the heading or paragraph starts. Galley applies the sheet's counter resets, increments and assignments before saving the values. `counter(pages)` gives the total number of sheets.
+
+```css
+h2 { string-set: Section content() " / p. " counter(page) }
+@page {
+  @top-left { content: string(Section) }
+  @bottom-right { content: counter(page, lower-roman) }
+}
+```
+
+If the only `h2` on page 3 reads `Returns` and page 4 has no new `h2`, both headers read `Returns / p. 3`. The footer advances from `iii` to `iv`. Only the current page number in the footer sets the [PDF viewer label](/reference/html/#pdf-page-labels).
+
+Saved counters accept the same [counter styles](/reference/html/#counter-styles) as counters in page margins. The margin box applies its own [word spacing](/reference/html/#letter-and-word-spacing) to each space that remains after whitespace processing, including every nonbreaking space.
 
 ### Margin label indentation
 

@@ -45,7 +45,7 @@ final class Stylesheet
     private readonly TextTransform $rootTransform;
     private readonly SignedLength|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
-    private array $pendingPages = [];
+    private array $pendingRules = [];
     private array $pendingCounterStyles = [];
     private array $pageRules = [];
     private array $stringNames = [];
@@ -65,18 +65,12 @@ final class Stylesheet
         $this->styles = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
-            $this->read($document, $style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
+            $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
-        $this->applyPages();
+        $this->applyRules();
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
-        foreach ($document->querySelectorAll('[style]') as $element) {
-            $strings = [];
-            $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings);
-            $this->apply($element, $declarations, [1, 0, 0, 0]);
-        }
         $root = $document->documentElement;
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
@@ -711,7 +705,7 @@ final class Stylesheet
         return $properties;
     }
 
-    private function read(HTMLDocument $document, string $css, MediaMatch $media, Font $initialFont): void
+    private function read(string $css, MediaMatch $media, Font $initialFont): void
     {
         $strings = [];
         // Replacing a comment with a space can introduce a descendant combinator.
@@ -738,7 +732,7 @@ final class Stylesheet
             }
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $this->pendingPages[] = [trim(substr($prelude, 5)), self::pageBlocks($css, $offset), $strings, $media];
+                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($css, $offset), $strings, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
@@ -752,13 +746,8 @@ final class Stylesheet
                 continue;
             }
 
-            $declarations = Declarations::parse($block[1], strings: $strings);
             $selectors = substr($source, $start, strlen($rule[1]));
-            foreach (Selector::listFromTokens($selectors, $strings) as $selector) {
-                foreach ($selector->elements($document) as $element) {
-                    $this->apply($element, $declarations, $selector->specificity, $media);
-                }
-            }
+            $this->pendingRules[] = [$selectors, $block[1], $strings, $media];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
@@ -791,11 +780,20 @@ final class Stylesheet
         return [$active, $inactive === [] ? $active : CounterExtension::resolve($active + $inactive)];
     }
 
-    private function applyPages(): void
+    private function applyRules(): void
     {
         [$activeStyles, $allStyles] = $this->counterStyles();
-        foreach ($this->pendingPages as [$list, $blocks, $strings, $media]) {
+        foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
             $styles = $media === MediaMatch::None ? $allStyles : $activeStyles;
+            if (is_string($blocks)) {
+                $declarations = Declarations::parse($blocks, strings: $strings, counterStyles: $styles);
+                foreach (Selector::listFromTokens($list, $strings) as $selector) {
+                    foreach ($selector->elements($this->document) as $element) {
+                        $this->apply($element, $declarations, $selector->specificity, $media);
+                    }
+                }
+                continue;
+            }
             $declarations = [];
             foreach ($blocks as [$box, $css]) {
                 $parsed = $box === null ? Declarations::parse($css, DeclarationContext::Page, $strings)
@@ -804,7 +802,13 @@ final class Stylesheet
             }
             $this->readPage($list, $declarations, $media);
         }
-        $this->pendingPages = [];
+        $this->pendingRules = [];
+        foreach ($this->document->querySelectorAll('[style]') as $element) {
+            $strings = [];
+            $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
+            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, counterStyles: $activeStyles);
+            $this->apply($element, $declarations, [1, 0, 0, 0]);
+        }
         foreach ($this->pageRules as $variants) {
             foreach ($variants as $rules) {
                 foreach ($rules as [, $value]) {

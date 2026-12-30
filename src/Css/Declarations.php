@@ -98,7 +98,7 @@ final class Declarations
             } elseif (self::isFont($name)) {
                 $properties = self::fontDeclarations($name, $value, $strings);
             } elseif ($context === DeclarationContext::Element && $name === 'string-set') {
-                $assignments = GeneratedText::assignments($value, $strings);
+                $assignments = GeneratedText::assignments($value, $strings, $counterStyles);
                 $properties = $assignments === null ? [] : [$name => $assignments];
             } elseif ($context === DeclarationContext::Element && $name === 'bookmark-label') {
                 $label = GeneratedText::parse($value, $strings);
