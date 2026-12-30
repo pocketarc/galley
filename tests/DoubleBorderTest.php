@@ -50,6 +50,47 @@ final class DoubleBorderTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['top', 'bottom'])]
+    #[TestWith(['right', 'left'])]
+    #[TestWith(['bottom', 'top'])]
+    #[TestWith(['left', 'right'])]
+    public function testSolidSideOppositeADoubleBorderIsPaintedOnce(string $double, string $solid): void
+    {
+        foreach (['@page', 'body', 'p'] as $target) {
+            $html = '<style>@page {size:72px 48px; margin:0} '.$target
+                .' {border-'.$double.':6px double blue; border-'.$solid.':6px solid green}</style><p>A</p>';
+            $output = Pdf::html($html)->output();
+            self::assertSame(3, substr_count($output, ' re f'), $target);
+            self::assertSame(1, substr_count($output, '0.000000 0.501961 0.000000 rg'), $target);
+            self::assertSame(2, substr_count($output, '0.000000 0.000000 1.000000 rg'), $target);
+        }
+    }
+
+    public function testStripePassesStopAtTheInnerEdgeOfTheOppositeSolidBorder(): void
+    {
+        $shapes = iterator_to_array(BorderSide::shapes(
+            ['0000ff', '008000', 'ff0000', '000080'], [6, 9, 0, 15], 0, 0, 72, 36,
+            ['solid', 'double', 'none', 'solid'],
+        ));
+        self::assertCount(6, $shapes);
+        self::assertSame([[0, 0], [15, 6], [15, 36], [0, 36]], $shapes[1]->corners);
+        self::assertEquals(new Rectangle('0000ff', 15, 0, 57, 2), $shapes[2]);
+        self::assertEquals(new Rectangle('0000ff', 15, 4, 51, 2), $shapes[4]);
+    }
+
+    #[TestWith(['border-box', '19.50'])]
+    #[TestWith(['padding-box', '15.00'])]
+    #[TestWith(['content-box', '15.00'])]
+    public function testClippingChangesTheGapBackgroundOnlyOnContentBlocks(string $clip, string $height): void
+    {
+        $css = ' {border-top:6px double blue; background:yellow '.$clip.'}';
+        $page = '<style>@page {size:72px 48px; margin:0} ';
+        $body = Pdf::html($page.'body'.$css.'</style><p>A</p>')->output();
+        $block = Pdf::html($page.'p'.$css.'</style><p>A</p>')->output();
+        self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n0.00 0.00 54.00 36.00 re f", $body);
+        self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n0.00 16.50 54.00 {$height} re f", $block);
+    }
+
     public function testUnequalAdjacentSidesMeetAlongOneDiagonal(): void
     {
         $css = 'div {border-inline-end:6px solid green; border-block-end:12px DOUBLE blue}';

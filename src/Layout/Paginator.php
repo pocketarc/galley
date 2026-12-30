@@ -52,7 +52,8 @@ final class Paginator
             }
             $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top <= $height) {
+            // A row that fits vertically can still contain all the text Galley couldn't wrap.
+            if (!$row->retryOnNextPage && $row->requiredBottom() - $top <= $height) {
                 $page[] = $row;
                 $rows->next();
                 continue;
@@ -351,8 +352,8 @@ final class Paginator
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
-                    foreach ($box->shapes($top, $bottom, $printableTop) as $shape) {
-                        $page[] = $shape;
+                    foreach ($box->items($top, $bottom, $printableTop) as $item) {
+                        $page[] = $item;
                     }
                 }
             }
