@@ -14,8 +14,9 @@ use PocketArc\Galley\Paper;
 
 final class MarginLayout
 {
-    private const string WIDTH_ERROR = 'The text in the page margin must fit on one line without overlapping adjacent boxes.';
-    private const string HEIGHT_ERROR = 'The margin label must fit within the height of its box without overlapping adjacent boxes.';
+    private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
+    private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
+        .' Any label must fit within the height of the box\'s content area.';
 
     private array $breakers = [];
 
@@ -72,7 +73,8 @@ final class MarginLayout
             foreach ($box['padding'] as $i => $padding) {
                 $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
             }
-            $advance = $breaker->advanceIfFits($text, $width * 1000)
+            // With negative margins, a label's advance can reach the full sheet width.
+            $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             $advances[$name] = max(0, $advance);
             $x = self::dimension($box, 'width', $width, $insets[$name], $advances[$name]);
@@ -110,6 +112,10 @@ final class MarginLayout
             $items = [];
             [$left, $width] = $horizontal[$name];
             [$top, $height] = $vertical[$name];
+            if ($left < 0 || $top < 0 || round($left + $width, 9) > $paper->widthPx
+                || round($top + $height, 9) > $paper->heightPx) {
+                throw new InvalidArgumentException('The border of a page margin box must stay within the sheet.');
+            }
             if (isset($box['background-color'])) {
                 [$clipTop, $clipRight, $clipBottom, $clipLeft] = match ($box['background-clip']) {
                     'content-box' => $insets[$name],

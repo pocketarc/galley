@@ -886,7 +886,8 @@ final class Declarations
                 $declarations[$name] = null;
                 continue;
             }
-            $length = Length::parse($token, percentage: true, viewport: !$marginBox);
+            $length = Length::parse($token, percentage: true, viewport: !$marginBox,
+                signed: $marginBox && $property === 'margin');
             if ($length === null) {
                 return [];
             }

@@ -24,8 +24,13 @@ final readonly class MarginDimension
         ?int $minimumPx = null,
         ?int $maximumPx = null,
     ) {
+        $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
             $maximumPx = max($minimumPx ?? 0, $maximumPx);
+            // An automatically sized box's share of the row or column is never negative.
+            if ($maximumPx + $insetsPx + $margins < 0) {
+                $contentPx ??= $maximumPx;
+            }
         }
         if ($contentPx !== null) {
             $contentPx = max($minimumPx ?? 0, min($maximumPx ?? $contentPx, $contentPx));
@@ -34,12 +39,13 @@ final readonly class MarginDimension
         if ($limit !== null && $limit * 1000 < $measuredThousandths) {
             throw new InvalidArgumentException($error);
         }
-        $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         $this->minimumOuterPx = $minimumPx === null || $contentPx !== null ? null : $minimumPx + $insetsPx + $margins;
         $this->maximumOuterPx = $maximumPx === null || $contentPx !== null ? null : $maximumPx + $insetsPx + $margins;
         $this->borderBoxPx = $contentPx === null ? null : $contentPx + $insetsPx;
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
-        $this->required = ($contentPx === null ? $measuredThousandths : $contentPx * 1000) + ($insetsPx + $margins) * 1000;
+        $this->required = $this->outerPx === null
+            ? max(0, $measuredThousandths + ($insetsPx + $margins) * 1000)
+            : $this->outerPx * 1000;
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -66,7 +72,7 @@ final readonly class MarginDimension
             $before === null || ($after !== null && $startsAtSheetEdge) => $free - $after,
             default => $before,
         };
-        if ($offset < 0 || $offset > $free) {
+        if ($offset < min(0, $before ?? 0) || $free - $offset < min(0, $after ?? 0)) {
             throw new InvalidArgumentException($error);
         }
 

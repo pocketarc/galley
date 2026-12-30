@@ -578,7 +578,7 @@ final class MarginBoxCssTest extends TestCase
         foreach ([
             'text-align: justify', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
-            'margin: -1px', 'padding: auto', 'color: transparent', 'font-size: 12',
+            'margin: --1px', 'padding: auto', 'color: transparent', 'font-size: 12',
             'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
             'content "Missing colon"', 'content: "A" text-align: right',
         ] as $declaration) {

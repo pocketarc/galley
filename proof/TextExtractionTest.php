@@ -27,6 +27,7 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['margin-box-padding', ["North\nABC\nP1", "South\nABC\nP2"]])]
     #[TestWith(['margin-box-borders', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['margin-box-margins', ["North\nCode\nP1", "South\nCode\nP2"]])]
+    #[TestWith(['margin-box-negative-margins', ["North\nOrders", "South\nOrders"]])]
     #[TestWith(['margin-box-dimensions', ["North\nCode\nP1", "South\nCode\nP2"]])]
     #[TestWith(['margin-box-size-limits', ["North\nOrders\nP1", "South\nOrders\nP2"]])]
     #[TestWith(['margin-box-decorations', ["North\nOrders\nP1", "South\nOrders\nP2"]])]

@@ -329,6 +329,22 @@ To draw a navy line below a running header, use `@page { @top-center { content: 
 
 Set `margin-right: 6px` on `@top-left` and `margin-left: 6px` on `@top-right`. By default, each background extends to the outer edge of the box's border. When the boxes are adjacent, the gap between their backgrounds is 12 pixels. Use `background-clip` to change where each background ends.
 
+For a full-width header on a page with 40-pixel margins, set the left and right header margins to `-40px`.
+
+```css
+@page {
+  margin: 40px;
+  @top-center {
+    content: "Orders";
+    margin: 0 -40px;
+    color: white;
+    background: navy;
+  }
+}
+```
+
+The navy background spans the sheet. The document body still has 40-pixel margins. Keep the border of the page margin box within the sheet.
+
 To center a title 100 pixels wide in a 50-pixel top margin, use `@page { margin-top: 50px; @top-center { content: "Orders"; width: 100px; height: 24px; margin: auto; background: yellow } }`. The box is 24 pixels high, with 13 pixels of space above and below it. Padding and borders add to the specified width and height.
 
 To limit a centered header to 120 pixels wide, use `@page { @top-center { content: "Orders"; max-width: 120px; box-sizing: border-box; padding: 0 8px; border: 2px solid } }`. With 8 pixels of padding and a 2-pixel border on each side, the title has up to 100 pixels of space. The text must fit on one line. You can also set `min-width`, `min-height` and `max-height`.
@@ -506,7 +522,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 206 visual comparisons.
+For 100 of its 207 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

@@ -32,6 +32,7 @@ final class Length
         private readonly int $whole,
         private readonly string $fraction,
         private readonly string $unit,
+        private readonly int $sign = 1,
     ) {}
 
     public static function parse(
@@ -39,7 +40,13 @@ final class Length
         bool $percentage = false,
         bool $viewport = false,
         bool $unitless = false,
+        bool $signed = false,
     ): ?self {
+        $sign = 1;
+        if ($signed && (str_starts_with($value, '-') || str_starts_with($value, '+'))) {
+            $sign = $value[0] === '-' ? -1 : 1;
+            $value = substr($value, 1);
+        }
         if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
             return new self(0, '', 'px');
         }
@@ -62,7 +69,7 @@ final class Length
             return null;
         }
         $number = explode('.', $parts[1], 2);
-        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit);
+        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit, $sign);
         if ($absolute) {
             $length->resolve();
         }
@@ -104,7 +111,7 @@ final class Length
 
     public function key(): string
     {
-        return $this->key ??= $this->whole.'.'.$this->fraction.$this->unit;
+        return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction.$this->unit;
     }
 
     public static function checkFontSize(int $fontSizePx): void
@@ -163,11 +170,11 @@ final class Length
             return $this->cachedPixels;
         }
 
-        $error = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+        $error = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
         $pixels = $this->scaled($basis, $divisor, self::MAX_PIXELS, $error);
         $this->cachedBasis = $basis;
 
-        return $this->cachedPixels = $pixels;
+        return $this->cachedPixels = $this->sign * $pixels;
     }
 
     public function tabInterval(int $spaceAdvance): int
