@@ -28,6 +28,7 @@ enum Rasterizer: string
 
         [$input, $output] = $pipes;
         $failure = null;
+        $pages = [];
         try {
             $written = fwrite($input, $pdf);
             fclose($input);

@@ -463,7 +463,7 @@ final class TextLayout
                 ++$cut;
                 if ($onCover === $rewrapped) {
                     $matches[$cut] = [$index + 1 => []];
-                } elseif (!$row->differentFirstWidth && !$row->variableHeight) {
+                } elseif ($row->canMeasureSuffix && !$row->differentFirstWidth && !$row->variableHeight) {
                     // Breaking a wider or narrower line can change the line count by more than one.
                     $tops[$cut] = $row->top;
                     if ($row->line !== null && $row->error === null) {
@@ -904,7 +904,9 @@ final class TextLayout
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($width, $firstInBlock, $inline->start > 0);
             }
             $breaker = $breaker->withFonts($inline->fonts());
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $inline->breaks);
+            $breaks = $alignment->anywhere ? [] : $inline->breaks;
+            $noWrap = $inline->noWrapFrom(0, strlen($text));
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $noWrap);
             foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
                 $source = $inline->originalFor($offset, $line);
@@ -928,6 +930,7 @@ final class TextLayout
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 $row->variableHeight = $inline->variableHeight;
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $noWrap === [];
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];

@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
+use PocketArc\Galley\Html\WrapContext;
 
 final class InlineText
 {
@@ -15,6 +16,8 @@ final class InlineText
     public private(set) int $start = 0;
     private ?string $original = null;
     private bool $pendingBreak = false;
+    private ?WrapContext $wrapping = null;
+    private array $noWrap = [];
     private ?array $pendingStrut = null;
     private array $styles = [];
     private array $fonts = [];
@@ -36,7 +39,18 @@ final class InlineText
 
     public function opportunity(): void
     {
-        $this->pendingBreak = $this->text !== '' && !str_ends_with($this->text, ' ');
+        if (str_ends_with($this->text, ' ')) {
+            $this->setNoWrap(strlen($this->text) - 1, false);
+        } else {
+            $this->pendingBreak = $this->text !== '';
+        }
+    }
+
+    private function setNoWrap(int $offset, bool $noWrap): void
+    {
+        if (($this->noWrap !== [] && $this->noWrap[array_key_last($this->noWrap)]) !== $noWrap) {
+            $this->noWrap[$offset] = $noWrap;
+        }
     }
 
     private function extendStrut(?array $strut, int $above, int $below): array
@@ -48,8 +62,7 @@ final class InlineText
 
     private function emptyBox(InlineBox $box): void
     {
-        // Empty boxes must stay separate until the next text run determines
-        // whether to keep the soft break or collapse more spaces.
+        // Defer an empty box's strut until the next text run resolves the break.
         if ($this->pendingBreak || str_ends_with($this->text, ' ')) {
             $this->pendingStrut = $this->extendStrut($this->pendingStrut, $box->above, $box->below);
         } else {
@@ -103,12 +116,28 @@ final class InlineText
         if ($trim) {
             $piece = substr($piece, 1);
         }
+        $context = $part instanceof TextRun ? $part->wrapping : null;
+        $noWrap = $context->noWrap ?? false;
+        // Spaces that collapse into one can have different wrapping rules.
+        if ($trim && !$noWrap && $this->text !== '' && ltrim($display) !== $display) {
+            $this->setNoWrap($offset - 1, false);
+        }
         if ($piece === '') {
             return;
         }
 
+        $breakPending = $this->pendingBreak;
         if ($this->pendingBreak || $this->pendingStrut !== null) {
             $this->finishBreak(beforeWord: !$leadingSpace);
+        }
+        if ($context !== null || $this->wrapping !== null) {
+            // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
+            $boundary = $piece[0] === ' ' ? $noWrap : WrapContext::preventsBreak($this->wrapping, $context);
+            $this->setNoWrap($offset, !$breakPending && $boundary);
+            if (strlen($piece) > 1) {
+                $this->setNoWrap($offset + 1, $noWrap);
+            }
+            $this->wrapping = $context;
         }
         // Style offsets refer to text after whitespace collapses across inline elements.
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
@@ -187,6 +216,26 @@ final class InlineText
                 break;
             }
             $remaining[max(0, $at - $this->start)] = $font;
+        }
+
+        return $remaining;
+    }
+
+    public function noWrapFrom(int $offset, int $length): array
+    {
+        $start = $this->start + $offset;
+        if ($this->noWrap === []) {
+            return [];
+        }
+        $remaining = [];
+        foreach ($this->noWrap as $at => $noWrap) {
+            if ($at >= $start + $length) {
+                break;
+            }
+            $remaining[max(0, $at - $start)] = $noWrap;
+        }
+        while ($remaining !== [] && reset($remaining) === false) {
+            unset($remaining[array_key_first($remaining)]);
         }
 
         return $remaining;
