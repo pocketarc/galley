@@ -159,8 +159,8 @@ final class MarginLayout
 
     private static function spacing(array $values, int $width, int $height, array $insets = [0, 0, 0, 0]): array
     {
-        // For the variable dimension of a non-corner margin box, percentage padding
-        // is relative to the full distance between the corner boxes.
+        // Percentage margins and padding along the shared axis are relative
+        // to the full distance between corners.
         foreach ($values as $i => $length) {
             if ($length instanceof Length) {
                 $basis = $i % 2 === 0 ? $height : $width;
