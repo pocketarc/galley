@@ -18,7 +18,9 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
@@ -44,14 +46,14 @@ final readonly class Flow implements IteratorAggregate
         $this->font = $styles->font;
         $this->fontSizePx = $styles->fontSizePx;
         $this->lineHeightPx = $styles->lineHeightPx;
-        $this->rootAlignment = $styles->rootAlignment;
         $root = $document->documentElement;
+        $this->rootAlignment = $styles->rootAlignment($root, $paper);
         $this->language = $root === null ? null : ($languages[$root]->tag ?? null);
     }
 
     public static function read(string $html, Paper $paper, Font $font = Font::Courier): self
     {
-        Markup::validate($html);
+        $html = Markup::validate($html);
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         foreach ($document->querySelectorAll('link') as $link) {
             if (!in_array($link->getAttribute('rel'), ['match', 'mismatch', 'author', 'help'], true)) {
@@ -123,10 +125,18 @@ final readonly class Flow implements IteratorAggregate
     public function metadata(): array
     {
         $authors = $generators = $keywords = [];
+        $authorCharacters = $generatorCharacters = $keywordCharacters = 0;
         $description = null;
-        foreach ($this->document->querySelectorAll('head > meta[name][content]') as $element) {
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($element->localName !== 'meta') {
+                continue;
+            }
             $name = strtolower($element->getAttribute('name') ?? '');
             if (!in_array($name, ['author', 'description', 'keywords', 'generator'], true)) {
+                continue;
+            }
+            if ($name === 'description' && $description !== null) {
                 continue;
             }
             $value = trim(preg_replace('/[ \t\n\r\f]+/', ' ', $element->getAttribute('content') ?? ''), ' ');
@@ -134,17 +144,23 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
             if ($name === 'author') {
+                $authorCharacters = self::metadataCharacters('Author', $authorCharacters, $value);
                 $authors[] = $value;
             } elseif ($name === 'generator') {
+                $generatorCharacters = self::metadataCharacters('Creator', $generatorCharacters, $value);
                 $generators[] = $value;
             } elseif ($name === 'description') {
-                $description ??= $value;
+                $description = $value;
             } else {
-                foreach (explode(',', $value) as $keyword) {
-                    $word = trim($keyword, ' ');
-                    if ($word !== '') {
+                $offset = 0;
+                while ($offset < strlen($value)) {
+                    $length = strcspn($value, ',', $offset);
+                    $word = trim(substr($value, $offset, $length), ' ');
+                    if ($word !== '' && !isset($keywords[$word])) {
+                        $keywordCharacters = self::metadataCharacters('Keywords', $keywordCharacters, $word);
                         $keywords[$word] = $word;
                     }
+                    $offset += $length + 1;
                 }
             }
         }
@@ -156,6 +172,16 @@ final readonly class Flow implements IteratorAggregate
             'keywords' => implode(', ', $keywords),
             'generator' => implode(', ', $generators),
         ];
+    }
+
+    private static function metadataCharacters(string $field, int $characters, string $value): int
+    {
+        $characters += ($characters === 0 ? 0 : 2) + preg_match_all('/./us', $value);
+        if ($characters > PdfWriter::MAX_STRING_BYTES) {
+            throw new InvalidArgumentException("The PDF {$field} field exceeds 65,535 bytes after encoding.");
+        }
+
+        return $characters;
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -200,7 +226,12 @@ final readonly class Flow implements IteratorAggregate
 
     public function marginsFor(string $name, int $index): array
     {
-        return $this->styles->marginsFor($name, $index, $this->paper);
+        return $this->styles->marginsFor($name, $index, $this->rootAlignment, $this->paper);
+    }
+
+    public function stringAssignments(Element $element): array
+    {
+        return $this->styles->stringAssignments($element) ?? [];
     }
 
     public function needsPageNumbers(): bool
@@ -210,7 +241,9 @@ final readonly class Flow implements IteratorAggregate
 
     public function getIterator(): Generator
     {
-        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment);
+        // Group IDs must survive layout restarts at a different sheet width.
+        $nextGroup = 0;
+        yield from $this->children($this->document, '', $this->styles->rootColor, $this->rootAlignment, $nextGroup);
     }
 
     private function children(
@@ -218,6 +251,7 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         string $color,
         TextAlignment $alignment,
+        int &$nextGroup,
         string $collapse = 'collapse',
         TextTransform $transform = TextTransform::None,
         ?Language $inlineLanguage = null,
@@ -225,6 +259,8 @@ final readonly class Flow implements IteratorAggregate
         ?InlineBox $inline = null,
         ?WrapContext $wrapping = null,
         Length|int|null $tabSize = null,
+        ?StructureGroup $group = null,
+        ?DescriptionList $list = null,
     ): Generator {
         $empty = true;
         foreach ($parent->childNodes as $node) {
@@ -233,9 +269,15 @@ final readonly class Flow implements IteratorAggregate
                 if (preg_match('/[^\t\n\f\r\x20-\x7e\x{00a0}\x{200b}]/u', $text) !== 0) {
                     throw new InvalidArgumentException('Use only printable ASCII characters, nonbreaking spaces and zero-width spaces in body text.');
                 }
-
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
+                if ($list !== null) {
+                    $content = str_replace(self::ZERO_WIDTH_SPACE, '', $text);
+                    if ($content !== '' && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $content))) {
+                        $list->interrupt();
+                    }
+                }
+
                 $breaks = $collapse === 'collapse' ? '/'.self::ZERO_WIDTH_SPACE.'/' : '/'.self::ZERO_WIDTH_SPACE.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
@@ -244,10 +286,11 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
-                        yield $inline === null && $transform === TextTransform::None && $decoration === null
-                            && $wrapping === null && $spaces === SpaceMode::Collapse
+                        yield $inline === null && $transform === TextTransform::None
+                            && $decoration?->active === null && $decoration?->background === null && $wrapping === null
+                            && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
-                                $inline, $decoration->active ?? [], $wrapping, $spaces, $tabSize);
+                                $inline, $decoration, $wrapping, $spaces, $tabSize);
                     }
                     if ($end === strlen($text)) {
                         break;
@@ -272,24 +315,37 @@ final readonly class Flow implements IteratorAggregate
             if (!$node instanceof Element) {
                 continue;
             }
-            if ($this->styles->hidesSubtree($node)) {
+
+            $tag = $node->localName;
+            $childGroup = $group;
+            $childList = null;
+            $hidden = $this->styles->hidesSubtree($node);
+            if ($list !== null) {
+                // A hidden term still separates its descriptions from the previous term's.
+                if ($tag === 'dt' || $tag === 'dd') {
+                    $childGroup = $list->entry($node, $nextGroup);
+                } elseif ($tag === 'div' && $parent instanceof Element && $parent->localName === 'dl') {
+                    $childList = $list;
+                } elseif (!$hidden && !Markup::isMetadata($tag)) {
+                    $list->interrupt();
+                }
+            }
+            if ($hidden) {
                 $strings = $this->styles->hiddenStrings($node);
                 if ($strings !== null) {
                     yield $strings;
                 }
                 continue;
             }
-
-            $tag = $node->localName;
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
-                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment,
+                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment, $nextGroup,
                         transform: $style['text-transform'] ?? $transform,
-                        decoration: TextDecoration::forElement($tag, $style, $alignment->font->sizePx, null),
+                        decoration: TextDecoration::forElement($tag, $style, $alignment, null),
                         wrapping: $childWrapping, tabSize: $childTabSize);
                     continue;
                 }
@@ -297,12 +353,13 @@ final readonly class Flow implements IteratorAggregate
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font->sizePx, $inline,
                     $style['vertical-align'] ?? 'baseline') : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $font->sizePx, $decoration, $box?->rise);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
                 $empty = false;
                 if ($inlineChild) {
-                    yield from $this->children($node, $name, $style['color'], $childAlignment,
+                    yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping, $childTabSize);
+                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
+                        $childTabSize, $childGroup);
                     continue;
                 }
                 if ($this->ignoreAvoidance) {
@@ -312,11 +369,26 @@ final readonly class Flow implements IteratorAggregate
                 if ($tag === 'body') {
                     unset($style['background-color']);
                 }
-                $children = $this->children($node, $pageName, $style['color'], $childAlignment,
+                $groupRole = match ($tag) {
+                    'figure' => 'Div',
+                    'blockquote' => 'BlockQuote',
+                    'figcaption' => 'Caption',
+                    default => null,
+                };
+                if ($groupRole !== null) {
+                    $childGroup = new StructureGroup(++$nextGroup, $groupRole, $group);
+                }
+                if ($tag === 'dl') {
+                    $childList = new DescriptionList($group);
+                }
+                $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                    decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize);
-                yield new Block($style, $children, $pageName, $childAlignment, TextRole::tryFrom($tag) ?? TextRole::P,
-                    $this->languages[$node] ?? $inlineLanguage);
+                    decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
+                    group: $childGroup, list: $childList);
+                $role = TextRole::tryFrom($tag) ?? TextRole::P;
+                yield new Block($style, $children, $pageName, $childAlignment, $role,
+                    Bookmark::forBlock($role, $style, $node), $this->languages[$node] ?? $inlineLanguage,
+                    $childGroup, isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

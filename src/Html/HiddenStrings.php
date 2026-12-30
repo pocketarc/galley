@@ -8,16 +8,20 @@ use Dom\Element;
 use Dom\Text;
 use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\GeneratedText;
+use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
 
 final readonly class HiddenStrings
 {
-    public string $text;
-    public ?string $initial;
+    public function __construct(private Element $element, private Stylesheet $styles) {}
 
-    public function __construct(public array $assignments, Element $element, Stylesheet $styles)
+    public function resolve(): ?array
     {
+        $assignments = $this->styles->stringAssignments($this->element);
+        if ($assignments === null) {
+            return null;
+        }
         $needsText = $needsInitial = false;
         foreach ($assignments as [, $parts]) {
             $needsText = $needsText || in_array(TextSource::Text, $parts, true);
@@ -25,26 +29,28 @@ final readonly class HiddenStrings
         }
         $text = '';
         $languages = [];
-        $base = '';
+        if ($needsText || $needsInitial) {
+            $this->append($this->element, $text, $languages, null, $needsInitial);
+        }
+
+        $initial = null;
         if ($needsInitial) {
-            for ($parent = $element; $parent !== null; $parent = $parent->parentElement) {
+            $base = null;
+            for ($parent = $this->element; $parent !== null; $parent = $parent->parentElement) {
                 if ($parent->hasAttribute('lang')) {
-                    $base = $parent->getAttribute('lang') ?? '';
+                    $base = $parent->getAttribute('lang');
                     break;
                 }
             }
+            [$start, $length] = FirstLetter::range($text, $base, $languages);
+            $initial = MarginContent::collapseWhitespace(substr($text, $start, $length));
         }
-        if ($needsText || $needsInitial) {
-            self::append($element, $styles, $text, $languages, null, $needsInitial);
-        }
-        $this->text = $needsText ? trim(preg_replace('/[ \n]+/', ' ', $text)) : '';
-        $this->initial = $needsInitial
-            ? FirstLetter::from(explode("\n", $text, 2)[0], $base, $languages) : null;
+
+        return [$assignments, $needsText ? trim(MarginContent::collapseWhitespace($text), ' ') : '', $initial];
     }
 
-    private static function append(
+    private function append(
         Element $parent,
-        Stylesheet $styles,
         string &$text,
         array &$languages,
         ?Language $language,
@@ -55,13 +61,13 @@ final readonly class HiddenStrings
                 if ($needsInitial) {
                     $languages[strlen($text)] = $language;
                 }
-                $text .= GeneratedText::normalize($node->data, true);
-            } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
+                $text .= GeneratedText::normalize($node->data, named: true);
+            } elseif ($node instanceof Element && !$this->styles->hidesSubtree($node)) {
                 if ($node->localName === 'br') {
                     $text .= "\n";
                 } elseif (Markup::isInlineText($node->localName)) {
                     $lang = $needsInitial ? $node->getAttribute('lang') : null;
-                    self::append($node, $styles, $text, $languages,
+                    $this->append($node, $text, $languages,
                         $lang === null ? $language : new Language($lang), $needsInitial);
                 }
             }

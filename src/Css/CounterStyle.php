@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
+
 enum CounterStyle: string
 {
     case Decimal = 'decimal';
@@ -18,6 +20,8 @@ enum CounterStyle: string
         100 => 'C', 90 => 'XC', 50 => 'L', 40 => 'XL',
         10 => 'X', 9 => 'IX', 5 => 'V', 4 => 'IV', 1 => 'I',
     ];
+
+    private const array LATIN = ['lower-latin' => 'lower-alpha', 'upper-latin' => 'upper-alpha'];
 
     private const array PREDEFINED = [
         'decimal', 'decimal-leading-zero', 'arabic-indic', 'armenian', 'upper-armenian', 'lower-armenian',
@@ -44,15 +48,29 @@ enum CounterStyle: string
         };
     }
 
-    public static function parse(string $name): ?self
+    public static function referenceName(string $name, array $definedStyles): string
     {
-        $name = strtolower($name);
+        $name = self::key($name);
+        if (!isset($definedStyles[$name]) && in_array($name, self::PREDEFINED, true)
+            && self::tryFrom(self::LATIN[$name] ?? $name) === null) {
+            throw new InvalidArgumentException("Galley does not support the predefined counter style \"{$name}\".");
+        }
 
-        return match ($name) {
-            'lower-latin' => self::LowerAlpha,
-            'upper-latin' => self::UpperAlpha,
-            default => self::tryFrom($name),
-        };
+        return $name;
+    }
+
+    public static function resolveName(string $name, array $styles): string
+    {
+        $name = self::referenceName($name, $styles);
+
+        return isset($styles[$name]) ? $name : (self::LATIN[$name] ?? $name);
+    }
+
+    public static function parse(string $name, array $styles = []): self|CounterSymbols|null
+    {
+        $name = self::resolveName($name, $styles);
+
+        return $styles[$name] ?? self::tryFrom($name);
     }
 
     public function format(int $number): string

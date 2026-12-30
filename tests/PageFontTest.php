@@ -65,7 +65,7 @@ final class PageFontTest extends PaginationTestCase
         $html = '<style>html {font-size:100px} @page {size:20ch 30rch; margin:1ch 1rch;'
             .'padding:1ch 1rch; border:1ch solid; outline:1ch solid; outline-offset:-1rch;'
             .'width:10ex; height:10cap; font-family:Times; font-style:italic}'
-            .'@page Orders {width:auto; height:auto; font-weight:bold}</style>X';
+            .'@page Orders {width:auto; height:auto; font-weight:bold; outline-offset:-1ch}</style>X';
         $flow = Flow::read($html, new Paper());
         $paper = $flow->paper;
         self::assertSame([441, 653], [$paper->printableWidthPx, $paper->printableHeightPx]);
@@ -76,6 +76,7 @@ final class PageFontTest extends PaginationTestCase
         self::assertSame(['000000', 50, -60, 'solid'], $flow->pageOutlineFor('', 0));
         $named = $flow->paperFor('Orders', 1);
         self::assertSame([1000, 1800], [$named->widthPx, $named->heightPx]);
+        self::assertSame(['000000', 50, -50, 'solid'], $flow->pageOutlineFor('Orders', 1));
     }
 
     public function testOnlyThePageFontChangesTheWidthOfAlternatingSheets(): void
