@@ -111,6 +111,21 @@ final class WordBreakTest extends TestCase
         self::assertSame([12, 0, 0, 0, 12, 12], array_column(array_merge(...$pages), 'leftPx'));
     }
 
+    public function testAContinuationKeepsTheOriginalCaseAndRemainingBreaksAfterSpacesCollapse(): void
+    {
+        $html = '<style>html {font-size:20px; text-indent:1ch each-line; text-transform:uppercase}'
+            .'@page {size:72px 100px;margin:0} @page:first {size:108px 25px}</style>'
+            ."<h2>  aBcd \t<wbr>  ef<wbr>Gh<wbr>ijklmn<wbr>opQ  </h2>";
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(2, $pages);
+        self::assertSame(['ABCD EF'], array_column($pages[0], 'text'));
+        self::assertSame(['GH', 'IJKLMN', 'OPQ'], array_column($pages[1], 'text'));
+        $lines = array_merge(...$pages);
+        self::assertSame(['aBcd ef', 'Gh', 'ijklmn', 'opQ'], array_column($lines, 'original'));
+        self::assertSame([12, 0, 0, 0], array_column($lines, 'leftPx'));
+        self::assertSame([false, false, false, false], array_column($lines, 'spaceAfter'));
+    }
+
     public function testMarkersAloneDoNotChooseTheFirstNamedPage(): void
     {
         $style = '<style>@page {size:100px 100px;margin:0} @page A {size:140px 100px} p {page:A}</style>';
