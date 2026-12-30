@@ -130,6 +130,49 @@ final class PreformattedTest extends PaginationTestCase
         self::assertStringContainsString('<43> Tj', $pdf);
     }
 
+    #[TestWith(['inter-word', '', '   ', 48, 36, "9.000000 Tw <412042> Tj\n0 Tw\n<202020> Tj"])]
+    #[TestWith(['inter-word', 'letter-spacing:1px;word-spacing:2px', '   ', 49, 44, "<412042> Tj\n1.500000 Tw\n<2020> Tj"])]
+    #[TestWith(['inter-character', 'letter-spacing:1px;word-spacing:2px', '   ', 49, 44, "<4120> Tj\n0.750000 Tc\n<422020> Tj"])]
+    #[TestWith(['inter-word', 'letter-spacing:1px;word-spacing:2px', '&#9;', 49, 78, "<20> Tj\n[-3200.000000] TJ"])]
+    public function testJustificationStopsBeforeHangingSpaces(
+        string $method, string $spacing, string $spaces, int $left, int $width, string $operators,
+    ): void {
+        $css = 'pre {font-size:20px;width:4ch;white-space:pre-wrap;text-align:justify;text-justify:'.$method.';'.$spacing.'}';
+        $body = '<pre>A B<mark>'.$spaces.'</mark>CCCC</pre>';
+        [[$line]] = $this->pages($body, $css, '@page {margin:0}');
+        [$mark] = $line->decorations()['background'];
+        self::assertEquals([$left, $width], [$mark->leftPx, $mark->widthPx]);
+        self::assertEquals($left + $width, $line->textRightPx());
+        self::assertStringContainsString($operators, Pdf::html('<style>'.$css.'</style>'.$body)->output());
+    }
+
+    #[TestWith(['&#9;', 119, "[-4600.000000] TJ\n"])]
+    #[TestWith([' ', 27, ''])]
+    public function testWordSpacingAppliesOnlyToRealTrailingSpaces(string $space, int $width, string $adjustment): void
+    {
+        $css = 'pre {font-size:20px;letter-spacing:1px;word-spacing:2px}';
+        $body = '<pre><mark>A'.$space.'</mark><br>B</pre>';
+        [[$line]] = $this->pages($body, $css, '@page {margin:0}');
+        self::assertEquals($width, $line->decorations()['background'][0]->widthPx);
+        self::assertEquals($width, $line->textRightPx());
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$body)->output();
+        self::assertStringContainsString("1.500000 Tw 0.750000 Tc <41> Tj\n0 Tc\n<20> Tj\n".$adjustment."0 Tw\n<20> Tj", $pdf);
+    }
+
+    #[TestWith([' '])]
+    #[TestWith(['&#9;'])]
+    public function testZeroWidthWhitespaceCannotMovePastTheRightEdge(string $space): void
+    {
+        $css = 'pre {font-size:20px;width:12px;letter-spacing:1px;word-spacing:-13px;text-align:right}';
+        $body = '<pre><mark>'.$space.'</mark></pre>';
+        [[$line]] = $this->pages($body, $css, '@page {margin:0}');
+        self::assertEquals(12, $line->leftPx);
+        self::assertEquals(12, $line->textRightPx());
+        self::assertSame([], $line->decorations());
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$body)->output();
+        self::assertStringContainsString('-9.750000 Tw 0.750000 Tc <20> Tj', $pdf);
+    }
+
     public function testProportionalTabStopsUseTheSpaceWidthAndRestartOnEachLine(): void
     {
         $css = 'pre {font:20px serif;text-align:end;width:100px}';
@@ -159,6 +202,14 @@ final class PreformattedTest extends PaginationTestCase
         [$first, $next] = iterator_to_array(TextLayout::pages($flow));
         self::assertSame(['  '], array_column($first, 'text'));
         self::assertEquals([12], array_column($next, 'leftPx'));
+    }
+
+    public function testRewrappingTrimsOnlyTheCollapsedSpaceAfterAPreservedRun(): void
+    {
+        $body = '<p><span style="white-space:break-spaces">ABCDE </span> </p>';
+        $pages = $this->pages($body, 'p {font-size:20px}',
+            '@page {size:96px 75px;margin:0} @page:first {size:48px 25px}');
+        self::assertSame([[['ABCD', 0, 18]], [['E ', 0, 18]]], $this->lines($pages));
     }
 
     public function testWrappingResumesWithThePreservedSpacesOnAWiderSheet(): void
