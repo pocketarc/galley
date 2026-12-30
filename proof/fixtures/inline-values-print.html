@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="inline-values-ref.html">
+<style>
+  @page { size: 96px 50px; margin: 0; }
+  h1 { font: 20px/25px Courier; }
+  time[datetime="09:00"] { color: navy; }
+  del[cite="#fares"] { color: maroon; }
+  ins[datetime="2026-04-20"] { color: green; }
+  data[value="18"] { font-weight: bold; }
+</style>
+<h1 id="fares">Bus <time datetime="09:00">9 am</time>
+  <del cite="#fares"><data value="24">$24</data></del>
+  <ins datetime="2026-04-20"><data value="18">$18</data></ins></h1>
