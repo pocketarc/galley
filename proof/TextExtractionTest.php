@@ -165,6 +165,13 @@ final class TextExtractionTest extends TestCase
         self::assertStringContainsString("\n0 Tw\n0 Tc\n<".bin2hex('1 ')."> Tj\nET", $pdf);
     }
 
+    public function testCopyingAnAbbreviationAcrossPagesKeepsItsOriginalCaseAndOmitsTheExpansion(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/abbreviation-print.html');
+        self::assertIsString($html);
+        self::assertSame(['asc', "ii\nUTC ETA kg"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingUnderlinedWordsAcrossPagesPreservesTheOriginalCaseAndSpaces(): void
     {
         $html = '<style>@page {size:60px 25px; margin:0} p {font:20px/25px Courier; text-transform:uppercase}</style>'

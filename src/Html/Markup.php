@@ -45,7 +45,7 @@ final class Markup
     public static function isInlineText(string $tag): bool
     {
         return in_array($tag, [
-            'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'u', 's', 'ins', 'del',
+            'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'abbr', 'u', 's', 'ins', 'del',
             'small', 'sub', 'sup', 'mark', 'time', 'data',
         ], true);
     }
