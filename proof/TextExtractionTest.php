@@ -43,6 +43,16 @@ final class TextExtractionTest extends TestCase
         self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testPopplerInfersSpacesBetweenWidelySeparatedFooterCharacters(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/page-text-alignment-print.html');
+        self::assertIsString($html);
+        $narrow = str_replace('width: 120px', 'width: 40px', $html, $count);
+        self::assertSame(1, $count);
+        self::assertSame(["One\nA B C\nP 1 X", "Two\nA B C\nP 2 X"], $this->extractPages(Pdf::html($html)->output()));
+        self::assertSame(["One\nA B C\nP1X", "Two\nA B C\nP2X"], $this->extractPages(Pdf::html($narrow)->output()));
+    }
+
     public function testCopyingColoredTextPreservesCaseAndCollapsesFormFeedsAcrossSpans(): void
     {
         $html = '<style>@page {size:48px 25px; margin:0} p {font-size:20px; text-transform:uppercase}</style>'

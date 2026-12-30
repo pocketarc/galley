@@ -1,0 +1,26 @@
+<!doctype html>
+<link rel="match" href="page-text-alignment-ref.html">
+<style>
+  @page {
+    size: 200px 144px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    text-align: justify-all;
+    @top-center {
+      content: "A B C";
+      padding: 0 20px;
+      text-align: inherit;
+      background: #fc9;
+    }
+    @bottom-center {
+      content: "P" counter(page) "X";
+      width: 120px;
+      text-align-last: justify;
+      text-justify: inter-character;
+      background: #cf9;
+    }
+  }
+  p + p { break-before: page; }
+</style>
+<p>One</p>
+<p>Two</p>

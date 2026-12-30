@@ -31,6 +31,7 @@ final class Declarations
         'font-style', 'font-weight', 'font-size', 'line-height', 'font-family',
     ];
 
+    private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
     private const array BACKGROUND_BOXES = ['border-box', 'padding-box', 'content-box'];
 
@@ -85,6 +86,8 @@ final class Declarations
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset($value, $viewport);
+            } elseif (in_array($name, self::ALIGNMENT_PROPERTIES, true)) {
+                $properties = self::alignment($name, $value);
             } elseif ($name === 'text-transform') {
                 $transform = TextTransform::tryFrom($value);
                 $properties = $transform === null ? [] : [$name => $transform];
@@ -147,12 +150,16 @@ final class Declarations
         $shared = match ($name) {
             'color' => [$name => $initial ? Color::BLACK : null],
             'text-transform' => [$name => $initial ? TextTransform::None : null],
+            'text-justify' => [$name => $initial ? 'auto' : null],
+            'text-align' => [
+                'text-align-all' => $initial ? TextAlign::Left : null,
+                'text-align-last' => $initial ? TextAlign::Auto : null,
+            ],
+            'text-align-all' => [$name => $initial ? TextAlign::Left : null],
+            'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
             'word-spacing', 'letter-spacing' => [$name => $initial ? self::textSpacing('normal', viewport: false) : null],
             default => null,
         };
-        if ($context === DeclarationContext::MarginBox && $name === 'text-align') {
-            return [$name => $initial ? TextAlign::Left : null];
-        }
         if ($context !== DeclarationContext::Element || $shared !== null) {
             return $shared;
         }
@@ -166,13 +173,6 @@ final class Declarations
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'text-indent' => [$name => $initial ? TextIndent::parse('0') : null],
-            'text-justify' => [$name => $initial ? 'auto' : null],
-            'text-align' => [
-                'text-align-all' => $initial ? TextAlign::Left : null,
-                'text-align-last' => $initial ? TextAlign::Auto : null,
-            ],
-            'text-align-all' => [$name => $initial ? TextAlign::Left : null],
-            'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
             'writing-mode' => [$name => $initial ? 'horizontal-tb' : null],
             'direction' => [$name => $initial ? 'ltr' : null],
             default => null,
@@ -297,7 +297,6 @@ final class Declarations
         }
 
         $parsed = match ($name) {
-            'text-align' => TextAlign::position($value),
             'vertical-align' => in_array($value, ['top', 'middle', 'bottom'], true) ? $value : null,
             'z-index' => in_array($value, ['auto', 'initial', 'unset', 'inherit'], true)
                 ? 0 : self::signedInteger($value),
@@ -593,16 +592,6 @@ final class Declarations
 
             return $indent === null ? [] : [$name => $indent];
         }
-        if ($name === 'text-align' || $name === 'text-align-all' || $name === 'text-align-last') {
-            return self::alignment($name, $value);
-        }
-        if ($name === 'text-justify') {
-            return match ($value) {
-                'auto', 'none', 'inter-word', 'inter-character' => [$name => $value],
-                'distribute' => [$name => 'inter-character'],
-                default => [],
-            };
-        }
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
@@ -792,6 +781,13 @@ final class Declarations
 
     private static function alignment(string $name, string $value): array
     {
+        if ($name === 'text-justify') {
+            return match ($value) {
+                'auto', 'none', 'inter-word', 'inter-character' => [$name => $value],
+                'distribute' => [$name => 'inter-character'],
+                default => [],
+            };
+        }
         if ($value === 'match-parent') {
             return match ($name) {
                 'text-align' => ['text-align-all' => null, 'text-align-last' => $value],

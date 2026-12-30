@@ -366,6 +366,21 @@ To center a title 100 pixels wide in a 50-pixel top margin, use `@page { margin-
 
 To limit a centered header to 120 pixels wide, use `@page { @top-center { content: "Orders"; max-width: 120px; box-sizing: border-box; padding: 0 8px; border: 2px solid } }`. With 8 pixels of padding and a 2-pixel border on each side, the title has up to 100 pixels of space. The text must fit on one line. You can also set `min-width`, `min-height` and `max-height`.
 
+This rule places the first and last letters of `ORDERS` at opposite ends of a 120-pixel margin box.
+
+```css
+@page {
+  @top-center {
+    content: "ORDERS";
+    width: 120px;
+    text-align: justify-all;
+    text-justify: inter-character;
+  }
+}
+```
+
+A page label occupies a single line. With `text-align: justify` alone, that line is left-aligned. To inherit the alignment set on `@page`, use `text-align: inherit` in the margin box.
+
 To give a title a double underline, use `@page { @top-center { content: "Orders"; text-decoration: underline double 1px navy; text-underline-offset: 3px } }`. Both lines end at the last letter. To draw a rule across the full width of the box, use `border-bottom`.
 
 To frame a running header without changing its size, set `outline` on the `@top-center` margin box.
@@ -539,7 +554,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 210 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 100 of its 211 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

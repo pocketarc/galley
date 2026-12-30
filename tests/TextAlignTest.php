@@ -130,16 +130,16 @@ final class TextAlignTest extends TestCase
         yield ['p { text-justify:inter-letter }'];
         yield ['p { text-justify:inter-/**/character }'];
         yield ['span { text-justify:inter-character }'];
-        yield ['@page { text-justify:inter-word }'];
-        yield ['@page { @top-left { text-justify:auto } }'];
+        yield ['@page { text-justify:normal }'];
+        yield ['@page { @top-left { text-justify:normal } }'];
         yield ['span { text-align-last:center }'];
         yield ['span { text-align-all:right }'];
-        yield ['@page { text-align-last:center }'];
-        yield ['@page { @top-left { text-align-last:center } }'];
+        yield ['@page { text-align-last:justify-all }'];
+        yield ['@page { @top-left { text-align-last:justify-all } }'];
         yield ['p { text-align:right left }'];
         yield ['html { text-align:middle }'];
         yield ['.word { text-align:center }'];
-        yield ['@page { text-align:end }'];
+        yield ['@page { text-align:auto }'];
         yield ['@page { @top-center { text-align:en/**/d } }'];
         yield ['p { direction:rtl; text-align:start }'];
     }

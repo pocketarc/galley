@@ -201,9 +201,9 @@ final class TextDefaultsTest extends PaginationTestCase
     #[TestWith(['p {white-space:inherit wrap}'])]
     #[TestWith(['p {text-align:revert}'])]
     #[TestWith(['p {color:unset red}'])]
-    #[TestWith(['@page {text-align:inherit}'])]
+    #[TestWith(['@page {text-align:inherit right}'])]
     #[TestWith(['@page {line-break:unset}'])]
-    #[TestWith(['@page {@top-left {text-align-last:inherit}}'])]
+    #[TestWith(['@page {@top-left {text-align-last:inherit auto}}'])]
     #[TestWith(['@page {@top-left {white-space:initial}}'])]
     #[TestWith(['@page {@top-left {text-transform:revert-layer}}'])]
     public function testKeywordsDoNotExpandTheSupportedContexts(string $css): void
