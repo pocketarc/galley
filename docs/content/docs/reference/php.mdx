@@ -29,6 +29,7 @@ sources:
   - src/PdfWriter.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
+  - tests/BorderStyleTest.php
   - tests/CharacterWidthTest.php
   - tests/CssTest.php
   - tests/FirstPageTest.php
@@ -186,7 +187,7 @@ The default printable area measures 720 by 960 pixels. With 16-pixel Courier and
 
 For example, `new Paper(200, 100, 8, paddingLeftPx: 12)` leaves 184 pixels between the side margins. The printable area starts 20 pixels from the left edge and measures 172 pixels across. With `@page { padding-left: 0 }`, the printable width increases to 184 pixels.
 
-If you supply any positive border width, Galley uses a solid [page border](/reference/html/#page-borders) in the page's text color. Each edge keeps its supplied width until CSS overrides it. For example, `new Paper(200, 100, 8, borderLeftPx: 4)` draws only the left border and leaves 180 pixels across for text. With `@page { border-right-width: 2px }`, the left border stays 4 pixels wide and the printable width drops to 178 pixels.
+If you supply any positive border width, Galley uses a solid [page border](/reference/html/#page-borders) in the page's text color. Each edge keeps its supplied width until CSS overrides it. A style of `none` or `hidden` on one side removes that border from the resulting `Paper` and leaves the other three sides unchanged. For example, `new Paper(200, 100, 8, borderLeftPx: 4)` draws only the left border and leaves 180 pixels across for text. With `@page { border-right-width: 2px }`, the left border stays 4 pixels wide and the printable width drops to 178 pixels.
 
 With all four widths at zero, the default style is `none` and `border-style: solid` gives each side a 3-pixel width unless CSS specifies another width. In either case, the `border` shorthand resets all four widths. Use `@page { border: none }` to remove a border supplied in PHP.
 
