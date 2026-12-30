@@ -6,8 +6,13 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Html\TextRun;
+use PocketArc\Galley\Html\WrapContext;
+use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\InlineText;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -97,6 +102,28 @@ final class TextWrapTest extends PaginationTestCase
         $paper = '@page {size:96px 75px;margin:0} @page:first {size:60px 25px}';
         $pages = $this->pages('<p>Next <span>Gate 12</span> <span>Row 5</span></p>', $css, $paper);
         self::assertSame([[['Next', 0, 18]], [['Gate 12', 0, 18], ['Row 5', 0, 43]]], $this->lines($pages));
+    }
+
+    public function testRewrappingResumesAfterTheFinalNowrapSpan(): void
+    {
+        $html = '<p><span style="white-space:nowrap">AA BB</span> ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>';
+        $paper = '@page {size:96px 60px;margin:0} @page:first {size:30px 25px}';
+        $pages = $this->pages($html, 'html {font-size:10px}', $paper);
+
+        self::assertSame(['AA BB'], array_column($pages[0], 'text'));
+        self::assertTrue($pages[0][0]->spaceAfter);
+        self::assertSame(['ABCDEFGHIJKLMNOP', 'QRSTUVWXYZ'], array_column($pages[1], 'text'));
+    }
+
+    public function testUnrestrictedSuffixHasNoWrappingRules(): void
+    {
+        $box = new InlineBox(Font::Courier, 10, 12);
+        $inline = new InlineText('#000000', null, $box);
+        $nowrap = WrapContext::child(null, ['text-wrap-mode' => true]);
+        $inline->append(new TextRun('AA BB', TextTransform::None, '#000000', wrapping: $nowrap));
+        $inline->append(new TextRun(' ABCDEFGHIJ', TextTransform::None, '#000000'));
+
+        self::assertSame([], $inline->slice(6)->wrapModes());
     }
 
     #[TestWith(['<p>ABC DEF</p>'])]

@@ -52,7 +52,8 @@ final class Paginator
             }
             $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top <= $height) {
+            // A row that fits vertically can still contain all the text Galley couldn't wrap.
+            if (!$row->retryOnNextPage && $row->requiredBottom() - $top <= $height) {
                 $page[] = $row;
                 $rows->next();
                 continue;
