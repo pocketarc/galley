@@ -579,6 +579,7 @@ final class MarginBoxCssTest extends TestCase
             'text-align: justify', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
             'margin: --1px', 'padding: auto', 'color: transparent', 'font-size: 12',
+            'display: none', 'bookmark-label: content()', 'word-spacing: 1vw', 'text-underline-offset: 1vh',
             'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
             'content "Missing colon"', 'content: "A" text-align: right',
         ] as $declaration) {
@@ -636,13 +637,14 @@ final class MarginBoxCssTest extends TestCase
             self::assertIsArray($box);
             self::assertEqualsCanonicalizing([
                 'font', 'font-size', 'line-height', 'content', 'text-align', 'text-transform', 'vertical-align', 'color',
-                'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height', 'decorations', 'outline', 'z-index',
-                'border-width', 'border-style', 'border-color', 'box-sizing', 'min-width', 'max-width', 'min-height', 'max-height',
+                'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height',
+                'decorations', 'outline', 'z-index', 'border-width', 'border-style', 'border-color', 'box-sizing',
+                'min-width', 'max-width', 'min-height', 'max-height',
             ], array_keys($box));
             self::assertNull($box['background-color']);
-            self::assertSame(0, $box['z-index']);
+            self::assertNull($box['decorations']);
             self::assertNull($box['outline']);
-            self::assertSame([], $box['decorations']);
+            self::assertSame(0, $box['z-index']);
             self::assertSame('border-box', $box['background-clip']);
             self::assertSame([0, 0, 0, 0], $box['padding']);
             self::assertSame([0, 0, 0, 0], $box['margin']);

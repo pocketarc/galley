@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Layout\InlinePaint;
+use PocketArc\Galley\Html\Markup;
 
 final readonly class TextDecoration
 {
@@ -20,8 +20,11 @@ final readonly class TextDecoration
         private string $color,
         private string $lineStyle,
         private Length|int|string $thickness,
-        private array|int|string $offset,
-        public array $active,
+        private SignedLength|int|string $offset,
+        private int $blockSizePx,
+        public ?DecorationLine $active,
+        public ?DecorationLine $background,
+        private array $topByKind,
     ) {}
 
     public static function parse(string $name, string $value, bool $viewport = true): array
@@ -86,10 +89,11 @@ final readonly class TextDecoration
     public static function forElement(
         string $tag,
         array $style,
-        int $size,
+        TextAlignment $alignment,
         ?self $parent,
-        ?int $rise = null,
+        int $risePx = 0,
     ): ?self {
+        $size = $alignment->font->sizePx;
         $lines = $style['text-decoration-line'] ?? match ($tag) {
             'u', 'ins' => ['underline'],
             's', 'del' => ['line-through'],
@@ -115,39 +119,55 @@ final readonly class TextDecoration
             $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
-        $active = [];
-        if ($rise === null) {
-            foreach ($parent->active ?? [] as $paint) {
-                if ($paint->kind !== 'background') {
-                    $active[] = $paint->inBlock($size);
-                }
-            }
-        } else {
-            $active = $parent->active ?? [];
-            if (isset($style['background-color'])) {
-                $active[] = new InlinePaint('background', $style['background-color'], $size, $rise);
+        $active = $parent?->active;
+        $inline = Markup::isInlineText($tag);
+        // With negative letter spacing, a child's background can cover an earlier sibling
+        // even when it matches the parent's background.
+        $canOverlap = $inline && $alignment->letterSpacingPx < 0;
+        $background = $inline ? $parent?->background : null;
+        if ($inline && isset($style['background-color'])) {
+            $fill = $style['background-color'];
+            if ($canOverlap || $background === null || $background->color !== $fill
+                || $background->inlineSizePx !== $size || $background->risePx !== $risePx) {
+                $background = new DecorationLine('background', $fill, null, null, $size, $risePx, $background);
             }
         }
         if ($lines === [] && $color === Color::CURRENT && $lineStyle === 'solid'
-            && $thickness === 'auto' && $offset === 'auto' && $active === []) {
+            && $thickness === 'auto' && $offset === 'auto' && $active === null && $background === null) {
             return null;
         }
+        $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
+        $topByKind = $parent->topByKind ?? [];
+        // Dashes start at each element's left edge, and each row of dots is centered in the available width.
+        // Only after layout can the renderer check whether two nested patterns cover the same area.
+        $canReuseLine = !$canOverlap && ($lineStyle === 'solid' || $lineStyle === 'double');
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
             }
+            $lineColor = Color::resolve($color, $style['color']);
             $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
-            $top = null;
+            $thicknessPx = is_int($width) ? max(1, $width) : null;
+            $offsetPx = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $top = is_array($offset) ? $offset[1] * $offset[0]->resolve(percentOf: $size) : $offset;
+                $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
-            if ($color === Color::TRANSPARENT) {
+            if ($lineColor === Color::TRANSPARENT) {
                 continue;
             }
-            $active[] = new InlinePaint($line, Color::resolve($color, $style['color']), $size, $rise ?? 0,
-                $top, is_int($width) ? max(1, $width) : null, $lineStyle);
+            $previous = $topByKind[$line] ?? null;
+            if ($canReuseLine && $previous?->color === $lineColor && $previous->risePx === $risePx
+                && $previous->style === $lineStyle
+                && $previous->thicknessPx === $thicknessPx && $previous->offsetPx === $offsetPx
+                && (($previous->inlineSizePx ?? $blockSizePx) === $size
+                    || ($thicknessPx !== null && $offsetPx !== null))) {
+                continue;
+            }
+            $active = new DecorationLine($line, $lineColor, $offsetPx, $thicknessPx,
+                $inline ? $size : null, $risePx, $active, $lineStyle);
+            $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $lineStyle, $thickness, $offset, $active);
+        return new self($lines, $color, $lineStyle, $thickness, $offset, $blockSizePx, $active, $background, $topByKind);
     }
 }
