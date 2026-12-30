@@ -29,7 +29,7 @@ final class ZeroWidthSpaceTest extends PaginationTestCase
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
         $bytes = $pdf->output();
-        self::assertSame(1, substr_count($bytes, '/S /H2 '));
+        self::assertSame(['Document', 'H2', 'P'], $this->structure($bytes, [1, 2]));
         self::assertStringContainsString('/Title <'.bin2hex('ord-57a9').'>', $bytes);
         preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $text);
         self::assertSame('ORD-57A9ABCDE F', hex2bin(implode('', $text[1])));
@@ -62,6 +62,15 @@ final class ZeroWidthSpaceTest extends PaginationTestCase
         foreach (Font::cases() as $font) {
             self::assertSame(Pdf::html($css.$expected, font: $font)->output(), Pdf::html($css.$input, font: $font)->output());
         }
+    }
+
+    #[TestWith(['&#8203;'])]
+    #[TestWith([' &#8203; &#8203; '])]
+    public function testMarkersBetweenATermAndItsDescriptionKeepOneListItem(string $markers): void
+    {
+        $html = '<dl><dt>Size</dt>'.$markers.'<dd>Large</dd></dl>';
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody', 'P']]]],
+            $this->structure(Pdf::html($html)->output(), [2]));
     }
 
     public function testMarkersAreTextForSelectorsAndDoNotChooseANamedPage(): void

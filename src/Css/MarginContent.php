@@ -31,7 +31,7 @@ final readonly class MarginContent
                 $literal .= $strings[$token[1]];
             } elseif (preg_match(self::COUNTER, $value, $token, 0, $offset)) {
                 if ($literal !== '') {
-                    $parts[] = $literal;
+                    $parts[] = self::collapseWhitespace($literal);
                     $literal = '';
                 }
                 // counters() requires a separator even though Galley has only one value per counter name on each sheet.
@@ -42,11 +42,9 @@ final readonly class MarginContent
                     throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
                 }
                 $name = $token[4] ?? 'decimal';
-                $named = $styles[CounterStyle::key($name)] ?? null;
-                $style = $named?->withFallbacks($styles) ?? CounterStyle::parse($name)
-                    ?? CounterSymbols::parse($name, $strings)
+                $style = CounterStyle::parse($name, $styles) ?? CounterSymbols::parse($name, $strings)
                     ?? throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
-                $parts[] = [$token[2], $style];
+                $parts[] = [$token[2], $style instanceof CounterSymbols ? $style->withFallbacks($styles) : $style];
             } else {
                 throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
             }
@@ -56,7 +54,7 @@ final readonly class MarginContent
             throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
         }
         if ($literal !== '') {
-            $parts[] = $literal;
+            $parts[] = self::collapseWhitespace($literal);
         }
 
         return new self($parts);
@@ -71,7 +69,7 @@ final readonly class MarginContent
         }
     }
 
-    public function text(int $page, int $pages, array $counters = []): string
+    public function text(array $counters): string
     {
         $text = '';
         foreach ($this->parts as $part) {
@@ -79,11 +77,7 @@ final readonly class MarginContent
                 $text .= $part;
             } else {
                 [$name, $style] = $part;
-                $text .= $style->format(match ($name) {
-                    'page' => $page,
-                    'pages' => $pages,
-                    default => $counters[$name] ?? 0,
-                });
+                $text .= $style->format($counters[$name] ?? 0);
             }
         }
 
@@ -92,8 +86,11 @@ final readonly class MarginContent
 
     public static function normalize(string $text): string
     {
-        $text = preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
+        return str_replace("\u{00a0}", ' ', trim(self::collapseWhitespace($text)));
+    }
 
-        return str_replace("\u{00a0}", ' ', trim($text));
+    private static function collapseWhitespace(string $text): string
+    {
+        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
     }
 }
