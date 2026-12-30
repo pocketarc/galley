@@ -214,7 +214,7 @@ final class InlineFontTest extends PaginationTestCase
                     $index = array_find_key($starts, static fn (int $start) => $start <= $i);
                     self::assertNotNull($index);
                     self::assertCount($index + 1, $lines);
-                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0][0]));
+                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0]->text));
                 }
             }
         }

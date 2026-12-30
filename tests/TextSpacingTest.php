@@ -195,7 +195,7 @@ final class TextSpacingTest extends TestCase
                     $first = array_find_key($starts, static fn (int $at) => $at <= $offset);
                     self::assertNotNull($first);
                     self::assertCount($first + 1, $lines);
-                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0][0]));
+                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0]->text));
                 }
             }
         }

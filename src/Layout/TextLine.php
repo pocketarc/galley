@@ -38,6 +38,9 @@ final readonly class TextLine
         private ?int $blockFontSizePx = null,
         public array $riseChanges = [],
         public ?StructureGroup $group = null,
+        public array $tabAdjustments = [],
+        public array $wordSpacingChanges = [],
+        private array $letterSpacingChanges = [],
     ) {}
 
     public function at(
@@ -51,22 +54,24 @@ final readonly class TextLine
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
-            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group);
+            $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
+            $this->wordSpacingChanges, $this->letterSpacingChanges);
+    }
+
+    public function letterSpacingChanges(): array
+    {
+        $changes = $this->letterSpacingChanges;
+        $last = strlen($this->text) - 1;
+        if ($last > 0 && ($changes === [] ? $this->letterSpacingPx : $changes[array_key_last($changes)]) != 0) {
+            $changes[$last] ??= 0;
+        }
+
+        return $changes;
     }
 
     public function textRightPx(): float
     {
-        $font = $this->font;
-        $size = $this->fontSizePx;
-        $advance = 0;
-        for ($i = 0; $i < strlen($this->text); ++$i) {
-            $font = $this->fontChanges[$i] ?? $font;
-            $size = $this->sizeChanges[$i] ?? $size;
-            $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
-        }
-
-        return $this->leftPx + $advance / 1000 + substr_count($this->text, ' ') * $this->wordSpacingPx
-            + max(0, strlen($this->text) - 1) * $this->letterSpacingPx;
+        return $this->measure();
     }
 
     public function verticalTextEdgePx(bool $bottom): int|float
@@ -100,28 +105,42 @@ final readonly class TextLine
             return [];
         }
 
+        $blockSize = $this->blockFontSizePx ?? $this->fontSizePx;
+        $backgrounds = new InlinePaint($this->baselinePx, $blockSize);
+        $lines = new InlinePaint($this->baselinePx, $blockSize);
+        $this->measure($backgrounds, $lines);
+
+        return $backgrounds->shapes() + $lines->shapes();
+    }
+
+    private function measure(?InlinePaint $backgrounds = null, ?InlinePaint $lines = null): float
+    {
         $font = $this->font;
         $size = $this->fontSizePx;
-        $advance = $spaces = $i = 0;
-        $blockSize = $this->blockFontSizePx ?? $this->fontSizePx;
-        $backgrounds = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
-        $lines = new InlinePaint($this->baselinePx, $blockSize, $this->letterSpacingPx);
+        $word = $this->wordSpacingPx;
+        $letter = $this->letterSpacingPx;
+        $letterChanges = $this->letterSpacingChanges();
+        $advance = $spacing = $i = 0;
+        $x = $this->leftPx;
         // At a line wrap, the space must survive copying without affecting layout.
         foreach ($this->decorationChanges + [strlen($this->text) => null] as $at => $style) {
             for (; $i < $at; ++$i) {
                 $font = $this->fontChanges[$i] ?? $font;
                 $size = $this->sizeChanges[$i] ?? $size;
                 $advance += $size * GlyphWidths::advance($font, $this->text[$i]);
+                $letter = $letterChanges[$i] ?? $letter;
+                $word = $this->wordSpacingChanges[$i] ?? $word;
+                $spacing += $letter;
                 if ($this->text[$i] === ' ') {
-                    ++$spaces;
+                    $spacing += $word + ($this->tabAdjustments[$i] ?? 0);
                 }
             }
-            $x = $this->leftPx + $advance / 1000
-                + $spaces * $this->wordSpacingPx + $at * $this->letterSpacingPx;
-            $backgrounds->change($style?->background, $x);
-            $lines->change($style?->active, $x);
+            $x = $this->leftPx + $advance / 1000 + $spacing;
+            $gap = $at === strlen($this->text) ? 0 : $letter;
+            $backgrounds?->change($style?->background, $x, $gap);
+            $lines?->change($style?->active, $x, $gap);
         }
 
-        return $backgrounds->shapes() + $lines->shapes();
+        return $x;
     }
 }

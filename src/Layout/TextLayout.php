@@ -404,6 +404,10 @@ final class TextLayout
             if ($row->line === null) {
                 continue;
             }
+            // A line can have more characters than columns when preserved spaces hang past the line end or take up no width.
+            if ($row->preservesSpaces) {
+                return $minimum;
+            }
             $breaker = $row->breaker ?? $this->breaker;
             $columns = $breaker->maxCharactersPerLine($next->printableWidthPx);
             if ($row->constraint !== null) {
@@ -870,7 +874,9 @@ final class TextLayout
         string $name,
         bool $firstInBlock,
     ): Generator {
-        $inline->trimEnd();
+        if ($inline->start === 0) {
+            $inline->trimEnd();
+        }
         if ($inline->text === '' && !$keepEmpty) {
             return;
         }
@@ -901,6 +907,7 @@ final class TextLayout
         // A negative indent can move text left of the block up to the printable edge.
         $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
         $offset = 0;
+        $spaceModes = $inline->spaceModes();
         try {
             $firstIndent = $restIndent = 0;
             if ($alignment->indent !== null && $text !== '') {
@@ -909,32 +916,30 @@ final class TextLayout
             $breaker = $breaker->withFonts($inline->fonts());
             $breaks = $alignment->anywhere ? [] : $inline->breaks;
             $wrapModes = $inline->wrapModes();
-            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent, $breaks, $wrapModes);
-            foreach ($lines as [$line, $spaceAfter, $lineWidth]) {
+            $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
+            foreach ($lines as $result) {
                 $indent = $offset === 0 ? $firstIndent : $restIndent;
-                $source = $inline->originalFor($offset, $line);
-                $styles = $inline->takeStyles($offset, strlen($line));
-                $offset += strlen($line) + ($spaceAfter ? 1 : 0);
+                $source = $inline->originalFor($offset, $result->text);
+                $styles = $inline->takeStyles($offset, strlen($result->text));
+                $offset += strlen($result->text) + ($result->spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $free = $width - $indent - $lineWidth;
-                [$shift, $wordSpacing, $letterSpacing] = $alignment->offsets($line, $free, $wraps);
-                if ($breaker->wordSpacingPx !== 0 && str_contains($line, ' ')) {
-                    $wordSpacing += $breaker->wordSpacingPx;
-                }
-                if (strlen($line) > 1) {
-                    $letterSpacing += $breaker->letterSpacingPx;
-                }
+                $free = $width - $indent - $result->widthPx;
+                [$shift, $word, $letter] = $alignment->offsets($result->alignedText(), $free, $wraps);
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
-                $row = $this->line($line, $position, $spaceAfter, $error ?? $lineError, $parent,
-                    $constraint, $wordSpacing, $letterSpacing, $source, $styles);
+                $row = $this->line($result->printable(), $position, $result->spaceAfter,
+                    $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
+                    $source === null ? null : $result->printable($source), $styles);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
                 $row->differentFirstWidth = $indent !== $restIndent;
                 $row->variableHeight = $inline->variableHeight;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === [];
-                if ($this->wrappedText !== null && !$row->softWrapAfter && $line !== $text) {
+                $row->preservesSpaces = $spaceModes !== [];
+                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
+                    && !$row->preservesSpaces;
+                if ($this->wrappedText !== null && !$row->softWrapAfter && $result->text !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];
                 }
@@ -955,6 +960,8 @@ final class TextLayout
                 $parent, $constraint, original: $inline->originalFor($offset, $remaining),
                 styles: $inline->takeStyles($offset, strlen($remaining)));
             $row->breaker = $breaker;
+            $row->preservesSpaces = $spaceModes !== [];
+            $row->canMeasureSuffix = !$row->preservesSpaces;
             if ($error === null && $this->sheetIndex === 0 && $this->rowCount > 1) {
                 $row->retryOnNextPage = $this->secondPageIsWider($name);
             }
@@ -978,8 +985,7 @@ final class TextLayout
         ?string $error,
         ?BlockBox $parent,
         ?BlockWidth $constraint = null,
-        float $wordSpacing = 0,
-        float $letterSpacing = 0,
+        ?LineSpacing $spacing = null,
         ?string $original = null,
         ?LineStyle $styles = null,
     ): Row {
@@ -988,12 +994,14 @@ final class TextLayout
         $styles ??= LineStyle::plain($parent->color ?? Color::BLACK, $breaker->base);
         $this->cursor += $styles->above + $styles->below;
         $line = new TextLine($text, $left, $top + $styles->above, $styles->font->sizePx,
-            $this->paragraph, $spaceAfter, $styles->color, $wordSpacing, $letterSpacing, $original,
+            $this->paragraph, $spaceAfter, $styles->color, $spacing->wordPx ?? 0, $spacing->letterPx ?? 0, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
             $styles->font->face, $styles->above, colorChanges: $styles->colorChanges,
             languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
             decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
-            blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group);
+            blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group,
+            tabAdjustments: $spacing->tabAdjustments ?? [], wordSpacingChanges: $spacing->wordChanges ?? [],
+            letterSpacingChanges: $spacing->letterChanges ?? []);
 
         return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint));

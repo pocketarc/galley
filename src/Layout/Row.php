@@ -14,6 +14,7 @@ final class Row
     public bool $softWrapAfter = false;
     public bool $retryOnNextPage = false;
     public bool $canMeasureSuffix = true;
+    public bool $preservesSpaces = false;
     public bool $differentFirstWidth = false;
     public bool $variableHeight = false;
     public int $avoidInsideDepth = 0;

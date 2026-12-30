@@ -143,6 +143,24 @@ final class PdfOutlineTest extends TestCase
         self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 15.00 null]", $objects[array_key_first($items)]);
     }
 
+    public function testPreservedSpacesOnTheirOwnLineStillSeparateWordsInTheLabel(): void
+    {
+        $html = '<h1 style="white-space:break-spaces;font-size:20px;width:2ch">AB  CD</h1>';
+        [, , $items] = self::outline(Pdf::html($html));
+        self::assertSame(['AB  CD'], array_values($items));
+    }
+
+    public function testBookmarkSkipsPreservedWhitespaceOnAnEarlierSheet(): void
+    {
+        $html = '<h1 style="white-space:pre">   &#9;&#10;Title</h1>';
+        $pdf = Pdf::html($html, new Paper(120, 20, 0));
+        [$objects, , $items] = self::outline($pdf);
+        self::assertSame(['Title'], array_values($items));
+        self::assertSame(1, preg_match('~/Kids \[\d+ 0 R (\d+) 0 R\]~', $objects[2], $pages));
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 15.00 null]", $objects[array_key_first($items)]);
+    }
+
+    #[TestWith(['<h1 style="white-space:pre">   &#9;</h1>'])]
     #[TestWith(['<p>Text</p>'])]
     #[TestWith(['<h1 hidden>Secret</h1><h2 style="display:none">Draft</h2>'])]
     #[TestWith(['<h3> </h3><h4><br></h4><h5><span hidden>Draft</span></h5>'])]

@@ -76,7 +76,7 @@ final class TextIndentTest extends TestCase
         self::assertCount(5, $articles[0]);
         $starts = [[10, 0], [10, 0], [10, 10, 10], [10, 0, 10, 0, 10], [10, 10, 0, 10, 0]];
         foreach ($articles[0] as $index => $article) {
-            $input = '<style>article {text-indent:10px}</style>'.str_replace('white-space:pre', 'white-space:pre-line', $article);
+            $input = '<style>article {text-indent:10px}</style>'.$article;
             self::assertSame($starts[$index], array_column($this->lines($input), 'leftPx'), $article);
         }
 

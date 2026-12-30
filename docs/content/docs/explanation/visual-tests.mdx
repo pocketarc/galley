@@ -120,6 +120,8 @@ sources:
   - proof/fixtures/pagination-ref.html
   - proof/fixtures/pre-line-print.html
   - proof/fixtures/pre-line-ref.html
+  - proof/fixtures/preformatted-print.html
+  - proof/fixtures/preformatted-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -508,6 +510,7 @@ sources:
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/TextRole.php
+  - src/Html/SpaceMode.php
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
@@ -517,6 +520,7 @@ sources:
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineSpacing.php
   - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/Paginator.php
@@ -525,6 +529,8 @@ sources:
   - src/Layout/Row.php
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
+  - src/Layout/WrapPoint.php
+  - src/Layout/WrappedLine.php
   - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
@@ -624,6 +630,7 @@ sources:
   - tests/PrintMediaTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
+  - tests/PreformattedTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
 ---
@@ -804,7 +811,7 @@ The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves righ
 
 `TextIndentTest.php` also checks eight supported values, six unsupported `calc()` expressions and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
 
-Two more WPT inputs check where indentation starts again. The [first-line examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-length-002.html) include a preserved newline, which the test keeps with `pre-line`. The [block examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html) check the text after a child block, both directly inside a `div` and inside a `span`.
+Two more WPT inputs check where indentation starts again. The [first-line examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-length-002.html) include a newline in a span with `white-space: pre`. The test uses that span unchanged. The [block examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html) check the text after a child block, both directly inside a `div` and inside a `span`.
 
 ## Why the justification reference uses page labels
 
@@ -905,6 +912,14 @@ The 13 characters in `17 Birch Road` take two lines. Galley wraps after `Birch`,
 `pre-line-ref.html` uses a paragraph with a fixed left margin for each line of text. It starts a new sheet after `Road` and leaves 25 pixels of padding above `Unit 5`. If Galley collapsed the two newlines into one, both lines on the second sheet would move up by 25 pixels. `WhiteSpaceTest.php` also checks that the PDF keeps the address in one paragraph across both pages.
 
 PHPUnit checks 27 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `white-space` and `white-space-collapse`. It also takes the span rule and the two spans from [`pre-line-051.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). The first span ends with `&NewLine;`. The second starts with a space that should disappear. PHPUnit checks for `AB` above `CD` and compares the PDF with one made using `AB<br>CD`. This covers the line break and spacing in that example. The full WPT comparison also requires floats and the Ahem font.
+
+## How tabs and trailing spaces affect alignment
+
+On the first sheet of `preformatted-print.html`, the highlighted word `run` follows a tab in a [`<pre>` block](/reference/html/#preformatted-text). Each Courier space takes 12 pixels. The first tab stop sits eight spaces beyond the 12-pixel margin, so both the highlight and the word start 108 pixels from the edge of the sheet.
+
+On the second sheet, two right-aligned blocks have room for six characters each. In the first block, `pre-wrap` lets three spaces hang after `AB`, so the letters sit flush right. The space after `CD` fits before the end of the block and shifts those letters one column to the left.
+
+In the second block, `break-spaces` puts four of the five spaces after `AB` on the first line. The fifth moves to the next line with `X`. The reference uses fixed margins to place the letters. PHPUnit checks which line contains each space, including the spaces that leave no visible mark.
 
 ## Why the invoice reference uses pixels
 
@@ -1224,7 +1239,7 @@ The reference removes the page margins and gives ordinary paragraphs those exact
 
 ## What the upstream cases check
 
-Proof runs 189 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 190 comparisons. In 100 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Ten more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other five check [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

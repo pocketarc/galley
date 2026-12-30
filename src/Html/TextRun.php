@@ -21,6 +21,7 @@ final readonly class TextRun
         public ?InlineBox $box = null,
         public ?TextDecoration $decoration = null,
         public ?WrapContext $wrapping = null,
+        public SpaceMode $spaces = SpaceMode::Collapse,
     ) {}
 
     public function display(string $before, ?string $language, ?string $previousLanguage = null): string

@@ -15,10 +15,9 @@ final class InlinePaint
     public function __construct(
         private readonly int|float $baselinePx,
         private readonly int $blockFontSizePx,
-        private readonly float $letterSpacingPx,
     ) {}
 
-    public function change(?DecorationLine $active, int|float $x): void
+    public function change(?DecorationLine $active, int|float $x, float $gap): void
     {
         // Extend decorations across a gap only if both characters share them.
         $previous = $this->previous;
@@ -30,7 +29,7 @@ final class InlinePaint
                 continue;
             }
             [$start, $index] = array_pop($this->starts);
-            $width = $x - $start - $this->letterSpacingPx;
+            $width = $x - $start - $gap;
             if ($width > 0) {
                 $this->paintOrder[$index] = [$previous->kind, $this->strokes($previous, $start, $width)];
             }

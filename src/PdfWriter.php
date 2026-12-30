@@ -659,6 +659,35 @@ final class PdfWriter
         return $line->color === Color::BLACK && $line->colorChanges === [] ? $stream : $stream."0 g\n";
     }
 
+    private static function spacingChanges(TextLine $line): array
+    {
+        $end = strlen($line->text);
+        $words = $line->wordSpacingChanges;
+        $letters = $line->letterSpacingChanges();
+        if ($words === [] && $letters === [] && $line->wordSpacingPx === 0.0 && $line->letterSpacingPx === 0.0) {
+            return [];
+        }
+        // PDF word and character spacing persist across line breaks and would affect
+        // the extra space used for text extraction.
+        if (($words === [] ? $line->wordSpacingPx : $words[array_key_last($words)]) != 0) {
+            $reset = isset($letters[$end - 1]) && !str_ends_with($line->text, ' ') ? $end - 1 : $end;
+            $words[$reset] = 0;
+        }
+        if (($letters === [] ? $line->letterSpacingPx : $letters[array_key_last($letters)]) != 0) {
+            $letters[$end] = 0;
+        }
+        $changes = [];
+        foreach (['Tw' => $words, 'Tc' => $letters] as $operator => $values) {
+            foreach ($values as $at => $value) {
+                $number = $value == 0 ? '0' : sprintf('%.6F', $value * self::POINTS_PER_PX);
+                $changes[$at] = ($changes[$at] ?? '').$number.' '.$operator."\n";
+            }
+        }
+        ksort($changes);
+
+        return $changes;
+    }
+
     private static function showText(
         TextLine $line,
         int $fontId,
@@ -674,15 +703,9 @@ final class PdfWriter
         $fonts = $line->fontChanges;
         $sizes = $line->sizeChanges;
         $rises = $line->riseChanges;
+        $tabs = $line->tabAdjustments;
         $rise = 0;
-        // PDF word and character spacing persist across line breaks and would affect
-        // the extra space used for text extraction.
-        $reset = $line->wordSpacingPx === 0.0 ? '' : "0 Tw\n";
-        $resetAt = $reset === '' ? null : strlen($text);
-        if ($line->letterSpacingPx !== 0.0) {
-            $reset .= "0 Tc\n";
-            $resetAt = max(0, strlen($text) - 1);
-        }
+        $spacing = self::spacingChanges($line);
         if ($line->spaceAfter) {
             if ($languages !== [] && $languages[array_key_last($languages)] !== null) {
                 $languages[strlen($text)] = null;
@@ -700,13 +723,13 @@ final class PdfWriter
         $mapped = false;
         $marked = false;
         do {
-            if ($offset === $resetAt) {
+            if (key($spacing) === $offset) {
                 if ($mapped) {
                     $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
                     $mapped = false;
                 }
-                $stream .= $reset;
-                $resetAt = null;
+                $stream .= $spacing[$offset];
+                next($spacing);
             }
             // A language change alone must preserve the paragraph's MCID
             // and text position. See W3C PDF19, example 3.
@@ -743,9 +766,11 @@ final class PdfWriter
                 $stream .= sprintf('%.2F Ts ', $rise * self::POINTS_PER_PX);
                 next($rises);
             }
-            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), $resetAt ?? PHP_INT_MAX,
+            $tab = key($tabs);
+            $end = min($offset + self::MAX_STRING_BYTES, strlen($text), key($spacing) ?? PHP_INT_MAX,
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
-                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX);
+                key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX,
+                $tab === null ? PHP_INT_MAX : $tab + 1);
             $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
                 if ($changed) {
@@ -763,14 +788,16 @@ final class PdfWriter
                 }
             }
             $stream .= '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
+            if ($tab === $end - 1) {
+                $stream .= sprintf("[%.6F] TJ\n", -1000 * $tabs[$end - 1] / $fontSizePx);
+                next($tabs);
+            }
             $offset = $end;
         } while ($offset < strlen($text));
         if ($mapped) {
             $stream .= sprintf("/F%d %.2F Tf\n", $fontId, $fontSizePx * self::POINTS_PER_PX);
         }
-        if ($resetAt !== null) {
-            $stream .= $reset;
-        }
+        $stream .= $spacing[$offset] ?? '';
         if ($rise !== 0) {
             $stream .= "0 Ts\n";
         }

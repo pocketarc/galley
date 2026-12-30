@@ -46,6 +46,7 @@ sources:
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/TextRole.php
+  - src/Html/SpaceMode.php
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
   - src/Html/WrapMode.php
@@ -53,10 +54,13 @@ sources:
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineSpacing.php
   - src/Layout/LineStyle.php
   - src/Layout/MarginLayout.php
   - src/Layout/StructureGroup.php
   - src/Layout/TextLine.php
+  - src/Layout/WrapPoint.php
+  - src/Layout/WrappedLine.php
   - src/Layout/TextLayout.php
   - src/Layout/Row.php
   - src/Layout/Paginator.php
@@ -171,6 +175,7 @@ sources:
   - tests/VariablePageHeightTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
+  - tests/PreformattedTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
 ---
@@ -253,7 +258,7 @@ Set `overflow-wrap` on `html`, `body`, [content blocks](/reference/html/#content
 
 ### White space
 
-`white-space` sets two inherited properties. `white-space-collapse` controls what happens to line feeds. [`text-wrap-mode`](https://www.w3.org/TR/css-text-4/#text-wrap-mode) controls whether Galley can wrap a line to fit. These properties apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`. Values are case-insensitive.
+`white-space` sets two inherited properties. `white-space-collapse` controls how Galley treats spaces, tabs and line feeds. [`text-wrap-mode`](https://www.w3.org/TR/css-text-4/#text-wrap-mode) controls whether Galley can wrap a line to fit. These properties apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), [inline text elements](/reference/html/#inline-fonts), `br` and `wbr`. Values are case-insensitive.
 
 | `white-space` | `white-space-collapse` | `text-wrap-mode` |
 | --- | --- | --- |
@@ -261,8 +266,12 @@ Set `overflow-wrap` on `html`, `body`, [content blocks](/reference/html/#content
 | `nowrap` | `collapse` | `nowrap` |
 | `pre-line` | `preserve-breaks` | `wrap` |
 | `preserve-breaks nowrap` | `preserve-breaks` | `nowrap` |
+| `pre` | `preserve` | `nowrap` |
+| `pre-wrap` | `preserve` | `wrap` |
+| `break-spaces` | `break-spaces` | `wrap` |
+| `break-spaces nowrap` | `break-spaces` | `nowrap` |
 
-All four combinations collapse runs of spaces and tabs to one space and drop spaces at the start and end of each line. With `collapse`, a line feed between words becomes a space. With `preserve-breaks`, it ends the line. A visible `<br>` always ends the line.
+The first four combinations collapse runs of spaces and tabs to one space and drop spaces at the start and end of each line. With `collapse`, a line feed between words becomes a space. With `preserve-breaks`, it ends the line. A visible `<br>` always ends the line.
 
 ```html
 <p style="white-space: pre-line">Ada   Reed
@@ -273,7 +282,15 @@ With enough room for each line, the paragraph prints `Ada Reed` above `17 Birch 
 
 HTML parsing converts a literal carriage return or a carriage return followed by a line feed to one line feed. The character references `&#10;` and `&NewLine;` also produce a line feed. Galley treats `&#13;` and form feeds as spaces.
 
-The `white-space` shorthand accepts `collapse` or `preserve-breaks` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
+Both `preserve` and `break-spaces` keep spaces, tabs and line feeds. The difference appears when text can wrap.
+
+- With `pre-wrap`, Galley can wrap after a run of spaces and tabs. Those characters hang past the end of a wrapped line and do not affect its alignment. Justification leaves their letter and word spacing unchanged. Before a forced break or the end of a block, they count toward alignment up to the available width.
+- With `break-spaces`, each space or tab takes up room on the line. Galley can wrap after each one, even within a run.
+- With `pre`, the whole line must fit, including trailing spaces.
+
+Tab stops start at the block's left content edge and repeat every eight spaces in the block font, including letter and word spacing. If the next stop is less than `0.5ch` away, Galley uses the following stop. The PDF stores a space for each tab and adjusts the width to reach the stop.
+
+The `white-space` shorthand accepts `collapse`, `preserve-breaks`, `preserve` or `break-spaces` alone or combined with `wrap` or `nowrap` in either order. An omitted property gets its initial value. For example, `white-space: wrap` resets line feeds to `collapse`. Use `text-wrap: wrap` or `text-wrap-mode: wrap` to change only wrapping.
 
 ```html
 <p style="width: 10ch; font-size: 20px">Go to <span style="white-space: nowrap">Gate 12</span></p>
@@ -283,7 +300,7 @@ In Courier, the first line has room for `Go to Gate`. The span keeps `Gate 12` t
 
 Inside `nowrap`, Galley skips optional breaks such as `<wbr>` and suppresses splits inside words, even with `line-break: anywhere`. A child can restore wrapping with `text-wrap: wrap`. If the text still cannot fit, Galley throws `InvalidArgumentException`.
 
-Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). It rejects `white-space: pre`, `pre-wrap` and `break-spaces`. None of these properties is available in `@page` or its margin boxes.
+Galley accepts only `wrap` and `nowrap` for `text-wrap` and `text-wrap-mode` apart from [CSS-wide keywords](/reference/html/#text-resets-and-inheritance). None of these properties is available in `@page` or its margin boxes.
 
 ### Letter case
 
@@ -447,13 +464,27 @@ Galley accepts up to 4,095 distinct inline language overrides per PDF. An inline
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 Starting a content block closes an open paragraph. In `<p>Orders<search>Find</search>`, the paragraph ends after `Orders`. With [`bookmark-level: 1`](/reference/html/#bookmark-properties) on the paragraph, the default bookmark label is `Orders`. Adding `</p>` after `</search>` throws an `InvalidArgumentException` because the paragraph has already ended.
 
 CSS selectors use the HTML element names. For example, `article + article { break-before: page }` starts a new page between adjacent articles. The selector `section:nth-of-type(2)` matches the second `<section>` under each parent, even if an `<aside>` comes between the two sections.
 
 Each `<header>` and `<footer>` prints once in document order. Use [margin boxes](/reference/html/#margin-boxes) to repeat a label on every page. A `<nav>` or `<search>` can contain plain text. Galley rejects links (`<a>`) and forms (`<form>`), even inside these blocks.
+
+### Preformatted text
+
+The [`<pre>` element](https://html.spec.whatwg.org/multipage/grouping-content.html#the-pre-element) defaults to `font-family: monospace` and [`white-space: pre`](/reference/html/#white-space). Galley adds no margins. Set `font-family: inherit` to use the surrounding font or `white-space: pre-wrap` to allow long lines to wrap.
+
+```html
+<pre>
+  start
+    run
+  end
+</pre>
+```
+
+The HTML parser drops one newline immediately after the opening tag. The example prints three lines in Courier. The first and last lines start two spaces in, and the middle line starts four spaces in. Applying `white-space: pre` to a `<div>` keeps the initial newline.
 
 ### Description lists
 
@@ -522,7 +553,7 @@ The heading prints in navy with eight pixels of space above it. Galley tries to 
 
 ### PDF bookmarks
 
-By default, each heading with visible text creates one bookmark. Selecting a bookmark takes the reader to the first line of text at the current zoom. Hidden elements, empty elements and blocks that contain only line breaks create no bookmarks.
+By default, each heading with visible text creates one bookmark. Selecting a bookmark takes the reader to the first line with visible text at the current zoom. Galley skips leading lines that contain only preserved spaces or tabs. Hidden elements and blocks without visible text create no bookmarks.
 
 Galley nests each bookmark under the nearest preceding bookmark with a smaller level number. If there is none, the bookmark appears at the top level. All branches start expanded by default.
 
@@ -972,7 +1003,7 @@ The initial font controls media queries and the root element's own `font-size`. 
 
 ## Block fonts
 
-`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. Each block can also set its own [font size and line height](/reference/html/#block-font-size-and-line-height).
+`body` and every content block accept the same [family names and lists](/reference/html/#root-font-family) as `html`. Each block inherits its parent's choice unless it sets a font of its own. [Preformatted blocks](/reference/html/#preformatted-text) use Courier by default. Each block can also set its own [font size and line height](/reference/html/#block-font-size-and-line-height).
 
 ```html
 <style>
@@ -1920,7 +1951,7 @@ Galley checks the winning values on each visible block, including empty blocks. 
 | Property | Where Galley adds the length |
 | --- | --- |
 | `letter-spacing` | Between adjacent characters on the same line, including the gaps on either side of a space |
-| `word-spacing` | Once per space between words after [white space collapses](/reference/html/#white-space) |
+| `word-spacing` | Once per space that remains after [white space processing](/reference/html/#white-space) |
 
 ```html
 <style>

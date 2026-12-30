@@ -451,13 +451,17 @@ final class Stylesheet
         return $this->styles[$element]['page'][1] ?? null;
     }
 
-    public function preservesBreaks(Element $element, bool $inherited): bool
+    public function whiteSpaceCollapse(Element $element, string $inherited): string
     {
         if ($element->localName === 'body') {
-            $inherited = $this->styles[$this->document->documentElement]['white-space-collapse'][1] ?? false;
+            $inherited = $this->styles[$this->document->documentElement]['white-space-collapse'][1] ?? 'collapse';
+        }
+        $rule = $this->styles[$element]['white-space-collapse'] ?? null;
+        if ($rule === null && $element->localName === 'pre') {
+            return 'preserve';
         }
 
-        return $this->styles[$element]['white-space-collapse'][1] ?? $inherited;
+        return $rule[1] ?? $inherited;
     }
 
     public function allowsBreak(Element $element, bool $inheritedNoWrap): bool
@@ -494,6 +498,7 @@ final class Stylesheet
         $style = $this->styles[$element] ?? [];
         $style += match ($element->localName) {
             'dd' => ['margin-left' => [[], 40]],
+            'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
             'code', 'kbd', 'samp' => ['font-family' => [[], Font::Courier]],

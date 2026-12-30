@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Html\Language;
+use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapContext;
 use PocketArc\Galley\Html\WrapMode;
@@ -19,6 +20,8 @@ final class InlineText
     private bool $pendingBreak = false;
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
+    private array $spaceModes = [];
+    private SpaceMode $lastSpaceMode = SpaceMode::Collapse;
     private ?array $pendingStrut = null;
     private array $styles = [];
     private array $fonts = [];
@@ -40,11 +43,16 @@ final class InlineText
 
     public function opportunity(): void
     {
-        if (str_ends_with($this->text, ' ')) {
+        if ($this->endsInCollapsedSpace()) {
             $this->setWrapMode(strlen($this->text) - 1, WrapMode::AllowSplits);
         } else {
             $this->pendingBreak = $this->text !== '';
         }
+    }
+
+    private function endsInCollapsedSpace(): bool
+    {
+        return $this->lastSpaceMode === SpaceMode::Collapse && str_ends_with($this->text, ' ');
     }
 
     private function setWrapMode(int $offset, WrapMode $mode): void
@@ -65,7 +73,7 @@ final class InlineText
     private function emptyBox(InlineBox $box): void
     {
         // Defer an empty box's strut until the next text run resolves the break.
-        if ($this->pendingBreak || str_ends_with($this->text, ' ')) {
+        if ($this->pendingBreak || $this->endsInCollapsedSpace()) {
             $this->pendingStrut = $this->extendStrut($this->pendingStrut, $box->above, $box->below);
         } else {
             $at = strlen($this->text);
@@ -105,9 +113,10 @@ final class InlineText
         $display = is_string($part) ? $part
             : $part->display($this->original ?? $this->text, $this->language, $previousLanguage->tag ?? $this->language);
         $offset = strlen($this->text);
-        $afterSpace = str_ends_with($this->text, ' ');
-        $piece = self::collapse($display);
-        $leadingSpace = str_starts_with($piece, ' ');
+        $spaces = $part->spaces ?? SpaceMode::Collapse;
+        $afterSpace = $this->endsInCollapsedSpace();
+        $piece = self::normalize($display, $spaces);
+        $leadingSpace = $spaces === SpaceMode::Collapse && str_starts_with($piece, ' ');
         // When a line ends at a collapsed space, each inline box that contributed
         // a space still counts toward the line height.
         if ($addsHeight && $leadingSpace) {
@@ -134,7 +143,8 @@ final class InlineText
         }
         if ($context !== null || $this->wrapping !== null) {
             // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
-            $boundary = $piece[0] === ' ' ? $mode : WrapContext::between($this->wrapping, $context);
+            $boundary = $spaces === SpaceMode::Collapse && $piece[0] === ' '
+                ? $mode : WrapContext::between($this->wrapping, $context);
             $this->setWrapMode($offset, $breakPending ? WrapMode::AllowSplits : $boundary);
             if (strlen($piece) > 1) {
                 $this->setWrapMode($offset + 1, $mode);
@@ -142,6 +152,9 @@ final class InlineText
             $this->wrapping = $context;
         }
         // Style offsets refer to text after whitespace collapses across inline elements.
+        if ($spaces !== $this->lastSpaceMode) {
+            $this->spaceModes[$offset] = $this->lastSpaceMode = $spaces;
+        }
         $previousFont = $this->fonts === [] ? $this->baseFont : $this->fonts[array_key_last($this->fonts)];
         if ($font != $previousFont) {
             $this->fonts[$offset] = $font;
@@ -159,15 +172,18 @@ final class InlineText
         }
         if ($display !== $raw) {
             $this->original ??= $this->text;
-            $this->original .= self::collapse($raw, $trim);
+            $this->original .= self::normalize($raw, $spaces, $trim);
         } elseif ($this->original !== null) {
             $this->original .= $piece;
         }
         $this->text .= $piece;
     }
 
-    private static function collapse(string $text, bool $trim = false): string
+    private static function normalize(string $text, SpaceMode $spaces, bool $trim = false): string
     {
+        if ($spaces !== SpaceMode::Collapse) {
+            return strtr($text, "\r\f", '  ');
+        }
         $collapsed = preg_replace('/\s+/', ' ', $text);
 
         return $trim ? ltrim($collapsed, ' ') : $collapsed;
@@ -176,7 +192,9 @@ final class InlineText
     public function trimEnd(): void
     {
         $this->finishBreak(beforeWord: false);
-        $this->text = rtrim($this->text, ' ');
+        if ($this->endsInCollapsedSpace()) {
+            $this->text = substr($this->text, 0, -1);
+        }
     }
 
     public function slice(int $offset): self
@@ -209,6 +227,11 @@ final class InlineText
     public function fonts(): array
     {
         return $this->changesInSlice($this->fonts);
+    }
+
+    public function spaceModes(): array
+    {
+        return $this->changesInSlice($this->spaceModes);
     }
 
     public function wrapModes(): array
