@@ -138,6 +138,9 @@ final readonly class TextDecoration
         }
         $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
         $topByKind = $parent->topByKind ?? [];
+        // Dashes start at each element's left edge, and each row of dots is centered in the available width.
+        // Only after layout can the renderer check whether two nested patterns cover the same area.
+        $canReuseLine = !$canOverlap && ($lineStyle === 'solid' || $lineStyle === 'double');
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
@@ -150,7 +153,7 @@ final readonly class TextDecoration
                 $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
             }
             $previous = $topByKind[$line] ?? null;
-            if (!$canOverlap && $previous?->color === $lineColor && $previous->risePx === $risePx
+            if ($canReuseLine && $previous?->color === $lineColor && $previous->risePx === $risePx
                 && $previous->style === $lineStyle
                 && $previous->thicknessPx === $thicknessPx && $previous->offsetPx === $offsetPx
                 && (($previous->inlineSizePx ?? $blockSizePx) === $size

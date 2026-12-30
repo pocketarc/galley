@@ -470,7 +470,7 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
-PHPUnit checks 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line`. Galley accepts 79 of the 84 valid examples and rejects all 17 invalid examples.
+The PHPUnit tests include 108 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration`, `text-decoration-line` and `text-decoration-style`. Galley accepts 85 of the 89 valid values and rejects all 19 invalid values.
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 

@@ -935,9 +935,11 @@ The reference places each half of the heading in a paragraph inside a block. Bot
 
 ## Why every other letter has an underline
 
-In `dashed-underline-print.html`, each Courier letter occupies six pixels. A [two-pixel dashed underline](/reference/html/#line-thickness-and-underline-offset) has six-pixel dashes and six-pixel gaps. The first dash sits under `A`, the second under `C` and the third under `E`. A green span changes the text color while the navy pattern continues across the line.
+In `dashed-underline-print.html`, each Courier letter occupies six pixels. A [two-pixel dashed underline](/reference/html/#line-thickness-and-underline-offset) has six-pixel dashes and six-pixel gaps. Nine letters fit on each line. The first line ends with a dash under `I`. The next line starts with a fresh dash under `J`. If the pattern continued across the line break, `J` would sit over a gap.
 
-The reference puts a solid underline on alternate letters and starts a new paragraph at `K`. `TextDecorationTest.php` checks that each line uses one PDF stroke and that the PDF keeps both lines in one paragraph.
+The text turns green at `B` and black again at `M`. Both letters sit over gaps in the navy underline. Restarting the pattern at either color change would put a dash there.
+
+The reference puts a solid underline on alternate letters and starts a new paragraph at `J`. `TextDecorationTest.php` checks that each line uses one PDF stroke and that the PDF keeps both lines in one paragraph.
 
 ## Why the larger word has a thicker underline
 

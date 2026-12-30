@@ -107,9 +107,10 @@ final class TextDecorationTest extends TestCase
         self::assertIsString($html);
         $pages = $this->pages($html);
         self::assertCount(1, $pages);
-        self::assertSame(['ABCDEFGHIJ', 'KLMNOPQRST'], array_column($pages[0], 'text'));
+        self::assertSame(['ABCDEFGHI', 'JKLMNOPQR'], array_column($pages[0], 'text'));
+        self::assertSame([[1 => '008000'], [3 => '000000']], array_column($pages[0], 'colorChanges'));
         foreach ($pages[0] as $index => $line) {
-            self::assertEquals([new PatternedLine(new Rectangle('000080', 0, 15 + 20 * $index, 60, 2), 'dashed')],
+            self::assertEquals([new PatternedLine(new Rectangle('000080', 0, 15 + 20 * $index, 54, 2), 'dashed')],
                 $line->decorations()['underline']);
         }
         $pdf = Pdf::html($html)->output();
@@ -147,6 +148,26 @@ final class TextDecorationTest extends TestCase
         self::assertStringContainsString('0.750000 0.450000 re W n', $visible);
         self::assertStringContainsString('0.450000 w '.$pattern, $visible);
         self::assertSame(1, substr_count($visible, ' l S'));
+    }
+
+    #[TestWith(['dashed', '0.000000', '4.500000'])]
+    #[TestWith(['dotted', '0.750000', '5.250000'])]
+    public function testNestedPatternsStartWithinTheirOwnBounds(string $style, string $outer, string $inner): void
+    {
+        $css = '<style>@page {size:30px 20px; margin:0} p {font:10px/20px Courier; text-underline-offset:2px}'
+            .'p, span {text-decoration:underline '.$style.' 2px}</style>';
+        $html = $css.'<p>A<span>B</span>C</p>';
+        [[$line]] = $this->pages($html);
+        self::assertEquals([
+            new PatternedLine(new Rectangle('000000', 0, 15, 18, 2), $style),
+            new PatternedLine(new Rectangle('000000', 6, 15, 6, 2), $style),
+        ], $line->decorations()['underline']);
+        $pdf = Pdf::html($html)->output();
+        self::assertStringContainsString("{$outer} 3.000000 m 13.500000 3.000000 l S", $pdf);
+        self::assertStringContainsString("{$inner} 3.000000 m 9.000000 3.000000 l S", $pdf);
+
+        $sameBounds = Pdf::html($css.'<p><span>ABC</span></p>')->output();
+        self::assertSame(1, substr_count($sameBounds, ' l S'));
     }
 
     public function testNestedPatternsKeepDistinctColorsThatCompareEqualAsNumbers(): void
