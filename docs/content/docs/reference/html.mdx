@@ -147,6 +147,7 @@ sources:
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
   - tests/NamedCounterStyleTest.php
+  - tests/PaddedCounterStyleTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxDecorationTest.php
   - tests/MarginBoxDimensionTest.php
@@ -2199,9 +2200,24 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 
 | Descriptor | Values | Effect |
 | --- | --- | --- |
-| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic` or `numeric` | Uses the same [numbering systems](#inline-counter-styles) as `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
-| `symbols` | One or more quoted strings or identifiers | Required. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| `system` | `cyclic`, `fixed`, `symbolic` (default), `alphabetic`, `numeric` or `extends decimal` | Use `extends decimal` for the digits 0 through 9. The other values select a [numbering system](#inline-counter-styles) from `symbols()`. After `fixed`, an optional integer from −2147483648 to 2147483647 sets the first value. It defaults to 1. |
+| `symbols` | One or more quoted strings or identifiers | Omit this descriptor with `extends decimal`. All other systems require it. Use at least two symbols with `alphabetic` or `numeric`. Quote symbols that contain spaces or punctuation such as `"*"`. |
+| [`pad`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-pad) | An integer from 0 to 2147483647 and one symbol, in either order | Sets the minimum length. Galley inserts one copy of the symbol for each missing character. The default is 0. |
+| [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric` and `extends decimal`. |
 | `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
+
+Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
+
+```css
+@counter-style Folio {
+  system: extends decimal;
+  pad: 3 "0";
+  negative: "(" ")";
+}
+@page { @bottom-center { content: counter(page, Folio) } }
+```
+
+Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same numbers print as `0001` and `(02)`. Galley counts grapheme clusters before it collapses whitespace. A padding symbol with two characters adds both characters for each missing position. Longer numbers keep all their digits. If the style cannot represent the value or the result exceeds 60 Unicode code points including padding and signs, Galley prints the plain decimal value.
 
 With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
 
@@ -2271,7 +2287,7 @@ Galley uses the running number from `counter(page)` or `counters(page, ".")` in 
 
 Only the running number contributes to the viewer label. If its styles differ across the sheet, Galley uses decimal. The built-in `upper-latin` and `upper-alpha` count as one style. A separate [definition of `upper-latin`](#named-counter-styles) can make them differ.
 
-Named and inline styles agree when they use the same system and the same symbol strings in the same order. For `fixed`, the starting values must also match. For example, with symbols `A B`, `fixed 1` prints `B` for 2 and `fixed 2` prints `A`. A sheet that uses both for the running number gets the viewer label `2`.
+Named and inline styles agree when they use the same numbering system, symbol strings in the same order, padding and negative signs. For `fixed`, the starting values must also match. For example, with symbols `A B`, `fixed 1` prints `B` for 2 and `fixed 2` prints `A`. A sheet that uses both for the running number gets the viewer label `2`.
 
 The viewer label follows the counter style before [case changes](/reference/html/#letter-case). For example, `@page { @bottom-right { content: "Page " counter(page, lower-roman); text-transform: uppercase } }` prints `PAGE IV` on the fourth sheet. Its PDF page label is `iv`.
 
