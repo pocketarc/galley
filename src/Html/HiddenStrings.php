@@ -28,7 +28,8 @@ final readonly class HiddenStrings
 
     public function resolve(): ?array
     {
-        $assignments = $this->styles->stringAssignments($this->element);
+        $assignments = GeneratedText::resolveAssignments($this->styles->stringSet($this->element),
+            $this->element, $this->styles->stringNames);
         if ($assignments === null) {
             return null;
         }

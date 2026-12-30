@@ -8,12 +8,33 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Selector;
+use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class GeneratedContentTest extends TestCase
 {
+    public function testOriginalTitleAndBookmarkTextStayUnresolvedUntilLayout(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:string(section)} }
+              h2 {string-set:section content(before) content(); bookmark-label:content() content(after)}
+              h2::before {content:attr(data-number)}
+              h2::after {content:"!"}
+            </style>
+            <h2 data-number="3">Returns</h2>
+            HTML;
+        $flow = Flow::read($html, new Paper());
+        [$body] = iterator_to_array($flow);
+        [$heading] = iterator_to_array($body->children);
+        self::assertNotNull($heading->stringSource);
+        self::assertNotNull($heading->bookmark);
+        self::assertSame([['section', ['3', TextSource::Text]]], $flow->stringAssignments($heading->stringSource));
+        self::assertSame([TextSource::Text, '!'], $heading->bookmark->labelParts());
+    }
+
     public function testOriginatingElementSelectorsAndIndependentCascades(): void
     {
         $html = <<<'HTML'

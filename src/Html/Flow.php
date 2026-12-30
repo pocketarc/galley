@@ -10,6 +10,7 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\Stylesheet;
@@ -143,7 +144,15 @@ final readonly class Flow implements IteratorAggregate
 
     public function metadataStrings(): iterable
     {
-        return $this->styles->metadataStrings();
+        if ($this->styles->stringNames === []) {
+            return;
+        }
+        $first = $this->document->head?->firstElementChild;
+        for ($element = $first; $element !== null; $element = $element->nextElementSibling) {
+            if ($this->styles->stringSet($element) !== []) {
+                yield new HiddenStrings($element, $this->styles);
+            }
+        }
     }
 
     public function metadata(): array
@@ -255,7 +264,8 @@ final readonly class Flow implements IteratorAggregate
 
     public function stringAssignments(Element $element): array
     {
-        return $this->styles->stringAssignments($element) ?? [];
+        return GeneratedText::resolveAssignments($this->styles->stringSet($element), $element,
+            $this->styles->stringNames, $this->styles->pseudoElements($element)) ?? [];
     }
 
     public function needsPageNumbers(): bool
@@ -356,9 +366,9 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($hidden) {
-                $strings = $this->styles->hiddenStrings($node, $collapse);
-                if ($strings !== null) {
-                    yield $strings;
+                if ($this->styles->stringNames !== [] && $this->styles->stringSet($node) !== []
+                    && $this->styles->display($node) === 'none' && !Markup::isMetadata($tag)) {
+                    yield new HiddenStrings($node, $this->styles, $this->styles->whiteSpaceCollapse($node, $collapse));
                 }
                 continue;
             }
