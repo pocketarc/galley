@@ -14,7 +14,7 @@ final class Length
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
 
-    private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+    private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
 
     private const array PIXELS_PER_UNIT = [
         'px' => [1, 1],
@@ -49,7 +49,7 @@ final class Length
             $sign = $value[0] === '-' ? -1 : 1;
             $value = substr($value, 1);
         }
-        if ($value === '0') {
+        if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
             return new self(0, '', 'px');
         }
         if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
@@ -178,11 +178,23 @@ final class Length
         return $this->cachedPixels = $this->sign * $pixels;
     }
 
-    public function percentageOf(int $numerator, int $denominator): int
+    public function percentageOf(int|float $numerator, int $denominator): int|float
     {
-        return $numerator === 0 ? 0 : $this->sign * $this->scaled(
-            $numerator, 100 * $denominator, self::MAX_PIXELS, self::PIXEL_ERROR,
-        );
+        if ($numerator == 0) {
+            return 0;
+        }
+        // The sheet limits keep these products below 2^53, so doubles represent them exactly.
+        $divisor = 100 * $denominator;
+        $limit = self::MAX_PIXELS * $divisor;
+        if ($numerator < 0 || $this->whole * $numerator > $limit) {
+            throw new InvalidArgumentException(self::PIXEL_ERROR);
+        }
+        $scaled = $this->product($numerator, self::PIXEL_ERROR);
+        if ($scaled > $limit || fmod($scaled, $divisor) !== 0.0) {
+            throw new InvalidArgumentException(self::PIXEL_ERROR);
+        }
+
+        return $this->sign * ($scaled / $divisor);
     }
 
     public function tabInterval(int $spaceAdvance): int
@@ -198,20 +210,26 @@ final class Length
             throw new InvalidArgumentException($error);
         }
 
-        // Rounding could hide a fraction of a pixel and let an invalid length pass validation.
-        $scaled = 0;
-        for ($index = strlen($this->fraction) - 1; $index >= 0; --$index) {
-            $scaled += intval($this->fraction[$index]) * $basis;
-            if ($scaled % 10 !== 0) {
-                throw new InvalidArgumentException($error);
-            }
-            $scaled = intdiv($scaled, 10);
-        }
-        $scaled += $this->whole * $basis;
-        if ($scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
+        $scaled = $this->product($basis, $error);
+        if (!is_int($scaled) || $scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
             throw new InvalidArgumentException($error);
         }
 
         return intdiv($scaled, $divisor);
+    }
+
+    private function product(int|float $basis, string $error): int|float
+    {
+        // Rounding could hide a fraction of a pixel and let an invalid length pass validation.
+        $scaled = 0;
+        for ($index = strlen($this->fraction) - 1; $index >= 0; --$index) {
+            $scaled += intval($this->fraction[$index]) * $basis;
+            if (is_int($scaled) ? $scaled % 10 !== 0 : fmod($scaled, 10) !== 0.0) {
+                throw new InvalidArgumentException($error);
+            }
+            $scaled /= 10;
+        }
+
+        return $scaled + $this->whole * $basis;
     }
 }

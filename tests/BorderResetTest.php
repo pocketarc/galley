@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
@@ -27,7 +28,6 @@ final class BorderResetTest extends PaginationTestCase
         ];
         $defaults = ['width' => '3px', 'style' => 'none', 'color' => 'currentColor'];
         foreach ($sides as $name => $edges) {
-            $logical = str_starts_with($name, 'border-inline') || str_starts_with($name, 'border-block');
             foreach (['', 'width', 'style', 'color'] as $component) {
                 $reference = '';
                 foreach ($defaults as $property => $value) {
@@ -38,8 +38,12 @@ final class BorderResetTest extends PaginationTestCase
                     }
                 }
                 $rule = $name.($component === '' ? '' : '-'.$component).':'.$keyword.'!important';
-                foreach ($logical ? [false] : [false, true] as $page) {
-                    self::assertEquals(Declarations::parse($reference, $page), Declarations::parse($rule, $page), $rule);
+                foreach (DeclarationContext::cases() as $context) {
+                    self::assertEquals(
+                        Declarations::parse($reference, $context),
+                        Declarations::parse($rule, $context),
+                        $context->name.' '.$rule,
+                    );
                 }
             }
         }
@@ -52,7 +56,25 @@ final class BorderResetTest extends PaginationTestCase
             .' border-bottom:2px solid teal; color:navy}</style><p>Text</p>';
         $expected = '<body style="border:5px solid green"><p style="color:navy; border-top:6px solid red;'
             .' border-bottom:2px solid navy; border-left:3px solid navy">Text</p></body>';
-        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+        $paper = new Paper(120, 80, 0);
+        $output = Pdf::html($html, $paper)->output();
+        self::assertSame(Pdf::html($expected, $paper)->output(), $output);
+        self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n3.75 35.25 82.50 1.50 re f", $output);
+        self::assertStringContainsString('3.75 36.75 2.25 19.50 re f', $output);
+        self::assertStringContainsString('6.00 41.25 Tm <'.bin2hex('Text').'> Tj', $output);
+    }
+
+    public function testRestoringPageBordersAfterResettingAllComponentsOrJustTheStyle(): void
+    {
+        $html = '<style>@page {size:96px 60px; margin:0; border:5px solid red; color:navy}'
+            .' @page :first {border:unset; border-style:solid}'
+            .' @page :left {border-style:unset; border-style:solid}</style>A<p style="break-before:page">B</p>';
+        $pdf = Pdf::html($html);
+        self::assertSame([90, 86], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame([54, 50], array_column($pdf->papers, 'printableHeightPx'));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams));
+        self::assertStringContainsString("0.000000 0.000000 0.501961 rg\n0.000 42.750 72.000 2.250 re f", $streams[1][0]);
+        self::assertStringContainsString("1.000000 0.000000 0.000000 rg\n0.000 41.250 72.000 3.750 re f", $streams[1][1]);
     }
 
     public function testPageResetClearsPhpBordersOnlyOnTheMatchingSheet(): void
