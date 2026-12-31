@@ -50,6 +50,53 @@ final class ListMarkerTest extends PaginationTestCase
         self::assertSame(array_fill(0, 4, '000000'), array_column($lines, 'color'));
     }
 
+    public function testLabelKeepsTheItemLanguageWhenTheParagraphChangesLanguage(): void
+    {
+        $html = '<html lang="en"><style>li::marker {content:"Bonjour "}</style>'
+            .'<ol><li lang="fr"><p lang="en">Hello</p></li></ol>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody', 'P']]]], $this->structure($pdf, [2]));
+        self::assertMatchesRegularExpression('~/Type /Catalog .* /Lang \(en\)~', $pdf);
+        self::assertMatchesRegularExpression('~/S /Lbl /P \d+ 0 R /Lang \(fr\) /K \[.* /MCID 0 ~', $pdf);
+        self::assertMatchesRegularExpression('~/S /P /P \d+ 0 R /K \[.* /MCID 1 ~', $pdf);
+        self::assertMatchesRegularExpression('~/Lbl << /MCID 0 >> BDC\nBT\n.*<'.bin2hex('Bonjour ').'> Tj~', $pdf);
+        self::assertMatchesRegularExpression('~/P << /MCID 1 >> BDC\nBT\n.*<'.bin2hex('Hello').'> Tj~', $pdf);
+    }
+
+    #[TestWith(['li::marker {content:"MARKER "}', '<ol><li><ol><li>A</li></ol></li></ol>'])]
+    #[TestWith(['ol > li::marker {content:"MARKER "}', '<ul><li><ol><li>A</ol></ul>'])]
+    #[TestWith(['ol > li::marker {content:"X"} ul {padding-left:10px}', '<ol><li><ul><li>A</ul></ol>'])]
+    #[TestWith(['li::marker {content:"Wide "} li {text-indent:-12px}', '<ol><li>A</ol>'])]
+    public function testRejectsCustomLabelsThatOverlapAnotherMarkerOrText(string $css, string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Increase the list indentation or adjust the text indent');
+        Pdf::html('<style>'.$css.'</style>'.$html);
+    }
+
+    public function testIncreasingNestedPaddingAllowsBothLabelsOnTheFirstLine(): void
+    {
+        $css = 'li::marker {content:"MARKER "} ol ol {padding-inline-start:68px}';
+        $html = '<ol><li><ol><li>A</li></ol></li></ol>';
+        [$line] = $this->linesFor($css, $html);
+        [$outer, $inner] = $line->markers;
+        self::assertSame(['MARKER', 'MARKER'], array_column($line->markers, 'text'));
+        self::assertSame($outer->baselinePx, $inner->baselinePx);
+        self::assertLessThan($inner->leftPx, $outer->textRightPx());
+        self::assertLessThan($line->leftPx, $inner->textRightPx());
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$html)->output();
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody',
+            ['L', ['LI', 'Lbl', ['LBody', 'P']]],
+        ]]]], $this->structure($pdf, [3]));
+    }
+
+    public function testEmptyAttributeDoesNotEmitAnEmptyPdfLabel(): void
+    {
+        $html = '<style>li::marker {content:attr(title)}</style><ol><li>A<li title="">B</ol>';
+        $item = ['LI', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $item, $item]], $this->structure(Pdf::html($html)->output(), [2]));
+    }
+
     public function testSpecificityAndIndependentCascades(): void
     {
         self::assertSame([0, 1, 1, 3], Selector::parse('ol > li#x:first-child::MARKER')->specificity);
@@ -64,6 +111,12 @@ final class ListMarkerTest extends PaginationTestCase
         self::assertSame('000080', $b->markers[0]->color);
     }
 
+    public function testNormalKeepsTheNumberAndClearsThePrefixAndSuffix(): void
+    {
+        $css = 'li::marker,li::before,li::after {content:"X"} li::after,li::marker,li::before {content:normal}';
+        $this->assertPdfPages($css, '<ol><li>A<li>B</ol>', ['1.A2.B']);
+    }
+
     public function testMarkerReadsBeforeThePrefixAndDoesNotEnterTheRunningTitle(): void
     {
         $css = '@page { @top-left { content:string(item) } } li {string-set:item counter(list-item) "/" content()}'
@@ -74,14 +127,14 @@ final class ListMarkerTest extends PaginationTestCase
     public function testMarkerUsesTheItemsFontAsItsParentAndCanIncreaseLineHeight(): void
     {
         $css = 'li {font-size:20px;color:green} li::marker {font:italic bold 150%/40px serif; color:currentColor}';
-        [$line] = $this->linesFor($css);
+        [$line, $next] = $this->linesFor($css);
         $marker = $line->markers[0];
         self::assertSame(20, $line->fontSizePx);
         self::assertSame(30, $marker->fontSizePx);
         self::assertSame(Font::TimesBoldItalic, $marker->font);
         self::assertSame('008000', $marker->color);
         self::assertSame($line->baselinePx, $marker->baselinePx);
-        self::assertSame(40, $line->baselineOffsetPx + $line->belowBaselinePx);
+        self::assertSame(40, $next->baselinePx - $line->baselinePx);
     }
 
     public function testBulletUsesItsOwnSizeAndColor(): void
@@ -138,14 +191,23 @@ final class ListMarkerTest extends PaginationTestCase
         $this->assertPdfPages($css, '<ol reversed><li>A<li>B</ol>', ['(End)A(Go)B']);
     }
 
+    #[TestWith(['li::marker', 'margin-left:1px', 'margin-left'])]
+    #[TestWith(['li::marker', 'display:block', 'display'])]
+    #[TestWith(['li::marker', 'word-spacing:1px', 'word-spacing'])]
+    #[TestWith(['li::before,li::marker', 'counter-increment:x', 'counter-increment'])]
+    #[TestWith(['li::marker,li::after', 'background:red', 'background-color'])]
+    public function testUnsupportedDeclarationNamesTheMarker(string $selectors, string $declaration, string $property): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Galley does not support {$property} on ::marker.");
+        Pdf::html('<style>'.$selectors.' {'.$declaration.'}</style><ol><li>A</ol>');
+    }
+
     #[TestWith(['li:marker {content:"X"}'])]
     #[TestWith(['li::marker::before {content:"X"}'])]
     #[TestWith(['li::before::marker {content:"X"}'])]
     #[TestWith(['li:has(::marker) {color:red}'])]
-    #[TestWith(['li::marker {margin-left:1px}'])]
     #[TestWith(['li::marker {content:counter(page)}'])]
-    #[TestWith(['li::before,li::marker {counter-increment:x}'])]
-    #[TestWith(['li::marker {background:red}'])]
     #[TestWith(['li::marker {content:"two\a lines"}'])]
     #[TestWith(['li::marker {content:"Café"}'])]
     #[TestWith(['li::marker {content:"This label is too wide"}'])]

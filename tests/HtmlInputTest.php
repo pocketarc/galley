@@ -24,6 +24,14 @@ final class HtmlInputTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
+    public function testSearchClosesAnOpenParagraphAfterALeadingMark(): void
+    {
+        $css = '<style type="text/css">p + search {color:navy}</style>';
+        $html = "\u{feff}".$css.'<p>A<search>B</search>';
+        $reference = '<p>A</p><search style="color:navy">B</search>';
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
     #[TestWith([''])]
     #[TestWith(['Plain text'])]
     #[TestWith(['<h2>Title</h2>'])]
