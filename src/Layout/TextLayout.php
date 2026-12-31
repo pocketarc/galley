@@ -67,6 +67,7 @@ final class TextLayout
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
+        private readonly HeightLimits $heightLimits = new HeightLimits(),
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->breaker = $breaker->withAlignment($flow->rootAlignment);
@@ -88,10 +89,8 @@ final class TextLayout
         // Once we yield a page, we can't revise its breaks.
         $layout = new self($flow);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
-        // Page breaks can change a block's height by discarding margins or changing where lines wrap.
-        $limits = new HeightLimits();
         foreach ($layout->groups($sections) as $rows) {
-            $limits->check($rows);
+            $layout->heightLimits->check($rows);
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
             yield [$paper, $rows === [] ? $layout->takeStrings() : Paginator::place($rows, $paper), $name];
@@ -120,7 +119,7 @@ final class TextLayout
             $following = Paginator::followingHeight($this->paperFor(...), $row->pageName, $second);
             if ($this->resumeAfter === 0 && $rows->key() > 0
                 && $row->paper->printableWidthPx !== $second->printableWidthPx) {
-                yield from (new self($this->flow, $rows->key()))->sections($side);
+                yield from (new self($this->flow, $rows->key(), heightLimits: $this->heightLimits))->sections($side);
                 return;
             }
             $height = $second->printableHeightPx;
@@ -306,7 +305,7 @@ final class TextLayout
         bool $openingOnly = false,
     ): array {
         $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly))
+        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly, $this->heightLimits))
             ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(
@@ -341,7 +340,7 @@ final class TextLayout
         }
 
         $first = min($remaining);
-        $probe = new self($this->flow, $first);
+        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if ($minimum >= $bound && count($remaining) === 1) {
@@ -1029,7 +1028,7 @@ final class TextLayout
                 $box->top = $row->top = $start;
                 $minimumBottom = $start + $block->topInset + $block->minimumHeight;
                 if ($maximum !== null) {
-                    $row->openLimit($start + $block->topInset + $maximum);
+                    $this->heightLimits->open($row, $start + $block->topInset + $maximum);
                 }
                 if ($block->reservedHeight > 0) {
                     $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
@@ -1099,7 +1098,7 @@ final class TextLayout
             $this->pendingBefore = $this->beforeFlowRoot = PageBreak::Auto;
             $this->advance($last);
             if ($maximum !== null) {
-                $last->openLimit($start + $block->topInset + $maximum);
+                $this->heightLimits->open($last, $start + $block->topInset + $maximum);
             }
         }
         if ($keepBox) {
@@ -1108,7 +1107,7 @@ final class TextLayout
         }
         if ($last !== null) {
             if ($maximum !== null) {
-                $last->closeLimit($this->cursor - $block->bottomInset);
+                $this->heightLimits->close($last, $this->cursor - $block->bottomInset);
             }
             $last->bottom = $this->cursor;
             yield $last;

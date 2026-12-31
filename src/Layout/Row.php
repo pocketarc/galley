@@ -16,7 +16,7 @@ final class Row
     public int $leadingMargin = 0;
     public bool $afterCover = false;
     public array $marginGaps = [];
-    public array $minimumEnds { get => $this->heightLimits['minimums'] ?? []; }
+    public private(set) array $minimumEnds = [];
     public array $extensions = [];
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
@@ -29,7 +29,6 @@ final class Row
     public bool $variableHeight = false;
     public int $avoidInsideDepth = 0;
     public ?LineBreaker $breaker = null;
-    private array $heightLimits = [];
 
     public function __construct(
         public int $top,
@@ -51,7 +50,6 @@ final class Row
     public function extend(array $discarded, int $added): int
     {
         $this->extensions = [];
-        $restored = [0];
         $previous = $added;
         foreach ($this->minimumEnds as $id => [$surplus, $depth]) {
             // Extra height in a nested block also counts toward its parent's minimum height.
@@ -60,10 +58,7 @@ final class Row
                 $this->extensions[$depth] = ($this->extensions[$depth] ?? 0) + $extra;
                 $added += $extra;
             }
-            $restored[] = $added - $previous;
-        }
-        if (isset($this->heightLimits['ends'])) {
-            $this->heightLimits['restored'] = $restored;
+            $this->minimumEnds[$id] = [$surplus, $depth, $added - $previous];
         }
 
         return $added;
@@ -71,33 +66,12 @@ final class Row
 
     public function closeMinimum(int $id, int $surplus, int $depth): void
     {
-        $this->heightLimits['minimums'][$id] = [$surplus, $depth];
+        $this->minimumEnds[$id] = [$surplus, $depth, 0];
     }
 
-    public function openLimit(int $maximumBottom): void
+    public function restoredHeight(?int $minimum): int
     {
-        $this->heightLimits['starts'][] = $maximumBottom;
-    }
-
-    public function closeLimit(int $contentBottom): void
-    {
-        // When blocks end on the same row, only extensions inside each block count toward its maximum height.
-        $this->heightLimits['ends'][] = [$contentBottom, count($this->minimumEnds)];
-    }
-
-    public function openingLimits(): array
-    {
-        return array_reverse($this->heightLimits['starts'] ?? []);
-    }
-
-    public function closingBottoms(): array
-    {
-        $bottoms = [];
-        foreach ($this->heightLimits['ends'] ?? [] as [$bottom, $count]) {
-            $bottoms[] = $bottom + ($this->heightLimits['restored'][$count] ?? 0);
-        }
-
-        return $bottoms;
+        return $minimum === null ? 0 : $this->minimumEnds[$minimum][2];
     }
 
     public function progress(): int
