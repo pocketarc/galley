@@ -13,17 +13,23 @@ enum QuoteMark: string
 
     public const array DEFAULT_PAIRS = [['"', '"'], ["'", "'"]];
 
+    public function advance(int &$depth): ?int
+    {
+        if ($this === self::Open || $this === self::NoOpen) {
+            return $depth++;
+        }
+
+        // An unmatched closing quotation mark must leave quotation depth at zero.
+        return $depth === 0 ? null : --$depth;
+    }
+
     public function insert(array $pairs, int &$depth): string
     {
-        $opening = $this === self::Open || $this === self::NoOpen;
-        if (!$opening && $depth === 0) {
-            return '';
-        }
-        $level = $opening ? $depth++ : --$depth;
-        if ($pairs === [] || $this === self::NoOpen || $this === self::NoClose) {
+        $level = $this->advance($depth);
+        if ($level === null || $pairs === [] || $this === self::NoOpen || $this === self::NoClose) {
             return '';
         }
 
-        return $pairs[min($level, count($pairs) - 1)][$opening ? 0 : 1];
+        return $pairs[min($level, count($pairs) - 1)][$this === self::Open ? 0 : 1];
     }
 }

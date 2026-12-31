@@ -126,10 +126,13 @@ final class CounterStyleRangeTest extends TestCase
     public function testLargeBoundsClampBeforeComparison(): void
     {
         $style = $this->style('system:cyclic;symbols:A;range:-9999999999999999999999 +9999999999999999999999');
-        self::assertSame('A', $style->format(-2147483648));
+        self::assertSame('A', $style->format(-2147483647 - 1));
         self::assertSame('A', $style->format(2147483647));
-        self::assertSame('-2147483649', $style->format(-2147483649));
-        self::assertSame('2147483648', $style->format(2147483648));
+        self::assertTrue($style->matches($this->style('system:cyclic;symbols:A;range:-2147483648 2147483647')));
+        if (PHP_INT_SIZE > 4) {
+            self::assertSame('-2147483649', $style->format(-2147483649));
+            self::assertSame('2147483648', $style->format(2147483648));
+        }
     }
 
     #[TestWith(['system:alphabetic;symbols:A B;negative:"(" ")";range:-5 -1;pad:5 "0"', -5, '(0BA)'])]
@@ -161,6 +164,32 @@ final class CounterStyleRangeTest extends TestCase
         self::assertSame('-2', $this->label(str_replace('fallback:B', 'fallback:b', $css), 'A', -2));
     }
 
+    #[TestWith(['lower-greek'])]
+    #[TestWith(['DISC'])]
+    #[TestWith(['CJK-Ideographic'])]
+    public function testUnsupportedPredefinedFallbacksFailInsteadOfPrintingDecimal(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->label('@counter-style A {system:fixed;symbols:X;fallback:'.$name.'}', 'A', 2);
+    }
+
+    public function testFallbacksUseMatchingDefinitionsEvenWhenDeclaredLater(): void
+    {
+        $css = '@counter-style A {system:fixed;symbols:X;fallback:B}'
+            .'@counter-style B {system:fixed;symbols:Y;fallback:Lower-Greek}';
+        self::assertSame('G', $this->label($css.'</style><style>@counter-style lower-greek {system:cyclic;symbols:G}', 'A', 2));
+        $this->expectException(InvalidArgumentException::class);
+        $this->label($css.'@media screen {@counter-style lower-greek {system:cyclic;symbols:G}}', 'A', 2);
+    }
+
+    public function testFallbacksUseTheSameLatinAliasesAsDirectReferences(): void
+    {
+        $css = '@counter-style A {system:fixed;symbols:X;fallback:UPPER-LATIN}'
+            .'@counter-style upper-alpha {system:cyclic;symbols:Y}';
+        self::assertSame('Y', $this->label($css, 'A', 2));
+        self::assertSame('Z', $this->label($css.'@counter-style upper-latin {system:cyclic;symbols:Z}', 'A', 2));
+    }
+
     public function testFallbackCanOverrideABuiltInAndStillEndInALoop(): void
     {
         $css = '@counter-style A {symbols:X;range:1 1;fallback:Upper-Roman}'
@@ -190,6 +219,8 @@ final class CounterStyleRangeTest extends TestCase
     #[TestWith(['range:0 2.5'])]
     #[TestWith(['range:0 2e1'])]
     #[TestWith(['range:infinite-1'])]
+    #[TestWith(['fallback:lower-greek'])]
+    #[TestWith(['fallback:lower-greek;fallback:decimal'])]
     #[TestWith(['fallback:none'])]
     #[TestWith(['fallback:initial'])]
     #[TestWith(['fallback:abc !important'])]

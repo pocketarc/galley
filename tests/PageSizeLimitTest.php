@@ -6,14 +6,14 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class PageSizeLimitTest extends TestCase
+final class PageSizeLimitTest extends PaginationTestCase
 {
     #[TestWith(['min-width', 'auto', 11])]
     #[TestWith(['min-height', 'auto', 11])]
@@ -31,14 +31,14 @@ final class PageSizeLimitTest extends TestCase
                 self::assertSame($name, $property);
                 $css = $property.':'.$value;
                 if ($kind === 'valid' && array_key_exists($value, $expected)) {
-                    [[$key, $length]] = Declarations::parse($css, page: true);
+                    [[$key, $length]] = Declarations::parse($css, DeclarationContext::Page);
                     self::assertSame($name, $key);
                     self::assertSame($expected[$value], $length instanceof Length ? $length->resolve(percentOf: 200) : $length, $css);
                     unset($expected[$value]);
                     continue;
                 }
                 try {
-                    Declarations::parse($css, page: true);
+                    Declarations::parse($css, DeclarationContext::Page);
                     self::fail($css);
                 } catch (InvalidArgumentException $error) {
                     self::assertStringContainsString($css, $error->getMessage());
@@ -54,19 +54,27 @@ final class PageSizeLimitTest extends TestCase
         self::assertIsString($source);
         $pdf = Pdf::html($source);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
-        foreach ([[220, 132, 'A B C 1/2', '69.00'], [160, 108, 'D E2/2', '46.50']] as $i => [$width, $height, $text, $x]) {
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $bytes, $streams));
+        $expected = [
+            [220, 132, ['A ', 'B ', 'C ', '1/2'], '69.00'],
+            [160, 108, ['D ', 'E', '2/2'], '46.50'],
+        ];
+        foreach ($expected as $i => [$width, $height, $text, $x]) {
             $paper = $pdf->papers[$i];
             self::assertSame([$width, $height, $width - 40, $height - 60],
                 [$paper->widthPx, $paper->heightPx, $paper->printableWidthPx, $paper->printableHeightPx]);
             $stream = $streams[1][$i];
             preg_match_all('/<([0-9a-f]+)> Tj/', $stream, $lines);
-            self::assertSame($text, hex2bin(implode('', $lines[1])));
-            self::assertStringContainsString($x.' 6.75 Tm <'.bin2hex(($i + 1).'/2').'> Tj', $stream);
+            self::assertSame($text, array_map(hex2bin(...), $lines[1]));
+            self::assertSame(1, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertStringEndsWith($x.' 6.75 Tm <'.bin2hex(($i + 1).'/2')."> Tj\nET\nEMC\n", $stream);
         }
     }
 
     #[TestWith(['max-width:300px', 300, 160])]
+    #[TestWith(['width:100px; inline-size:auto; max-width:75%', 300, 160])]
     #[TestWith(['max-width:95%; min-height:50%', 360, 160])]
     #[TestWith(['min-inline-size:100%; min-block-size:120%', 400, 240])]
     #[TestWith(['width:50%; max-inline-size:40%; height:60px; min-height:50%', 160, 100])]
@@ -103,6 +111,16 @@ final class PageSizeLimitTest extends TestCase
             $paper = $flow->paperFor($name, $index);
             self::assertSame([$width, $height], [$paper->printableWidthPx, $paper->printableHeightPx]);
         }
+    }
+
+    public function testTextRewrapsWhenOnlyTheFirstSheetHasAWidthLimit(): void
+    {
+        $this->assertPdfPages(
+            '@page {size:120px 40px; margin:0; max-height:20px} @page :first {max-inline-size:30px}'
+            .'html {font:16px/20px Courier}',
+            '<p>ABCDEFGHIJKL</p>',
+            ['ABC', 'DEFGHIJKL'],
+        );
     }
 
     public function testForcedBreaksAllowDifferentWidthLimitsOnFacingPages(): void

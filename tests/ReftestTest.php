@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use Dom\HTMLDocument;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystem;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Proof\Rasterizer;
@@ -47,6 +49,23 @@ final class ReftestTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('gs produced unexpected raster output for page 1.');
         $this->raster("P6\n# no dimensions\n", [new Paper(4, 5, 0)], Rasterizer::Ghostscript);
+    }
+
+    #[RequiresOperatingSystem('Linux|Darwin')]
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testFailedRendererReportsItsExitStatusWithOrWithoutAPage(bool $withPage): void
+    {
+        $output = $withPage ? "P6\n4 4\n255\n".str_repeat("\0", 48) : '';
+        $path = getenv('PATH');
+        self::assertTrue(putenv('PATH='.__DIR__.'/fixtures/rasterizer'));
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('gs exited with status 23.');
+            Rasterizer::Ghostscript->pages($output, [new Paper(4, 4, 0)]);
+        } finally {
+            putenv($path === false ? 'PATH' : 'PATH='.$path);
+        }
     }
 
     public function testIdenticalFontSamplesAreGroupedByTheirPixels(): void
