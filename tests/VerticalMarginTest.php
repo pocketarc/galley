@@ -6,7 +6,10 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
+use PocketArc\Galley\Layout\TextLayout;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class VerticalMarginTest extends PaginationTestCase
@@ -74,6 +77,108 @@ final class VerticalMarginTest extends PaginationTestCase
         $pages = $this->pages('<p>A</p><p>B</p>', 'p {margin-bottom:9px} p + p {margin-top:7px}',
             '@page {size:96px '.$height.'px; margin:0}');
         self::assertSame($expected, $this->lines($pages));
+    }
+
+    #[TestWith(['', 96])]
+    #[TestWith(['@page :left {height:61px}', 96])]
+    #[TestWith(['@page :first {width:100px}', 100])]
+    public function testDiscardedGapDoesNotSatisfyMinimumHeight(string $rule, int $firstWidth): void
+    {
+        $html = '<div style="min-height:60px;background:red">A<p style="margin-top:50px">B</p></div>C';
+        $pages = $this->pages($html, '', '@page {size:96px 60px;margin:0}'.$rule);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, $firstWidth, 20), $pages[0][0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 96, 40), $pages[1][0]);
+        self::assertSame([[['A', 0, 14]], [['B', 0, 14], ['C', 0, 54]]], $this->lines($pages));
+    }
+
+    public function testOnlyDiscardedMarginsAreExcludedFromTheMinimum(): void
+    {
+        $html = '<div style="min-height:100px;background:red">A<p>B</p><p>C</p><p style="margin-top:5px">D</p></div>E';
+        $pages = $this->pages($html, 'p {margin-top:90px}', '@page {size:96px 100px;margin:0}');
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 96, 60), $pages[2][0]);
+        self::assertSame([
+            [['A', 0, 14]], [['B', 0, 14]], [['C', 0, 14], ['D', 0, 39], ['E', 0, 74]],
+        ], $this->lines($pages));
+    }
+
+    public function testNestedMinimumsExtendTheirOwnBackgrounds(): void
+    {
+        $html = '<div style="min-height:100px;background:red">A<div style="min-height:60px;background:green">B'
+            .'<p style="margin-top:80px;background:blue">C</p></div></div><p style="background:yellow">D</p>';
+        $pages = $this->pages($html, '', '@page {size:96px 100px;margin:0}');
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 96, 60), $pages[1][0]);
+        self::assertEquals(new Rectangle('008000', 0, 0, 96, 40), $pages[1][1]);
+        self::assertEquals(new Rectangle('0000ff', 0, 0, 96, 20), $pages[1][2]);
+        self::assertEquals(new Rectangle('ffff00', 0, 60, 96, 20), $pages[1][4]);
+        self::assertSame([[['A', 0, 14], ['B', 0, 34]], [['C', 0, 14], ['D', 0, 74]]], $this->lines($pages));
+    }
+
+    public function testPlanningAccountsForTheMinimumOnTheShorterSheet(): void
+    {
+        $html = 'P<br>P<br>P<br>P<section style="page:M"><div style="min-height:60px">A'
+            .'<p style="margin-top:50px">B</p></div>C</section><section style="page:Z;width:96px">Z</section>';
+        $rules = '@page {size:96px 60px;margin:0} @page M:left {height:40px} @page Z:right {width:48px}';
+        $this->assertPdfPages($rules, $html, ['PPP', 'P', 'A', 'B', 'C', 'Z']);
+    }
+
+    #[TestWith([0])]
+    #[TestWith([12])]
+    public function testEmptyFlowRootLeavesTheFollowingTopMarginIntact(int $margin): void
+    {
+        $html = 'A<div style="display:flow-root;margin-top:'.$margin.'px"></div><p style="break-before:page;margin-top:5px">B</p>';
+        self::assertSame([[['A', 0, 14]], [['B', 0, 19]]], $this->lines($this->pages($html, '', self::SHEET)));
+    }
+
+    public function testBreakAfterMovesTheMarginAndTheFollowingLineTogether(): void
+    {
+        $html = '<p style="break-after:page">A</p><div style="display:flow-root;background:red"><p style="margin:10px 0"></p></div>B';
+        $pages = $this->pages($html, '', self::SHEET);
+        self::assertCount(1, $pages[0]);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 96, 10), $pages[1][0]);
+        self::assertSame([[['A', 0, 14]], [['B', 0, 24]]], $this->lines($pages));
+    }
+
+    public function testRowlessFlowRootDoesNotMoveAnEmptySiblingsBreak(): void
+    {
+        $html = 'A<div style="min-height:40px;background:red"><p style="break-after:page"></p>'
+            .'<div style="display:flow-root"></div></div>B';
+        $pages = $this->pages($html, '', self::SHEET);
+        self::assertEquals(new Rectangle('ff0000', 0, 20, 96, 40), $pages[0][1]);
+        self::assertSame([[['A', 0, 14]], [['B', 0, 14]]], $this->lines($pages));
+    }
+
+    public function testAnEmptyChildCanForceABreakAfterTheMargin(): void
+    {
+        $html = '<p style="break-after:page">A</p><div style="display:flow-root;background:red">'
+            .'<p style="margin:10px 0;break-after:page"></p></div>B';
+        $pages = $this->pages($html, '', self::SHEET);
+        self::assertEquals([new Rectangle('ff0000', 0, 0, 96, 10)], $pages[1]);
+        self::assertSame([[['A', 0, 14]], [], [['B', 0, 14]]], $this->lines($pages));
+    }
+
+    #[TestWith(['<p style="margin:10px 0"></p>', ''])]
+    #[TestWith(['<section><p style="margin-bottom:10px"></p></section>', ''])]
+    #[TestWith(['', 'div::before {display:block;content:"";margin-top:10px}'])]
+    public function testAnEmptyChildMarginCanSelectTheFirstNamedPage(string $child, string $css): void
+    {
+        $html = '<style>@page One {size:120px 100px;margin:0} @page Two {size:150px 100px;margin:0}'.$css.'</style>'
+            .'<div style="page:One;display:flow-root;background:red">'.$child.'</div><section style="page:Two">Two</section>';
+        $sheets = iterator_to_array(TextLayout::sheets(Flow::read($html, new Paper())));
+        self::assertSame(['One', 'Two'], array_column($sheets, 2));
+        self::assertSame([120, 150], array_column(array_column($sheets, 0), 'widthPx'));
+        self::assertEquals([new Rectangle('ff0000', 0, 0, 120, 10)], $sheets[0][1]);
+        self::assertSame([[['Two', 0, 14]]], $this->lines([$sheets[1][1]]));
+    }
+
+    #[TestWith(['block', '<p style="margin:10px 0"></p>'])]
+    #[TestWith(['flow-root', '<p style="margin-block:0 auto"></p>'])]
+    #[TestWith(['flow-root', '<p hidden style="margin-top:10px"></p>'])]
+    #[TestWith(['flow-root;margin-top:10px', ''])]
+    public function testEmptyMarginsThatDoNotCreateRowsLeaveThePageNameAlone(string $display, string $child): void
+    {
+        $html = '<style>@page One {width:120px} @page Two {width:150px}</style>'
+            .'<div style="page:One;display:'.$display.'">'.$child.'</div><div style="page:Two">Two</div>';
+        self::assertSame('Two', Flow::read($html, new Paper())->firstPageName);
     }
 
     public function testFlowRootKeepsChildMarginsInsideItsBackground(): void

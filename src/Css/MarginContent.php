@@ -15,7 +15,7 @@ final readonly class MarginContent
         \)\s*~Aix
         REGEX;
 
-    private function __construct(private array $parts) {}
+    private function __construct(private array $parts, public array $stringNames) {}
 
     public static function parse(string $value, array $strings, array $styles = []): ?self
     {
@@ -24,6 +24,7 @@ final readonly class MarginContent
         }
 
         $parts = [];
+        $names = [];
         $literal = '';
         $offset = 0;
         while ($offset < strlen($value)) {
@@ -33,11 +34,12 @@ final readonly class MarginContent
                 continue;
             }
             if ($literal !== '') {
-                $parts[] = $literal;
+                $parts[] = self::collapseWhitespace($literal);
                 $literal = '';
             }
             if (preg_match(self::NAMED_STRING, $value, $token, 0, $offset)
                 && Declarations::isCustomIdentifier($token[1]) && strtolower($token[1]) !== 'none') {
+                $names[$token[1]] = true;
                 $parts[] = ['string' => $token[1], 'position' => strtolower($token[2] ?? 'first')];
                 $offset += strlen($token[0]);
             } else {
@@ -49,10 +51,10 @@ final readonly class MarginContent
             throw new InvalidArgumentException('Galley does not support this content in a page margin box.');
         }
         if ($literal !== '') {
-            $parts[] = $literal;
+            $parts[] = self::collapseWhitespace($literal);
         }
 
-        return new self($parts);
+        return new self($parts, $names);
     }
 
     public function pageStyles(): iterable
@@ -64,40 +66,54 @@ final readonly class MarginContent
         }
     }
 
-    public function text(
-        int $page, int $pages, array $counters = [], ?RunningStrings $strings = null, int $limit = PHP_INT_MAX,
-    ): ?string {
+    public function text(array $counters, ?RunningStrings $strings = null, int $limit = PHP_INT_MAX): ?string
+    {
         $text = '';
-        $length = 0;
-        foreach ($this->parts as $part) {
-            if (is_string($part)) {
-                $text .= $part;
-            } elseif (is_array($part)) {
-                foreach ($strings?->fragments($part['string'], $part['position']) ?? [] as $fragment) {
-                    if (str_ends_with($text, ' ')) {
-                        $fragment = ltrim($fragment);
-                    }
-                    $length += strlen(str_replace("\u{00a0}", '', $fragment));
-                    if ($length > $limit) {
-                        return null;
-                    }
-                    $text .= $fragment;
-                }
-            } else {
-                $text .= $part->format($page, $pages, $counters);
+        $space = false;
+        foreach ($this->fragments($counters, $strings) as $fragment) {
+            if ($fragment === '') {
+                continue;
             }
+            $join = $space || $fragment[0] === ' ';
+            $space = str_ends_with($fragment, ' ');
+            $fragment = trim($fragment, ' ');
+            if ($fragment === '') {
+                continue;
+            }
+            $fragment = str_replace("\u{00a0}", ' ', $fragment);
+            $join = $join && $text !== '';
+            if (strlen($fragment) + ($join ? 1 : 0) > $limit - strlen($text)) {
+                return null;
+            }
+            if ($join) {
+                $text .= ' ';
+            }
+            $text .= $fragment;
         }
 
-        return self::normalize($text);
+        return $text;
     }
 
-    public static function collapse(string $text): string
+    private function fragments(array $counters, ?RunningStrings $strings): iterable
     {
-        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
+        foreach ($this->parts as $part) {
+            if (is_string($part)) {
+                yield $part;
+            } elseif (is_array($part)) {
+                yield from $strings?->fragments($part['string'], $part['position']) ?? [];
+            } else {
+                yield $part->format($counters);
+            }
+        }
     }
 
     public static function normalize(string $text): string
     {
-        return str_replace("\u{00a0}", ' ', trim(self::collapse($text)));
+        return str_replace("\u{00a0}", ' ', trim(self::collapseWhitespace($text)));
+    }
+
+    public static function collapseWhitespace(string $text): string
+    {
+        return preg_replace('/[ \t\n\r\f]+/', ' ', str_replace("\u{200b}", '', $text));
     }
 }
