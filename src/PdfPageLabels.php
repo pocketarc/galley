@@ -27,13 +27,37 @@ final class PdfPageLabels
         }
 
         $this->needed = $index > 0 || ($style !== null && ($format !== '/S /D' || $start !== 1));
-        $offset = $start === null || $start === 1 ? '' : " /St {$start}";
-        $this->ranges[$index] = "{$index} << {$format}{$offset} >>";
+        $this->ranges[$index] = [$format, $start];
     }
 
-    public function ranges(): array
+    public function ranges(int $pageCount, int $capacity): array
     {
-        return $this->needed ? $this->ranges : [];
+        if (!$this->needed) {
+            return [];
+        }
+
+        $split = count($this->ranges) > $capacity;
+        $pairs = [];
+        foreach ($this->ranges as $index => [$format, $start]) {
+            $pairs[$index] = self::pair($index, $format, $start);
+            $next = $index + 1;
+            // PDFKit shows the sheet number when the page index is outside a leaf's key range.
+            if ($split && count($pairs) % $capacity === 0 && $next < $pageCount && !isset($this->ranges[$next])) {
+                $pairs[$next] = self::pair($next, $format, $start === null ? null : $start + 1);
+            }
+        }
+        if ($split) {
+            $pairs[$pageCount - 1] ??= self::pair($pageCount - 1, $this->previousFormat, $this->previousNumber);
+        }
+
+        return $pairs;
+    }
+
+    private static function pair(int $index, string $format, ?int $start): string
+    {
+        $offset = $start === null || $start === 1 ? '' : " /St {$start}";
+
+        return "{$index} << {$format}{$offset} >>";
     }
 
     private static function style(array $boxes): CounterStyle|CounterSymbols|null
@@ -43,10 +67,12 @@ final class PdfPageLabels
             foreach ($box['content']->pageStyles() as $candidate) {
                 // PDF allows only one label per page, even when the margins show the same counter in different styles.
                 if ($style !== null && $style !== $candidate
-                    && !($style instanceof CounterSymbols && $candidate instanceof CounterSymbols && $style->matches($candidate))) {
+                    && !CounterSymbols::fromStyle($style)->matches(CounterSymbols::fromStyle($candidate))) {
                     return CounterStyle::Decimal;
                 }
-                $style = $candidate;
+                if ($style === null || $candidate instanceof CounterStyle) {
+                    $style = $candidate;
+                }
             }
         }
 

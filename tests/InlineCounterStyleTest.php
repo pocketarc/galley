@@ -85,41 +85,51 @@ final class InlineCounterStyleTest extends TestCase
         $content = $this->content('counter(page, '.$style.') "/" counters(Total, ".", '.$style.')');
         foreach ($expected as $index => $label) {
             $number = $index - 2;
-            self::assertSame($label.'/'.$label, $content->text($number, 10, ['total' => 99, 'Total' => $number]));
+            $counters = ['page' => $number, 'pages' => 10, 'total' => 99, 'Total' => $number];
+            self::assertSame($label.'/'.$label, $content->text($counters));
         }
     }
 
     public function testSeparatorsAreQuotedAndOnlyAppearBetweenNestedValues(): void
     {
         $content = $this->content('COUNTERS(page, ");, }", UPPER-LATIN) ":" counters(pages, "") "/" counters(n, ".")');
-        self::assertSame('AA:30/0', $content->text(27, 30));
+        self::assertSame('AA:30/0', $content->text(['page' => 27, 'pages' => 30]));
         $content = $this->content('counters(page, ".", SyMbOlS(CyClIc"First""Second"))');
-        self::assertSame('First', $content->text(3, 4));
+        self::assertSame('First', $content->text(['page' => 3]));
+    }
+
+    public function testParsingCollapsesLiteralWhitespaceOnBothSidesOfACounter(): void
+    {
+        $gap = " \t".'\200B  ';
+        $content = $this->content('"Page'.$gap.'" counter(page) "'.$gap.'of\A0 3"');
+        self::assertEquals($this->content('"Page " counter(page) " of\A0 3"'), $content);
+        self::assertSame('Page 2 of 3', $content->text(['page' => 2]));
     }
 
     public function testWhitespaceCollapsesAcrossStringsAndGeneratedSymbols(): void
     {
         $value = '"Left " counter(page, symbols(cyclic " \A Mid\200B dle  ")) " Right"';
-        self::assertSame('Left Middle Right', $this->content($value)->text(1, 1));
+        self::assertSame('Left Middle Right', $this->content($value)->text(['page' => 1]));
         $value = '"Left " counter(page, symbols("")) " Right"';
-        self::assertSame('Left Right', $this->content($value)->text(1, 1));
+        self::assertSame('Left Right', $this->content($value)->text(['page' => 1]));
         $value = 'counter(page, symbols("A\A0\A0  B"))';
-        self::assertSame('A   B', $this->content($value)->text(1, 1));
+        self::assertSame('A   B', $this->content($value)->text(['page' => 1]));
     }
 
     public function testTheFallbackCountsCodePointsBeforeExpandingRepeats(): void
     {
         $content = $this->content('counter(page, symbols("A\A0"))');
-        self::assertSame(str_repeat('A ', 30), $content->text(30, 30));
-        self::assertSame('31', $content->text(31, 31));
-        self::assertSame('2147483647', $content->text(2147483647, 1));
-        self::assertSame('', $this->content('counter(page, symbols(""))')->text(2147483647, 1));
-        $numeric = $this->content('counter(page, symbols(numeric "0" "1"))');
-        self::assertSame('-'.str_repeat('1', 59), $numeric->text(-(2 ** 59 - 1), 1));
-        self::assertSame(strval(-(2 ** 59)), $numeric->text(-(2 ** 59), 1));
-        self::assertSame(strval(PHP_INT_MIN), $numeric->text(PHP_INT_MIN, 1));
+        self::assertSame(str_repeat('A ', 30), $content->text(['page' => 30]));
+        self::assertSame('31', $content->text(['page' => 31]));
+        self::assertSame('2147483647', $content->text(['page' => 2147483647]));
+        self::assertSame('', $this->content('counter(page, symbols(""))')->text(['page' => 2147483647]));
+        $numeric = $this->content('counter(page, symbols(numeric "0" "11"))');
+        self::assertSame('-'.str_repeat('1', 58).'0', $numeric->text(['page' => -(2 ** 30 - 2)]));
+        self::assertSame(strval(-(2 ** 30 - 1)), $numeric->text(['page' => -(2 ** 30 - 1)]));
+        $minimum = $this->content('counter(page, symbols(numeric "00" "11"))');
+        self::assertSame(strval(PHP_INT_MIN), $minimum->text(['page' => PHP_INT_MIN]));
         $cyclic = $this->content('counter(page, symbols(cyclic "'.str_repeat('a', 61).'"))');
-        self::assertSame('1', $cyclic->text(1, 1));
+        self::assertSame('1', $cyclic->text(['page' => 1]));
     }
 
     public function testPrintedTextAndViewerLabelsFollowTheSameSequence(): void

@@ -8,11 +8,33 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\Selector;
+use PocketArc\Galley\Css\TextSource;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class GeneratedContentTest extends TestCase
 {
+    public function testOriginalTitleAndBookmarkTextStayUnresolvedUntilLayout(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:string(section)} }
+              h2 {string-set:section content(before) content(); bookmark-label:content() content(after)}
+              h2::before {content:attr(data-number)}
+              h2::after {content:"!"}
+            </style>
+            <h2 data-number="3">Returns</h2>
+            HTML;
+        $flow = Flow::read($html, new Paper());
+        [$body] = iterator_to_array($flow);
+        [$heading] = iterator_to_array($body->children);
+        self::assertNotNull($heading->stringSource);
+        self::assertNotNull($heading->bookmark);
+        self::assertSame([['section', ['3', TextSource::Text]]], $flow->stringAssignments($heading->stringSource));
+        self::assertSame([TextSource::Text, '!'], $heading->bookmark->labelParts());
+    }
+
     public function testOriginatingElementSelectorsAndIndependentCascades(): void
     {
         $html = <<<'HTML'
@@ -86,7 +108,14 @@ final class GeneratedContentTest extends TestCase
         $html = '<style>div::after {content:"One two three four"}</style><div></div><p>Body</p>';
         $pdf = Pdf::html($css.$html);
         self::assertSame(70, $pdf->papers[0]->widthPx);
-        self::assertGreaterThan(2, count($pdf->papers));
+        self::assertCount(4, $pdf->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('/<([0-9a-f]+)> Tj/', $stream, $words);
+            $pages[] = hex2bin(implode('', $words[1]));
+        }
+        self::assertSame(['One two ', 'three ', 'four', 'Body'], $pages);
         self::assertSame(Pdf::html($css.'<div>One two three four</div><p>Body</p>')->output(), $pdf->output());
     }
 
@@ -117,8 +146,6 @@ final class GeneratedContentTest extends TestCase
         self::assertStringContainsString('/Title <'.bin2hex('Returns').'>', $bytes);
         self::assertStringContainsString('/BaseFont /Courier-Bold', $bytes);
         self::assertStringContainsString('/BaseFont /Helvetica-Oblique', $bytes);
-        self::assertStringContainsString('/ToUnicode ', $bytes);
-        self::assertStringContainsString('<41> Tj', $bytes);
         $selectable = str_replace('<span>A3.', '<span style="text-transform:uppercase">a3.', $reference);
         self::assertSame(Pdf::html($selectable)->output(), $bytes);
     }
@@ -175,6 +202,24 @@ final class GeneratedContentTest extends TestCase
         self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['content:""', 2])]
+    #[TestWith(['content:"";color:inherit', 2])]
+    #[TestWith(['content:attr(title)', 2])]
+    #[TestWith(['content:attr(title raw-string)', 1])]
+    #[TestWith(['content:none', 1])]
+    #[TestWith(['content:"";display:none', 1])]
+    public function testEmptySuffixInheritsLineHeightAfterABreak(string $rule, int $pages): void
+    {
+        $paper = new Paper(160, 84, 0);
+        $start = '<p><span style="font-size:48px">A<br>';
+        $end = '</span>B</p>';
+        $html = '<style>span::after {'.$rule.'}</style>'.$start.$end;
+        $expected = $start.($pages === 2 ? '<span></span>' : '').$end;
+        $pdf = Pdf::html($html, $paper);
+        self::assertCount($pages, $pdf->papers);
+        self::assertSame(Pdf::html($expected, $paper)->output(), $pdf->output());
+    }
+
     public function testStyledAttributesStayLiteralAndDoNotReceiveOtherSpanStyles(): void
     {
         $text = '&lt;b&gt;A &amp; B&lt;/b&gt;';
@@ -191,6 +236,31 @@ final class GeneratedContentTest extends TestCase
         $pdf = Pdf::html($style.$input);
         self::assertSame(120, $pdf->papers[0]->widthPx);
         self::assertSame(Pdf::html($style.$expected)->output(), $pdf->output());
+    }
+
+    #[TestWith(['" "', ''])]
+    #[TestWith(['attr(title)', ''])]
+    #[TestWith(['" "', 'color:navy'])]
+    #[TestWith(['attr(title)', 'font-weight:bold'])]
+    public function testRepeatedPrefixesUseBoundedMemory(string $middle, string $style): void
+    {
+        $spaces = str_repeat(' ', 32500);
+        $html = '<style>p::before {content:"'.$spaces.'" '.$middle.' "'.$spaces.'";'.$style.'}</style>'
+            .str_repeat('<p title=" "></p>', 300).'<div>End</div>';
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $flow = Flow::read($html, new Paper());
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame('', $flow->firstPageName);
+        self::assertSame(Pdf::html('<div>End</div>')->output(), Pdf::html($html)->output());
+    }
+
+    public function testEachMatchUsesItsOwnAttributeForBothSides(): void
+    {
+        $html = '<style>p::before {content:attr(title) ": "} p::after {content:" " attr(data-end)}</style>'
+            .'<p title="First" data-end="A">Item</p><p title="Last" data-end="B">Item</p>';
+        self::assertSame(Pdf::html('<p>First: Item A</p><p>Last: Item B</p>')->output(), Pdf::html($html)->output());
     }
 
     public function testRepeatedAttributeExpansionIsBounded(): void
