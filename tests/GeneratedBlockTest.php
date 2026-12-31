@@ -19,11 +19,10 @@ final class GeneratedBlockTest extends PaginationTestCase
         $pages = $this->pages($html, '', '');
         self::assertSame([[['A4', 22, 42], ['Shipping', 10, 66]], [['Next', 10, 42]]], $this->lines($pages));
         $bytes = Pdf::html($html)->output();
-        self::assertSame(1, substr_count($bytes, '/S /H2 '));
-        self::assertSame(1, substr_count($bytes, '/S /P '));
+        self::assertSame(['Document', 'H2', 'P'], $this->structure($bytes, [1, 1]));
         self::assertSame(1, substr_count($bytes, '/Title <'));
         self::assertStringContainsString('/Title <'.bin2hex('Shipping').'>', $bytes);
-        self::assertSame(3, substr_count($bytes, '<'.bin2hex('Shipping').'> Tj'));
+        $this->assertPdfPages('', $html, ['A4ShippingShipping', 'NextShipping']);
     }
 
     #[TestWith(['before', 'block'])]
@@ -38,6 +37,37 @@ final class GeneratedBlockTest extends PaginationTestCase
         $text = $side === 'before' ? $span.'Code' : 'Code'.$span;
         $expected = '<p>Item <strong>'.$text.'</strong> here.</p>';
         self::assertSame(Pdf::html($expected)->output(), Pdf::html($input.'<p>Item <strong>Code</strong> here.</p>')->output());
+    }
+
+    #[TestWith(['<style media="screen">p::before {display:block;content:"Code";padding:2px}</style>'])]
+    #[TestWith(['<style>@media screen {p::before {padding:2px;content:"Code";display:block}}</style>'])]
+    #[TestWith(['<style>@media screen {p::after {display:flow!important;display:inline;border:1px solid;break-before:page}}</style>'])]
+    public function testScreenOnlyBlockRulesDoNotChangePrintLayout(string $screen): void
+    {
+        $html = '<style>p::before {content:"Print "}</style><p>Text</p>';
+        self::assertSame(Pdf::html($html)->output(), Pdf::html($html.$screen)->output());
+    }
+
+    public function testScreenOnlyBlockPropertiesStillRequireBlockDisplay(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>@media screen {p::before {display:inline!important;display:block;padding:2px}}</style><p>Text</p>');
+    }
+
+    public function testInlineTitleFollowsItsGeneratedPrefixOntoTheNextPage(): void
+    {
+        $css = '@page {@top-center {content:string(t)}} span {string-set:t content()}'
+            .'span::before {content:"A";display:block;break-before:page}';
+        $this->assertPdfPages($css, '<p>Intro<span>Book</span></p>', ['Intro', 'ABookBook']);
+    }
+
+    #[TestWith(['content:"A"', 'A'])]
+    #[TestWith(['content:"";height:12px', ''])]
+    public function testTitleStartsOnThePrefixPageEvenWhenTheTextStartsLater(string $prefix, string $text): void
+    {
+        $css = '@page {@top-center {content:string(t,start) "/" string(t)}} span {string-set:t content() counter(page)}'
+            .'span::before {display:block;break-before:page;break-after:page;'.$prefix.'}';
+        $this->assertPdfPages($css, '<p>Intro<span>Book</span></p>', ['Intro/', $text.'Book2/Book2', 'BookBook2/Book2']);
     }
 
     public function testEmptyStringRendersABorder(): void
@@ -81,6 +111,32 @@ final class GeneratedBlockTest extends PaginationTestCase
         self::assertSame(1, substr_count($pdf->output(), '/S /P '));
     }
 
+    public function testEmptyGeneratedBlockCanSelectTheFirstPage(): void
+    {
+        $css = '@page {size:144px 96px;margin:12px} @page Label {size:168px 72px}'
+            .'p::before {content:"";display:block;border-top:1px solid;page:Label}';
+        $pdf = Pdf::html('<style>'.$css.'</style><p>Order</p>');
+        self::assertEquals([new Paper(168, 72, 12), new Paper(144, 96, 12)], $pdf->papers);
+        self::assertSame(['Document', 'P'], $this->structure($pdf->output(), [0, 1]));
+    }
+
+    public function testHiddenAndSuppressedPrefixesDoNotRequirePaginationRules(): void
+    {
+        $html = '<style>@page :left {height:80px;margin:4px}'
+            .'p::before {content:"Label";display:block;break-before:page;break-inside:avoid}'
+            .'.skip::before {content:none}</style><div hidden><p>Hidden</p></div><p class=skip>Text</p>';
+        $flow = Flow::read($html, new Paper());
+        self::assertFalse($flow->needsSectionPlan());
+        self::assertNull($flow->withoutAvoidance());
+    }
+
+    public function testGeneratedBlockAndTermShareTheSameDescriptionListLabel(): void
+    {
+        $html = '<style>dt::before {display:block;content:"Item"}</style><dl><dt>Tag<dd>Def</dl>';
+        self::assertSame(['Document', ['L', ['LI', ['Lbl', 'P', 'P'], ['LBody', 'P']]]],
+            $this->structure(Pdf::html($html)->output(), [3]));
+    }
+
     public function testBlockPropertiesMatchTheWinningDisplayValue(): void
     {
         $css = 'p::before {width:60px;content:"A"} p::after {content:"B"}'
@@ -105,6 +161,9 @@ final class GeneratedBlockTest extends PaginationTestCase
     #[TestWith(['p::before {display:block;string-set:n content()}'])]
     #[TestWith(['p::before {display:block;bookmark-level:1}'])]
     #[TestWith(['p::marker {display:block}'])]
+    #[TestWith(['p::before {display:inline list-item}'])]
+    #[TestWith(['p::after {content:"S";display:block;list-style-image:url(icon.png)}'])]
+    #[TestWith(['p::before {display:block;content:"A"} p::after {display:none;padding:2px}'])]
     public function testRejectsUnsupportedProperties(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
-use Closure;
+use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
+use PocketArc\Galley\Layout\StructureGroup;
 
 final readonly class Block
 {
-    public iterable $children;
     public bool $flowRoot;
     public int $marginTop;
     public int $marginBottom;
@@ -44,23 +45,25 @@ final readonly class Block
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
     public PageBreak $breakInside;
-    public ?Bookmark $bookmark;
-    public array $strings;
-    public ?ListMarker $marker;
 
     public function __construct(
         array $style,
-        iterable|Closure $children,
+        BlockHeight $size,
+        public iterable $children,
         public string $pageName,
         public TextAlignment $alignment,
         public TextRole $role,
+        public ?Bookmark $bookmark,
         public ?Language $language = null,
+        public ?StructureGroup $group = null,
+        public bool $isRule = false,
+        public ?Element $stringSource = null,
+        public ?ListMarker $marker = null,
         public WrapMode $wrapping = WrapMode::AllowSplits,
         public bool $continuesParagraph = false,
-        ?int $containingHeight = null,
         bool $root = false,
     ) {
-        $this->flowRoot = $root || in_array($style['display'] ?? null, ['flow-root', 'flow-root list-item'], true);
+        $this->flowRoot = $root || Stylesheet::isFlowRoot($style['display'] ?? null);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
@@ -71,51 +74,37 @@ final readonly class Block
         $this->borderRight = $style['border-right-width'] ?? 0;
         $this->borderBottom = $style['border-bottom-width'] ?? 0;
         $this->borderLeft = $style['border-left-width'] ?? 0;
-        $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
-        $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
-        $this->borderColors = isset($style['border-top-color'])
-            ? array_map(static fn (string $name) => $style[$name], Declarations::BORDER_COLORS) : [];
-        $this->borderStyles = $this->borderColors === [] ? []
-            : array_map(static fn (string $name) => $style[$name] ?? 'none', Declarations::BORDER_STYLES);
+        $this->topInset = $size->topInset;
+        $this->bottomInset = $size->bottomInset;
+        $colors = [];
+        $styles = [];
+        $visibleBorder = false;
+        if (isset($style['border-top-color'])) {
+            foreach (Declarations::BORDER_COLORS as $index => $name) {
+                $color = $style[$name];
+                $colors[] = $color;
+                $styles[] = $style[Declarations::BORDER_STYLES[$index]] ?? 'none';
+                if ($color !== Color::TRANSPARENT && ($style[Declarations::BORDER_WIDTHS[$index]] ?? 0) > 0) {
+                    $visibleBorder = true;
+                }
+            }
+        }
+        $this->borderColors = $colors;
+        $this->borderStyles = $styles;
         $this->color = $style['color'] ?? Color::BLACK;
         $this->background = $style['background-color'] ?? null;
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
-        $this->paints = $this->background !== null
-            || $this->borderTop + $this->borderRight + $this->borderBottom + $this->borderLeft > 0;
+        $this->paints = $this->background !== null || $visibleBorder;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;
         $this->maximumWidth = $style['max-width'] ?? null;
-        $insets = $this->topInset + $this->bottomInset;
-        $includedHeight = $this->borderBox ? $insets : 0;
-        $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
-        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
-        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
-        if ($height !== null) {
-            $minimum = max($minimum, min($height, $maximum ?? $height));
-        }
-        $this->maximumHeight = $maximum === null ? null : max(0, max($minimum, $maximum) - $includedHeight);
-        $this->minimumHeight = max(0, $minimum - $includedHeight);
-        // A percentage height needs a definite content height. A percentage `min-height` alone still lets the parent grow with its contents.
-        $this->height = $height === null ? null : $this->minimumHeight;
-        $this->children = $children instanceof Closure ? $children($this->height) : $children;
-        $this->reservedHeight = $minimum > 0 && !$this->borderBox
-            ? $minimum + $insets
-            : $minimum;
+        $this->height = $size->height;
+        $this->minimumHeight = $size->minimumHeight;
+        $this->maximumHeight = $size->maximumHeight;
+        $this->reservedHeight = $size->reservedHeight;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;
-        $this->bookmark = Bookmark::forBlock($role, $style);
-        $this->strings = $style['string-set'] ?? [];
-        $this->marker = $style['marker'] ?? null;
-    }
-
-    private static function resolveHeight(int|Length|null $value, ?int $basis): ?int
-    {
-        if (!$value instanceof Length) {
-            return $value;
-        }
-
-        return $basis === null ? null : $value->percentageOf($basis, 1);
     }
 }
