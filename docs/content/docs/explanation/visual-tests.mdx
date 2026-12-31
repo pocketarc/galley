@@ -8,6 +8,7 @@ sources:
   - proof/run.php
   - proof/Reftest.php
   - proof/Rasterizer.php
+  - proof/TextExtractionTest.php
   - proof/fixtures/abbreviation-print.html
   - proof/fixtures/abbreviation-ref.html
   - proof/fixtures/absolute-lengths-print.html
@@ -564,6 +565,8 @@ sources:
   - proof/wpt/css/css-ui/parsing/outline-style-valid.html
   - proof/wpt/css/css-ui/parsing/outline-width-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-width-valid.html
+  - proof/wpt/css/css-values/attr-notype-fallback.html
+  - proof/wpt/css/css-values/attr-notype-fallback-ref.html
   - proof/wpt/css/css-values/ch-unit-001.html
   - proof/wpt/css/css-values/lh-rlh-on-root-001.html
   - proof/wpt/css/css-values/lh-unit-003.html
@@ -659,17 +662,21 @@ sources:
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
+  - src/Css/CounterSum.php
   - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/ComputedFont.php
+  - src/Css/DeclarationContext.php
   - src/Css/Declarations.php
+  - src/Css/DecorationLine.php
   - src/Css/FontSizeKeyword.php
   - src/Css/FontWeight.php
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
   - src/Css/MarginContent.php
   - src/Css/GeneratedText.php
+  - src/Css/PseudoElement.php
   - src/Css/QuoteMark.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
@@ -679,6 +686,7 @@ sources:
   - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
+  - src/Css/SignedLength.php
   - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
@@ -690,8 +698,11 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/Bookmark.php
   - src/Html/Flow.php
   - src/Html/ElementStrings.php
+  - src/Html/HiddenStrings.php
+  - src/Html/InlineContent.php
   - src/Html/Language.php
   - src/Html/Markup.php
   - src/Html/TextRole.php
@@ -702,10 +713,14 @@ sources:
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
+  - src/Layout/HorizontalRule.php
   - src/Layout/InlineBox.php
   - src/Layout/InlinePaint.php
   - src/Layout/InlineText.php
+  - src/Layout/LabelText.php
   - src/Layout/LineBreaker.php
+  - src/Layout/LineSpacing.php
+  - src/Layout/LineStyle.php
   - src/Layout/MarginDimension.php
   - src/Layout/MarginLayout.php
   - src/Layout/RunningStrings.php
@@ -714,12 +729,16 @@ sources:
   - src/Layout/Rectangle.php
   - src/Layout/Row.php
   - src/Layout/TextLayout.php
+  - src/Layout/SpaceStyle.php
+  - src/Layout/TabAdvance.php
   - src/Layout/TextLine.php
+  - src/Layout/WrapPoint.php
+  - src/Layout/WrappedLine.php
   - src/PageOrientation.php
   - src/Paper.php
   - src/Pdf.php
-  - src/PdfPageLabels.php
   - src/PdfOutline.php
+  - src/PdfPageLabels.php
   - src/PdfWriter.php
   - tests/AbbreviationTest.php
   - tests/AbsoluteLengthTest.php
@@ -773,6 +792,7 @@ sources:
   - tests/HeadingSelectorTest.php
   - tests/HeadingTest.php
   - tests/HorizontalRuleTest.php
+  - tests/PaginationTestCase.php
   - tests/HelveticaTest.php
   - tests/HiddenAttributeTest.php
   - tests/HslColorTest.php
@@ -892,7 +912,9 @@ In `custom-page-counters-print.html`, the summary appears on the first sheet. Th
 
 The first appendix footer reads `A / 2/3`. The next reads `B / 3/3`. If the appendix rule listed only `appendix` in `counter-increment`, both footers would still match. The headers would repeat `Sheet 01`, since the winning declaration replaces the whole list. The reference spells out all six labels and forces the break between East and South.
 
-`CustomPageCounterTest.php` also checks 77 declarations on elements and in `@page` rules from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing). Galley accepts 19 declarations in both contexts and five more with `reversed()` on elements. It rejects 41 invalid declarations and 12 valid declarations that use `calc()` or escaped names.
+In the test PDF, the appendix stays one paragraph across both sheets. `CustomPageCounterTest.php` checks that the header and footer on each sheet stay outside the document structure. `TextExtractionTest.php` checks that readers can still copy all six labels, including the leading zeros.
+
+`CustomPageCounterTest.php` also checks 77 declarations from the [WPT counter parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/parsing) on elements and in `@page` rules. Galley accepts 19 in both contexts and five more with `reversed()` only on elements. In both contexts it rejects 41 invalid declarations and 12 valid declarations that use `calc()` or escaped names.
 
 ## Why the fourth footer reads Part AB / 100
 
@@ -974,21 +996,39 @@ In `section-headers-print.html`, the sheet fits one paragraph. The first [sectio
 
 ## How an item code follows a word onto the next sheet
 
-In `inline-headers-print.html`, a single paragraph lists six items. Each sheet fits two names on one line. The [inline values](/reference/html/#inline-values-in-page-margins) give the first and last codes for that line. The headers read `A1 - B2`, `C3 - D4` and `E5 - F6`. If Galley attached the code for Cherries to the space after Berries, the first header would end in `C3`.
+In `inline-headers-print.html`, a single paragraph lists six items. Each sheet fits two names on one line. The header takes the first and last [item codes](/reference/html/#inline-values-in-page-margins) from the `value` attributes of the `data` elements on that sheet. If Galley attached the code for Cherries to the space after Berries, the first header would end in `C3` instead of `B2`.
 
-`inline-headers-ref.html` uses plain text for the names and fixed labels for the headers. `RunningHeaderTest.php` compares the PDF bytes as well as the codes. It also checks breaks at ordinary spaces, `<br>` and `<wbr>`.
+`inline-headers-ref.html` keeps the same paragraph and page dimensions but uses plain text for the names. Page selectors give the first sheet `A1 - B2` and the left sheet `C3 - D4`. The third sheet gets the default header, `E5 - F6`. If the reference also used running titles, the same misplaced code could appear in both PDFs and pass the comparison. `RunningHeaderTest.php` checks all three headers and compares the PDF bytes.
+
+A separate test puts the space inside the element: `One<span> Two</span>`. With `white-space: pre-wrap` or `break-spaces`, the space can stay on the first sheet while `Two` moves to the second. The rule `span { string-set: t content() counter(page) }` saves the word and its page number together.
+
+The header prints `string(t, start) "/" string(t)`. The first sheet shows only `/`, so the space did not set the title. The second shows `Two2/Two2`, so the title took effect before the first body line and saved the second sheet's number. The test also covers a tab, a preserved newline, `<br>` and `<wbr>`.
 
 ## Why the bookmark leaves out the heading number
 
-In `generated-content-print.html`, [`::before`](/reference/html/#generated-text) adds `3. ` to the heading and `::after` adds ` days` to a number in the paragraph. The header combines the prefix and the original heading text. The reference puts both additions directly in the HTML and sets the header to `3. Returns`.
+In `generated-content-print.html`, [`::before`](/reference/html/#generated-text) adds `3. ` to the heading and `::after` adds ` days` to a number in the paragraph. The header combines `content(before)` with `content()` to print `3. Returns`. The default bookmark uses just the original text, `Returns`.
 
-An image comparison would miss a change to the bookmark. `RunningHeaderTest.php` checks that its label is still `Returns` and compares the two PDFs byte for byte. The WPT cases `string-set-006.html` and `string-set-007.html` check each side separately. `BookmarkLabelTest.php` also compares four quoted attribute fallbacks from [WPT](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) with their reference text. It substitutes supported `data-*` names for the custom attributes.
+The reference puts both additions directly in the HTML. The number now belongs to the heading text, so the reference sets `bookmark-label` to `"Returns"` and the header to `"3. Returns"`. Page images can't show a bookmark. `RunningHeaderTest.php` checks the header and bookmark separately and compares the two PDFs byte for byte.
+
+The WPT cases `string-set-006.html` and `string-set-007.html` isolate each side. The first header must read `before-` and the second `-after`.
+
+`BookmarkLabelTest.php` checks four [WPT attribute fallbacks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/attr-notype-fallback.html) in both a bookmark and a generated suffix. It substitutes supported `data-*` names for the custom attributes. Only a missing attribute triggers the fallback. A present attribute supplies its own value. Both `data-value=""` and `data-value` give an empty string.
+
+## Why the generated suffix takes three sheets
+
+In `GeneratedContentTest.php`, an empty `<div>` has `page: Intro`. Its `::after` supplies `One two three four`, so Galley starts the document on the [named page](/reference/html/#named-pages) `Intro`. Each `Intro` sheet measures 70 by 24 pixels and holds one line. The following paragraph prints `Body` on the fourth sheet, which uses the default size of 200 by 60 pixels.
+
+The test compares the PDF with one that puts the same words inside the `<div>`. Both documents use the same line breaker and page layout. If both put `four` on the wrong sheet, the PDFs could still match.
+
+The test checks the first sheet's width to confirm that the generated text selected `Intro`. It also counts four sheets and decodes the text in each PDF content stream. It expects `One two `, `three `, `four` and `Body` in order, including the spaces at the ends of the first two lines.
 
 ## How the heading number keeps its original case
 
 In `generated-text-styles-print.html`, a [generated prefix](/reference/html/#generated-text) prints as `A3.` in bold navy type on a blue background. The page header reads the same prefix before the change of case, so it shows `a3.`. In the paragraph, the generated exponent is green, italic, underlined and raised.
 
-The visual reference uses an ordinary span with a capital `A` and a superscript with an underline. Copying the heading from that reference would give a capital `A` too. For the PDF byte comparison, `GeneratedContentTest.php` changes the span in memory to a lowercase `a` with `text-transform: uppercase`. This checks that the PDF maps the printed capital back to the original lowercase letter.
+The visual reference uses a `<span>` with a literal capital `A` and a `<sup>` with an underlined `3`. The headings look the same, but copying the reference heading gives `A3. Returns`. To compare the PDFs byte for byte, `GeneratedContentTest.php` changes the reference in memory so the span starts with a lowercase `a` and uses `text-transform: uppercase`.
+
+Both PDFs now use the same code to record the original case. They could match even if both lost the lowercase `a`. `TextTransformTest.php` checks the generated heading independently. It reads the PDF's Unicode map for Courier Bold and checks that the heading prints as `A3. Returns` and copies as `a3. Returns`.
 
 ## How three bytes can move the title out of the head
 
@@ -1010,15 +1050,21 @@ The reference gives each header, footer and bookmark a fixed label. `BookmarkLab
 
 ## Why the second page still uses parentheses
 
-In `inline-quotes-print.html`, the first paragraph opens a [quotation](/reference/html/#inline-quotations) with a square bracket. The second paragraph closes it on the next sheet. Both `Orders` and `Returns` appear inside `<q>` elements, so both take the second pair of marks. Restarting the nesting level at the page break would put square brackets around `Returns`.
+In `inline-quotes-print.html`, the first paragraph opens a [quotation](/reference/html/#inline-quotations) with `open-quote`. The second paragraph closes it with `close-quote` on the next sheet. The outer quotation takes the square brackets, so the `<q>` elements around `Orders` and `Returns` both get parentheses. Restarting the nesting level at the page break would put square brackets around `Returns`.
 
-The reference spells out the marks and the source `A3` in ordinary text. `InlineQuoteTest.php` compares the full PDFs. It also compares the drawing commands in [WPT case 003](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/quotes-003.html) with its reference. That case uses angle brackets for the outer quotation and square brackets for two inner quotations.
+The reference spells out the marks and the `cite` value `A3` in ordinary text. `InlineQuoteTest.php` compares the full PDFs to check the color and placement of the marks. The PDFs could still match if Galley lost or repeated the same text in both at the page break.
+
+To catch that error, the test decodes the text commands in each page stream. The first sheet must read `[Read (Orders) first.` and the second must read `Then (Returns) A3.]`.
+
+In [WPT case 003](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content/quotes-003.html), one `<q>` surrounds two more. The outer quotation uses angle brackets and both inner quotations use square brackets. `InlineQuoteTest.php` compares the drawing commands on both sheets with those in the WPT reference.
 
 ## Why the countdown starts at 3
 
-In `reversed-counters-print.html`, four headings share a [reversed counter](/reference/html/#reversed-counters). Only three appear in the PDF. If Galley counted the hidden heading, the first line would read `4. Pack` and the final line would read `2. Send`.
+In `reversed-counters-print.html`, the first heading's number depends on a heading on the next sheet. Galley counts the three visible headings across both sheets and skips the hidden heading, `Review`. Each visible heading subtracts 1 before it prints, so the [reversed counter](/reference/html/#reversed-counters) starts at 4. The first sheet shows `3. Pack` and `2. Seal`. The second shows `1. Send`.
 
-The reference writes the three numbers directly in the headings and sets the headers to `Step 3` and `Step 1`. `ReversedCounterTest.php` compares both PDFs, including the bookmarks. It also checks the drawing commands from two [WPT countdowns](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists). One supplies a starting value of 7. The other subtracts 2 on each of seven spans and displays the third value, 10.
+The reference writes the numbers directly in the headings and sets the headers to `Step 3` and `Step 1`. The page images can't show whether the numbers survive in bookmarks or copied text. `ReversedCounterTest.php` compares the PDFs byte for byte and checks all three bookmark labels separately. `TextExtractionTest.php` checks the headings and header copied from each sheet.
+
+Two [WPT cases](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) show why counting the boxes alone would give the wrong answer. Both have seven spans, and only the third displays the counter. One sets the counter to 7 and leaves it there. In the other, each span subtracts 2. The automatic start is 16, so the third span displays 10. `ReversedCounterTest.php` compares the drawing commands in each case with its reference.
 
 ## How the reference checks alternating heights
 
@@ -1116,6 +1162,8 @@ In `helvetica/widths-print.html`, the sheet is 219 pixels wide. Two 40-pixel mar
 
 The next paragraph puts `Wiii` in a 36-pixel column. The `W` takes 23.6 pixels and each `i` takes 5.55. That leaves room for `Wii` on the first line and pushes the last `i` onto the second. The reference breaks the line with `<br>`.
 
+Two letters could trade widths without changing the total width of a line that contains each letter once. `HelveticaTest.php` checks each of the 95 printable ASCII characters against widths measured independently with Poppler and Ghostscript.
+
 ## How letter heights set the sheet size
 
 In `font-metrics-print.html`, the sheet measures `25rcap` by `25rex`. At 20 pixels in Courier, the [cap height](/reference/html/#letter-height-units) is 11.24 pixels and the x-height is 8.52 pixels. Multiplying each by 25 gives a sheet 281 pixels wide and 213 pixels tall. The `1ic` margins take 20 pixels on each side.
@@ -1174,7 +1222,9 @@ In `page-label-indentation-print.html`, the header has 200 pixels inside its pad
 
 The footer centers the page number in 100 pixels of space. On the first sheet a 20% indent removes 20 pixels from the left, shifting the midpoint 10 pixels to the right. On the second sheet the footer uses a hanging indent. The number returns to the original midpoint because a label has only one line.
 
-The reference uses fixed padding. `PageLabelIndentationTest.php` checks the positions of the text and colored backgrounds on both sheets. It also checks all 21 WPT indentation examples on pages and in individual margin boxes.
+The reference uses fixed padding to put the text in the same positions. `PageLabelIndentationTest.php` checks that the colored backgrounds stay in place and that only the two body paragraphs appear in the PDF structure tree. `TextExtractionTest.php` checks that readers can still copy `Orders` and the page number on each sheet.
+
+`PageLabelIndentationTest.php` also checks all 21 WPT indentation examples on pages and in individual margin boxes. A separate case gives two headers one third and two thirds of a 200-pixel row. A 30% indent on the narrower header comes to exactly 20 pixels. Rounding the box to 67 pixels first would give 20.1 pixels, which Galley would reject.
 
 ## Why the header and footer line up
 
@@ -1183,6 +1233,8 @@ In `page-text-alignment-print.html`, the header inherits [`text-align: justify-a
 The footer has a 120-pixel box with no padding. Its three characters, `P1X` or `P2X`, take 36 pixels. With `text-align-last: justify` and `text-justify: inter-character`, each gap gains 42 pixels. The first and last characters of both labels start 40 and 148 pixels from the left edge of the sheet.
 
 The reference sets the word and letter spacing directly. `PageTextAlignmentTest.php` checks the resulting positions and spacing on both sheets. It also checks all 45 alignment and justification declarations from WPT in both `@page` and margin boxes.
+
+Only the two body paragraphs appear in the PDF structure tree. When you copy the footer, the gaps can affect the text you get. In `TextExtractionTest.php`, Poppler's `pdftotext -raw` reads the first footer as `P 1 X`. Narrowing the footer to 40 pixels leaves just 2 extra pixels per gap. The same command then returns `P1X`.
 
 ## Why the justification reference uses page labels
 
@@ -1206,11 +1258,13 @@ The heading in `text-spacing-print.html` prints `A B C` in 20-pixel Courier. The
 
 The next line tests negative spacing. The three characters in `A B` take 36 pixels before Galley removes 4 pixels from each gap. The reference justifies `AB` across 28 pixels and sets a 46-pixel left margin. The last line uses only word spacing to push `17` to the right edge of the sheet's printable area. Two bottom margin boxes put `Order` and `17` at opposite ends of the reference line.
 
-In `page-text-spacing-print.html`, the same three letters fill a single header. The page inherits 5 pixels of letter spacing from `html` and sets its own word spacing to 20 pixels. The reference uses three separate boxes, one for each letter. A trailing gap after `C` would make the header too wide.
+The reference draws `AB` without a space. A pixel match alone can't show whether the PDF contains the space in `A B`. `TextSpacingTest.php` checks the space in the PDF text. With tighter spacing, a reader can still join the letters when you copy them.
 
-The footer resets letter spacing to `normal` and puts an extra `4ch` between `Page` and the page number. The six characters in `Page 1` take 72 pixels, including the space. Another 48 pixels fill the rest of the row. In the reference, `Page` sits at the left edge and `1` at the right.
+In `page-text-spacing-print.html`, the same three letters fill a single header. The page inherits 5 pixels of letter spacing from `html` and sets its own word spacing to 20 pixels. The reference places the letters in three separate boxes. A trailing gap after `C` would make the header too wide.
 
-`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
+The footer resets letter spacing to `normal` and adds `4ch` to the space between `Page` and the page number. In 20-pixel Courier, the six characters in `Page 1` take 72 pixels. The extra 48 pixels put the `1` at the right edge of the row. The reference places `Page` and `1` in separate boxes at opposite ends of the row.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures where right-aligned text starts in a paragraph and a margin box with `normal`, zero, a positive length and a negative length. The other ten valid examples use percentages or `calc()`, which Galley rejects along with all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -1240,11 +1294,11 @@ In `text-transform-print.html`, the first line inherits [`text-transform: upperc
 
 The reference spells out `ORDER id`, `Bookshop Sale` and `total`. Proof can detect a misplaced capital, but a pixel comparison would still pass if a reader copied `ORDER` instead of the original `order`.
 
-Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line. It repeats the checks with all twelve [fonts](/reference/php/#font).
+Galley uses a second PDF font resource for letters that changed case. Both resources draw the same glyphs. The second has a `ToUnicode` map that turns each displayed letter back into the original letter for extraction. `TextTransformTest.php` checks the map and the font in use for each part of the line in all twelve [font faces](/reference/php/#font). `TextExtractionTest.php` uses Poppler to check that copying the first line gives `order id` in Courier, Times-Roman and Helvetica.
 
 In `page-text-transform-print.html`, the first sheet inherits `uppercase` from `html`. The second uses `lowercase` from `@page :left`. The headings read `ORDERS` and `orders`. The word `Paid` keeps its capital P on both sheets because its margin box sets `text-transform: none`.
 
-The footers read `PAGE I OF II` and `page ii of ii`. The reference spells out both labels in Helvetica. If Galley measured the first footer in lowercase, the wider capitals would extend past the right margin. PHPUnit also checks that the [viewer labels](/reference/html/#pdf-page-labels) use lowercase Roman numerals on both sheets.
+The footers read `PAGE I OF II` and `page ii of ii`. The reference spells out both labels in Helvetica. If Galley measured the first footer in lowercase, the wider capitals would extend past the right margin. The [viewer labels](/reference/html/#pdf-page-labels) follow the counter style. Both use lowercase Roman numerals.
 
 PHPUnit also checks 38 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and compares the displayed text with the six expected strings in [`text-transform-capitalize-036.html`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html). In the last example, a span surrounds just the middle letter of `abc`. Capitalizing the span leaves the `b` lowercase because the word started outside it.
 
@@ -1262,6 +1316,8 @@ In `word-breaks-print.html`, the cover has room for six Courier characters. The 
 
 On the second sheet, `BOX-<wbr>123456` fills all ten columns. A space at the marker would force the digits onto another line. The last paragraph has only six columns again, so `North` and `East` print on separate lines. The reference sets the left margins of those lines to 12 and 24 pixels to check the right alignment.
 
+The page images show where the heading wraps. They can't tell you whether copying it recovers the original lowercase letters. `TextExtractionTest.php` uses Poppler's `pdftotext` to check that the two parts of `bookshop` keep their spelling and case, with no extra space or hyphen between them.
+
 `WordBreakTest.php` also uses the [WPT paragraph and reference](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/semantics/text-level-semantics/the-wbr-element). The upstream test fits 20 Ahem glyphs on a line. PHPUnit uses 20 Courier columns and checks all 23 line lengths twice, first with the original `<wbr>` elements and then with zero-width spaces in their place. The first five letters differ between the two files, so the test checks the complete text against the input and the positions of the breaks against the reference.
 
 ## Where a zero-width space lets the code wrap
@@ -1270,13 +1326,13 @@ In `zero-width-space-print.html`, the cover fits six characters. The first [zero
 
 In the next paragraph, two markers fit on the first line. Galley uses the last one, after `ABCD`, and keeps `E` and `F` together around a nonbreaking space. The reference sets the left margins to 24 and 36 pixels to check both lines against the right edge of the paragraph.
 
-`ZeroWidthSpaceTest.php` checks that the PDF contains one heading and a bookmark labeled `ord-57a9`. The images alone cannot show whether a break marker made it into that label.
+`ZeroWidthSpaceTest.php` checks that both pages share one heading and that its bookmark reads `ord-57a9`. The heading prints in capitals. To check which letters readers can copy, `TextExtractionTest.php` runs `pdftotext` on the PDF. It expects `ord-` on the first page and `57a9` on the second, with no zero-width spaces in either part.
 
 ## Why a heading splits after three letters of a code
 
 In `line-break-print.html`, the cover has 72 pixels of printable width and room for one line. Each Courier character takes 12 pixels. The heading contains `id a<wbr>bcdef`. It inherits [`line-break: anywhere`](/reference/html/#wrapping-between-characters), so the marker after the first letter of the code has no special priority. Galley fills the six columns with `ID ABC` and prints `DEF` at the top of page two.
 
-The second sheet has seven columns. The paragraph restores `line-break: auto`, so the six letters of `ABCDEF` stay together on the line below `ID`. The reference uses a forced page break and two `<br>` elements. A separate PHP test checks that the heading still has one tag and a single bookmark labeled `id abcdef`.
+The second sheet has seven columns. The paragraph restores `line-break: auto`. The six letters of `ABCDEF` stay together on the line below `ID`. The reference uses a forced page break and two `<br>` elements. PHPUnit checks that the heading still has one tag and a single bookmark labeled `id abcdef`. Poppler extracts `id abc` from the first page and `def` from the start of the second. The printed capitals and the page break leave the original spelling and case intact.
 
 PHPUnit checks ten [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) and nine [line breaking examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/line-break). Case 003 uses the original `font: 36px/1 sans-serif`. In Helvetica the sentence measures 306.144 pixels. The script in the original test subtracts five pixels from the rounded width. PHPUnit gives the text 301 pixels and checks that only the last letter moves to the next line. In case 007 and cases 011 through 017, the test uses the same number of Courier columns as the original Ahem examples. It compares the line lengths with the reference rows and checks the punctuation and spaces in the printed text.
 
@@ -1366,17 +1422,19 @@ The reference puts `ABCDE` and `FGHIJ` in separate paragraphs and forces the pag
 
 ## Why the dots stay navy when the letters turn green
 
-In `abbreviation-print.html`, a 36-pixel heading fits three Courier letters per line. The first sheet has room for one line, so `ASC` prints there and `II` starts the second sheet. A span turns the `C` and the first `I` green. The dotted underline takes its color from the navy [abbreviation](/reference/html/#abbreviations) and starts again on the second sheet.
+In `abbreviation-print.html`, the heading is 36 pixels wide. Three Courier letters fit on each line. The first sheet has room for one line, so `ASC` prints there and `II` starts the second sheet. A span turns the `C` and the first `I` green. The dotted underline takes its color from the navy [abbreviation](/reference/html/#abbreviations) and starts again on the second sheet.
 
 The reference uses separate paragraphs, an explicit page break and navy dotted lines. Below the heading, only `kg` has an underline. `UTC` has no title and a CSS rule removes the line from `ETA`.
 
-`AbbreviationTest.php` checks the position and width of each underline. It also checks that the PDF has a single heading and one bookmark labeled `ascii`, the original text before capitalization.
+`AbbreviationTest.php` checks the position and width of each underline. It also checks that the PDF has a single heading and one bookmark labeled `ascii`, the original text before capitalization. `TextExtractionTest.php` checks what readers can copy from the heading. They get `asc` on the first page and `ii` on the second. The expansion in the HTML `title` attribute stays out of the copied text.
 
 ## Why every other letter has an underline
 
-In `dashed-underline-print.html`, each Courier letter occupies six pixels. A [two-pixel dashed underline](/reference/html/#line-thickness-and-underline-offset) has six-pixel dashes and six-pixel gaps. The first dash sits under `A`, the second under `C` and the third under `E`. A green span changes the text color while the navy pattern continues across the line.
+In `dashed-underline-print.html`, each Courier letter occupies six pixels. A [two-pixel dashed underline](/reference/html/#line-thickness-and-underline-offset) has six-pixel dashes and six-pixel gaps. Nine letters fit on each line. The first line ends with a dash under `I`. The next line starts with a fresh dash under `J`. If the pattern continued across the line break, `J` would sit over a gap.
 
-The reference puts a solid underline on alternate letters and starts a new paragraph at `K`. `TextDecorationTest.php` checks that each line uses one PDF stroke and that the PDF keeps both lines in one paragraph.
+The text turns green at `B` and black again at `M`. Both letters sit over gaps in the navy underline. Restarting the pattern at either color change would put a dash there.
+
+The reference puts a solid underline on alternate letters and starts a new paragraph at `J`. `TextDecorationTest.php` checks that each line uses one PDF stroke and that the PDF keeps both lines in one paragraph.
 
 ## Why the larger word has a thicker underline
 
@@ -1395,6 +1453,10 @@ The reference puts each part in a separate [top margin box](/reference/html/#mar
 In `inline-backgrounds-print.html`, a single [mark](/reference/html/#inline-backgrounds) surrounds the ten digits of an order number. Each sheet holds two lines of five Courier characters. The first five digits fill the last line of the first sheet. The other five fill the first line of the next sheet.
 
 The reference uses a separate paragraph for each line. The two number paragraphs have yellow backgrounds and black text. Each paragraph is 16 pixels high, the same height as the highlight. A missing highlight on the second sheet or a background that extends into the navy text would change the image.
+
+The two lines on each sheet meet without overlapping. This comparison can't tell whether a later highlight could hide earlier text. `InlineBackgroundTest.php` puts 20-pixel text on lines just 8 pixels apart. It checks that Galley draws the second line's highlight before the first line's underline and letters, even when the lines belong to separate paragraphs.
+
+`TextExtractionTest.php` uses `pdftotext` to check that the copied order number ends the first page with `01234` and starts the second with `56789`.
 
 ## How a subscript and a superscript affect the next line
 
@@ -1419,6 +1481,8 @@ The reference uses two paragraphs with explicit styles. A visual match alone wou
 The first line in `inline-fonts-print.html` fits exactly in 140 pixels. At 20 pixels, the four digits in Times Bold take 40 pixels, `CASE-` in Courier Oblique takes 60 and the four digits in Times Italic take 40. The next ten digits wrap together onto a second line in Times Bold Italic.
 
 The reference puts the first three strings in separate [margin boxes](/reference/html/#margin-boxes) and the last ten digits in a paragraph below them. This places every string independently of the [inline font changes](/reference/html/#inline-fonts) in the test. `InlineFontTest.php` also checks the PDF font names and verifies that only the font used for the capitalized letters needs a Unicode map for copying.
+
+Two PDFs can look identical and still give readers different text when they copy a word. In a separate test, `TextExtractionTest.php` uses `pdftotext` to copy text across three pages. The first page ends partway through `abcDefg` in Courier. The second page is wider and shows `BCDE` on the first line. The copied line must read `bcDe`, with only the original `D` in uppercase.
 
 ## Why the order summary fits exactly
 
@@ -1498,15 +1562,15 @@ The reference uses two paragraphs with fixed left margins and forces the page br
 
 In `automatic-page-margins-print.html`, the printable area measures 160 by 84 pixels. The 2-pixel border and 8 pixels of padding on each side bring the frame to 180 by 104 pixels. On a 300 by 200 pixel sheet, [automatic page margins](/reference/html/#automatic-page-margins) split the remaining space into 60 pixels on each side and 48 above and below.
 
-On the second sheet, the top margin takes 32 pixels and the right margin takes 24. That leaves 64 pixels at the bottom and 96 on the left. The frame moves 36 pixels to the right and 16 pixels up. The header and footer also move as their margins change height.
+On the second sheet, the top margin takes 32 pixels and the right margin takes 24. That leaves 64 pixels at the bottom and 96 on the left. The frame moves 36 pixels to the right and 16 pixels up. The top margin shrinks by 16 pixels and the bottom margin grows by 16. The header and footer sit at the centers of those margins, so both move up just 8 pixels.
 
-The reference sets all four margins directly on each sheet. `AutomaticPageMarginTest.php` checks the printable area and the positions of the header, body text and page number on both sheets.
+The reference sets all four margins directly on each sheet. `AutomaticPageMarginTest.php` checks the printable area and the positions of the header, body text and page number on both sheets. Only `North` and `South` appear in the PDF structure tree. `TextExtractionTest.php` checks that readers can still copy `Orders` and the page number from each sheet.
 
 ## Why the header moves 20 pixels to the right
 
 In `logical-page-print.html`, the [page margins](/reference/html/#page-size-and-margins) swap from 20 pixels on the left and 40 on the right to 40 on the left and 20 on the right. Both sheets have 180 pixels between the corners. The header, body and footer keep their widths and move 20 pixels to the right on the second sheet.
 
-The header asks for 80% of the row, or 144 pixels. [`max-inline-size`](/reference/html/#logical-sizes-margins-and-padding) limits it to 120, including 8 pixels of padding on each side. The reference sets a 104-pixel content width directly. Its physical margins and borders also put the body text and page number at the same coordinates. `LogicalPageTest.php` checks those positions independently.
+The header asks for 80% of the row, or 144 pixels. [`max-inline-size`](/reference/html/#logical-sizes-margins-and-padding) limits it to 120, including 8 pixels of padding on each side. The reference sets a 104-pixel content width directly. Its physical margins and borders also put the body text and page number at the same coordinates. `LogicalPageTest.php` checks those positions independently. It also checks that only the two body paragraphs appear in the PDF structure tree. `TextExtractionTest.php` verifies that readers can still copy the header and page number on each sheet.
 
 ## How two different size rules give the same page frame
 
@@ -1514,7 +1578,7 @@ In `page-box-sizing-print.html`, the first sheet sets a width of 200 pixels and 
 
 With [`border-box`](/reference/html/#page-box-sizing), the 2-pixel navy border and the padding take 12 pixels on each side and 8 pixels at the top and bottom. That leaves 176 by 48 pixels for two lines of text. Counting the edges twice would move the right border and the page label.
 
-The reference sets a sheet size of 240 by 128 pixels and forces a break after East. `PageBoxSizingTest.php` checks the frame, both lines of text and the page label on each sheet.
+The reference sets a sheet size of 240 by 128 pixels and forces a break after East. `PageBoxSizingTest.php` checks the frame, both lines of text and the page label on each sheet. It also checks that the four compass directions form one paragraph in the PDF structure tree. The page labels sit outside that paragraph. `TextExtractionTest.php` checks that copying the text gives `P1` after East and `P2` after West.
 
 ## Why the first sheet holds one more line
 
@@ -1522,7 +1586,9 @@ In `page-size-limits-print.html`, the [printable area](/reference/html/#page-siz
 
 The reference fixes the sheet sizes at 220 by 132 and 160 by 108 pixels, including the margins. It forces a break before D and sets the footers to `1/2` and `2/2`. If the width limits changed the text area alone, the shaded rectangles could match while the centered footers landed in different places.
 
-`PageSizeLimitTest.php` checks the sheet dimensions, text and footer positions. It also checks the 35 WPT width declarations and 35 corresponding height declarations in `@page`. Galley accepts 16, rejects 30 invalid declarations and rejects 24 that use unsupported CSS.
+`PageSizeLimitTest.php` checks the sheet dimensions, text and footer positions. The PDF structure tree keeps all five lines in one paragraph and leaves out both footers. `TextExtractionTest.php` checks that readers can still copy each page number after the text on that sheet.
+
+`PageSizeLimitTest.php` also checks the 35 WPT width declarations and 35 corresponding height declarations in `@page`. Galley accepts 16, rejects 30 invalid declarations and rejects 24 that use unsupported CSS.
 
 ## Why the spacing test changes the sheet width
 
@@ -1604,6 +1670,8 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 `HorizontalRuleTest.php` checks the [WPT reference styles](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/the-hr-element-0/hr.html) for block display, color, border widths and horizontal margins. The WPT reference uses inset borders and vertical margins of half an em. Galley uses solid borders and zero vertical margins.
 
+The rule and its reference look identical on paper. Only the rule marks a change of topic. The test follows the PDF tags to check that the first sheet has a single `Figure` labeled "Thematic break" between `One` and `Two`. On the second sheet the next `Figure` comes before `Three`. A separate check draws the same borders on a `<div>` and verifies that they stay out of the reading order.
+
 ## Why both stops move with their label
 
 In `description-list-print.html`, the first term and its value take two of the three lines available on page one. The label `Stops` would fit on the last line, leaving both stops on page two. The [description list](/reference/html/#description-lists) groups the label and its values in a `<div>` with `break-inside: avoid`. All three lines move together.
@@ -1612,11 +1680,15 @@ The reference uses five paragraphs and forces a page break before `Stops`. Forty
 
 `DescriptionListTest.php` checks the block display and 40-pixel indent from the [WPT list stylesheet](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/html/rendering/non-replaced-elements/lists/lists-styles.html). Galley keeps its usual zero vertical margins. The test also removes `break-inside: avoid` and checks that `Stops` stays on the first sheet.
 
+The page images alone can't show whether a PDF reader can associate both stops with their label. The test follows the PDF tags and page references in both layouts. In each one, `Stops`, `North Gate` and `South Pier` belong to the same list item.
+
 ## Why the quotation starts on page two
 
 Each sheet in `quotation-print.html` holds three lines. The report title and day fill the first two. The [quotation](/reference/html/#quotations-figures-and-contact-information) fits on the third line, but the caption would land on the next sheet. With `break-inside: avoid` on the figure, both move to page two. The contact information fills its last line.
 
 The reference forces the break before the quotation and sets the indentation, colors and italic font on individual paragraphs. `SectionBlockTest.php` also checks the selected font and removes the break restriction to verify that the quotation then stays on page one.
+
+The printed page alone can't show whether the quotation and caption belong to the same figure. A separate test follows the references in the PDF structure tree to check that the two tags still share a parent across a page break.
 
 ## Why a heading needs two tests
 
@@ -1630,7 +1702,9 @@ The reference would also match if Galley tagged the two lines as separate paragr
 
 In `filtered-siblings-print.html`, four items count toward the alternating background. The heading and the two hidden drafts fall outside the [sibling filter](/reference/html/#filtered-sibling-positions). `Paper` matches both entries in the filter, but it takes just one position, the second.
 
-All five visible lines would fit on one sheet. The third item, `Ink`, starts a new sheet because a separate rule counts the same four items and forces a page break before the third. `Pens` keeps position four, so it gets the same pale background as `Paper`. Counting back from the end skips the final draft and makes `Pens` navy.
+All five visible lines would fit on one sheet. The test forces a page break after the first item, `Books`. That puts `Paper` at the top of the second sheet. `Paper` keeps position two and gets the same pale background as the fourth item, `Pens`. If the count restarted on each sheet, only `Ink` would get a background.
+
+Counting from the end skips the final draft and turns the text of `Pens` navy. The text of `Books` stays black. If each sheet had its own count, `Books` would also turn navy as the last item on the first sheet.
 
 The reference sets both backgrounds, the page break and the text color directly. `FilteredSiblingTest.php` checks the lines and background positions on each sheet. It also checks which paragraphs match four [WPT selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors) with compound or nested filters. In [another WPT file](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/nth-of-invalid.html), Galley rejects 21 invalid selectors and one valid selector that uses the unsupported element name `even`.
 
@@ -1670,7 +1744,7 @@ The footer uses `background-clip: padding-box`. Its peach background stops above
 
 In `margin-box-decorations-print.html`, the [running header](/reference/html/#margin-label-decorations) has two navy lines under `Orders`. Each spans the six Courier letters, or 72 pixels. The footer ends in a page counter. The wave under `P1` or `P2` spans 24 pixels. Both labels inherit an offset of 15% from the page.
 
-The reference uses ordinary paragraphs with a fixed 3-pixel offset. The same drawing code handles both kinds of text, so `MarginBoxDecorationTest.php` also checks the PDF coordinates, the shared wave shape and the separation between page labels and tagged body text. It runs the 101 shorthand and line parsing cases from `TextDecorationTest.php` in a margin box.
+The reference uses ordinary paragraphs with a fixed 3-pixel offset. The same drawing code handles both kinds of text, so `MarginBoxDecorationTest.php` also checks the PDF coordinates, the shared wave shape and the separation between page labels and tagged body text. It runs all 108 parsing cases for `text-decoration`, `text-decoration-line` and `text-decoration-style` from `TextDecorationTest.php` in a margin box.
 
 ## Why the title has 11 pixels above and below it
 
@@ -1714,9 +1788,11 @@ The footer has 20% padding on the left and 10% on the right. That leaves 126 pix
 
 In `margin-box-z-index-print.html`, a green header fills the left half of the row. Its 6-pixel outline extends into the yellow box on the right and the gray document below. On the first sheet, [`z-index: 1`](/reference/html/#margin-box-paint-order) puts the outline in front of both. The reference uses a navy border beside the green block and a separate strip below it.
 
-On the second sheet, `z-index: -1` lets the yellow and gray backgrounds cover the outline. The footer sits behind the document on both sheets. Its peach background and page number still have to show up over the pink page background.
+On the second sheet, `z-index: -1` lets the yellow and gray backgrounds cover the outline. The footer sits behind the document on both sheets. Its peach background and page number remain visible over the pink page background.
 
-`MarginBoxStackingTest.php` checks the order of the rectangles in both PDF streams. It also runs all eight [WPT parsing examples for `z-index`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-position/parsing) in a margin box.
+The footer prints at the bottom of each sheet, but Galley draws it before the body text. In `TextExtractionTest.php`, `pdftotext -raw` reads the text in that order. It returns `1` before `North` and `2` before `South`. Only the two body paragraphs appear in the PDF structure tree.
+
+`MarginBoxStackingTest.php` checks the structure tree and the order of the rectangles in both PDF streams. It also runs all eight [WPT parsing examples for `z-index`](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-position/parsing) in a margin box.
 
 ## How the reference distinguishes a corner from a side margin
 
@@ -1830,7 +1906,7 @@ The two-value cases Galley accepts use the same value twice, either `10px 10px` 
 
 Proof starts `media-ranges-print.html` with a sheet 480 pixels wide and 288 pixels high. Its aspect ratio is exactly `5/3`. A query on the width and height turns the text navy and sets 12-pixel top and bottom margins and 24-pixel side margins. A second query, `(2 > aspect-ratio >= 5/3)`, aligns “Paid” with the right margin.
 
-An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The size inside the first query would make it a 600-pixel square, but [a query that depends on the paper](/reference/html/#page-rules-in-media-queries) cannot change the sheet size, even with `!important`. If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
+An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The first query specifies `size: 600px !important`. Galley ignores this declaration because [the query depends on the paper dimensions](/reference/html/#page-rules-in-media-queries). If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
 
 The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, “Paid” takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
 

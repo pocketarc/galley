@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\Markup;
+use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -28,13 +29,22 @@ final class HorizontalRuleTest extends PaginationTestCase
         $css = '<style>body {color:navy} .rule {width:62px;height:4px}</style>';
         $ref = '<div class="rule" style="margin-inline:'.$margin[1].'; border:'.$width[1].' solid '.$color[1].'"></div>';
         $input = $css.'<hr class="rule">';
-        self::assertSame(Pdf::html($css.$ref)->output(), Pdf::html($input)->output());
+        $decorative = Pdf::html($css.$ref)->output();
+        $semantic = Pdf::html($input)->output();
+        self::assertSame(['Document'], $this->structure($decorative, [0]));
+        self::assertSame(['Document', 'Figure'], $this->structure($semantic, [1]));
+        self::assertSame(4, preg_match_all('~/Artifact BMC\n(q\n.*?Q\n)EMC~s', $decorative, $borders));
+        self::assertStringContainsString("/Figure << /MCID 0 >> BDC\n".implode($borders[1])."EMC\n", $semantic);
+        self::assertStringNotContainsString('/Artifact', $semantic);
         [$page] = $this->pages('<hr class="rule">', '.rule {width:62px;height:4px}');
-        self::assertCount(4, $page);
-        self::assertContainsEquals(new Rectangle('808080', 24, 4, 64, 1), $page);
-        self::assertContainsEquals(new Rectangle('808080', 24, 9, 64, 1), $page);
-        self::assertContainsEquals(new Rectangle('808080', 24, 5, 1, 4), $page);
-        self::assertContainsEquals(new Rectangle('808080', 87, 5, 1, 4), $page);
+        self::assertCount(1, $page);
+        self::assertInstanceOf(HorizontalRule::class, $page[0]);
+        $parts = $page[0]->shapes;
+        self::assertCount(4, $parts);
+        self::assertContainsEquals(new Rectangle('808080', 24, 4, 64, 1), $parts);
+        self::assertContainsEquals(new Rectangle('808080', 24, 9, 64, 1), $parts);
+        self::assertContainsEquals(new Rectangle('808080', 24, 5, 1, 4), $parts);
+        self::assertContainsEquals(new Rectangle('808080', 87, 5, 1, 4), $parts);
     }
 
     public function testRulesFitBetweenLinesAndUseTheWidthOfTheirOwnSheet(): void
@@ -46,16 +56,46 @@ final class HorizontalRuleTest extends PaginationTestCase
             [['One', 10, 14], ['Two', 10, 36]],
             [['Three', 10, 18], ['Four', 10, 38]],
         ], $this->lines($pages));
-        self::assertCount(4, $pages[0]);
+        self::assertCount(3, $pages[0]);
         self::assertCount(3, $pages[1]);
-        self::assertContainsEquals(new Rectangle('808080', 10, 20, 120, 1), $pages[0]);
-        self::assertContainsEquals(new Rectangle('808080', 10, 21, 120, 1), $pages[0]);
-        self::assertContainsEquals(new Rectangle('000080', 50, 0, 80, 4), $pages[1]);
+        self::assertInstanceOf(HorizontalRule::class, $pages[0][1]);
+        self::assertInstanceOf(HorizontalRule::class, $pages[1][0]);
+        self::assertContainsEquals(new Rectangle('808080', 10, 20, 120, 1), $pages[0][1]->shapes);
+        self::assertContainsEquals(new Rectangle('808080', 10, 21, 120, 1), $pages[0][1]->shapes);
+        self::assertContainsEquals(new Rectangle('000080', 50, 0, 80, 4), $pages[1][0]->shapes);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        self::assertSame(4, substr_count($pdf->output(), '/S /P '));
-        self::assertSame(3, substr_count($pdf->output(), '/Artifact BMC'));
+        self::assertSame(['Document', 'P', 'Figure', 'P', 'Figure', 'P', 'P'],
+            $this->structure($pdf->output(), [3, 3]));
+        self::assertSame(2, substr_count($pdf->output(), '/Alt (Thematic break)'));
         self::assertStringNotContainsString('/Outlines', $pdf->output());
+    }
+
+    public function testConsecutiveRulesKeepTheirParentAndDescribeTheBreakInEnglish(): void
+    {
+        $html = '<html lang="fr"><blockquote>A<hr><hr style="border:none;height:3px;background:navy">B</blockquote>C';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Document', ['BlockQuote', 'P', 'Figure', 'Figure', 'P'], 'P'],
+            $this->structure($pdf, [5]));
+        self::assertSame(2, preg_match_all('~/S /Figure /P \d+ 0 R /Lang \(en\) /Alt \(Thematic break\)~', $pdf));
+        self::assertStringNotContainsString('/Artifact', $pdf);
+    }
+
+    #[TestWith(['border-color:transparent'])]
+    #[TestWith(['border:none;height:2px'])]
+    public function testSpaceAloneCanMarkABreak(string $style): void
+    {
+        $pdf = Pdf::html('A<hr style="'.$style.'">B')->output();
+        self::assertSame(['Document', 'P', 'Figure', 'P'], $this->structure($pdf, [3]));
+        self::assertMatchesRegularExpression('~/Figure << /MCID 1 >> BDC\n[\d. ]+re n\nEMC~', $pdf);
+        self::assertStringNotContainsString(' re f', $pdf);
+    }
+
+    public function testHiddenAndZeroHeightRulesAddNoTags(): void
+    {
+        $pdf = Pdf::html('A<hr hidden><hr style="border:none">B')->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($pdf, [2]));
+        self::assertStringNotContainsString('/Figure', $pdf);
     }
 
     #[TestWith(['<hr>'])]
@@ -106,8 +146,9 @@ final class HorizontalRuleTest extends PaginationTestCase
         $css = 'body {color:teal} hr {width:50%;color:inherit;box-sizing:border-box;margin-inline-start:0}'
             .'hr[data-kind] {border-block-start:3px solid!important}';
         [$page] = $this->pages('<hr data-kind="total" style="border-top:1px solid navy">', $css);
-        self::assertContainsEquals(new Rectangle('008080', 8, 4, 48, 3), $page);
-        self::assertContainsEquals(new Rectangle('008080', 8, 7, 48, 1), $page);
+        $parts = $page[0]->shapes;
+        self::assertContainsEquals(new Rectangle('008080', 8, 4, 48, 3), $parts);
+        self::assertContainsEquals(new Rectangle('008080', 8, 7, 48, 1), $parts);
     }
 
     public function testAvoidAfterKeepsTheRuleWithTheNextParagraph(): void
@@ -117,7 +158,7 @@ final class HorizontalRuleTest extends PaginationTestCase
         $pages = $this->pages($body, 'hr {break-after:avoid}', $paper);
         self::assertSame([[['One', 0, 14]], [['Two', 0, 16]]], $this->lines($pages));
         self::assertCount(1, $pages[0]);
-        self::assertContainsEquals(new Rectangle('808080', 0, 0, 120, 1), $pages[1]);
+        self::assertContainsEquals(new Rectangle('808080', 0, 0, 120, 1), $pages[1][0]->shapes);
     }
 
     #[TestWith(['<hr></hr>'])]

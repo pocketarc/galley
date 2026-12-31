@@ -6,13 +6,12 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxStackingTest extends TestCase
+final class MarginBoxStackingTest extends PaginationTestCase
 {
     private static function upstreamValues(string $kind): array
     {
@@ -47,13 +46,18 @@ final class MarginBoxStackingTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         foreach (['North', 'South'] as $i => $text) {
             $stream = $streams[1][$i];
+            $number = ['1', '2'][$i];
+            preg_match_all('/<([0-9a-f]*)>\s+Tj\b/i', $stream, $runs);
+            self::assertSame([$number, $text], array_map(hex2bin(...), $runs[1]));
             self::assertSame(1, substr_count($stream, '/MCID '));
             self::assertSame(1, substr_count($stream, '/Type /Pagination'));
             self::assertStringContainsString('0.00 42.75 Tm <'.bin2hex($text).'> Tj', $stream);
-            self::assertStringContainsString('63.00 6.75 Tm <'.bin2hex(['1', '2'][$i]).'> Tj', $stream);
+            self::assertStringContainsString('63.00 6.75 Tm <'.bin2hex($number).'> Tj', $stream);
             preg_match_all('/^([\d. ]+) re f$/m', $stream, $rectangles);
             $page = '0.00 0.00 135.00 90.00';
             $footer = '0.00 0.00 135.00 22.50';
@@ -74,14 +78,16 @@ final class MarginBoxStackingTest extends TestCase
         $flow = Flow::read($html, new Paper());
         $layout = new MarginLayout(null);
         $boxes = $flow->marginsFor('', 0)['boxes'];
-        $lines = iterator_to_array($layout->lines($flow->paper, $boxes, 1, 1));
+        $counters = ['page' => 1, 'pages' => 1];
+        $lines = iterator_to_array($layout->lines($flow->paper, $boxes, $counters));
         self::assertSame(['B', 'C', 'D', 'A', 'E'], array_column($lines, 'text'));
         preg_match_all('/<([0-9a-f]+)> Tj/', Pdf::html($html)->output(), $text);
         self::assertSame(['42', '43', '58', '44', '41', '45'], $text[1]);
         $plain = preg_replace('/; z-index:-?\d/', '', $html);
         self::assertIsString($plain);
         $base = Flow::read($plain, new Paper());
-        $order = iterator_to_array($layout->lines($base->paper, $base->marginsFor('', 0)['boxes'], 1, 1));
+        $baseBoxes = $base->marginsFor('', 0)['boxes'];
+        $order = iterator_to_array($layout->lines($base->paper, $baseBoxes, $counters));
         self::assertEquals([$order[1], $order[2], $order[3], $order[0], $order[4]], $lines);
     }
 
@@ -135,8 +141,21 @@ final class MarginBoxStackingTest extends TestCase
             .'@page :left {@top-left {z-index:-2147483648}} @page Report {@top-left {z-index:+0012}}';
         $flow = Flow::read('<style>'.$css.'</style>X', new Paper());
         self::assertSame(2147483647, $flow->marginsFor('', 0)['boxes']['top-left']['z-index']);
-        self::assertSame(-2147483648, $flow->marginsFor('', 1)['boxes']['top-left']['z-index']);
+        self::assertSame(-2147483647 - 1, $flow->marginsFor('', 1)['boxes']['top-left']['z-index']);
         self::assertSame(12, $flow->marginsFor('Report', 1)['boxes']['top-left']['z-index']);
+    }
+
+    #[TestWith(['+', '2147483647', 2147483647])]
+    #[TestWith(['-', '2147483648', -2147483647 - 1])]
+    #[TestWith(['-', '12', -12])]
+    public function testPageCountersAndStackLevelsIgnoreLeadingZeros(string $sign, string $digits, int $expected): void
+    {
+        $value = $sign.str_repeat('0', 32).$digits;
+        $css = '@page {counter-set:page '.$value.'; @bottom-left {content:counter(page); z-index:'.$value.'}}';
+        $flow = Flow::read('<style>'.$css.'</style>X', new Paper());
+        $margins = $flow->marginsFor('', 0);
+        self::assertSame([['page', $expected]], $margins['set']);
+        self::assertSame($expected, $margins['boxes']['bottom-left']['z-index']);
     }
 
     #[TestWith(['@page {z-index:1}'])]
@@ -147,6 +166,8 @@ final class MarginBoxStackingTest extends TestCase
     #[TestWith(['@page {@top-right {z-index:1/**/2}}'])]
     #[TestWith(['@page {@top-right {z-index:2147483648}}'])]
     #[TestWith(['@page {@top-right {z-index:-2147483649}}'])]
+    #[TestWith(['@page {@top-right {z-index:+0002147483648}}'])]
+    #[TestWith(['@page {@top-right {z-index:-999999999999999999999999999999999999}}'])]
     public function testInvalidStackLevelsFailEvenInInactiveMedia(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

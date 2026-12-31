@@ -21,7 +21,7 @@ final class ElementCounters
 
     public function apply(array $rules, int $depth): void
     {
-        // Galley applies counter-reset, counter-increment and counter-set in that order, regardless of declaration order.
+        // CSS applies counter-reset, counter-increment, then counter-set regardless of declaration order.
         foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
             if ($value === null) {
                 if ($this->counting) {
@@ -40,7 +40,7 @@ final class ElementCounters
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $step]) {
             $level = $this->innermost($name, $depth);
             $value = $this->values[$name][$level] + $step;
-            $this->values[$name][$level] = min(2147483647, max(-2147483648, $value));
+            $this->values[$name][$level] = min(2147483647, max(-2147483647 - 1, $value));
         }
         foreach ($rules['counter-set'][1] ?? [] as [$name, $value]) {
             $level = $this->innermost($name, $depth);
@@ -52,26 +52,27 @@ final class ElementCounters
     {
         $steps = [];
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $amount]) {
-            $steps[$name] = ($steps[$name] ?? 0) + $amount;
+            $steps[$name] ??= new CounterSum();
+            $steps[$name]->add($amount);
         }
         $sets = array_column($rules['counter-set'][1] ?? [], 1, 0);
         foreach ($steps + $sets as $name => $_) {
-            // A nested reset with a fixed starting value still directs increments to the inner counter.
+            // Increments still apply to the inner counter after a nested reset with a fixed starting value.
             if (!isset($this->values[$name])) {
                 continue;
             }
             $levels = $this->values[$name];
             $counter = $levels[array_key_last($levels)];
             if ($counter instanceof ReversedCounter) {
-                $counter->visit($steps[$name] ?? 0, $sets[$name] ?? null);
+                $counter->visit($steps[$name] ?? null, $sets[$name] ?? null);
             }
         }
     }
 
     private function create(string $name, int $depth, int|ReversedCounter $value): void
     {
-        // Resetting the same counter on a sibling replaces its previous value.
-        // Resetting it on a child creates a nested counter that stays in scope through the child's last sibling.
+        // A reset replaces a counter of the same name from an earlier sibling.
+        // A child's reset starts a nested counter that stays in scope through its last sibling.
         $this->values[$name][$depth] = $value;
         $this->created[$depth][$name] = true;
     }
@@ -96,18 +97,19 @@ final class ElementCounters
         unset($this->created[$depth]);
     }
 
-    public function read(CounterReference $reference, int $depth): CounterValue
+    public function snapshot(array $names, ?int $depth = null): array
     {
-        $this->innermost($reference->name, $depth);
+        // Storing expanded text can duplicate a long prefix for every matching element.
+        $values = [];
+        foreach ($names as $name => $nested) {
+            // Without a matching element counter, a label may use a page counter whose value depends on pagination.
+            if ($depth === null && !isset($this->values[$name])) {
+                continue;
+            }
+            $level = $depth === null ? array_key_last($this->values[$name]) : $this->innermost($name, $depth);
+            $values[$name] = $nested ? $this->values[$name] : [$this->values[$name][$level]];
+        }
 
-        return new CounterValue($reference, $this->values[$reference->name]);
-    }
-
-    public function capture(CounterReference $reference): CounterValue|CounterReference
-    {
-        // Without a matching element counter in scope, the name may refer to a page counter whose value depends on pagination.
-        $values = $this->values[$reference->name] ?? null;
-
-        return $values === null ? $reference : new CounterValue($reference, $values);
+        return $values;
     }
 }

@@ -6,7 +6,6 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -14,7 +13,7 @@ use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBackgroundTest extends TestCase
+final class MarginBackgroundTest extends PaginationTestCase
 {
     public function testUpstreamEmptyBoxesAndNonbreakingSpacesHaveDifferentDimensions(): void
     {
@@ -85,6 +84,42 @@ final class MarginBackgroundTest extends TestCase
             ['ff0000', 20, 80, 120, 20],
             ['0000ff', 0, 40, 20, 20], ['ff0000', 0, 20, 20, 20],
         ], $this->rectangles($html));
+    }
+
+    public function testTheHeaderBandStaysOnTheCoverWithoutChangingBodyTagsOrLanguages(): void
+    {
+        $html = '<html lang=en><style>@page {size:160px 80px; margin:20px;'
+            .'@top-center {content:"Orders"; background:navy; color:white; text-transform:uppercase}}'
+            .'@page:first {@top-center {content:""}}</style><h1>Order</h1>'
+            .'<p style="break-before:page">One <span lang=fr>livre</span></p>';
+        $bytes = Pdf::html($html)->output();
+        self::assertSame(['Document', 'H1', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertStringContainsString('/L1 << /Lang (fr) >>', $bytes);
+        self::assertStringContainsString("/Span /L1 BDC\n<".bin2hex('livre')."> Tj\nEMC", $bytes);
+        self::assertSame(2, preg_match_all('~^stream\n(/(?:H1|P) << .*?)endstream~ms', $bytes, $streams));
+        [$cover, $next] = $streams[1];
+        foreach ([$cover, $next] as $stream) {
+            self::assertStringContainsString("/Artifact BMC\nq\n0.000000 0.000000 0.501961 rg\n"
+                ."15.00 45.00 90.00 15.00 re f\nQ\nEMC", $stream);
+        }
+        self::assertStringNotContainsString('/Type /Pagination', $cover);
+        self::assertStringContainsString('/Type /Pagination', $next);
+        preg_match_all('/<([0-9a-f]+)> Tj/', $next, $text);
+        self::assertSame('One livreORDERS', hex2bin(implode('', $text[1])));
+    }
+
+    #[TestWith(['top-center', 'line-height:21px'])]
+    #[TestWith(['bottom-right-corner', 'line-height:21px'])]
+    #[TestWith(['top-center', 'line-height:20px; padding-bottom:1px'])]
+    #[TestWith(['bottom-right-corner', 'line-height:19px; padding-top:10%'])]
+    public function testAnOversizedLabelFailsBeforeItsBackgroundIsPainted(string $box, string $style): void
+    {
+        $html = '<style>@page {margin:20px; @'.$box.' {content:"X"; background:navy; '.$style.'}}</style>X';
+        $flow = Flow::read($html, new Paper());
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must fit within the height');
+        (new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1])->current();
     }
 
     public function testPageNumberChangesTheSplitWithoutMovingBodyText(): void
@@ -191,7 +226,7 @@ final class MarginBackgroundTest extends TestCase
         $flow = Flow::read($html, new Paper(), $font);
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $rectangles = [];
-        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1) as $item) {
+        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]) as $item) {
             if ($item instanceof Rectangle) {
                 $rectangles[] = [$item->color, $item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
             }

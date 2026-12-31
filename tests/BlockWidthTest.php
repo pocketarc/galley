@@ -139,6 +139,7 @@ final class BlockWidthTest extends TestCase
     #[TestWith(['margin-right'])]
     #[TestWith(['padding-left'])]
     #[TestWith(['padding-right'])]
+    #[TestWith(['text-indent'])]
     public function testEmptyBlocksShareThePercentageFromOneRule(string $property): void
     {
         $html = '<style>p { '.$property.':40.'.str_repeat('5', 20000).'% }</style>A<div style="break-before:page">';

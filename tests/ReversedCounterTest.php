@@ -40,6 +40,8 @@ final class ReversedCounterTest extends TestCase
         self::assertIsString($reference);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
+        preg_match_all('~/Title <([0-9a-f]*)> /Parent ~', $pdf->output(), $labels);
+        self::assertSame(['3. Pack', '2. Seal', '1. Send'], array_map(hex2bin(...), $labels[1]));
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
@@ -57,6 +59,13 @@ final class ReversedCounterTest extends TestCase
     #[TestWith(['reversed(n) reversed(n)', ['n -1'], [1]])]
     #[TestWith(['reversed(n)', ['n -2147483648'], [-1]])]
     #[TestWith(['reversed(n)', ['n 2147483647'], [-1]])]
+    #[TestWith(['reversed(n)', ['n -2147483647', 'n -2147483647'], [0, -2147483647]])]
+    #[TestWith(['reversed(n)', ['n 2147483647', 'n 2147483647'], [-1, 2147483646]])]
+    #[TestWith(['reversed(n)', ['n -2147483647 n -2147483647'], [-2147483647]])]
+    #[TestWith(['reversed(n)', ['n 2147483647 n 2147483647'], [2147483646]])]
+    #[TestWith(['reversed(n)', ['none', 'n -2147483648', 'n -2', 'n 1073741824'], [2, -2147483646, -2147483647 - 1, -1073741824]])]
+    #[TestWith(['reversed(n)', ['none', 'n 2147483647 n 3', 'n -1073741824'], [-2, 2147483647, 1073741823]])]
+    #[TestWith(['reversed(n) -2147483648', ['n -1', 'n 2'], [-2147483647 - 1, -2147483646]])]
     public function testAutomaticAndExplicitStarts(string $reset, array $steps, array $numbers): void
     {
         $html = '<style>body {counter-reset:'.$reset.'} p::before {content:counter(n)}</style>';
@@ -118,6 +127,20 @@ final class ReversedCounterTest extends TestCase
             HTML;
         $reference = '<p>[A3]</p><p>X</p><p>Y</p><p>Z</p><p>2</p><p>[C1]</p>[D]';
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    public function testOnlyThePrefixHasAnAutomaticStartAfterTheCascade(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:reversed(outer)}
+              body {counter-reset:outer 8}
+              body::before {content:""; counter-reset:reversed(inner)}
+              p::before {content:counter(outer) "." counter(inner); counter-increment:inner -1}
+            </style>
+            <p></p><p></p>
+            HTML;
+        self::assertSame(Pdf::html('<p>8.2</p><p>8.1</p>')->output(), Pdf::html($html)->output());
     }
 
     public function testTheCascadeDeterminesTheStartAndCountsOnlyWinningSteps(): void

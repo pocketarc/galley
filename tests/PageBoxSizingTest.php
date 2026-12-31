@@ -6,12 +6,11 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class PageBoxSizingTest extends TestCase
+final class PageBoxSizingTest extends PaginationTestCase
 {
     public function testTheFrameLeavesRoomForTwoLinesOnEachSheet(): void
     {
@@ -19,7 +18,9 @@ final class PageBoxSizingTest extends TestCase
         self::assertIsString($source);
         $pdf = Pdf::html($source);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $bytes, $streams));
         foreach ([['North ', 'East ', 'P1'], ['South ', 'West', 'P2']] as $i => [$first, $second, $label]) {
             $paper = $pdf->papers[$i];
             self::assertSame([240, 128, 176, 48], [$paper->widthPx, $paper->heightPx,
@@ -29,7 +30,8 @@ final class PageBoxSizingTest extends TestCase
             self::assertStringContainsString('15.000 70.500 150.000 1.500 re f', $stream);
             self::assertStringContainsString('24.00 52.50 Tm <'.bin2hex($first).'> Tj', $stream);
             self::assertStringContainsString('24.00 34.50 Tm <'.bin2hex($second).'> Tj', $stream);
-            self::assertStringContainsString('147.00 79.50 Tm <'.bin2hex($label).'> Tj', $stream);
+            self::assertSame(1, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertStringEndsWith('147.00 79.50 Tm <'.bin2hex($label)."> Tj\nET\nEMC\n", $stream);
         }
     }
 
@@ -65,6 +67,16 @@ final class PageBoxSizingTest extends TestCase
         }
     }
 
+    public function testTextRewrapsWhenOnlyTheSizingModelChanges(): void
+    {
+        $this->assertPdfPages(
+            '@page {width:80px; height:20px; margin:0; padding:0 20px} @page :first {box-sizing:border-box}'
+            .'html {font:16px/20px Courier}',
+            '<p>ABCDEFGHIJKL</p>',
+            ['ABCD', 'EFGHIJKL'],
+        );
+    }
+
     public function testPhpInsetsAndHiddenBordersUseTheirActualWidths(): void
     {
         $defaults = new Paper(320, 200, 20, paddingRightPx: 14, paddingLeftPx: 6, borderRightPx: 8, borderLeftPx: 4);
@@ -79,7 +91,10 @@ final class PageBoxSizingTest extends TestCase
             .'@top-left {content:"A"; width:80px; padding:4px; background:blue}}'
             .'p {width:80px; padding:4px; background:yellow}';
         $render = static fn (string $css) => Pdf::html('<style>'.$style.'@page {'.$css.'}</style><p>X</p>')->output();
-        self::assertSame($render('width:180px; height:80px'), $render('box-sizing:border-box; width:200px; height:100px'));
+        $bytes = $render('box-sizing:border-box; width:200px; height:100px');
+        self::assertSame($render('width:180px; height:80px'), $bytes);
+        self::assertStringContainsString('37.50 76.50 66.00 21.00 re f', $bytes);
+        self::assertStringContainsString('30.00 105.00 66.00 30.00 re f', $bytes);
     }
 
     #[TestWith(['width:20px'])]
