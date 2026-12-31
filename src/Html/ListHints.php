@@ -7,11 +7,13 @@ namespace PocketArc\Galley\Html;
 use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\CounterSymbols;
 
 final class ListHints
 {
-    public static function forElement(Element $element, CounterStyle|string $parent): array
-    {
+    public static function forElement(
+        Element $element, CounterStyle|CounterSymbols|string $parent, array $styles,
+    ): array {
         $item = $element->localName === 'li';
         if ($item && $element->parentElement?->localName !== 'ol') {
             throw new InvalidArgumentException('Put each <li> directly inside an <ol>.');
@@ -20,10 +22,10 @@ final class ListHints
         $type = $element->getAttribute('type') ?? '';
         $style = match ($type) {
             '1' => CounterStyle::Decimal,
-            'a' => CounterStyle::LowerAlpha,
-            'A' => CounterStyle::UpperAlpha,
-            'i' => CounterStyle::LowerRoman,
-            'I' => CounterStyle::UpperRoman,
+            'a' => CounterStyle::parse('lower-alpha', $styles),
+            'A' => CounterStyle::parse('upper-alpha', $styles),
+            'i' => CounterStyle::parse('lower-roman', $styles),
+            'I' => CounterStyle::parse('upper-roman', $styles),
             default => $item ? self::itemStyle($type, $parent) : CounterStyle::Decimal,
         };
         $hints = ['list-style-type' => [[], $style]];
@@ -41,8 +43,9 @@ final class ListHints
         return $hints;
     }
 
-    private static function itemStyle(string $type, CounterStyle|string $parent): CounterStyle|string
-    {
+    private static function itemStyle(
+        string $type, CounterStyle|CounterSymbols|string $parent,
+    ): CounterStyle|CounterSymbols|string {
         return match (strtolower($type)) {
             'none' => 'none',
             'disc', 'circle', 'square' => throw new InvalidArgumentException('Galley does not support this list marker type.'),
@@ -56,7 +59,7 @@ final class ListHints
             return null;
         }
         $number = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => -2147483648, 'max_range' => 2147483647],
+            'options' => ['min_range' => -2147483647 - 1, 'max_range' => 2147483647],
         ]);
         if ($number === false) {
             throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');

@@ -85,14 +85,32 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertSame([0 => $outer, 1 => $inner, 2 => $outer, 3 => 0], $line->riseChanges);
     }
 
-    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(): void
+    #[TestWith([40, 54])]
+    #[TestWith([-40, 14])]
+    public function testTrimmingASpaceKeepsTheHeightOfAShiftedSpan(int $rise, int $baseline): void
+    {
+        $css = '@page {size:100px 60px; margin:0} p {text-align:right} span {vertical-align:'.$rise.'px}';
+        $style = '<style>'.$css.'</style>';
+        $empty = Pdf::html($style.'<p>A<span></span><br>B</p>')->output();
+        foreach ([' ', " \t  "] as $space) {
+            $body = '<p>A<span>'.$space.'</span><br>B</p>';
+            $pages = $this->pages($body, $css, '');
+            self::assertSame([[['A', 90.4, $baseline]], [['B', 90.4, 14]]], $this->lines($pages));
+            self::assertSame([], $pages[0][0]->riseChanges);
+            self::assertSame($empty, Pdf::html($style.$body)->output());
+        }
+    }
+
+    #[TestWith(['green', '008000'])]
+    #[TestWith(['navy', '000080'])]
+    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(string $color, string $hex): void
     {
         $css = 'p {font:20px Courier; text-decoration:underline navy}'
-            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline green}';
+            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline '.$color.'}';
         [[$line]] = $this->pages('<p>A<sup>B</sup>C</p>', $css, '@page {margin:0}');
         self::assertEquals([
             new Rectangle('000080', 0, 25, 36, 1),
-            new Rectangle('008000', 12, 20, 12, 1),
+            new Rectangle($hex, 12, 20, 12, 1),
         ], $line->decorations()['underline']);
     }
 
@@ -113,8 +131,9 @@ final class InlineBaselineTest extends PaginationTestCase
         $html = '<h1 style="text-transform:uppercase">m<sup lang="fr">a</sup></h1><p>b</p>';
         $pdf = Pdf::html($html)->output();
         self::assertStringContainsString('/Title <6d61>', $pdf);
-        self::assertStringContainsString('/XYZ 0 756.00 null', $pdf);
-        self::assertStringContainsString("/Span << /Lang (fr) >> BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
+        self::assertStringContainsString('/XYZ 36.00 756.00 null', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
+        self::assertStringContainsString("/Span /L1 BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
         self::assertSame(1, substr_count($pdf, "0 Ts\n"));
     }
 

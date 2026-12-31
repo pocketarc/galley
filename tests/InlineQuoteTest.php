@@ -38,6 +38,13 @@ final class InlineQuoteTest extends TestCase
         self::assertIsString($reference);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf->output(), $streams);
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('/<([0-9a-f]+)> Tj/', $stream, $text);
+            $pages[] = hex2bin(implode('', $text[1]));
+        }
+        self::assertSame(['[Read (Orders) first.', 'Then (Returns) A3.]'], $pages);
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
@@ -133,6 +140,40 @@ final class InlineQuoteTest extends TestCase
         $reference = '<style>@page {@top-left {content:"About Orders"}} h2 {bookmark-label:"About Orders"}</style>'
             .'<h2>About [Orders]</h2>';
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    public function testGeneratedQuotesKeepTheirDepthInRunningTitlesAndBookmarks(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:300px 120px; margin:30px 0; @top-center {content:string(t)}}
+              @page:first {size:240px 120px}
+              body {quotes:"[" "]" "(" ")"; counter-reset:n}
+              h2 {string-set:t content(before) content() content(after);
+                  bookmark-label:content(before) content() content(after)}
+              h2::before {counter-increment:n; content:counter(n) open-quote}
+              h2::after {content:close-quote}
+              h2 + h2 {break-before:page}
+            </style>
+            <h2>Orders</h2><h2>Returns</h2>
+            HTML;
+        $reference = <<<'HTML'
+            <style>
+              @page {size:300px 120px; margin:30px 0; @top-center {content:"2[Returns]"}}
+              @page:first {size:240px 120px; @top-center {content:"1[Orders]"}}
+              h2 + h2 {break-before:page}
+            </style>
+            <h2>1[Orders]</h2><h2>2[Returns]</h2>
+            HTML;
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    public function testQuoteKeywordsCanSpanParagraphsWithoutAnyQuoteElements(): void
+    {
+        $html = '<style>body {quotes:"[" "]" "(" ")"} p:first-child::before {content:open-quote}'
+            .'p + p::before {content:open-quote} p + p::after {content:close-quote close-quote}</style>'
+            .'<p>One</p><p>Two</p>';
+        self::assertSame(Pdf::html('<p>[One</p><p>(Two)]</p>')->output(), Pdf::html($html)->output());
     }
 
     public function testExpandedMarksCountTowardTheGeneratedTextLimit(): void
