@@ -91,9 +91,12 @@ final class TextTransformTest extends TestCase
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/generated-text-styles-print.html');
         self::assertIsString($html);
-        [$printed, $copied] = $this->pdfText(Pdf::html($html)->output(), Font::CourierBold);
-        self::assertStringStartsWith('A3. Returns', $printed);
-        self::assertStringStartsWith('a3. Returns', $copied);
+        $bytes = Pdf::html($html)->output();
+        self::assertSame(1, preg_match('~/H2 << /MCID \d+ >> BDC\n(.*?)\nEMC~s', $bytes, $heading));
+        $runs = $this->textRuns($heading[1], $this->fontMappings($bytes));
+        self::assertSame(['A', 'a', Font::CourierBold->value], $runs[0]);
+        self::assertSame('A3. Returns', implode('', array_column($runs, 0)));
+        self::assertSame('a3. Returns', implode('', array_column($runs, 1)));
     }
 
     public function testTheCascadeAndHiddenSpansDoNotIntroduceWordBoundaries(): void
@@ -260,22 +263,29 @@ final class TextTransformTest extends TestCase
         if ($mappedFace !== null) {
             self::assertSame([$mappedFace->value], array_values(array_filter($fonts)));
         }
-        preg_match_all('~/(F\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
-        $mapped = false;
-        $display = $original = '';
+        $runs = $this->textRuns($bytes, $fonts);
+
+        return [implode('', array_column($runs, 0)), implode('', array_column($runs, 1))];
+    }
+
+    private function textRuns(string $stream, array $fonts): array
+    {
+        preg_match_all('~/(F\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $stream, $matches, PREG_SET_ORDER);
+        $mappedFace = null;
+        $runs = [];
         foreach ($matches as $match) {
             if (!isset($match[2])) {
                 self::assertArrayHasKey($match[1], $fonts);
-                $mapped = $fonts[$match[1]] !== null;
+                $mappedFace = $fonts[$match[1]];
                 continue;
             }
             $text = hex2bin($match[2]);
             self::assertIsString($text);
-            $display .= $text;
-            $original .= $mapped ? strtr($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
-                'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') : $text;
+            $original = $mappedFace === null ? $text : strtr($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+                'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+            $runs[] = [$text, $original, $mappedFace];
         }
 
-        return [$display, $original];
+        return $runs;
     }
 }

@@ -317,13 +317,6 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
-                if ($list !== null) {
-                    $content = str_replace(self::ZERO_WIDTH_SPACE, '', $text);
-                    if ($content !== '' && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $content))) {
-                        $list->interrupt();
-                    }
-                }
-
                 $breaks = $collapse === 'collapse' ? '/'.self::ZERO_WIDTH_SPACE.'/' : '/'.self::ZERO_WIDTH_SPACE.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
@@ -332,6 +325,9 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
+                        if ($list !== null && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $part))) {
+                            $list->interrupt();
+                        }
                         yield !$generated && $inline === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
                             && $spaces === SpaceMode::Collapse
@@ -364,9 +360,9 @@ final readonly class Flow implements IteratorAggregate
 
             $tag = $node instanceof PseudoElement ? 'span' : $node->localName;
             $childGroup = $group;
-            $childList = null;
+            $childList = $node instanceof PseudoElement ? $list : null;
             $hidden = $node instanceof Element && $this->styles->hidesSubtree($node);
-            if ($list !== null) {
+            if ($list !== null && $node instanceof Element) {
                 // A hidden term still separates its descriptions from the previous term's.
                 if ($tag === 'dt' || $tag === 'dd') {
                     $childGroup = $list->entry($node, $nextGroup);
@@ -411,7 +407,7 @@ final readonly class Flow implements IteratorAggregate
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
-                        $childTabSize, $childGroup);
+                        $childTabSize, $childGroup, $childList);
                     if ($source !== null) {
                         yield ElementStrings::end();
                         unset($this->inlineStrings[$node]);
