@@ -90,6 +90,20 @@ final class BlockBox
         return $width;
     }
 
+    public function outline(int $pageTop, int $pageBottom, int $printableTop, ?Clip $clip): ?Outline
+    {
+        if ($this->block->outline === null) {
+            return null;
+        }
+        $top = max($pageTop, $this->top);
+        $bottom = min($pageBottom, $this->bottom ?? $pageBottom);
+
+        [$color, $width, $distance, $style] = $this->block->outline;
+
+        return new Outline($this->left, $printableTop + $top - $pageTop, $this->width, $bottom - $top,
+            $color, $width, $distance, $style, $clip);
+    }
+
     public function clip(?Clip $outer, Paper $paper, int $pageTop, int $pageBottom): ?Clip
     {
         $block = $this->block;

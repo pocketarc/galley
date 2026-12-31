@@ -133,6 +133,8 @@ final class Declarations
                 $properties = $label === null ? [] : [$name => $label];
             } elseif ($name === 'border' || str_starts_with($name, 'border-')) {
                 $properties = self::borderOrOutline($name, $value, $viewport);
+            } elseif ($name === 'outline' || str_starts_with($name, 'outline-')) {
+                $properties = self::outline($name, $value, $viewport);
             } elseif (preg_match('/\A(margin|padding)(?:-(.+))?\z/', $name, $parts)) {
                 $properties = self::spacing($parts[1], $parts[2] ?? null, $value, $context);
             } elseif ($name === 'box-sizing') {
@@ -246,6 +248,17 @@ final class Declarations
         };
 
         return $offset === null ? [] : ['text-underline-offset' => $offset];
+    }
+
+    private static function outline(string $name, string $value, bool $viewport): array
+    {
+        if ($name === 'outline-offset') {
+            $offset = SignedLength::parse($value === 'initial' || $value === 'unset' ? '0' : $value, $viewport);
+
+            return $offset === null ? [] : [$name => $offset];
+        }
+
+        return self::borderOrOutline($name, $value, $viewport);
     }
 
     private static function page(string $name, string $value): array

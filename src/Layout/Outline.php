@@ -15,5 +15,6 @@ final readonly class Outline
         public int $thicknessPx,
         public int $offsetPx,
         public string $style,
+        public ?Clip $clip = null,
     ) {}
 }
