@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="inside-markers-ref.html">
+<style>
+  @page { size: 140px 68px; margin: 10px; }
+  body { font: 20px/24px Courier; }
+  ol { padding: 0; list-style: inside upper-roman; }
+  li::marker { color: navy; }
+  li + li { text-align: right; list-style: "[ ] " inside; }
+</style>
+<ol>
+  <li>Pack it carefully</li>
+  <li>Check</li>
+  <li style="list-style-position: outside; padding-left: 0; margin-left: 48px">Send</li>
+</ol>

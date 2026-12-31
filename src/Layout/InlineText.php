@@ -81,12 +81,12 @@ final class InlineText
         }
     }
 
-    public function opportunity(): void
+    public function opportunity(bool $afterMarker = false): void
     {
         if ($this->endsInCollapsedSpace()) {
             $this->setWrapMode(strlen($this->text) - 1, WrapMode::AllowSplits);
         } else {
-            $this->pendingBreak = $this->text !== '';
+            $this->pendingBreak = $afterMarker || $this->text !== '';
         }
     }
 

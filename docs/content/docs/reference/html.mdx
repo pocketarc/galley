@@ -6,6 +6,7 @@ audience: developers checking whether a template will render
 sources:
   - README.md
   - proof/Reftest.php
+  - proof/run.php
   - proof/TextExtractionTest.php
   - proof/fixtures/generated-content-print.html
   - proof/fixtures/generated-content-ref.html
@@ -15,6 +16,12 @@ sources:
   - proof/fixtures/list-counter-styles-ref.html
   - proof/fixtures/list-markers-print.html
   - proof/fixtures/list-markers-ref.html
+  - proof/fixtures/inside-markers-print.html
+  - proof/fixtures/inside-markers-ref.html
+  - proof/wpt/css/css-lists/parsing/list-style-valid.html
+  - proof/wpt/css/css-lists/parsing/list-style-invalid.html
+  - proof/wpt/css/css-lists/parsing/list-style-position-valid.html
+  - proof/wpt/css/css-lists/parsing/list-style-position-invalid.html
   - proof/wpt/html/rendering/non-replaced-elements/lists/lists-styles.html
   - proof/fixtures/generated-text-styles-print.html
   - proof/fixtures/generated-text-styles-ref.html
@@ -47,6 +54,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/ListSymbol.php
+  - src/Css/ListStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
@@ -241,6 +249,7 @@ sources:
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
   - tests/ListCounterStyleTest.php
+  - tests/ListStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -709,13 +718,13 @@ The HTML hints `a`, `A`, `i` and `I` use the current [counter style definitions]
 
 #### Marker placement and PDF tags
 
-The list has 40 pixels of left padding and no vertical margins by default. Text markers sit outside the item's left border, level with the first line. Built-in numbers and letters end with a period and a space. For [custom list labels](#custom-list-labels), the spacing depends on the value of `list-style-type`. Wrapped lines keep the full content width. A text marker appears only once, even when the item spans pages.
+The list has 40 pixels of left padding and no vertical margins by default. With `outside`, a text marker sits outside the item's left border and level with its first line. The first line keeps the item's full content width. With `inside`, the marker belongs to the first line and the following lines use the full width available to the item text. Built-in numbers and letters end with a period and a space. For [custom list labels](#custom-list-labels), the spacing depends on the value of `list-style-type`. A text marker appears only once, even when the item spans pages.
 
 Each text marker must fit on one line and contain only printable ASCII (U+0020 through U+007E). Galley raises `InvalidArgumentException` if the expanded label exceeds 65,535 bytes, including the prefix, suffix and spaces. Galley skips expansion of the default label when the item is hidden or [`::marker`](#list-markers) replaces it.
 
 Text markers inherit the item's font and color. Galley applies the item's [letter and word spacing](#letter-and-word-spacing) and [text case](#letter-case) when measuring and printing them, including values inherited from the list. A child paragraph or heading can override those settings for its own text. With `type="a"` and `text-transform: uppercase`, the first marker prints as `A.` and copies as `a.`.
 
-Galley raises `InvalidArgumentException` if a marker extends past the left edge of the sheet, overlaps another marker on the same line or reaches into the first line of text. A negative `text-indent` on the item or a child block can move text into the marker. Reduce the negative indent or increase the item's left padding. For a wide nested marker, increase `padding-inline-start` on the nested list.
+An outside marker must fit between the item's border and the left edge of the sheet, must not overlap another marker and must not reach into the item's first line of text. A negative `text-indent` on the item or a child block can move text into an outside marker. Reduce the negative indent or increase the item's left padding. For a wide nested outside marker, increase `padding-inline-start` on the nested list. An inside marker instead must fit in the first-line width after indentation. An empty inside marker creates no line and does not choose a parent page before a child with a named page.
 
 In the PDF structure tree, the list (`L`) contains one item (`LI`) for each visible entry. A text marker forms a label (`Lbl`). A shape bullet is an untagged path marked as a PDF artifact and has no `Lbl`. The item body (`LBody`) contains paragraphs, headings and nested lists. A child heading keeps its own tag and a marker stays out of its bookmark. A page break preserves the list and item. After 8,191 items, Galley continues the list in another `L` tag.
 
@@ -751,9 +760,47 @@ Use `list-style-type` on any list element or on an individual item. `<ol>`, `<ul
 
 A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` on an item omits its marker and automatic counter step. With `display: list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
 
-By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). A hollow circle uses an even-odd fill with an inner radius two thirds of the outer radius.
+With the default outside position, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). A hollow circle uses an even-odd fill with an inner radius two thirds of the outer radius.
 
 Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet. A nested ordered list uses its own counter and can produce text labels inside a bulleted item's `LBody`.
+
+### List marker position
+
+Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on `ol`, `ul`, `menu` or `li`. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
+
+| Value | Where the marker appears |
+| --- | --- |
+| `outside` (default) | To the left of the item's border. The first line keeps the full content width. |
+| `inside` | At the start of the first line, after any text indentation. Alignment moves the marker with the text. Subsequent lines use the full width available to the text. |
+
+```html
+<style>
+  ol { list-style: upper-roman inside; padding: 0 }
+  li { width: 120px; font: 20px/24px Courier }
+</style>
+<ol>
+  <li>Pack it carefully</li>
+</ol>
+```
+
+The first line reads `I. Pack it`. The word `carefully` starts directly below the `I`. Each character occupies 12 pixels. The number, period and space take 36 of the 120 pixels, leaving room for seven characters.
+
+An inside bullet occupies one em at the marker's font size. An inside text label takes exactly the width of its characters, including spaces. The marker can occupy a line by itself before a first child block or when the first word does not fit beside the marker. Galley rejects a marker wider than the available line.
+
+The [`list-style` shorthand](https://www.w3.org/TR/css-lists-3/#list-style-property) sets the position, [marker type](#custom-list-labels) and image together. Specify the components in any order. Galley accepts only `none` for `list-style-image`. URLs and gradients are unsupported in both the shorthand and the longhand.
+
+| Shorthand | Type | Position |
+| --- | --- | --- |
+| `list-style: inside` | `disc`, even on an ordered list | `inside` |
+| `list-style: upper-roman` | `upper-roman` | `outside` |
+| `list-style: none square inside` | `square` | `inside` |
+| `list-style: none` | `none` | `outside` |
+
+Every shorthand declaration resets an omitted component to its initial value. Use `list-style-position: inside` when you want to keep the current marker type. A `none` token fills the unspecified type or image slot. With no type, it sets the marker type to `none`. With a type already present, it supplies the only supported image value, `none`.
+
+The first `inside` or `outside` token sets the position. In `list-style: outside outside`, the second `outside` is parsed as a type name. The same rule applies to a different second position keyword, as in `list-style: inside outside`. If an `@counter-style` with that exact case-sensitive name exists, it supplies the marker type. If it does not exist, Galley uses decimal for that second position keyword. This fallback applies only to a second position keyword. An unrecognized name in another type position makes the declaration unsupported.
+
+The shorthand and all three longhands accept `initial`, `inherit` and `unset`. Their initial values are `disc`, `outside` and `none` for the type, position and image. `initial` restores those values. `inherit` takes the parent's computed value. `unset` also inherits because these properties are inherited. In the shorthand, `inherit` and `unset` apply to all three components.
 
 ### Custom list labels
 
@@ -821,11 +868,11 @@ The first label reads `(3)` and the second reads `OK`. Both print in bold navy t
 
 Galley rejects other properties on `::marker`, including `display`, margins, backgrounds, `counter-increment`, `text-transform`, `letter-spacing` and `word-spacing`. Set case and spacing on the item. A rule shared with `::before` or `::after` must use properties that each selector supports.
 
+Custom labels and explicit `content` values must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion and applies the same [marker limits](#marker-placement-and-pdf-tags) to both. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+
 The marker reads counters after the item's own changes and before `::before`. Both `counter()` and `counters()` accept [named counter styles](#named-counter-styles). For example, `content: counters(list-item, ".") ") "` gives the first item nested under item 3 the label `3.1)`. Galley rejects the page counters `page` and `pages` here.
 
 If the item has no `data-code` attribute, `attr(data-code)` supplies an empty string and `attr(data-code, "OK")` supplies `OK`. With `attr(data-code raw-string)` and no fallback, a missing attribute restores `content: normal` for the whole marker. A present but empty attribute always supplies an empty string. If the entire label expands to an empty string, Galley omits the PDF label.
-
-An explicit `content` value follows the same [marker limits](#marker-placement-and-pdf-tags). Galley preserves spaces and adds no punctuation or gap to generated text. Include a trailing space in `content` to separate the marker from the text.
 
 The PDF gives each custom text marker its own [label](#marker-placement-and-pdf-tags) (`Lbl`). The label keeps the item's [language](#block-languages) even when a child paragraph on the same line uses another language. Copying the item includes the marker. In running titles and bookmarks, `content()` omits it.
 

@@ -66,7 +66,7 @@ final class Declarations
         $viewport = $context->isElement();
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style-type'], true)
+            if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label', 'list-style', 'list-style-type'], true)
                 && !str_starts_with($name, 'counter-')) {
                 $value = strtolower($value);
             }
@@ -76,11 +76,9 @@ final class Declarations
             } elseif ($context !== DeclarationContext::MarginBox
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $context)];
-            } elseif ($context === DeclarationContext::Element && $name === 'list-style-type') {
-                $style = preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) && isset($strings[$token[1]])
-                    ? GeneratedText::literal($strings[$token[1]])
-                    : (ListSymbol::tryFrom(strtolower($value)) ?? CounterStyle::resolve($value, $counterStyles, $strings));
-                $properties = $style === null ? [] : [$name => $style];
+            } elseif ($context === DeclarationContext::Element
+                && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
+                $properties = ListStyle::parse($name, $value, $strings, $counterStyles);
             } elseif ($context->isElement() && $name === 'quotes') {
                 $properties = match ($value) {
                     'match-parent' => [$name => null],

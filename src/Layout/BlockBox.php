@@ -12,8 +12,10 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
+use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
+use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\Paper;
 
 final class BlockBox
@@ -24,6 +26,8 @@ final class BlockBox
     public ?StructureGroup $group { get => $this->block->group; }
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
+    public ?ListMarker $insideMarker { get => $this->block->marker?->inside ? $this->block->marker : null; }
+    public WrapMode $wrapping { get => $this->block->wrapping; }
     public TextRole $role { get => $this->block->role; }
     public ?Bookmark $bookmark { get => $this->block->bookmark; }
     public private(set) int|float $contentLeft;
@@ -66,7 +70,25 @@ final class BlockBox
         return $this->markerBreaker->base ?? new InlineBox($font->face, $font->sizePx, $font->lineHeightPx);
     }
 
-    public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
+    private function markerAdvance(string $text, int $limit): ?int
+    {
+        return $this->markerBreaker->advanceIfFits($this->block->marker->spaceAfter ? $text.' ' : $text, $limit);
+    }
+
+    public function insideAdvance(int $available): int
+    {
+        $marker = $this->insideMarker;
+        $limit = $available * 1000;
+        $width = $marker->content instanceof ListSymbol ? $marker->font->sizePx * 1000
+            : $this->markerAdvance($marker->content->display('', $this->language->tag ?? $this->defaultLanguage), $limit);
+        if ($width === null || $width > $limit) {
+            throw new InvalidArgumentException('The inside list marker is too wide to fit on the first line.');
+        }
+
+        return $width;
+    }
+
+    public function marker(Paper $paper, int|float $baseline, int|float $lineLeft): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
@@ -74,13 +96,17 @@ final class BlockBox
         $content = $marker->content;
         if ($content instanceof ListSymbol) {
             $unit = $font->sizePx / 16;
+            $left = $marker->inside ? $lineLeft + $unit : $this->markerLeft(15 * $unit);
 
-            return new Bullet($content, new Rectangle($marker->color, $this->markerLeft(15 * $unit),
+            return new Bullet($content, new Rectangle($marker->color, $left,
                 $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
         }
         $text = $content->display('', $this->language->tag ?? $this->defaultLanguage);
-        $advance = $this->markerBreaker->advanceIfFits($marker->spaceAfter ? $text.' ' : $text, $paper->widthPx * 1000);
-        $left = $this->markerLeft($advance === null ? null : $advance / 1000);
+        $left = $lineLeft;
+        if (!$marker->inside) {
+            $advance = $this->markerAdvance($text, $paper->widthPx * 1000);
+            $left = $this->markerLeft($advance === null ? null : $advance / 1000);
+        }
 
         // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
         return new TextLine($text, $left, $baseline, $font->sizePx,

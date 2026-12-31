@@ -18,6 +18,7 @@ final readonly class ListMarker
         public string $color,
         public ComputedFont $font,
         TextTransform $transform,
+        public bool $inside,
     ) {
         $this->spaceAfter = is_string($content) && str_ends_with($content, ' ');
         $this->content = $content instanceof ListSymbol ? $content

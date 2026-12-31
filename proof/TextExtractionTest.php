@@ -110,6 +110,17 @@ final class TextExtractionTest extends TestCase
             $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingInsideMarkersKeepsEachLabelOnItsFirstLine(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/inside-markers-print.html');
+        self::assertIsString($html);
+        self::assertSame(["I. Pack it\ncarefully", "[ ] Check\n[ ] Send"], $this->extractPages(Pdf::html($html)->output()));
+
+        $split = '<style>@page {size:60px 20px;margin:0} ol {list-style:decimal inside;padding:0;'
+            .'letter-spacing:1px;word-spacing:2px}</style><ol><li>Pack</ol>';
+        self::assertSame(['1.', 'Pack'], $this->extractPages(Pdf::html($split)->output()));
+    }
+
     public function testCopyingTransformedMarkersPreservesTheirOriginalCase(): void
     {
         $html = '<ol type="a" style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'

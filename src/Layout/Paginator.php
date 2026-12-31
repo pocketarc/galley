@@ -366,10 +366,11 @@ final class Paginator
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
                 $baseline = $printableTop + $line->baselinePx - $top;
                 $markers = [];
+                $textLeft = $left + $row->markerAdvance / 1000;
                 $previousRight = 0;
                 foreach ($row->markers as $box) {
                     // The marker must fit beside the item's first line after pagination and alignment.
-                    $marker = $box->marker($paper, $baseline);
+                    $marker = $box->marker($paper, $baseline, $left);
                     if ($marker instanceof Bullet) {
                         $start = $marker->bounds->leftPx;
                         $right = $start + $marker->bounds->widthPx;
@@ -382,12 +383,12 @@ final class Paginator
                         $markers[] = $marker;
                     }
                     if (round($start - $previousRight, 3) < 0
-                        || ($line->text !== '' && round($right - $left, 3) > 0)) {
+                        || ($line->text !== '' && round($right - $textLeft, 3) > 0)) {
                         throw new InvalidArgumentException('Increase the list indentation or adjust the text indent to keep markers clear of the text.');
                     }
                     $previousRight = $right;
                 }
-                $page[] = $line->at($left, $baseline, markers: $markers);
+                $page[] = $line->at($textLeft, $baseline, markers: $markers);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

@@ -17,6 +17,7 @@ use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Html\InlineContent;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\Html\TextRun;
+use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use WeakMap;
@@ -804,7 +805,7 @@ final class TextLayout
                 continue;
             }
             if ($part === BreakType::Opportunity) {
-                $inline->opportunity();
+                $inline->opportunity($firstInBlock && $parent?->insideMarker !== null);
                 continue;
             }
 
@@ -995,11 +996,12 @@ final class TextLayout
         string $name,
         bool $firstInBlock,
         bool $markerLine = false,
+        bool $continuation = false,
     ): Generator {
-        if ($inline->start === 0) {
+        if (!$continuation) {
             $inline->trimEnd();
         }
-        if ($inline->text === '' && !$keepEmpty && !$markerLine) {
+        if ($inline->text === '' && !$keepEmpty && !$markerLine && !($firstInBlock && $parent?->insideMarker !== null)) {
             return;
         }
         yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
@@ -1009,7 +1011,7 @@ final class TextLayout
             return;
         }
 
-        yield from $this->wrapLines($inline, $parent, $keepEmpty, $name, $firstInBlock);
+        yield from $this->wrapLines($inline, $parent, $keepEmpty, $name, $firstInBlock, $continuation);
     }
 
     private function wrapLines(
@@ -1018,8 +1020,10 @@ final class TextLayout
         bool $keepEmpty,
         string $name,
         bool $firstInBlock,
+        bool $continuation,
     ): Generator {
         $text = $inline->text;
+        $inside = $firstInBlock ? $parent?->insideMarker : null;
         $paper = $this->paper;
         $error = $parent?->measure($paper);
         $left = $parent->contentLeft ?? $paper->printableLeftPx;
@@ -1033,22 +1037,34 @@ final class TextLayout
         $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);
         try {
             $firstIndent = $restIndent = 0;
-            if ($alignment->indent !== null && $text !== '') {
-                [$firstIndent, $restIndent] = $alignment->indent->offsets($width, $firstInBlock, $inline->start > 0);
+            if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
+                [$firstIndent, $restIndent] = $alignment->indent->offsets($width, $firstInBlock, $continuation);
             }
             $breaker = $breaker->withFonts($inline->fonts());
-            $breaks = $alignment->anywhere ? [] : $inline->breaks;
+            $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaks;
             $wrapModes = $inline->wrapModes();
+            $markerAdvance = 0;
+            $breakAfterMarker = false;
+            if ($inside !== null) {
+                $markerAdvance = $parent->insideAdvance($width - $firstIndent);
+                $mode = $parent->wrapping;
+                if ($mode !== WrapMode::NoWrap && ($inside->spaceAfter || !$inside->content instanceof TextRun
+                    || $alignment->anywhere || $mode->breaksBetween(substr($inside->content->text, -1), $text[0] ?? ''))) {
+                    $breaks[0] = true;
+                }
+                $breakAfterMarker = isset($breaks[0]) || $mode->allowsEmergencyBreak();
+            }
             $lines = $breaker->wrap($text, $width - $restIndent, $keepEmpty, $width - $firstIndent,
-                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent);
-            foreach ($lines as $result) {
-                $indent = $offset === 0 ? $firstIndent : $restIndent;
+                $breaks, $wrapModes, $spaceModes, $firstIndent, $restIndent, $markerAdvance, $breakAfterMarker);
+            foreach ($lines as $index => $result) {
+                $indent = $index === 0 ? $firstIndent : $restIndent;
+                $advance = $index === 0 ? $markerAdvance : 0;
                 $lineStart = $offset;
                 $source = $inline->originalFor($offset, $result->text);
-                $styles = $inline->takeStyles($offset, strlen($result->text));
                 $offset += strlen($result->text) + ($result->spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $free = $width - $indent - $result->widthPx;
+                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles($lineStart, strlen($result->text));
+                $free = $width - $indent - $advance / 1000 - $result->widthPx;
                 [$shift, $word, $letter] = $alignment->offsets($result->alignedText(), $free, $wraps);
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
@@ -1062,10 +1078,11 @@ final class TextLayout
                 $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;
                 $row->softWrapAfter = $wraps;
-                $row->differentFirstWidth = $indent !== $restIndent;
+                $row->markerAdvance = $advance;
+                $row->differentFirstWidth = $advance > 0 || $indent !== $restIndent;
                 $row->variableHeight = $inline->variableHeight;
                 $row->preservesSpaces = $preservesSpaces;
-                $row->canMeasureSuffix = $indent === $restIndent && !$inline->variableHeight && $wrapModes === []
+                $row->canMeasureSuffix = !$row->differentFirstWidth && !$inline->variableHeight && $wrapModes === []
                     && !$row->preservesSpaces;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $result->text !== $text) {
                     // Rows from several paragraphs can be buffered at once.
@@ -1077,7 +1094,8 @@ final class TextLayout
                 }
                 if ($this->rowCount === $this->resumeAfter && $row->softWrapAfter) {
                     // For each-line, a page break within a wrapped line doesn't count as a forced line break.
-                    yield from $this->lines($inline->slice($offset), $parent, $keepEmpty, $name, firstInBlock: false);
+                    yield from $this->lines($inline->slice($offset), $parent, $keepEmpty, $name,
+                        firstInBlock: false, continuation: true);
                     return;
                 }
             }

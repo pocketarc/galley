@@ -114,6 +114,9 @@ final readonly class Flow implements IteratorAggregate
         string $name,
         string $collapse = 'collapse',
     ): ?string {
+        if ($parent instanceof Element && $styles->hasInsideMarker($parent)) {
+            return $name;
+        }
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
             'collapse' => '/\S/',
@@ -452,7 +455,7 @@ final readonly class Flow implements IteratorAggregate
                 yield new Block($style, $children, $pageName, $childAlignment, $role,
                     $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
                     isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,
-                    marker: $marker);
+                    marker: $marker, wrapping: $childWrapping->mode ?? WrapMode::AllowSplits);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

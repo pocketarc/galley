@@ -654,7 +654,7 @@ final class Stylesheet
     public function reservesSpace(Element $element): bool
     {
         $style = $this->elementStyle($element);
-        if (isset($style['marker'])) {
+        if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
             return true;
         }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
@@ -870,8 +870,7 @@ final class Stylesheet
         }
         foreach ($this->document->querySelectorAll('ol, ul, menu, li') as $element) {
             $properties = $this->styles[$element] ?? [];
-            $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
-            $properties += ListHints::forElement($element, $parent, $activeStyles);
+            $properties += ListHints::forElement($element, $activeStyles);
             $this->styles[$element] = $properties;
             $this->needsDocumentOrder = true;
         }
@@ -928,8 +927,10 @@ final class Stylesheet
         return false;
     }
 
-    private function resolveGeneratedValues(Element $element, ElementCounters $counters, int $depth, array $quotes): void
-    {
+    private function resolveGeneratedValues(
+        Element $element, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|GeneratedText|ListSymbol $listType = ListSymbol::Disc, string $position = 'outside',
+    ): void {
         // Galley can read running titles from <title> and <meta> even when <head> is hidden.
         if ($element->localName === 'head') {
             if ($counters->counting) {
@@ -953,14 +954,17 @@ final class Stylesheet
         if ($hidden) {
             return;
         }
-        $quotes = $this->styles[$element]['quotes'][1] ?? $quotes;
+        $quotes = $properties['quotes'][1] ?? $quotes;
+        $listType = $properties['list-style-type'][1] ?? $listType;
+        $position = $properties['list-style-position'][1] ?? $position;
         $sides = $this->pseudoElements($element);
         // The marker uses the item counter's value before ::before or a child element changes it.
         if ($item && !$counters->counting) {
-            $marker = $this->markerContent($element, $properties['list-style-type'][1], $sides['marker'] ?? [],
+            $marker = $this->markerContent($element, $listType, $sides['marker'] ?? [],
                 $counters, $depth + 1, $quotes);
             if ($marker !== null) {
                 $properties['marker'] = [[], $marker];
+                $properties['list-style-position'] = [[], $position];
                 $this->styles[$element] = $properties;
             }
         }
@@ -973,7 +977,7 @@ final class Stylesheet
             $this->resolvePseudoValues($element, $sides['before'], $counters, $depth + 1, $quotes);
         }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            $this->resolveGeneratedValues($child, $counters, $depth + 1, $quotes);
+            $this->resolveGeneratedValues($child, $counters, $depth + 1, $quotes, $listType, $position);
         }
         if (isset($sides['after'])) {
             $this->resolvePseudoValues($element, $sides['after'], $counters, $depth + 1, $quotes);
@@ -1001,20 +1005,33 @@ final class Stylesheet
         };
     }
 
-    public function listMarker(Element $item, array $style, ComputedFont $font, TextTransform $transform): ListMarker
+    public function hasInsideMarker(Element $element): bool
+    {
+        $style = $this->styles[$element] ?? [];
+        $marker = $style['marker'][1] ?? null;
+
+        return $marker !== null && $style['list-style-position'][1] === 'inside'
+            && (!$marker instanceof GeneratedText || $marker->expand($element) !== '');
+    }
+
+    public function listMarker(Element $item, array $style, ComputedFont $font, TextTransform $transform): ?ListMarker
     {
         $rules = $this->pseudo[$item]['marker'] ?? [];
         $content = $style['marker'];
+        $inside = $style['list-style-position'] === 'inside';
         // Expanding labels before layout would store a copy of a long shared prefix for each item.
         if ($content instanceof GeneratedText) {
             $content = $content->expand($item);
+            if ($inside && $content === '') {
+                return null;
+            }
             if (preg_match('/[^\x20-\x7e]/', $content)) {
                 throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
             }
         }
 
         return new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $style['color']),
-            $rules === [] ? $font : $font->child($rules, $this->rootFont), $transform);
+            $rules === [] ? $font : $font->child($rules, $this->rootFont), $transform, $inside);
     }
 
     private function captureLabelCounters(Element $element, ElementCounters $counters): void
@@ -1144,7 +1161,7 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
+                'list-style-type', 'list-style-position', 'list-style-image' => in_array($tag, ['ol', 'ul', 'menu', 'li'], true),
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || ($tag === 'li' && $value === 'list-item')),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',

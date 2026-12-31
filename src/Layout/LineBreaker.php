@@ -180,17 +180,19 @@ final readonly class LineBreaker
         array $spaceModes = [],
         int $firstIndent = 0,
         int $restIndent = 0,
+        int $markerAdvance = 0,
+        bool $breakAfterMarker = false,
     ): Generator {
         $limit = $this->limit($width);
         $first = $firstWidth === null ? $limit : $this->limit($firstWidth);
-        if ($this->widths === null && $this->fonts === [] && $breaks === [] && $wrapModes === []
+        if ($markerAdvance === 0 && $this->widths === null && $this->fonts === [] && $breaks === [] && $wrapModes === []
             && $spaceModes === [] && $this->wordSpacingPx === 0 && !$this->anywhere) {
             return $this->courierLines($text, intdiv($first, $this->minimumAdvance),
                 intdiv($limit, $this->minimumAdvance), $keepEmpty);
         }
 
-        return $this->measuredLines($text, $first, $limit, $breaks, $wrapModes, $spaceModes,
-            $firstIndent, $restIndent, $keepEmpty);
+        return $this->measuredLines($text, $first - $markerAdvance, $limit, $breaks, $wrapModes, $spaceModes,
+            $firstIndent * 1000 + $markerAdvance, $restIndent * 1000, $keepEmpty, $markerAdvance > 0 && $breakAfterMarker);
     }
 
     public function suffixStarts(string $text, int $width, array $breaks = []): Generator
@@ -282,6 +284,7 @@ final readonly class LineBreaker
         int $firstIndent,
         int $restIndent,
         bool $keepEmpty,
+        bool $breakAfterMarker,
     ): Generator {
         $start = 0;
         $font = $this->base;
@@ -289,12 +292,17 @@ final readonly class LineBreaker
         $spaces = new SpaceStyle();
         $trailing = 1000 * $this->letterSpacingPx;
         do {
-            $limit = $start === 0 ? $first : $rest;
-            $indent = 1000 * ($start === 0 ? $firstIndent : $restIndent);
+            // The marker alone can fill the first line.
+            $limit = $first;
+            $indent = $firstIndent;
+            $first = $rest;
+            $firstIndent = $restIndent;
             $used = $width = $hung = $finalSpacing = 0;
             $tabs = [];
-            $previous = $break = null;
-            $preferred = $skip = false;
+            $previous = null;
+            $break = $breakAfterMarker ? new WrapPoint(0, 0, $font, $mode, $spaces, false, 0, 0) : null;
+            $preferred = $breakAfterMarker && isset($breaks[0]);
+            $breakAfterMarker = $skip = false;
             for ($end = $start; $end < strlen($text); ++$end) {
                 $font = $this->fonts[$end] ?? $font;
                 $mode = $wrapModes[$end] ?? $mode;
@@ -325,7 +333,7 @@ final readonly class LineBreaker
                 if ($current === SpaceMode::Hang) {
                     ++$hung;
                 } elseif ($used + $advance + $retained > $limit) {
-                    if ($end === $start) {
+                    if ($end === $start && $break === null) {
                         throw new InvalidArgumentException('The next glyph is wider than the block.');
                     }
                     if ($break === null) {
