@@ -13,6 +13,7 @@ use PocketArc\Galley\Html\HiddenStrings;
 use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
+use PocketArc\Galley\Layout\Clip;
 use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
@@ -122,7 +123,7 @@ final class PdfWriter
                     $stream .= self::drawShape($item, $paper);
                 } elseif ($item instanceof Bullet) {
                     // The item body carries the PDF's list structure because bullets are decorative.
-                    $stream .= self::drawBullet($item, $paper);
+                    $stream .= self::clipped(self::drawBullet($item, $paper), $item->clip, $paper);
                 } elseif ($item instanceof BlockStrings) {
                     $strings->collectBlock($pageIndex, $firstLine, $item);
                 } elseif ($item instanceof ElementStrings) {
@@ -198,7 +199,10 @@ final class PdfWriter
                 $parents[] = "{$id} 0 R";
                 $parts[$id]['fragments'][] = $fragment;
                 [$behind, $strikes] = self::drawDecorations($lines, $paper, $stream, $usesWave);
-                $foreground .= $behind."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
+                $foreground .= $behind."/{$role} << /MCID {$mcid} >> BDC\n";
+                // PDF clipping paths must be set outside a text object. A single tagged paragraph can have different clips on successive lines.
+                $text = '';
+                $clip = null;
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
                         $target = $bookmark->groupId === null ? $id : $groupIds[$bookmark->groupId];
@@ -209,9 +213,14 @@ final class PdfWriter
                         $bookmarks->add($target, $bookmark, $pageId, $pageIndex,
                             $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
-                    $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
+                    if ($line->clip !== $clip && $text !== '') {
+                        $foreground .= self::clipped("BT\n".$text."ET\n", $clip, $paper);
+                        $text = '';
+                    }
+                    $clip = $line->clip;
+                    $text .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);
                 }
-                $foreground .= "ET\nEMC\n".$strikes;
+                $foreground .= self::clipped("BT\n".$text."ET\n", $clip, $paper)."EMC\n".$strikes;
             }
             $stream .= $foreground;
             unset($foreground);
@@ -659,6 +668,18 @@ final class PdfWriter
         return $stream."Q\nEMC\n";
     }
 
+    private static function clipped(string $stream, ?Clip $clip, Paper $paper): string
+    {
+        if ($clip === null) {
+            return $stream;
+        }
+
+        return sprintf("q\n%s %s %s %s re W n\n",
+            self::points($clip->left), self::points($paper->heightPx - $clip->bottom),
+            self::points(max(0, $clip->right - $clip->left)), self::points(max(0, $clip->bottom - $clip->top)),
+        ).$stream."Q\n";
+    }
+
     private static function drawDecorations(array $lines, Paper $paper, string &$stream, bool &$usesWave): array
     {
         // CSS Text Decoration Level 3 §5.1 places underlines and overlines
@@ -667,16 +688,16 @@ final class PdfWriter
         foreach ($lines as $line) {
             $decorations = $line->decorations();
             foreach ($decorations['background'] ?? [] as $rectangle) {
-                $stream .= self::drawShape($rectangle, $paper);
+                $stream .= self::clipped(self::drawShape($rectangle, $paper), $line->clip, $paper);
             }
             foreach ($decorations['underline'] ?? [] as $rectangle) {
-                $underlines .= self::drawDecoration($rectangle, $paper, $usesWave);
+                $underlines .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
             }
             foreach ($decorations['overline'] ?? [] as $rectangle) {
-                $overlines .= self::drawDecoration($rectangle, $paper, $usesWave);
+                $overlines .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
             }
             foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                $strikes .= self::drawDecoration($rectangle, $paper, $usesWave);
+                $strikes .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
             }
         }
 

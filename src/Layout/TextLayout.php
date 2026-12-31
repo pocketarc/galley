@@ -928,7 +928,9 @@ final class TextLayout
         $box = new BlockBox($block, $parent, $breaker, $this->flow->language);
         // A nested item and its parent can share their first line.
         if ($block->marker !== null) {
-            $this->pendingMarkers[spl_object_id($box)] = $box;
+            // A marker stays with its list item when the first line is rendered by a child with a tighter clip.
+            $owner = $block->paints ? $box : ($this->boxes === [] ? null : $this->boxes[array_key_last($this->boxes)]);
+            $this->pendingMarkers[spl_object_id($box)] = [$box, $owner];
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null
@@ -946,12 +948,8 @@ final class TextLayout
             }
         }
         // A hidden title stays on its original sheet even if an empty block moves to the next row.
-        if (!$hasPendingTitle && $this->pendingHidden !== [] && $this->previousRow !== null) {
-            foreach ($this->pendingHidden as $index) {
-                $this->previousRow->stringsAfter[] = $this->pendingStrings[$index];
-                unset($this->pendingStrings[$index]);
-            }
-            $this->pendingHidden = [];
+        if (!$hasPendingTitle && $this->previousRow !== null) {
+            $this->attachHiddenTitles($this->previousRow);
         }
         $this->pendingMargin = max($this->pendingMargin, $block->marginBottom);
         if ($firstRow === $this->rowCount) {
@@ -975,6 +973,15 @@ final class TextLayout
             }
         }
         $this->pendingAfter = $this->pendingAfter->combine($block->breakAfter);
+    }
+
+    private function attachHiddenTitles(Row $row): void
+    {
+        foreach ($this->pendingHidden as $index) {
+            $row->stringsAfter[] = $this->pendingStrings[$index];
+            unset($this->pendingStrings[$index]);
+        }
+        $this->pendingHidden = [];
     }
 
     private function blockRows(Block $block, iterable $children, BlockBox $box): Generator
@@ -1268,7 +1275,7 @@ final class TextLayout
         $styles ??= LineStyle::plain($parent->color ?? Color::BLACK, $breaker->base);
         $above = $styles->above;
         $below = $styles->below;
-        foreach ($this->pendingMarkers as $item) {
+        foreach ($this->pendingMarkers as [$item]) {
             $metrics = $item->markerMetrics();
             $above = max($above, $metrics->above);
             $below = max($below, $metrics->below);

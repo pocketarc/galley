@@ -288,6 +288,8 @@ Set `box-sizing: border-box` to include padding and borders in a block's width a
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
+Set `overflow: clip` on a block inside `body`. Galley clips the parts of letters, decorations, and list markers that extend past the block's padding edge. For horizontal clipping only, use `overflow: clip visible`. When you specify two values, the first controls horizontal clipping and the second controls vertical clipping. The clipped text remains in the PDF, and page breaks stay the same. Galley rejects content that does not fit the block.
+
 To frame a single sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. Galley resolves a child's percentage height against the content box height of its containing block. If that height depends on the block's contents, a percentage `height` behaves like `auto` and a percentage `min-height` sets no minimum. A fixed height must fit on one sheet.
 
 Set `height: 120px` and `max-height: 80px` to limit a block to 80 pixels. If `min-height` exceeds `max-height`, Galley uses `min-height`. With `height: auto`, Galley sizes the block to fit its contents. Galley rejects content that exceeds the height limit, even across multiple sheets. Set `max-block-size: none` to remove the limit.
@@ -671,11 +673,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 111 of its 255 visual comparisons, Proof uses unmodified test and reference files from Web Platform Tests (WPT).
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 112 of its 256 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 42 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 43 |
 | CSS Color | 45 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
@@ -693,6 +695,7 @@ Proof uses its default print settings for the CSS Page tests.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.
+- The left and right pages in the [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) have different margins. In the WPT reference, four yellow squares are clipped with `overflow: clip` and positioned with block margins.
 - In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. In the WPT reference, the blue background of the enclosing `flow-root` block extends behind the yellow block's top and bottom margins.
 - In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of the three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. In the WPT reference, each block has a black border and 50-pixel margins.
 - 1 comparison checks [page padding](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html). The test uses percentage padding to position a yellow rectangle. The reference uses four different border widths to place it in the same spot.
@@ -743,7 +746,7 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-For 8 more comparisons, Proof pairs WPT test files with local reference files. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs 7 WPT inputs with local references. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -756,8 +759,6 @@ PHPUnit checks how Galley parses `display` in 163 cases from the [Web Platform T
 The [empty margin box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-010-print.html) checks how much space each box occupies when it contains only an empty string or a nonbreaking space. In the local reference, block backgrounds and borders reproduce the colored areas of the WPT reference's Grid and Flexbox layout.
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
-
-Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference because Galley does not support `overflow: clip` in the upstream reference. The local reference uses fixed-height blocks to place the yellow squares at the bottom left of odd-numbered sheets and the top right of even-numbered sheets.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 

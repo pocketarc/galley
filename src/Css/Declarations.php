@@ -764,6 +764,18 @@ final class Declarations
         if ($name === 'bookmark-state') {
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
         }
+        if ($name === 'overflow') {
+            if (!preg_match('/\A(clip|visible)(?:\s+(clip|visible))?\z/', $value, $axes)) {
+                return [];
+            }
+
+            return ['overflow-x' => $axes[1], 'overflow-y' => $axes[2] ?? $axes[1]];
+        }
+        if (in_array($name, ['overflow-x', 'overflow-y', 'overflow-inline', 'overflow-block'], true)) {
+            $axis = $name === 'overflow-x' || $name === 'overflow-inline' ? 'overflow-x' : 'overflow-y';
+
+            return in_array($value, ['clip', 'visible'], true) ? [$axis => $value] : [];
+        }
         if ($name === 'overflow-wrap' || $name === 'word-wrap') {
             return in_array($value, ['normal', 'anywhere', 'break-word'], true) ? ['overflow-wrap' => $value] : [];
         }

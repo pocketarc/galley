@@ -50,6 +50,7 @@ final readonly class TextLine
         public int $sourceLine = 0,
         public array $markers = [],
         ?int $structure = null,
+        public ?Clip $clip = null,
     ) {
         $this->structure = $structure ?? $paragraph;
     }
@@ -61,6 +62,7 @@ final readonly class TextLine
         float $extraLetterSpacing = 0,
         array $markers = [],
         bool $spaceAfterBlock = false,
+        ?Clip $clip = null,
     ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter || $spaceAfterBlock, $this->color, $this->wordSpacingPx + $extraWordSpacing,
@@ -69,7 +71,7 @@ final readonly class TextLine
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
             $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
-            $this->firstInBlock, $this->label, $this->sourceLine, $markers, $this->structure);
+            $this->firstInBlock, $this->label, $this->sourceLine, $markers, $this->structure, $clip);
     }
 
     public function letterSpacingChanges(): array

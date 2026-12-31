@@ -396,17 +396,18 @@ final class Paginator
         $painted = [];
         $page = [];
         foreach ($rows as $row) {
+            $clip = null;
             $rule = null;
             foreach ($row->boxes as $box) {
                 $id = spl_object_id($box);
-                if (!isset($painted[$id])) {
-                    $painted[$id] = true;
+                if (!array_key_exists($id, $painted)) {
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
                     if (isset($extensions[$id]) && $box->bottom !== null) {
                         $box = clone $box;
                         $box->bottom += $extensions[$id];
                     }
+                    $painted[$id] = $box->clip($clip, $paper, $top, $bottom);
                     foreach ($box->items($top, $bottom, $printableTop) as $item) {
                         if ($item instanceof HorizontalRule && $row->markers !== []) {
                             $rule = $item;
@@ -415,6 +416,7 @@ final class Paginator
                         }
                     }
                 }
+                $clip = $painted[$id];
             }
             foreach ($row->stringsBefore as $strings) {
                 $page[] = $strings;
@@ -427,9 +429,10 @@ final class Paginator
                 $markers = [];
                 $textLeft = $left + $row->markerAdvance / 1000;
                 $previousRight = 0;
-                foreach ($row->markers as $box) {
+                foreach ($row->markers as [$box, $owner]) {
                     // The marker must fit beside the item's first line after pagination and alignment.
-                    $marker = $box->marker($paper, $baseline, $left);
+                    $markerClip = $owner === null ? null : $painted[spl_object_id($owner)];
+                    $marker = $box->marker($paper, $baseline, $left, $markerClip);
                     if ($marker instanceof Bullet) {
                         $start = $marker->bounds->leftPx;
                         $right = $start + $marker->bounds->widthPx;
@@ -447,7 +450,7 @@ final class Paginator
                     }
                     $previousRight = $right;
                 }
-                $page[] = $line->at($textLeft, $baseline, markers: $markers, spaceAfterBlock: $row->spaceAfterBlock);
+                $page[] = $line->at($textLeft, $baseline, markers: $markers, spaceAfterBlock: $row->spaceAfterBlock, clip: $clip);
             }
             if ($rule !== null) {
                 $page[] = $rule;
