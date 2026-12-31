@@ -13,6 +13,7 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
 final class BlockBox
@@ -29,6 +30,7 @@ final class BlockBox
     public private(set) int $contentWidth;
     private int|float $left;
     private int $width;
+    private readonly ?LineBreaker $markerBreaker;
 
     public function __construct(
         private readonly Block $block,
@@ -39,6 +41,8 @@ final class BlockBox
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
+        $this->markerBreaker = $block->marker?->content instanceof TextRun
+            ? $breaker->withAlignment($block->alignment->forChild(['font' => $block->marker->font])) : null;
     }
 
     public function measure(Paper $paper): ?string
@@ -52,26 +56,38 @@ final class BlockBox
         return $error;
     }
 
+    public function markerMetrics(): InlineBox
+    {
+        $font = $this->block->marker->font;
+        if ($font === $this->alignment->font) {
+            return $this->breaker->base;
+        }
+
+        return $this->markerBreaker->base ?? new InlineBox($font->face, $font->sizePx, $font->lineHeightPx);
+    }
+
     public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
-        $font = $this->breaker->base;
-        if ($marker instanceof ListSymbol) {
+        $font = $marker->font;
+        $content = $marker->content;
+        if ($content instanceof ListSymbol) {
             $unit = $font->sizePx / 16;
 
-            return new Bullet($marker, new Rectangle($this->color, $this->markerLeft(15 * $unit),
+            return new Bullet($content, new Rectangle($marker->color, $this->markerLeft(15 * $unit),
                 $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
         }
-        $text = $marker->display('', $this->language->tag ?? $this->defaultLanguage);
-        $advance = $this->breaker->advanceIfFits($text.' ', $paper->widthPx * 1000);
+        $text = $content->display('', $this->language->tag ?? $this->defaultLanguage);
+        $advance = $this->markerBreaker->advanceIfFits($marker->spaceAfter ? $text.' ' : $text, $paper->widthPx * 1000);
         $left = $this->markerLeft($advance === null ? null : $advance / 1000);
 
         // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
         return new TextLine($text, $left, $baseline, $font->sizePx,
-            paragraph: -$this->group->id, spaceAfter: true, color: $this->color,
-            wordSpacingPx: $this->breaker->wordSpacingPx, letterSpacingPx: $this->breaker->letterSpacingPx,
-            original: $text === $marker->text ? null : $marker->text, language: $this->language,
+            paragraph: -$this->group->id, spaceAfter: $marker->spaceAfter, color: $marker->color,
+            wordSpacingPx: $this->markerBreaker->wordSpacingPx,
+            letterSpacingPx: strlen($text) > 1 ? $this->markerBreaker->letterSpacingPx : 0,
+            original: $text === $content->text ? null : $content->text, language: $this->language,
             font: $font->face, group: $this->group->parent);
     }
 

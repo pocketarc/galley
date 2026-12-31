@@ -447,10 +447,8 @@ final readonly class Flow implements IteratorAggregate
                     group: $childGroup, list: $childList);
                 $role = TextRole::tryFrom($tag) ?? TextRole::P;
                 $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node));
-                $marker = $style['marker'] ?? null;
-                if (is_string($marker)) {
-                    $marker = new TextRun($marker, $style['text-transform'] ?? $transform, $style['color']);
-                }
+                $marker = isset($style['marker'])
+                    ? $this->styles->listMarker($node, $style, $font, $style['text-transform'] ?? $transform) : null;
                 yield new Block($style, $children, $pageName, $childAlignment, $role,
                     $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
                     isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,

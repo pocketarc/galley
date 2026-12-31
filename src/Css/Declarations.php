@@ -87,9 +87,13 @@ final class Declarations
                     default => self::quotes($value, $strings),
                 };
             } elseif ($context === DeclarationContext::PseudoElement && $name === 'content') {
-                $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
-                    : (GeneratedText::parse($value, $strings, $counterStyles, pseudo: true)
-                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
+                // Only ::marker distinguishes normal from none. Neither value generates text for other pseudo-elements.
+                $content = match (strtolower($value)) {
+                    'normal' => 'normal',
+                    'none' => null,
+                    default => GeneratedText::parse($value, $strings, $counterStyles, pseudo: true)
+                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."),
+                };
                 $properties = [$name => $content];
             } elseif ($name === 'display' && $context !== DeclarationContext::MarginBox) {
                 $properties = match (preg_replace('/\s+/', ' ', $value)) {

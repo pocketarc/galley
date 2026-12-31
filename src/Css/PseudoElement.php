@@ -26,6 +26,7 @@ final readonly class PseudoElement
     {
         $content = $style['content'][1] ?? null;
 
-        return ($style['display'][1] ?? null) !== 'none' && $content?->hasRequiredAttributes($element) ? $content : null;
+        return ($style['display'][1] ?? null) !== 'none' && $content instanceof GeneratedText
+            && $content->hasRequiredAttributes($element) ? $content : null;
     }
 }

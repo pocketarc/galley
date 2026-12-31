@@ -374,6 +374,8 @@ final class Paginator
                         $start = $marker->bounds->leftPx;
                         $right = $start + $marker->bounds->widthPx;
                         $page[] = $marker;
+                    } elseif ($marker->text === '' && !$marker->spaceAfter) {
+                        continue;
                     } else {
                         $start = $marker->leftPx;
                         $right = $marker->textRightPx();

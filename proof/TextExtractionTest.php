@@ -92,6 +92,16 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["Tools\n1. Cut\n2. Copy\nHelp"], $this->extractPages(Pdf::html($mixed)->output()));
     }
 
+    public function testCopyingCustomMarkersKeepsItemNumbersAndAttributeValues(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/list-markers-print.html');
+        self::assertIsString($html);
+        self::assertSame(["3) Pack\n3.1) Box", "3.2) Seal\nOK Send"], $this->extractPages(Pdf::html($html)->output()));
+        $mixed = '<html lang="en"><style>li::marker {content:"Bonjour "}</style>'
+            .'<ol><li lang="fr"><p lang="en">Hello</p></li></ol>';
+        self::assertSame(['Bonjour Hello'], $this->extractPages(Pdf::html($mixed)->output()));
+    }
+
     public function testCopyingTransformedMarkersPreservesTheirOriginalCase(): void
     {
         $html = '<ol type="a" style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'
