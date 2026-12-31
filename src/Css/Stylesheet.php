@@ -55,6 +55,7 @@ final class Stylesheet
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
     private bool $mayHideElements;
+    private bool $needsElementCounters = false;
     private readonly bool $mayHavePageBorder;
 
     public function __construct(
@@ -78,6 +79,10 @@ final class Stylesheet
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         $root = $document->documentElement;
+        // Counting during pagination can advance a counter twice for the same element.
+        if ($root !== null && $this->needsElementCounters) {
+            $this->resolveCounters($root, new ElementCounters(), 0);
+        }
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
         // Other lengths use the element's font face after the cascade.
@@ -810,7 +815,7 @@ final class Stylesheet
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     if ($selector->pseudoElement !== null) {
                         if ($generated === null) {
-                            $generated = Declarations::parse($blocks, DeclarationContext::PseudoElement, $strings);
+                            $generated = Declarations::parse($blocks, DeclarationContext::PseudoElement, $strings, $styles);
                             self::validate($generated, null);
                         }
                         $this->applyPseudo($selector, $generated, $media);
@@ -862,7 +867,42 @@ final class Stylesheet
                 $rules[$side] ??= [];
                 self::cascade($rules[$side], $declarations, $selector->specificity);
                 $this->pseudo[$element] = $rules;
+                $this->needsElementCounters = $this->needsElementCounters || !empty($rules[$side]['content'][1]->counterNames);
             }
+        }
+    }
+
+    private function resolveCounters(Element $element, ElementCounters $counters, int $depth): void
+    {
+        if ($this->hidesSubtree($element) || Markup::isMetadata($element->localName)) {
+            return;
+        }
+        $counters->apply($this->styles[$element] ?? [], $depth);
+        $sides = $this->pseudoElements($element);
+        if (isset($sides['before'])) {
+            $this->resolvePseudoCounters($element, $sides['before'], $counters, $depth + 1);
+        }
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $this->resolveCounters($child, $counters, $depth + 1);
+        }
+        if (isset($sides['after'])) {
+            $this->resolvePseudoCounters($element, $sides['after'], $counters, $depth + 1);
+        }
+        $counters->leave($depth + 1);
+        if ($sides !== []) {
+            $this->pseudo[$element] = $sides;
+        }
+    }
+
+    private function resolvePseudoCounters(Element $element, array &$style, ElementCounters $counters, int $depth): void
+    {
+        $content = PseudoElement::content($element, $style);
+        if ($content === null) {
+            return;
+        }
+        $counters->apply($style, $depth);
+        if ($content->counterNames !== []) {
+            $style['content'][1] = $content->withCounters($counters->snapshot($content->counterNames, $depth));
         }
     }
 
@@ -944,6 +984,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'content' => $element === null,
+                'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,

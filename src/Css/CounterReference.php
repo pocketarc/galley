@@ -13,14 +13,17 @@ final readonly class CounterReference
         \)\s*~Aix
         REGEX;
 
-    private function __construct(public string $name, public CounterStyle|CounterSymbols $style) {}
+    private function __construct(
+        public string $name,
+        public CounterStyle|CounterSymbols $style,
+        public ?string $separator,
+    ) {}
 
     public static function read(string $value, int &$offset, array $strings, array $styles): ?self
     {
         if (!preg_match(self::COUNTER, $value, $token, 0, $offset)) {
             return null;
         }
-        // counters() requires a separator even though Galley has only one value per counter name on each sheet.
         $plural = $token[1] !== '';
         $separator = $token[3] ?? '';
         if (!Declarations::isCounterName($token[2]) || $plural !== ($separator !== '')
@@ -34,7 +37,28 @@ final readonly class CounterReference
         }
         $offset += strlen($token[0]);
 
-        return new self($token[2], $style instanceof CounterSymbols ? $style->withFallbacks($styles) : $style);
+        if ($style instanceof CounterSymbols) {
+            $style = $style->withFallbacks($styles);
+        }
+
+        return new self($token[2], $style, $plural ? $strings[$separator] : null);
+    }
+
+    public function fragments(array $values): iterable
+    {
+        if ($this->separator === null) {
+            yield $this->style->format($values[array_key_last($values)]);
+            return;
+        }
+
+        $first = true;
+        foreach ($values as $value) {
+            if (!$first) {
+                yield $this->separator;
+            }
+            yield $this->style->format($value);
+            $first = false;
+        }
     }
 
     public function raw(array $counters): string

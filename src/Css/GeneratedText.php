@@ -16,7 +16,12 @@ final readonly class GeneratedText
         \)\s*~Aix
         REGEX;
 
-    private function __construct(private array $parts, private array $required) {}
+    private function __construct(
+        private array $parts,
+        private array $required,
+        public array $counterNames = [],
+        private array $counterValues = [],
+    ) {}
 
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
@@ -59,6 +64,7 @@ final readonly class GeneratedText
     ): ?self {
         $parts = [];
         $required = [];
+        $counterNames = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
@@ -80,7 +86,11 @@ final readonly class GeneratedText
                     $required[$name] = true;
                 }
                 $parts[] = [$name, $fallback];
-            } elseif (!$pseudo && ($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+                if ($pseudo) {
+                    Declarations::validateElementCounter($counter->name);
+                    $counterNames[$counter->name] = $counter->separator !== null || ($counterNames[$counter->name] ?? false);
+                }
                 $parts[] = $counter;
                 continue;
             } else {
@@ -92,11 +102,11 @@ final readonly class GeneratedText
         if ($parts === []) {
             return null;
         }
-        if ($pseudo && !array_any($parts, static fn ($part) => is_array($part))) {
+        if ($pseudo && array_all($parts, static fn ($part) => is_string($part))) {
             $parts = [implode('', $parts)];
         }
 
-        return new self($parts, array_keys($required));
+        return new self($parts, array_keys($required), $counterNames);
     }
 
     private static function source(string $argument): TextSource
@@ -104,20 +114,31 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function expand(Element $element): ?string
+    public function withCounters(array $values): self
     {
-        if (!$this->hasRequiredAttributes($element)) {
-            return null;
-        }
+        return new self($this->parts, $this->required, $this->counterNames, $values);
+    }
 
-        $text = '';
+    private function fragments(Element $element): iterable
+    {
         $attributes = [];
         foreach ($this->parts as $part) {
-            if (is_array($part)) {
+            if ($part instanceof CounterReference) {
+                yield from $part->fragments($this->counterValues[$part->name]);
+            } elseif (is_array($part)) {
                 [$name, $fallback] = $part;
                 $attributes[$name] ??= $element->getAttribute($name);
-                $part = $attributes[$name] ?? $fallback;
+                yield $attributes[$name] ?? $fallback;
+            } else {
+                yield $part;
             }
+        }
+    }
+
+    public function expand(Element $element): string
+    {
+        $text = '';
+        foreach ($this->fragments($element) as $part) {
             if (strlen($part) > 65535 - strlen($text)) {
                 throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
             }
@@ -152,7 +173,7 @@ final readonly class GeneratedText
         return $result;
     }
 
-    private function hasRequiredAttributes(Element $element): bool
+    public function hasRequiredAttributes(Element $element): bool
     {
         foreach ($this->required as $name) {
             if (!$element->hasAttribute($name)) {
@@ -185,7 +206,7 @@ final readonly class GeneratedText
             if ($part === TextSource::Before || $part === TextSource::After) {
                 $side = $part->value;
                 $parts[$index] = $attributes['::'.$side] ??= isset($pseudo[$side])
-                    ? MarginContent::normalize(PseudoElement::content($pseudo[$side])?->expand($element) ?? '') : '';
+                    ? MarginContent::normalize(PseudoElement::content($element, $pseudo[$side])?->expand($element) ?? '') : '';
             }
         }
 

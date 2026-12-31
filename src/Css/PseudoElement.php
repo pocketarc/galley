@@ -12,17 +12,19 @@ final readonly class PseudoElement
 
     public static function expand(Element $element, array $style): ?self
     {
-        $text = self::content($style)?->expand($element);
+        $text = self::content($element, $style)?->expand($element);
         if ($text === null) {
             return null;
         }
-        unset($style['content'], $style['display']);
+        unset($style['content'], $style['display'], $style['counter-reset'], $style['counter-increment'], $style['counter-set']);
 
         return new self($text, $style);
     }
 
-    public static function content(array $style): ?GeneratedText
+    public static function content(Element $element, array $style): ?GeneratedText
     {
-        return ($style['display'][1] ?? null) === 'none' ? null : ($style['content'][1] ?? null);
+        $content = $style['content'][1] ?? null;
+
+        return ($style['display'][1] ?? null) !== 'none' && $content?->hasRequiredAttributes($element) ? $content : null;
     }
 }

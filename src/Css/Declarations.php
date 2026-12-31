@@ -73,9 +73,12 @@ final class Declarations
             $defaults = self::textDefaults($name, $value, $context);
             if ($defaults !== null) {
                 $properties = $defaults;
+            } elseif ($context !== DeclarationContext::MarginBox
+                && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
+                $properties = [$name => self::counters($value, $name === 'counter-increment', $context)];
             } elseif ($context === DeclarationContext::PseudoElement && $name === 'content') {
                 $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
-                    : (GeneratedText::parse($value, $strings, pseudo: true)
+                    : (GeneratedText::parse($value, $strings, $counterStyles, pseudo: true)
                         ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
                 $properties = [$name => $content];
             } elseif ($name === 'display' && $context !== DeclarationContext::MarginBox) {
@@ -219,9 +222,6 @@ final class Declarations
         if ($name === 'outline' || str_starts_with($name, 'outline-')) {
             return self::borderOrOutline($name, $value, viewport: false);
         }
-        if (in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-            return [$name => self::pageCounters($value, $name === 'counter-increment')];
-        }
         if ($name === 'page-orientation') {
             $orientation = match ($value) {
                 'initial', 'unset' => PageOrientation::Upright,
@@ -237,10 +237,13 @@ final class Declarations
         return [];
     }
 
-    private static function pageCounters(string $value, bool $increment): array
+    private static function counters(string $value, bool $increment, DeclarationContext $context): array
     {
+        $page = $context === DeclarationContext::Page;
+        $error = $page ? 'Galley does not support this page counter declaration.'
+            : 'Galley does not support this counter declaration on an element.';
         if ($value === '') {
-            throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+            throw new InvalidArgumentException($error);
         }
         $tokens = strtolower($value) === 'none' ? [] : preg_split('/\s+|(?=\+)/', $value, flags: PREG_SPLIT_NO_EMPTY);
         $counters = [];
@@ -248,7 +251,10 @@ final class Declarations
         for ($i = 0; $i < count($tokens); ++$i) {
             $name = $tokens[$i];
             if (!self::isCounterName($name)) {
-                throw new InvalidArgumentException('Galley does not support this page counter declaration.');
+                throw new InvalidArgumentException($error);
+            }
+            if (!$page) {
+                self::validateElementCounter($name);
             }
             $amount = isset($tokens[$i + 1]) ? self::signedInteger($tokens[$i + 1]) : null;
             if ($amount !== null) {
@@ -260,7 +266,7 @@ final class Declarations
             }
         }
         // The page counter advances by one per sheet unless the winning counter-increment declaration names it.
-        if ($increment && !$hasPage) {
+        if ($page && $increment && !$hasPage) {
             $counters[] = ['page', 1];
         }
 
@@ -641,6 +647,13 @@ final class Declarations
         }
 
         return $font;
+    }
+
+    public static function validateElementCounter(string $name): void
+    {
+        if ($name === 'page' || $name === 'pages') {
+            throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
+        }
     }
 
     public static function isCounterName(string $value): bool

@@ -62,6 +62,7 @@ final class TextExtractionTest extends TestCase
     ]])]
     #[TestWith(['generated-text-styles', ["a3. Returns\nBox volume: 120 cm3.\na3."]])]
     #[TestWith(['html-input', ["Item 14\nReturns"]])]
+    #[TestWith(['section-counters', ["1 Orders\n1.1 Items\n1.2 Prices\n1 Orders", "2 Returns\n2.1 Postage\n2 Returns"]])]
     #[TestWith(['first-letter-content', [
         "Apples\nOranges\nA - O", "IJssel\nKiwi\nIJ - K", "(P)ears\nZ-star\n(P) - Z",
     ]])]

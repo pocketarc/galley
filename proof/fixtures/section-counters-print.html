@@ -1,0 +1,22 @@
+<!doctype html>
+<link rel="match" href="section-counters-ref.html">
+<style>
+  @page {
+    size: 300px 170px;
+    margin: 40px 20px;
+    @top-center { content: string(chapter); }
+  }
+  body { counter-reset: part; }
+  section::before { content: ""; counter-reset: part; }
+  h2, h3 {
+    counter-increment: part;
+    bookmark-label: content(before) " " content();
+  }
+  h2 { string-set: chapter content(before) " " content(); }
+  h2::before, h3::before { content: counters(part, ".") " "; }
+  h2 + section + h2 { break-before: page; }
+</style>
+<h2>Orders</h2>
+<section><h3>Items</h3><h3 hidden>Draft</h3><h3>Prices</h3></section>
+<h2>Returns</h2>
+<section><h3>Postage</h3></section>

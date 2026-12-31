@@ -39,6 +39,7 @@ sources:
   - src/Css/SrgbGamut.php
   - src/Css/CounterStyle.php
   - src/Css/CounterReference.php
+  - src/Css/ElementCounters.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
@@ -165,6 +166,7 @@ sources:
   - tests/LogicalSelectorWptTest.php
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
+  - tests/ElementCounterTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
@@ -839,7 +841,8 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings) and [`attr()` expressions](#bookmark-labels-from-attributes) in any order. `none` and `normal` each suppress the box. |
+| `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the box. |
+| [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
 | `display` | `inline` (default), its aliases `inline flow` and `flow inline`, or `none` to suppress the box |
 | Text styles | The same [fonts](#inline-fonts), [line height](#inline-font-size-and-line-height), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
@@ -870,6 +873,42 @@ Galley creates no box if you omit `content` or suppress the pseudo-element. For 
 `string-set` and bookmark properties belong on the element itself. In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix in its original case. Galley collapses ASCII whitespace and trims it at both ends. In the first example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. In the second, it gives `a3.`. An absent or suppressed side gives an empty string.
 
 `content()` and `content(text)` omit generated text on the element and its descendants. The original text keeps its own whitespace rules. For example, in `One<em>Two</em>Three`, a line break from `em::after` leaves `content()` equal to `OneTwoThree`. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+
+### Element counters
+
+Use a [CSS counter](https://www.w3.org/TR/css-lists-3/#creating-counters) to number headings across page breaks. `counter(part)` prints the innermost value. `counters(part, ".")` joins the values from the outermost level to the innermost. Both accept an optional [counter style](#counter-styles) as the last argument.
+
+```html
+<style>
+  body { counter-reset: part }
+  section::before { content: ""; counter-reset: part }
+  h2, h3 {
+    counter-increment: part;
+    bookmark-label: content(before) " " content();
+  }
+  h2::before, h3::before { content: counters(part, ".") " " }
+</style>
+<h2>Orders</h2>
+<section><h3>Items</h3><h3>Prices</h3></section>
+<h2>Returns</h2>
+<section><h3>Postage</h3></section>
+```
+
+The headings and their bookmarks read `1 Orders`, `1.1 Items`, `1.2 Prices`, `2 Returns` and `2.1 Postage`. The empty prefix starts a nested counter inside each section. A reset on the section itself would also affect the next heading because the two are siblings.
+
+You can set these properties on `html`, `body`, [content blocks](#content-blocks), [inline text elements](#inline-fonts), `br`, `wbr`, `::before` and `::after`. Galley applies them in the order below, then reads the values for generated text.
+
+| Property | Effect | Default amount |
+| --- | --- | ---: |
+| `counter-reset` | Starts a nested counter or replaces one that a previous sibling started | 0 |
+| `counter-increment` | Adds to the innermost value | 1 |
+| `counter-set` | Replaces the innermost value | 0 |
+
+Each property takes `none` or a list of [case-sensitive names](#custom-page-counters), each with an optional integer from `-2147483648` to `2147483647`. An increment that goes outside this range stops at the nearest limit. Reading, setting or incrementing a missing counter starts it at zero. For example, `counter-set: part 9` makes the next increment by one give `10`.
+
+Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
+
+Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
 
 ### Text resets and inheritance
 
@@ -2452,7 +2491,7 @@ Inside a `<style>` element, `"&nbsp;"` prints six literal characters. In a `styl
 
 In margin box `content`, `counter(page)` prints the running number. `counter(pages)` prints the total number of sheets, including sheets without labels or body text. Both names are case-sensitive. A [custom counter](#custom-page-counters) can track a separate sequence across selected sheets.
 
-The plural form `counters()` takes a counter name, a quoted separator and an optional style. It inserts the separator between nested values of the same name. Galley has a single value per counter name on each sheet, so `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` give the same result. The separator is required even when it's empty.
+The plural form `counters()` takes a counter name, a quoted separator and an optional style. It inserts the separator between nested values of the same name. Each page counter has a single value on each sheet, so `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` give the same result. The separator is required even when it's empty.
 
 ### Counter styles
 
@@ -2620,7 +2659,7 @@ For a predefined fallback outside the [built-in table](#counter-styles), Galley 
 
 ### Counter declarations
 
-`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647`. Galley rejects counter declarations on elements and inside margin boxes.
+`counter-reset`, `counter-increment` and `counter-set` apply directly inside `@page`. Each accepts `none` or a space-separated list of names. Each name can take a signed integer from `-2147483648` through `2147483647`. [Element counters](#element-counters) have their own scope. Galley rejects counter declarations inside margin boxes.
 
 The winning declaration replaces the whole list for that property. If a name occurs more than once in a list, increments add together. The last reset or set for that name wins.
 
