@@ -6,25 +6,40 @@ namespace PocketArc\Galley\Css;
 
 final class ReversedCounter
 {
-    private int $total = 0;
-    private int $lastStep = 0;
+    private CounterSum $total;
+    private ?CounterSum $lastStep = null;
     private bool $finished = false;
 
-    public function visit(int $step, ?int $set): void
+    public function __construct()
+    {
+        $this->total = new CounterSum();
+    }
+
+    public function visit(?CounterSum $step, ?int $set): void
     {
         if ($this->finished) {
             return;
         }
-        // The box where counter-set ends the calculation can also supply the last nonzero step.
-        if ($step !== 0) {
+        // The last nonzero step can occur on the same box where counter-set ends the calculation.
+        if ($step !== null && !$step->isZero()) {
             $this->lastStep = $step;
         }
-        $this->total += $set ?? -$step;
-        $this->finished = $set !== null;
+        if ($set !== null) {
+            $this->total->add($set);
+            $this->finished = true;
+        } elseif ($step !== null) {
+            $this->total->subtract($step);
+        }
     }
 
     public function start(): int
     {
-        return min(2147483647, max(-2147483648, $this->total - $this->lastStep));
+        // Clamp only the final starting value because later increments can bring the sum back into range.
+        $start = clone $this->total;
+        if ($this->lastStep !== null) {
+            $start->subtract($this->lastStep);
+        }
+
+        return $start->clamped();
     }
 }

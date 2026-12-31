@@ -8,6 +8,7 @@ use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
 use PocketArc\Galley\Css\CounterSymbols;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\ListSymbol;
 
 final class ListHints
@@ -15,11 +16,11 @@ final class ListHints
     private const array LISTS = ['ol', 'ul', 'menu'];
 
     public static function forElement(
-        Element $element, CounterStyle|CounterSymbols|ListSymbol|string $parent, array $styles,
+        Element $element, CounterStyle|CounterSymbols|GeneratedText|ListSymbol $parent, array $styles,
     ): array {
         $item = $element->localName === 'li';
         if ($item && !in_array($element->parentElement?->localName, self::LISTS, true)) {
-            throw new InvalidArgumentException('Put each <li> directly inside an <ol>, <ul> or <menu>.');
+            throw new InvalidArgumentException('Place each <li> directly inside an <ol>, <ul> or <menu> element.');
         }
 
         $type = $element->getAttribute('type') ?? '';
@@ -72,7 +73,7 @@ final class ListHints
             return null;
         }
         $number = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => -2147483648, 'max_range' => 2147483647],
+            'options' => ['min_range' => -2147483647 - 1, 'max_range' => 2147483647],
         ]);
         if ($number === false) {
             throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');

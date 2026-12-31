@@ -13,6 +13,7 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
 final class BlockBox
@@ -20,6 +21,7 @@ final class BlockBox
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
+    public ?StructureGroup $group { get => $this->block->group; }
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
     public TextRole $role { get => $this->block->role; }
@@ -28,15 +30,19 @@ final class BlockBox
     public private(set) int $contentWidth;
     private int|float $left;
     private int $width;
+    private readonly ?LineBreaker $markerBreaker;
 
     public function __construct(
         private readonly Block $block,
         ?self $parent,
         private readonly int $top,
         public readonly LineBreaker $breaker,
+        private readonly ?string $defaultLanguage = null,
     ) {
-        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker);
+        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
+        $this->markerBreaker = $block->marker?->content instanceof TextRun
+            ? $breaker->withAlignment($block->alignment->forChild(['font' => $block->marker->font])) : null;
     }
 
     public function measure(Paper $paper): ?string
@@ -50,7 +56,17 @@ final class BlockBox
         return $error;
     }
 
-    public function marker(Paper $paper, int|float $baseline, LineBreaker $breaker): TextLine|Bullet
+    public function markerMetrics(): InlineBox
+    {
+        $font = $this->block->marker->font;
+        if ($font === $this->alignment->font) {
+            return $this->breaker->base;
+        }
+
+        return $this->markerBreaker->base ?? new InlineBox($font->face, $font->sizePx, $font->lineHeightPx);
+    }
+
+    public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
     {
         $this->measure($paper);
         $marker = $this->block->marker;
@@ -62,24 +78,45 @@ final class BlockBox
             return new Bullet($content, new Rectangle($marker->color, $this->markerLeft(15 * $unit),
                 $baseline - 8 * $unit, 6 * $unit, 6 * $unit));
         }
-        $advance = $breaker->advanceIfFits($content, $paper->widthPx * 1000);
-        $space = str_ends_with($content, ' ');
+        $text = $content->display('', $this->language->tag ?? $this->defaultLanguage);
+        $advance = $this->markerBreaker->advanceIfFits($marker->spaceAfter ? $text.' ' : $text, $paper->widthPx * 1000);
+        $left = $this->markerLeft($advance === null ? null : $advance / 1000);
 
-        return new TextLine($space ? substr($content, 0, -1) : $content,
-            $this->markerLeft($advance === null ? null : $advance / 1000), $baseline, $font->sizePx,
-            spaceAfter: $space, color: $marker->color, language: $this->language, font: $font->face);
+        // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
+        return new TextLine($text, $left, $baseline, $font->sizePx,
+            paragraph: -$this->group->id, spaceAfter: $marker->spaceAfter, color: $marker->color,
+            wordSpacingPx: $this->markerBreaker->wordSpacingPx,
+            letterSpacingPx: strlen($text) > 1 ? $this->markerBreaker->letterSpacingPx : 0,
+            original: $text === $content->text ? null : $content->text, language: $this->language,
+            font: $font->face, group: $this->group->parent);
     }
 
     private function markerLeft(int|float|null $width): int|float
     {
         if ($width === null || $width > $this->left) {
-            throw new InvalidArgumentException('Increase the list indentation so that the marker fits on the sheet.');
+            throw new InvalidArgumentException('Increase the list indentation so the marker fits on the sheet.');
         }
 
         return $this->left - $width;
     }
 
-    public function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
+    public function items(int $pageTop, int $pageBottom, int $printableTop): Generator
+    {
+        $shapes = $this->shapes($pageTop, $pageBottom, $printableTop);
+        if (!$this->block->isRule) {
+            yield from $shapes;
+            return;
+        }
+
+        $parts = iterator_to_array($shapes);
+        if ($parts === []) {
+            $parts[] = new Rectangle(Color::TRANSPARENT, $this->left, $this->top + $printableTop - $pageTop,
+                $this->width, ($this->bottom ?? $pageBottom) - $this->top);
+        }
+        yield new HorizontalRule($this->group, $parts);
+    }
+
+    private function shapes(int $pageTop, int $pageBottom, int $printableTop): Generator
     {
         $block = $this->block;
         $offset = $printableTop - $pageTop;
