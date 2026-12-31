@@ -242,6 +242,7 @@ sources:
   - tests/PaginationTestCase.php
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
+  - tests/GeneratedBlockTest.php
   - tests/GeneratedContentTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
@@ -1115,12 +1116,13 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation keywords](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the box. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
-| `display` | `inline` (default), its aliases `inline flow` and `flow inline`, or `none` to suppress the box |
+| `display` | `inline` (default), its aliases `inline flow` and `flow inline`, `block`, its aliases `flow`, `block flow` and `flow block`, or `none` to suppress the box |
+| [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [line height](#inline-font-size-and-line-height), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. On a pseudo-element, `attr()` reads the element's own attribute and accepts only a quoted string as a fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. An empty attribute gives an empty string even with a fallback.
 
-The prefix and suffix inherit text styles from their element. Galley applies the [cascade](#css-rules) separately to each property on each side. It expands only the winning `content` value for each visible side and throws an `InvalidArgumentException` if either side exceeds 65,535 bytes after expansion.
+The prefix and suffix inherit text styles and the element's language. Galley applies the [cascade](#css-rules) separately to each property on each side. It expands only the winning `content` value for each visible side and throws an `InvalidArgumentException` if either side exceeds 65,535 bytes after expansion.
 
 ```css
 h2::before {
@@ -1138,13 +1140,27 @@ data::after {
 
 For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy type. The title keeps its own font and color. For `<data value="120" data-unit="3">120 cm</data>`, Galley raises the final `3` above the baseline.
 
-Prefixes and suffixes wrap with the surrounding text and can span sheets. Even `content: ""` creates an inline box. After a `<br>`, an empty suffix can inherit a line height large enough to push the next line onto another sheet. [List markers](#list-markers) have their own rules for `content` and must fit on one line.
+An inline generated prefix or suffix can wrap across sheets and affect line height. Use [block display](https://www.w3.org/TR/CSS22/generate.html#before-after-content) to put the prefix above the text or the suffix below it. The aliases `flow`, `block flow` and `flow block` have the same block layout.
+
+```html
+<style>
+  h2::before { display: block; content: attr(data-code); color: navy }
+  h2::after { display: block; content: ""; border-top: 1px solid }
+</style>
+<h2 data-code="A4">Shipping</h2>
+```
+
+The first line reads `A4` in navy. The next line reads `Shipping`. The empty suffix draws a line below the heading. The default bookmark reads `Shipping`.
+
+With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. In an inactive media rule, that display value comes from the rule's own cascade, so a screen-only rule can set `display: block` and block properties without changing print layout. Active declarations use the full print cascade.
+
+After a `<br>`, an empty inline suffix can inherit a line height large enough to push the next line onto another sheet. [List markers](#list-markers) have their own rules for `content` and must fit on one line.
 
 If you omit `content`, only [`<q>`](#inline-quotations) gets a prefix and suffix by default. Suppressing a pseudo-element removes its box. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix. Selectors such as `:empty` and `:has(span)` see only the source HTML.
 
 `string-set` and bookmark properties belong on the element itself. In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix in its original case. Galley collapses ASCII whitespace and trims it at both ends. In the first example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. In the second, it gives `a3.`. An absent or suppressed side gives an empty string.
 
-`content()` and `content(text)` omit generated text on the element and its descendants. The original text keeps its own whitespace rules. For example, in `One<em>Two</em>Three`, a line break from `em::after` leaves `content()` equal to `OneTwoThree`. [`content(first-letter)`](#first-letters) can take its initial from generated text.
+`content()` and `content(text)` omit generated text on the element and its descendants. The original text keeps its own whitespace rules. For example, in `One<em>Two</em>Three`, an inline generated line break from `em::after` leaves `content()` equal to `OneTwoThree`. A block generated by `em::after { display: block; content: "!" }` separates the surrounding text, so `content()` is `OneTwo Three`. [`content(first-letter)`](#first-letters) can take its initial from generated text.
 
 ### Inline quotations
 
@@ -2521,7 +2537,7 @@ An [inline text element](/reference/html/#inline-fonts) can set a running title 
 
 With both paragraphs on one sheet, the header reads `A17 - B21` and the footer reads `2027-03-05`. Replacing `attr(value)` with `content()` or `content(text)` gives `Apples - Berries`. Inline assignments can also combine quoted strings, `content(first-letter)` and [page counters](/reference/html/#page-counters).
 
-A visible inline element sets its title on the sheet with its first non-whitespace word, even if preserved spaces or tabs stay on the previous sheet. A phrase that spans sheets supplies its full text on that first sheet. The body keeps its own spacing, letter case and line breaks.
+When an inline element has an initial generated block prefix, its assignment follows the prefix's first row, even when a sized empty prefix moves to a sheet before the element's first word. In other cases, a visible inline element sets its title on the sheet with its first non-whitespace word, even if preserved spaces or tabs stay on the previous sheet. A phrase that spans sheets supplies its full text on that first sheet. The body keeps its own spacing, letter case and line breaks.
 
 If the first item starts the first body line, `string(item, start)` uses its code. If other words precede it on that line, `start` keeps the previous sheet's value.
 

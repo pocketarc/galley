@@ -210,6 +210,8 @@ sources:
   - proof/fixtures/section-headers-ref.html
   - proof/fixtures/inline-headers-print.html
   - proof/fixtures/inline-headers-ref.html
+  - proof/fixtures/generated-blocks-print.html
+  - proof/fixtures/generated-blocks-ref.html
   - proof/fixtures/generated-content-print.html
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/generated-text-styles-print.html
@@ -801,6 +803,7 @@ sources:
   - tests/AdditiveCounterStyleTest.php
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
+  - tests/GeneratedBlockTest.php
   - tests/GeneratedContentTest.php
   - tests/HtmlInputTest.php
   - tests/BookmarkLabelTest.php
@@ -1038,6 +1041,14 @@ In `inline-headers-print.html`, a single paragraph lists six items. Each sheet f
 A separate test puts the space inside the element: `One<span> Two</span>`. With `white-space: pre-wrap` or `break-spaces`, the space can stay on the first sheet while `Two` moves to the second. The rule `span { string-set: t content() counter(page) }` saves the word and its page number together.
 
 The header prints `string(t, start) "/" string(t)`. The first sheet shows only `/`, so the space did not set the title. The second shows `Two2/Two2`, so the title took effect before the first body line and saved the second sheet's number. The test also covers a tab, a preserved newline, `<br>` and `<wbr>`.
+
+`GeneratedBlockTest.php` puts `string-set: t content()` on an inline `span` whose generated prefix is a block with `break-before: page`. The first sheet keeps `Intro` without the title. The second has `A` and `Book`, and its header reads `Book`. A second case gives that prefix empty content and a 12-pixel height. The title still takes effect on the prefix's sheet and carries to the following sheet where `Book` starts.
+
+## How an empty suffix fills the last two pixels
+
+In `generated-blocks-print.html`, the two-page fixture leaves 50 pixels for content on the first sheet. A [generated block](/reference/html/#generated-text) prints the code `A4` on a pale blue background above the heading `Shipping`. Each line takes 24 pixels. The heading's empty `::after` has a 2-pixel top border, so the navy line fits exactly. The word `Next` starts the second sheet.
+
+The reference puts the code in its own paragraph and uses a filled rectangle for the line. Both page headers read `Shipping`. `GeneratedBlockTest.php` checks the two-page pagination, the heading's single `H2` tag, the repeated header and the bookmark containing just the heading text. `TextExtractionTest.php` checks that copied text reads `A4`, `Shipping`, `Shipping` on the first sheet and `Next`, `Shipping` on the second.
 
 ## Why the bookmark leaves out the heading number
 
@@ -1925,7 +1936,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 249 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 250 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

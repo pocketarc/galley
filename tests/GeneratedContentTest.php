@@ -281,7 +281,7 @@ final class GeneratedContentTest extends TestCase
     #[TestWith(['p::after {content:counter(page)}'])]
     #[TestWith(['p::after {content:normal "text"}'])]
     #[TestWith(['p::after {content:"text", "more"}'])]
-    #[TestWith(['p::after {display:block}'])]
+    #[TestWith(['p::after {display:inline-block}'])]
     #[TestWith(['p::after {margin:0}'])]
     #[TestWith(['.missing::before {string-set:title "x"}'])]
     #[TestWith(['.missing::after {page:Intro}'])]

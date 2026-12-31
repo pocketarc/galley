@@ -189,8 +189,11 @@ final class Stylesheet
         return $display === null ? $element->localName === 'li' : $display === 'list-item';
     }
 
-    public function isBlock(Element $element): bool
+    public function isBlock(Element|PseudoElement $element): bool
     {
+        if ($element instanceof PseudoElement) {
+            return ($element->style['display'][1] ?? null) === 'block';
+        }
         $display = $this->display($element) ?? Markup::defaultDisplay($element->localName);
 
         return $display === 'block' || $display === 'list-item';
@@ -198,6 +201,9 @@ final class Stylesheet
 
     public function hasBlockDescendant(Element $element, bool $includeBlockSpans = true): bool
     {
+        if ($includeBlockSpans && $this->generatedBlocks($element) !== []) {
+            return true;
+        }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             if (!$this->hidesSubtree($child) && (Markup::isContentBlock($child->localName)
                 || $this->isListItem($child) || ($includeBlockSpans && $this->display($child) === 'block')
@@ -231,6 +237,16 @@ final class Stylesheet
         foreach ($this->styles as $element) {
             yield $this->styles[$element];
         }
+        foreach ($this->pseudo as $element) {
+            yield from $this->generatedBlocks($element);
+        }
+    }
+
+    private function generatedBlocks(Element $element): array
+    {
+        // Generated blocks have no nodes in the document tree but can still require page breaks.
+        return array_filter($this->pseudo[$element] ?? [], static fn (array $style) =>
+            ($style['display'][1] ?? null) === 'block' && PseudoElement::content($element, $style) !== null);
     }
 
     private function visibleStyles(HTMLDocument|Element $parent): iterable
@@ -241,6 +257,9 @@ final class Stylesheet
             }
             if (isset($this->styles[$child])) {
                 yield $this->styles[$child];
+            }
+            if (isset($this->pseudo[$child])) {
+                yield from $this->generatedBlocks($child);
             }
             if ($child->firstElementChild !== null) {
                 yield from $this->visibleStyles($child);
@@ -614,9 +633,10 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
-    public function pageName(Element $element): ?string
+    public function pageName(Element|PseudoElement $element): ?string
     {
-        return $this->styles[$element]['page'][1] ?? null;
+        return $element instanceof PseudoElement ? ($element->style['page'][1] ?? null)
+            : ($this->styles[$element]['page'][1] ?? null);
     }
 
     public function stringSet(Element $element): array
@@ -680,9 +700,9 @@ final class Stylesheet
         };
     }
 
-    public function reservesSpace(Element $element): bool
+    public function reservesSpace(Element|PseudoElement $element): bool
     {
-        $style = $this->elementStyle($element);
+        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
         if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
             return true;
         }
@@ -867,16 +887,16 @@ final class Stylesheet
                 $declarations = $generated = null;
                 $validated = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
-                    if ($selector->pseudoElement !== null) {
+                    $side = $selector->pseudoElement;
+                    if ($side !== null) {
                         $generated ??= Declarations::parse($blocks, DeclarationContext::PseudoElement, $strings, $styles);
-                        if (!isset($validated[$selector->pseudoElement])) {
-                            $this->validate($generated, $selector->pseudoElement);
-                            $validated[$selector->pseudoElement] = true;
+                        if (!array_key_exists($side, $validated)) {
+                            $validated[$side] = self::validate($generated, $side, $media !== MediaMatch::None);
                         }
-                        if ($selector->pseudoElement === 'marker') {
+                        if ($side === 'marker') {
                             $markers[] = [$selector, $generated, $media];
                         } else {
-                            $this->applyPseudo($selector, $generated, $media);
+                            $this->applyPseudo($selector, $generated, $media, $validated[$side]);
                         }
                         continue;
                     }
@@ -903,8 +923,12 @@ final class Stylesheet
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         // Block properties depend on the final display value because a later CSS rule can turn an inline element into a block or list item.
-        foreach ($this->blockProperties as [$element, $property]) {
-            if (!$this->isBlock($element)) {
+        foreach ($this->blockProperties as [$element, $property, $side]) {
+            if ($side !== null) {
+                if (($this->pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::{$side}.");
+                }
+            } elseif (!$this->isBlock($element)) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
             }
         }
@@ -929,8 +953,9 @@ final class Stylesheet
         }
     }
 
-    private function applyPseudo(Selector $selector, array $declarations, MediaMatch $media): void
-    {
+    private function applyPseudo(
+        Selector $selector, array $declarations, MediaMatch $media, ?string $blockProperty = null,
+    ): void {
         $side = $selector->pseudoElement;
         foreach ($selector->elements($this->document) as $element) {
             $tag = $element->localName;
@@ -945,6 +970,9 @@ final class Stylesheet
                 $rules[$side] ??= [];
                 self::cascade($rules[$side], $declarations, $selector->specificity);
                 $this->pseudo[$element] = $rules;
+                if ($blockProperty !== null) {
+                    $this->blockProperties[spl_object_id($element).$side] ??= [$element, $blockProperty, $side];
+                }
                 $content = $rules[$side]['content'][1] ?? null;
                 if ($content instanceof GeneratedText && ($content->hasQuotes || $content->counterNames !== [])) {
                     $this->needsDocumentOrder = true;
@@ -1191,14 +1219,21 @@ final class Stylesheet
         }
     }
 
-    private function validate(array $declarations, Element|string $target, bool $active = false): void
+    private static function validate(array $declarations, Element|string $target, bool $active): ?string
     {
+        $blockProperty = null;
         $element = $target instanceof Element ? $target : null;
         $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         $inline = Markup::isInlineText($tag);
         $content = $inline || ($display === 'block' && $tag !== 'html');
         $block = $active && $inline ? null : $display === 'block';
+        if (!$active && ($target === 'before' || $target === 'after')) {
+            // Inactive rules fall outside the print cascade, so only this rule's declarations can set display.
+            $rule = [];
+            self::cascade($rule, $declarations, []);
+            $block = ($rule['display'][1] ?? null) === 'block';
+        }
         foreach ($declarations as [$property, $value]) {
             if ($target === 'marker') {
                 if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
@@ -1211,7 +1246,7 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($element !== null && $content && ($value === 'block' || $value === 'list-item'))),
+                    || ($content && ($value === 'block' || ($element !== null && $value === 'list-item')))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
@@ -1227,8 +1262,8 @@ final class Stylesheet
                 'print-color-adjust' => $tag === 'html',
                 default => $tag === 'html' ? false : $block,
             };
-            if ($supported === null && $element !== null) {
-                $this->blockProperties[spl_object_id($element)] ??= [$element, $property];
+            if ($supported === null) {
+                $blockProperty ??= $property;
                 continue;
             }
             if (!$supported) {
@@ -1238,6 +1273,8 @@ final class Stylesheet
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
         }
+
+        return $blockProperty;
     }
 
     private function apply(
@@ -1246,9 +1283,12 @@ final class Stylesheet
         array $specificity,
         MediaMatch $media = MediaMatch::AnySize,
     ): void {
-        $this->validate($declarations, $element, $media !== MediaMatch::None);
+        $blockProperty = self::validate($declarations, $element, $media !== MediaMatch::None);
         if ($media === MediaMatch::None) {
             return;
+        }
+        if ($blockProperty !== null) {
+            $this->blockProperties[spl_object_id($element)] ??= [$element, $blockProperty, null];
         }
 
         $properties = $this->styles[$element] ?? [];

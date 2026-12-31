@@ -131,19 +131,18 @@ final readonly class Flow implements IteratorAggregate
                 }
                 continue;
             }
-            if ($node instanceof PseudoElement) {
-                if (self::firstPageName($node, $styles, $name, $collapse) !== null) {
+            if ($node instanceof Element) {
+                if ($styles->hidesSubtree($node)) {
+                    continue;
+                }
+                if ($node->localName === 'br') {
                     return $name;
                 }
-                continue;
+                if (!Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName)) {
+                    continue;
+                }
             }
-            if (!$node instanceof Element || $styles->hidesSubtree($node)) {
-                continue;
-            }
-            if ($node->localName === 'br') {
-                return $name;
-            }
-            if (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
+            if ($node instanceof Element || $node instanceof PseudoElement) {
                 $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse);
                 if ($first !== null) {
                     return $first;
@@ -151,7 +150,7 @@ final readonly class Flow implements IteratorAggregate
             }
         }
 
-        return $parent instanceof Element && $styles->reservesSpace($parent) ? $name : null;
+        return $styles->reservesSpace($parent) ? $name : null;
     }
 
     public function metadataStrings(): iterable
@@ -397,7 +396,7 @@ final readonly class Flow implements IteratorAggregate
             }
             $textElement = Markup::isInlineText($tag);
             if ($item !== null || $textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
-                $inlineChild = $textElement && ($node instanceof PseudoElement || !$this->styles->isBlock($node));
+                $inlineChild = $textElement && !$this->styles->isBlock($node);
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
@@ -461,8 +460,10 @@ final readonly class Flow implements IteratorAggregate
                     $bookmarkGroup = ++$nextGroup;
                     $childGroup = new StructureGroup($bookmarkGroup, $role->name, $childGroup);
                 }
-                $bookmark = $parentBookmark ?? Bookmark::forBlock($role, $style, $node,
-                    $this->styles->pseudoElements($node), $bookmarkGroup);
+                $bookmark = $parentBookmark;
+                if ($bookmark === null && $textRole !== null) {
+                    $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node), $bookmarkGroup);
+                }
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,

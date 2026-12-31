@@ -864,6 +864,11 @@ final class TextLayout
 
     private function block(Block $block, ?BlockBox $parent): Generator
     {
+        // Even an empty first row of a block can trigger a page break before the inline title.
+        if ($this->pendingInline !== []) {
+            array_push($this->pendingStrings, ...$this->pendingInline);
+            $this->pendingInline = [];
+        }
         $hasPendingTitle = $this->pendingHidden !== [];
         $firstRow = $this->rowCount;
         if ($block->stringSource !== null) {

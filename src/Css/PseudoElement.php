@@ -16,7 +16,7 @@ final readonly class PseudoElement
         if ($text === null) {
             return null;
         }
-        unset($style['content'], $style['display'], $style['quotes'],
+        unset($style['content'], $style['quotes'],
             $style['counter-reset'], $style['counter-increment'], $style['counter-set']);
 
         return new self($text, $style);
