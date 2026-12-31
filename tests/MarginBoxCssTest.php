@@ -220,11 +220,11 @@ final class MarginBoxCssTest extends TestCase
         $boxes = $styles->marginsFor('', 1)['boxes'];
         $content = $boxes['bottom-center']['content'];
         self::assertInstanceOf(MarginContent::class, $content);
-        self::assertSame('Page 1 of 9', $content->text(1, 9));
-        self::assertSame('Page 0 of 10', $content->text(0, 10));
-        self::assertSame('Page -12 of 345', $content->text(-12, 345));
-        self::assertSame('Page 1 of 9', $content->text(1, 9));
-        self::assertSame('[17]100', $boxes['bottom-right']['content']->text(17, 100));
+        self::assertSame('Page 1 of 9', $content->text(['page' => 1, 'pages' => 9]));
+        self::assertSame('Page 0 of 10', $content->text(['page' => 0, 'pages' => 10]));
+        self::assertSame('Page -12 of 345', $content->text(['page' => -12, 'pages' => 345]));
+        self::assertSame('Page 1 of 9', $content->text(['page' => 1, 'pages' => 9]));
+        self::assertSame('[17]100', $boxes['bottom-right']['content']->text(['page' => 17, 'pages' => 100]));
     }
 
     public function testLongSequencesOfStringsAndCommentsPreserveTokenBoundaries(): void
@@ -482,7 +482,7 @@ final class MarginBoxCssTest extends TestCase
         $styles = $this->styles('@page { @top-center { content: counter(page, '.$style.') "/"'
             .' COUNTER(pages/**/,/**/UPPER-LATIN) } }');
         $box = $styles->marginsFor('', 1)['boxes']['top-center'];
-        self::assertSame($expected.'/AA', $box['content']->text($number, 27));
+        self::assertSame($expected.'/AA', $box['content']->text(['page' => $number, 'pages' => 27]));
     }
 
     public static function numberFormats(): iterable
@@ -586,6 +586,7 @@ final class MarginBoxCssTest extends TestCase
             'text-align: justify auto', 'text-align: middle', 'text-align: le/**/ft',
             'vertical-align: center', 'vertical-align: baseline', 'vertical-align: 2px',
             'margin: --1px', 'padding: auto', 'color: transparent', 'font-size: 12',
+            'display: none', 'bookmark-label: content()', 'word-spacing: 1vw', 'text-underline-offset: 1vh',
             'size: 200px', 'page: Report', 'counter-increment: page', 'counter-reset: page',
             'content "Missing colon"', 'content: "A" text-align: right',
         ] as $declaration) {
@@ -642,14 +643,15 @@ final class MarginBoxCssTest extends TestCase
             $box = $boxes[$position];
             self::assertIsArray($box);
             self::assertEqualsCanonicalizing([
-                'font', 'font-size', 'line-height', 'content', 'text-align', 'text-indent', 'text-transform', 'vertical-align', 'color',
-                'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height', 'decorations', 'outline', 'z-index',
-                'border-width', 'border-style', 'border-color', 'box-sizing', 'min-width', 'max-width', 'min-height', 'max-height',
+                'font', 'font-size', 'line-height', 'content', 'text-align', 'text-transform', 'vertical-align', 'color',
+                'letter-spacing', 'word-spacing', 'background-color', 'background-clip', 'padding', 'margin', 'width', 'height',
+                'decorations', 'outline', 'z-index', 'border-width', 'border-style', 'border-color', 'box-sizing',
+                'min-width', 'max-width', 'min-height', 'max-height',
             ], array_keys($box));
             self::assertNull($box['background-color']);
-            self::assertSame(0, $box['z-index']);
+            self::assertNull($box['decorations']);
             self::assertNull($box['outline']);
-            self::assertSame([], $box['decorations']);
+            self::assertSame(0, $box['z-index']);
             self::assertSame('border-box', $box['background-clip']);
             self::assertSame([0, 0, 0, 0], $box['padding']);
             self::assertSame([0, 0, 0, 0], $box['margin']);
@@ -665,13 +667,13 @@ final class MarginBoxCssTest extends TestCase
             self::assertSame(Font::Courier, $box['font']);
             self::assertSame(16, $box['font-size']);
             self::assertSame(20, $box['line-height']);
+            self::assertNull($box['text-align']->indent);
             self::assertSame('none', $box['text-transform']->value);
-            self::assertSame(0, $box['text-indent']);
             self::assertSame(0, $box['letter-spacing']);
             self::assertSame(0, $box['word-spacing']);
             self::assertSame('000000', $box['color']);
             self::assertInstanceOf(MarginContent::class, $box['content']);
-            self::assertSame($text, $box['content']->text(3, 12), $position);
+            self::assertSame($text, $box['content']->text(['page' => 3, 'pages' => 12]), $position);
             $offset = match ($horizontal) {
                 'left' => 0, 'center' => 10, 'right' => 20,
                 default => self::fail($position),
