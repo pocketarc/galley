@@ -6,14 +6,13 @@ namespace PocketArc\Galley\Css;
 
 use Dom\Element;
 use Dom\HTMLDocument;
-use Dom\Text;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
@@ -44,26 +43,24 @@ final class Stylesheet
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
-    public readonly TextAlignment $rootAlignment;
     public private(set) bool $needsPageNumbers = false;
+    public private(set) array $stringNames = [];
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
-    private readonly array|string $rootUnderlineOffset;
+    private readonly SignedLength|string $rootUnderlineOffset;
+    private readonly TextAlignment $rootDefaults;
     private array $pendingRules = [];
-    private array $counterStyles = [];
-    private array $inactiveStyles = [];
+    private array $pendingCounterStyles = [];
     private array $pageRules = [];
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
     private SplObjectStorage $styles;
-    private SplObjectStorage $generated;
+    private SplObjectStorage $pseudo;
+    private SplObjectStorage $labelCounters;
     private bool $mayHideElements;
-    private bool $hasElementCounters = false;
-    private bool $hasListItems = false;
+    private bool $needsDocumentOrder = false;
     private array $blockProperties = [];
-    private bool $hasAutomaticStart = false;
-    // Quotation depth follows document order even when a quotation spans paragraphs.
     private int $quoteDepth = 0;
     private readonly bool $mayHavePageBorder;
 
@@ -74,6 +71,8 @@ final class Stylesheet
     ) {
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
+        $this->pseudo = new SplObjectStorage();
+        $this->labelCounters = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
@@ -82,55 +81,41 @@ final class Stylesheet
             $media = Tokenizer::prepare($style->getAttribute('media') ?? '');
             $this->read($style->textContent, MediaMatch::evaluate($media, $defaults, $font), $font);
         }
-        $pseudo = $this->applyRules();
+        $this->applyRules();
         $this->mayHavePageBorder = $defaults->hasBorder() || array_any($this->pageRules, static fn (array $rules) =>
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
-        foreach ($document->querySelectorAll('[style]') as $element) {
-            $strings = [];
-            $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, styles: $this->counterStyles);
-            $this->apply($element, $declarations, [1, 0, 0, 0]);
-        }
-        foreach ($this->blockProperties as [$element, $property]) {
-            if (!$this->isBlock($element)) {
-                throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
-            }
-        }
-        $this->blockProperties = [];
-        foreach ($document->querySelectorAll('ol, ul, menu, li') as $element) {
-            $properties = $this->styles[$element] ?? [];
-            $properties += ListHints::forElement($element, $this->counterStyles);
-            $this->styles[$element] = $properties;
-            $this->hasAutomaticStart = $this->hasAutomaticStart
-                || array_any($properties['counter-reset'][1] ?? [], static fn (array $reset) => $reset[1] === null);
-        }
-        $this->generate($pseudo);
-        $this->counterStyles = [];
         $root = $document->documentElement;
+        // Galley can reprocess an element during pagination. Counter values and quotation depth must follow document order.
+        if ($root !== null && ($this->needsDocumentOrder || $document->querySelector('q') !== null)) {
+            $counters = new ElementCounters($this->hasAutomaticStart());
+            // Both passes must visit the same boxes in the same order because the starting value depends on later boxes.
+            if ($counters->counting) {
+                $this->resolveGeneratedValues($root, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+                $counters->finishCounting();
+            }
+            $this->resolveGeneratedValues($root, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+        }
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
         // Other lengths use the element's font face after the cascade.
         $this->rootFont = ComputedFont::root($style, $font);
         $this->font = $this->rootFont->face;
+        $this->rootDefaults = new TextAlignment($this->rootFont);
         $this->fontSizePx = $this->rootFont->sizePx;
         $this->lineHeightPx = $this->rootFont->lineHeightPx;
         $this->rootColor = Color::resolve($style['color'][1] ?? null, Color::BLACK);
         $this->rootTransform = $style['text-transform'][1] ?? TextTransform::None;
         $this->rootUnderlineOffset = $style['text-underline-offset'][1] ?? 'auto';
-        // For text-align-last on the root, 'match-parent' resolves to 'start'
-        // and 'inherit' to 'auto'.
-        $last = $style['text-align-last'][1] ?? TextAlign::Auto;
-        $this->rootAlignment = new TextAlignment(
-            $this->rootFont,
-            $style['text-align-all'][1] ?? TextAlign::Left,
-            $last === 'match-parent' ? TextAlign::Left : $last,
-            $style['text-justify'][1] ?? 'auto',
-            $style['text-indent'][1] ?? null,
-            $style['word-spacing'][1] ?? [],
-            $style['letter-spacing'][1] ?? [],
-            $style['line-break'][1] ?? false,
-        );
+    }
+
+    public function rootAlignment(?Element $root, Paper $paper): TextAlignment
+    {
+        if ($root === null || $this->hidesSubtree($root)) {
+            return $this->rootDefaults;
+        }
+
+        return $this->rootDefaults->forChild($this->properties($root, $paper));
     }
 
     public function paperFor(string $name, int $index): Paper
@@ -186,54 +171,48 @@ final class Stylesheet
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
-        [$offset, $sign] = $rules[$prefix.'outline-offset'][1] ?? [null, 1];
-
-        $distance = $sign * ($this->pixels($font, $offset) ?? 0);
+        $offset = $rules[$prefix.'outline-offset'][1] ?? null;
+        $distance = $offset?->resolveForFont($font, $this->rootFont) ?? 0;
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
 
-    public function metadataStrings(): iterable
+    public function display(Element $element): ?string
     {
-        foreach ($this->document->querySelectorAll('head > title, head > meta') as $element) {
-            $strings = $this->unprintedStrings($element);
-            if ($strings !== null) {
-                yield $strings;
-            }
+        return $this->styles[$element]['display'][1] ?? null;
+    }
+
+    public function isListItem(Element $element): bool
+    {
+        $display = $this->display($element);
+
+        return $display === null ? $element->localName === 'li' : $display === 'list-item';
+    }
+
+    public function isBlock(Element|PseudoElement $element): bool
+    {
+        if ($element instanceof PseudoElement) {
+            return ($element->style['display'][1] ?? null) === 'block';
         }
-    }
-
-    public function hiddenStrings(Element $element): ?ElementStrings
-    {
-        if (!$this->needsPageNumbers || ($this->styles[$element]['display'][1] ?? null) !== 'none'
-            || ($element->localName !== 'body' && !Markup::isContentBlock($element->localName)
-                && !Markup::isInlineText($element->localName))) {
-            return null;
-        }
-
-        return $this->unprintedStrings($element);
-    }
-
-    private function unprintedStrings(Element $element): ?ElementStrings
-    {
-        $sources = $this->styles[$element]['string-set'][1] ?? [];
-        $assignments = GeneratedText::resolveAssignments($sources, $element);
-
-        return $assignments === [] ? null : new ElementStrings($assignments, $element, $this);
-    }
-
-    public function isBlock(Element $element): bool
-    {
-        $display = $this->styles[$element]['display'][1] ?? Markup::defaultDisplay($element->localName);
+        $display = $this->display($element) ?? Markup::defaultDisplay($element->localName);
 
         return $display === 'block' || $display === 'list-item';
     }
 
-    private function isListItem(Element $element): bool
+    public function hasBlockDescendant(Element $element, bool $includeBlockSpans = true): bool
     {
-        $display = $this->styles[$element]['display'][1] ?? null;
+        if ($includeBlockSpans && $this->generatedBlocks($element) !== []) {
+            return true;
+        }
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            if (!$this->hidesSubtree($child) && (Markup::isContentBlock($child->localName)
+                || $this->isListItem($child) || ($includeBlockSpans && $this->display($child) === 'block')
+                || $this->hasBlockDescendant($child, $includeBlockSpans))) {
+                return true;
+            }
+        }
 
-        return $display === null ? $element->localName === 'li' : $display === 'list-item';
+        return false;
     }
 
     public function hidesSubtree(Element $element): bool
@@ -243,7 +222,7 @@ final class Stylesheet
         }
 
         // Authors must be able to override [hidden] with a type selector alone.
-        $display = $this->styles[$element]['display'][1] ?? null;
+        $display = $this->display($element);
 
         return $display === 'none' || ($display === null && $element->hasAttribute('hidden'));
     }
@@ -258,6 +237,16 @@ final class Stylesheet
         foreach ($this->styles as $element) {
             yield $this->styles[$element];
         }
+        foreach ($this->pseudo as $element) {
+            yield from $this->generatedBlocks($element);
+        }
+    }
+
+    private function generatedBlocks(Element $element): array
+    {
+        // Generated blocks have no nodes in the document tree but can still require page breaks.
+        return array_filter($this->pseudo[$element] ?? [], static fn (array $style) =>
+            ($style['display'][1] ?? null) === 'block' && PseudoElement::content($element, $style) !== null);
     }
 
     private function visibleStyles(HTMLDocument|Element $parent): iterable
@@ -269,12 +258,8 @@ final class Stylesheet
             if (isset($this->styles[$child])) {
                 yield $this->styles[$child];
             }
-            // Generated blocks can cause page breaks.
-            // Pseudo-elements are absent from the document tree and cannot be selected there.
-            foreach ($this->generated[$child] ?? [] as $side) {
-                if ($side instanceof Element) {
-                    yield $this->styles[$side];
-                }
+            if (isset($this->pseudo[$child])) {
+                yield from $this->generatedBlocks($child);
             }
             if ($child->firstElementChild !== null) {
                 yield from $this->visibleStyles($child);
@@ -355,8 +340,8 @@ final class Stylesheet
             return true;
         }
 
-        return in_array($property, ['size', 'box-sizing', 'width', 'height', 'min-width', 'max-width',
-            'min-height', 'max-height'], true)
+        return $property === 'size' || $property === 'box-sizing'
+            || in_array($property, Declarations::PAGE_DIMENSIONS, true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-');
     }
 
@@ -424,15 +409,18 @@ final class Stylesheet
         return Color::resolve($rules['color'][1] ?? null, $this->rootColor);
     }
 
-    public function marginsFor(string $name, int $index, ?Paper $viewport = null): array
-    {
+    public function marginsFor(
+        string $name, int $index, ?TextAlignment $rootAlignment = null, ?Paper $viewport = null,
+    ): array {
         [, , $rules, $font] = $this->pageStyle($name, $index);
         $pageColor = $this->pageColor($rules);
-        $alignment = $this->pageAlignment($this->rootAlignment, $rules, $font);
         $transform = $rules['text-transform'][1] ?? $this->rootTransform;
+        $viewport ??= $this->paperFor($name, 0);
+        $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $viewport);
+        $alignment = $this->pageAlignment($rootAlignment, $rules, $font);
         $spacing = [
-            'word-spacing' => $this->rootAlignment->wordSpacing,
-            'letter-spacing' => $this->rootAlignment->letterSpacing,
+            'word-spacing' => $rootAlignment->wordSpacingPx,
+            'letter-spacing' => $rootAlignment->letterSpacingPx,
         ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -444,18 +432,12 @@ final class Stylesheet
             $boxFont = $font->child($rules, $this->rootFont, $prefix);
             $color = Color::resolve($rules[$prefix.'color'][1] ?? null, $pageColor);
             $background = $rules[$prefix.'background-color'][1] ?? null;
-            $boxAlignment = $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal);
-            $indent = $boxAlignment->indent;
             $boxes[$box] = [
                 'font' => $boxFont->face,
                 'font-size' => $boxFont->sizePx,
                 'line-height' => $boxFont->lineHeightPx,
                 'content' => $content,
-                'text-align' => $boxAlignment,
-                'text-indent' => $indent === null || $indent->length->isPercentage() ? 0
-                    : $indent->offsets(($boxAlignment->indentFont ?? $this->rootFont)->pixels(
-                        $indent->length, $this->rootFont, viewport: $viewport,
-                    ), true, false)[0],
+                'text-align' => $this->pageAlignment($alignment, $rules, $boxFont, $prefix, $horizontal),
                 'text-transform' => $rules[$prefix.'text-transform'][1] ?? $transform,
                 'vertical-align' => $rules[$prefix.'vertical-align'][1] ?? $vertical,
                 'color' => $color,
@@ -466,7 +448,7 @@ final class Stylesheet
                 'outline' => $this->outline($rules, $boxFont, $color, $prefix),
                 'decorations' => $this->marginDecorations($rules, $prefix, $color, $boxFont, $font, $viewport),
             ];
-            foreach (['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height'] as $property) {
+            foreach (Declarations::PAGE_DIMENSIONS as $property) {
                 $boxes[$box][$property] = $this->boxLength($boxFont, $rules[$prefix.$property][1] ?? null);
             }
             foreach (['top', 'right', 'bottom', 'left'] as $i => $side) {
@@ -483,15 +465,12 @@ final class Stylesheet
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
-                // Inherited lengths use the font metrics of the element or page
-                // where the length was specified.
-                [$value, $source] = match (true) {
-                    isset($rules[$prefix.$property][1]) => [$rules[$prefix.$property][1], $boxFont],
-                    isset($rules[$property][1]) => [$rules[$property][1], $font],
-                    default => [$inherited, $this->rootFont],
+                // The font where spacing is declared determines the pixel value a margin box inherits.
+                $boxes[$box][$property] = match (true) {
+                    isset($rules[$prefix.$property][1]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
+                    isset($rules[$property][1]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
+                    default => $inherited,
                 };
-                $boxes[$box][$property] = $value === [] ? 0
-                    : $value[1] * $source->pixels($value[0], $this->rootFont, viewport: $viewport);
             }
         }
 
@@ -512,7 +491,7 @@ final class Stylesheet
 
         return $parent->forChild([
             'font' => $font,
-            'text-indent' => $rules[$prefix.'text-indent'][1] ?? null,
+            'text-indent' => ($rules[$prefix.'text-indent'][1] ?? null)?->computed($font, $this->rootFont),
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,
@@ -520,11 +499,11 @@ final class Stylesheet
     }
 
     private function marginDecorations(
-        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, ?Paper $viewport,
-    ): array {
+        array $rules, string $prefix, string $color, ComputedFont $font, ComputedFont $page, Paper $viewport,
+    ): ?TextDecoration {
         $lines = $rules[$prefix.'text-decoration-line'][1] ?? [];
         if ($lines === [] || $lines === 'inherit') {
-            return [];
+            return null;
         }
         $style = ['color' => $color, 'text-decoration-line' => $lines];
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
@@ -542,11 +521,11 @@ final class Stylesheet
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
             }
-            $style['text-underline-offset'] = is_array($offset) && !$offset[0]->isPercentage()
-                ? $offset[1] * $source->pixels($offset[0], $this->rootFont, viewport: $viewport) : $offset;
+            $style['text-underline-offset'] = $offset instanceof SignedLength && !$offset->isPercentage()
+                ? $offset->resolveForFont($source, $this->rootFont, $viewport) : $offset;
         }
 
-        return TextDecoration::forElement($prefix, $style, $font->sizePx, null)->active ?? [];
+        return TextDecoration::forElement($prefix, $style, new TextAlignment($font), null);
     }
 
     private function boxLength(ComputedFont $font, ?Length $length): Length|int|null
@@ -654,189 +633,28 @@ final class Stylesheet
         return [max($required, $size), $start ?? $free, $end ?? $free];
     }
 
-    private function generate(SplObjectStorage $pseudo): void
+    public function pageName(Element|PseudoElement $element): ?string
     {
-        $this->generated = new SplObjectStorage();
-        $root = $this->document->documentElement;
-        if ($root === null || (count($pseudo) === 0 && !$this->hasListItems
-            && (!$this->hasElementCounters || !$this->needsPageNumbers)
-            && $this->document->querySelector('q, ol, ul, menu') === null)) {
-            return;
-        }
-
-        // Pagination can process the same element more than once.
-        // Resolve counters once in document order before measuring lines.
-        $counters = new ElementCounters($this->hasAutomaticStart);
-        // Both passes must visit the same visible boxes in the same order because later increments determine the automatic starting value.
-        if ($counters->counting) {
-            $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
-            $counters->finishCounting();
-        }
-        $this->generateSubtree($root, $pseudo, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+        return $element instanceof PseudoElement ? ($element->style['page'][1] ?? null)
+            : ($this->styles[$element]['page'][1] ?? null);
     }
 
-    private function generateSubtree(
-        Element $element, SplObjectStorage $pseudo, ElementCounters $counters, int $depth, array $quotes,
-        CounterStyle|CounterSymbols|ListSymbol|string $listType = ListSymbol::Disc, string $position = 'outside',
-    ): bool {
-        $hidden = $this->hidesSubtree($element);
-        $properties = $this->styles[$element] ?? [];
-        $item = $this->isListItem($element);
-        if (!$hidden) {
-            $counters->apply($properties, $depth, $item);
-        }
-        // The label must use the counter value before the prefix or a child can change it.
-        if (!$counters->counting && (isset($properties['bookmark-label']) || isset($properties['string-set']))) {
-            if (isset($properties['bookmark-label'])) {
-                $properties['bookmark-label'][1] = $properties['bookmark-label'][1]->capture($counters);
-            }
-            foreach ($properties['string-set'][1] ?? [] as $index => [, $source]) {
-                $properties['string-set'][1][$index][1] = $source->capture($counters);
-            }
-            $this->styles[$element] = $properties;
-        }
-        if ($hidden) {
-            return false;
-        }
-        $quotes = $properties['quotes'][1] ?? $quotes;
-        $listType = $properties['list-style-type'][1] ?? $listType;
-        $position = $properties['list-style-position'][1] ?? $position;
-        $rules = $pseudo[$element] ?? [];
-        // The counter values for ::marker must exclude changes made by ::before.
-        if ($item && !$counters->counting) {
-            $markerRules = $rules['marker'] ?? [];
-            $marker = $this->markerContent($element, $markerRules, $listType, $counters, $depth + 1, $quotes);
-            if ($marker !== null) {
-                unset($markerRules['content']);
-                $properties['marker'] = [[], [$marker, $markerRules, $position === 'inside']];
-                $this->styles[$element] = $properties;
-            }
-        }
-        if ($element->localName === 'q') {
-            // Authors can style a quotation mark without overriding its default content.
-            $rules['before']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Open)];
-            $rules['after']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Close)];
-        }
-        $sides = [];
-        if (isset($rules['before'])) {
-            $sides['before'] = $this->generateSide($element, $rules['before'], $counters, $depth + 1, $quotes);
-        }
-        $hasGeneratedChild = false;
-        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if ($this->generateSubtree($child, $pseudo, $counters, $depth + 1, $quotes, $listType, $position)) {
-                $hasGeneratedChild = true;
-            }
-        }
-        if (isset($rules['after'])) {
-            $sides['after'] = $this->generateSide($element, $rules['after'], $counters, $depth + 1, $quotes);
-        }
-        $counters->leave($depth + 1);
-
-        if ($sides !== []) {
-            $sides = array_filter($sides, static fn ($side) => $side !== null);
-        }
-        if ($sides === [] && !$hasGeneratedChild) {
-            return false;
-        }
-        $this->generated[$element] = $sides;
-
-        return true;
-    }
-
-    private function markerContent(
-        Element $element, array $rules, CounterStyle|CounterSymbols|ListSymbol|string $style,
-        ElementCounters $counters, int $depth, array $quotes,
-    ): string|ListSymbol|null {
-        $content = isset($rules['content']) ? $rules['content'][1] : 'normal';
-        if ($content === null) {
-            return null;
-        }
-        $text = $content instanceof GeneratedText
-            ? $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth)
-            : null;
-        if ($text === null) {
-            if ($style instanceof ListSymbol) {
-                return $style === ListSymbol::None ? null : $style;
-            }
-            $text = match (true) {
-                is_string($style) => $style,
-                $style instanceof CounterSymbols => $style->marker($counters->listNumber()),
-                default => $style->format($counters->listNumber()).'. ',
-            };
-            GeneratedText::checkLength(strlen($text));
-        }
-        if (preg_match('/[^\x20-\x7e]/', $text)) {
-            throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
-        }
-
-        return $text;
-    }
-
-    private function generateSide(
-        Element $element, array $rules, ElementCounters $counters, int $depth, array $quotes,
-    ): string|Element|null {
-        $content = $rules['content'][1] ?? null;
-        if (!$content instanceof GeneratedText || ($rules['display'][1] ?? null) === 'none') {
-            return null;
-        }
-        $text = $content->expand($element, $counters, $rules, $depth, $rules['quotes'][1] ?? $quotes, $this->quoteDepth);
-        if ($text === null) {
-            return null;
-        }
-        unset($rules['content'], $rules['quotes'], $rules['counter-reset'], $rules['counter-increment'], $rules['counter-set']);
-        if (($rules['display'][1] ?? null) !== 'block') {
-            unset($rules['display']);
-        }
-        if ($rules === []) {
-            return $text === '' ? null : $text;
-        }
-        // CSS selectors for document elements must never match the generated span.
-        $span = $this->document->createElement('span');
-        $span->textContent = $text;
-        $this->styles[$span] = $rules;
-
-        return $span;
-    }
-
-    public function childNodes(HTMLDocument|Element $parent): iterable
+    public function stringSet(Element $element): array
     {
-        $sides = $this->generated[$parent] ?? [];
-
-        return $sides === [] ? $parent->childNodes : $this->withGeneratedText($parent, $sides);
+        return $this->styles[$element]['string-set'][1] ?? [];
     }
 
-    private function withGeneratedText(HTMLDocument|Element $parent, array $sides): iterable
+    public function stringAssignments(Element $element, array $pseudo = []): ?array
     {
-        if (isset($sides['before'])) {
-            yield $this->generatedNode($sides['before']);
+        return GeneratedText::resolveAssignments($this->stringSet($element), $element, $this->stringNames,
+            $pseudo, $this->labelCounters[$element] ?? []);
+    }
+
+    public function whiteSpaceCollapse(Element|PseudoElement $element, string $inherited): string
+    {
+        if ($element instanceof PseudoElement) {
+            return $element->style['white-space-collapse'][1] ?? $inherited;
         }
-        foreach ($parent->childNodes as $child) {
-            yield $child;
-        }
-        if (isset($sides['after'])) {
-            yield $this->generatedNode($sides['after']);
-        }
-    }
-
-    private function generatedNode(string|Element $side): Text|Element
-    {
-        return is_string($side) ? $this->document->createTextNode($side) : $side;
-    }
-
-    private function generatedLabels(Element $element): array
-    {
-        return array_map(static fn (string|Element $side) => MarginContent::normalize(
-            is_string($side) ? $side : $side->textContent,
-        ), $this->generated[$element] ?? []);
-    }
-
-    public function pageName(Element $element): ?string
-    {
-        return $this->styles[$element]['page'][1] ?? null;
-    }
-
-    public function whiteSpaceCollapse(Element $element, string $inherited): string
-    {
         if ($element->localName === 'body') {
             $inherited = $this->styles[$this->document->documentElement]['white-space-collapse'][1] ?? 'collapse';
         }
@@ -882,15 +700,10 @@ final class Stylesheet
         };
     }
 
-    public function hasInsideMarker(Element $element): bool
+    public function reservesSpace(Element|PseudoElement $element): bool
     {
-        return $this->styles[$element]['marker'][1][2] ?? false;
-    }
-
-    public function reservesSpace(Element $element): bool
-    {
-        $style = $this->elementStyle($element);
-        if (isset($style['marker'])) {
+        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
             return true;
         }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
@@ -910,16 +723,14 @@ final class Stylesheet
     }
 
     public function properties(
-        Element $element,
+        Element|PseudoElement $element,
         Paper $paper,
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
-        string $collapse = 'collapse',
     ): array {
         $properties = [];
-        $style = $this->elementStyle($element);
-        $generated = null;
-        $parent ??= $this->rootAlignment;
+        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        $parent ??= $this->rootDefaults;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
@@ -935,13 +746,16 @@ final class Stylesheet
             }
         }
         foreach ($style as $name => [, $value]) {
-            if ($name === 'text-align-last' && $value === 'match-parent') {
-                continue;
-            }
             if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
-            if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
+            if ($name === 'string-set' && ($this->stringNames === []
+                || !array_any($value, fn (array $set) => isset($this->stringNames[$set[0]])))) {
+                continue;
+            }
+            if ($name === 'bookmark-label' && isset($this->labelCounters[$element])) {
+                $value = $value->withCounters($this->labelCounters[$element]);
+            } elseif ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
                 $value = 'normal';
             } elseif ($name === 'font-size') {
                 $value = $font->sizePx;
@@ -949,18 +763,19 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
-            } elseif ($name === 'string-set') {
-                $generated ??= $this->generatedLabels($element);
-                $value = GeneratedText::resolveAssignments($value, $element, $generated);
-            } elseif ($value instanceof GeneratedText) {
-                $generated ??= $this->generatedLabels($element);
-                $value = $value->resolve($element, $generated) ?? [TextSource::Text];
-            } elseif ($name === 'vertical-align' && is_array($value)) {
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, $font->lineHeightPx, $paper);
-            } elseif ($name === 'text-underline-offset' && is_array($value) && !$value[0]->isPercentage()) {
-                // Children inherit computed lengths but resolve percentage offsets
-                // against their own font size.
-                $value = $value[1] * $font->pixels($value[0], $this->rootFont, viewport: $paper);
+            } elseif ($name === 'vertical-align' && $value instanceof SignedLength) {
+                $value = $value->isPercentage() ? $value->resolvePercentage($font->lineHeightPx)
+                    : $value->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($name === 'text-align-last' && $value === 'match-parent') {
+                // For text-align-last on the root element, match-parent computes to start and inherit to auto.
+                $value = $element === $this->document->documentElement ? TextAlign::Left : null;
+            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
+                $value = $value?->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
+                // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
+                $value = $value->resolveForFont($font, $this->rootFont, $paper);
+            } elseif ($value instanceof TextIndent) {
+                $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
@@ -971,21 +786,10 @@ final class Stylesheet
             }
             $properties[$name] = $value;
         }
-        if (isset($this->generated[$element]) && (isset($properties['string-set']) || isset($properties['bookmark-level'])
-            || isset(TextRole::HEADING_LEVELS[$element->localName]))) {
-            $this->useOriginalText($element, $properties, $this->whiteSpaceCollapse($element, $collapse));
-        }
         if ($setsFont) {
             $properties['font'] = $font;
-            $properties['font-family'] = $font->face;
-            $properties['font-weight'] = $font->weight;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
-        if (isset($properties['marker'])) {
-            [$content, $rules, $inside] = $properties['marker'];
-            $properties['marker'] = new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $properties['color']),
-                $rules === [] ? $font : $font->child($rules, $this->rootFont), $inside);
-        }
         if (($properties['background-color'] ?? null) === Color::CURRENT) {
             $properties['background-color'] = $properties['color'];
         }
@@ -996,28 +800,6 @@ final class Stylesheet
         }
 
         return $properties;
-    }
-
-    private function useOriginalText(Element $element, array &$properties, string $collapse): void
-    {
-        // content() and default bookmark labels exclude generated text from pseudo-elements.
-        $text = $title = null;
-        $replace = function (array $parts, bool $named) use ($element, $collapse, &$text, &$title): array {
-            foreach ($parts as $index => $part) {
-                if ($part === TextSource::Text) {
-                    $text ??= ElementStrings::originalText($element, $this, $collapse);
-                    $parts[$index] = $named ? ($title ??= MarginContent::normalize($text)) : $text;
-                }
-            }
-
-            return $parts;
-        };
-        if (isset($properties['bookmark-level']) || isset(TextRole::HEADING_LEVELS[$element->localName])) {
-            $properties['bookmark-label'] = $replace($properties['bookmark-label'] ?? [TextSource::Text], false);
-        }
-        foreach ($properties['string-set'] ?? [] as $index => [, $parts]) {
-            $properties['string-set'][$index][1] = $replace($parts, true);
-        }
     }
 
     private function read(string $css, MediaMatch $media, Font $initialFont): void
@@ -1057,12 +839,7 @@ final class Stylesheet
 
             if (preg_match('/\A@counter-style\s+(\S+)\z/i', $prelude, $parts)) {
                 $name = CounterStyle::key($parts[1]);
-                $style = Declarations::counterStyle($name, $block[1], $strings);
-                if ($media === MediaMatch::None) {
-                    $this->inactiveStyles[$name] = $style;
-                } else {
-                    $this->counterStyles[$name] = $style;
-                }
+                $this->pendingCounterStyles[] = [$name, $block[1], $strings, $media];
                 continue;
             }
 
@@ -1074,75 +851,306 @@ final class Stylesheet
         }
     }
 
-    private function applyRules(): SplObjectStorage
+    private function counterStyles(): array
     {
-        $pseudo = new SplObjectStorage();
-        $blockProperties = [];
-        // A later style element can declare the counter style.
-        $this->counterStyles = CounterExtension::resolve($this->counterStyles);
-        $allStyles = $this->inactiveStyles === [] ? $this->counterStyles
-            : CounterExtension::resolve($this->counterStyles + $this->inactiveStyles);
+        // A counter style can be defined after its first use, even in a later <style> element.
+        $activeNames = $allNames = [];
+        foreach ($this->pendingCounterStyles as [$name, , , $media]) {
+            $allNames[$name] = true;
+            if ($media !== MediaMatch::None) {
+                $activeNames[$name] = true;
+            }
+        }
+
+        $active = $inactive = [];
+        foreach ($this->pendingCounterStyles as [$name, $css, $strings, $media]) {
+            if ($media === MediaMatch::None) {
+                $inactive[$name] = Declarations::counterStyle($name, $css, $strings, $allNames);
+            } else {
+                $active[$name] = Declarations::counterStyle($name, $css, $strings, $activeNames);
+            }
+        }
+        $this->pendingCounterStyles = [];
+
+        $active = CounterExtension::resolve($active);
+
+        return [$active, $inactive === [] ? $active : CounterExtension::resolve($active + $inactive)];
+    }
+
+    private function applyRules(): void
+    {
+        [$activeStyles, $allStyles] = $this->counterStyles();
+        $markers = [];
         foreach ($this->pendingRules as [$list, $blocks, $strings, $media]) {
-            $styles = $media === MediaMatch::None ? $allStyles : $this->counterStyles;
+            $styles = $media === MediaMatch::None ? $allStyles : $activeStyles;
             if (is_string($blocks)) {
-                $declarations = $generated = $blockProperty = null;
+                $declarations = $generated = null;
+                $validated = [];
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     $side = $selector->pseudoElement;
-                    if ($side === null) {
-                        $declarations ??= Declarations::parse($blocks, strings: $strings, styles: $styles);
-                        foreach ($selector->elements($this->document) as $element) {
-                            $this->apply($element, $declarations, $selector->specificity, $media);
+                    if ($side !== null) {
+                        $generated ??= Declarations::parse($blocks, DeclarationContext::PseudoElement, $strings, $styles);
+                        if (!array_key_exists($side, $validated)) {
+                            $validated[$side] = self::validate($generated, $side, $media !== MediaMatch::None);
+                        }
+                        if ($side === 'marker') {
+                            $markers[] = [$selector, $generated, $media];
+                        } else {
+                            $this->applyPseudo($selector, $generated, $media, $validated[$side]);
                         }
                         continue;
                     }
-                    if ($generated === null) {
-                        $generated = Declarations::parse($blocks, strings: $strings, styles: $styles, pseudo: true);
-                        $blockProperty = self::validate($generated, null, $media !== MediaMatch::None);
-                    }
-                    if ($side === 'marker') {
-                        foreach ($generated as [$property]) {
-                            if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
-                                throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
-                            }
-                        }
-                    }
+                    $declarations ??= Declarations::parse($blocks, strings: $strings, counterStyles: $styles);
                     foreach ($selector->elements($this->document) as $element) {
-                        $tag = $element->localName;
-                        if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
-                            if ($side === 'marker') {
-                                continue;
-                            }
-                            throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
-                        }
-                        if ($media !== MediaMatch::None) {
-                            $sides = $pseudo[$element] ?? [];
-                            $sides[$side] ??= [];
-                            $this->cascade($sides[$side], $generated, $selector->specificity);
-                            $pseudo[$element] = $sides;
-                            if ($blockProperty !== null) {
-                                $blockProperties[spl_object_id($element).$side] ??= [$element, $side, $blockProperty];
-                            }
-                        }
+                        $this->apply($element, $declarations, $selector->specificity, $media);
                     }
                 }
                 continue;
             }
             $declarations = [];
             foreach ($blocks as [$box, $css]) {
-                $parsed = $box === null ? Declarations::parse($css, page: true, strings: $strings)
+                $parsed = $box === null ? Declarations::parse($css, DeclarationContext::Page, $strings)
                     : Declarations::marginBox($box, $css, $strings, $styles);
                 array_push($declarations, ...$parsed);
             }
             $this->readPage($list, $declarations, $media);
         }
-        $this->pendingRules = $this->inactiveStyles = [];
-        foreach ($blockProperties as [$element, $side, $property]) {
-            if (($pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
-                throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+        $this->pendingRules = [];
+        foreach ($this->document->querySelectorAll('[style]') as $element) {
+            $strings = [];
+            $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
+            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, counterStyles: $activeStyles);
+            $this->apply($element, $declarations, [1, 0, 0, 0]);
+        }
+        // Block properties depend on the final display value because a later CSS rule can turn an inline element into a block or list item.
+        foreach ($this->blockProperties as [$element, $property, $side]) {
+            if ($side !== null) {
+                if (($this->pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::{$side}.");
+                }
+            } elseif (!$this->isBlock($element)) {
+                throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
+            }
+        }
+        $this->blockProperties = [];
+        foreach ($markers as [$selector, $generated, $media]) {
+            $this->applyPseudo($selector, $generated, $media);
+        }
+        foreach ($this->document->querySelectorAll('ol, ul, menu, li') as $element) {
+            $properties = $this->styles[$element] ?? [];
+            $properties += ListHints::forElement($element, $activeStyles);
+            $this->styles[$element] = $properties;
+            $this->needsDocumentOrder = true;
+        }
+        foreach ($this->pageRules as $variants) {
+            foreach ($variants as $rules) {
+                foreach ($rules as [, $value]) {
+                    if ($value instanceof MarginContent) {
+                        $this->stringNames += $value->stringNames;
+                    }
+                }
+            }
+        }
+    }
+
+    private function applyPseudo(
+        Selector $selector, array $declarations, MediaMatch $media, ?string $blockProperty = null,
+    ): void {
+        $side = $selector->pseudoElement;
+        foreach ($selector->elements($this->document) as $element) {
+            $tag = $element->localName;
+            if ($side === 'marker' && !$this->isListItem($element)) {
+                continue;
+            }
+            if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
+                throw new InvalidArgumentException("Galley cannot generate text on <{$tag}>.");
+            }
+            if ($media !== MediaMatch::None) {
+                $rules = $this->pseudo[$element] ?? [];
+                $rules[$side] ??= [];
+                self::cascade($rules[$side], $declarations, $selector->specificity);
+                $this->pseudo[$element] = $rules;
+                if ($blockProperty !== null) {
+                    $this->blockProperties[spl_object_id($element).$side] ??= [$element, $blockProperty, $side];
+                }
+                $content = $rules[$side]['content'][1] ?? null;
+                if ($content instanceof GeneratedText && ($content->hasQuotes || $content->counterNames !== [])) {
+                    $this->needsDocumentOrder = true;
+                }
+            }
+        }
+    }
+
+    private function hasAutomaticStart(): bool
+    {
+        $automatic = static fn (array $style) => array_any(ElementCounters::effectiveResets($style),
+            static fn (array $reset) => $reset[1] === null);
+        foreach ($this->styles as $element) {
+            if ($automatic($this->styles[$element])) {
+                return true;
+            }
+        }
+        foreach ($this->pseudo as $element) {
+            if (array_any($this->pseudo[$element], $automatic)) {
+                return true;
             }
         }
 
-        return $pseudo;
+        return false;
+    }
+
+    private function resolveGeneratedValues(
+        Element $element, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|GeneratedText|ListSymbol $listType = ListSymbol::Disc, string $position = 'outside',
+    ): void {
+        // Galley can read running titles from <title> and <meta> even when <head> is hidden.
+        if ($element->localName === 'head') {
+            if ($counters->counting) {
+                return;
+            }
+            for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+                $this->captureLabelCounters($child, $counters);
+            }
+            return;
+        }
+        $hidden = $this->hidesSubtree($element) || Markup::isMetadata($element->localName);
+        if (!$hidden) {
+            $properties = $this->styles[$element] ?? [];
+            $item = $this->isListItem($element);
+            $counters->apply($properties, $depth, $item);
+        }
+        // Processing a prefix or child can change the counter before Galley lays out the heading.
+        if (!$counters->counting) {
+            $this->captureLabelCounters($element, $counters);
+        }
+        if ($hidden) {
+            return;
+        }
+        $quotes = $properties['quotes'][1] ?? $quotes;
+        $listType = $properties['list-style-type'][1] ?? $listType;
+        $position = $properties['list-style-position'][1] ?? $position;
+        $sides = $this->pseudoElements($element);
+        // The marker uses the item counter's value before ::before or a child element changes it.
+        if ($item && !$counters->counting) {
+            $marker = $this->markerContent($element, $listType, $sides['marker'] ?? [],
+                $counters, $depth + 1, $quotes);
+            if ($marker !== null) {
+                $properties['marker'] = [[], $marker];
+                $properties['list-style-position'] = [[], $position];
+                $this->styles[$element] = $properties;
+            }
+        }
+        if ($element->localName === 'q') {
+            // Authors can style quotation marks without overriding their default content.
+            $sides['before']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Open)];
+            $sides['after']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Close)];
+        }
+        if (isset($sides['before'])) {
+            $this->resolvePseudoValues($element, $sides['before'], $counters, $depth + 1, $quotes);
+        }
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $this->resolveGeneratedValues($child, $counters, $depth + 1, $quotes, $listType, $position);
+        }
+        if (isset($sides['after'])) {
+            $this->resolvePseudoValues($element, $sides['after'], $counters, $depth + 1, $quotes);
+        }
+        $counters->leave($depth + 1);
+        if (!$counters->counting && $sides !== []) {
+            $this->pseudo[$element] = $sides;
+        }
+    }
+
+    private function markerContent(
+        Element $element, CounterStyle|CounterSymbols|GeneratedText|ListSymbol $style, array $rules,
+        ElementCounters $counters, int $depth, array $quotes,
+    ): GeneratedText|string|ListSymbol|null {
+        if (isset($rules['content']) && $rules['content'][1] === null) {
+            return null;
+        }
+        $content = $this->resolvePseudoValues($element, $rules, $counters, $depth, $quotes);
+
+        return $content ?? match (true) {
+            $style === ListSymbol::None => null,
+            $style instanceof ListSymbol, $style instanceof GeneratedText => $style,
+            $style instanceof CounterSymbols => $style->marker($counters->listNumber()),
+            default => $style->format($counters->listNumber()).'. ',
+        };
+    }
+
+    public function hasInsideMarker(Element $element): bool
+    {
+        $style = $this->styles[$element] ?? [];
+        $marker = $style['marker'][1] ?? null;
+
+        return $marker !== null && $style['list-style-position'][1] === 'inside'
+            && (!$marker instanceof GeneratedText || $marker->expand($element) !== '');
+    }
+
+    public function listMarker(
+        Element $item, array $style, ComputedFont $font, TextTransform $transform, StructureGroup $group,
+    ): ?ListMarker {
+        $rules = $this->pseudo[$item]['marker'] ?? [];
+        $content = $style['marker'];
+        $inside = $style['list-style-position'] === 'inside';
+        // Expanding labels before layout would store a copy of a long shared prefix for each item.
+        if ($content instanceof GeneratedText) {
+            $content = $content->expand($item);
+            if ($inside && $content === '') {
+                return null;
+            }
+            if (preg_match('/[^\x20-\x7e]/', $content)) {
+                throw new InvalidArgumentException('Keep the list marker on one line and use only printable ASCII characters.');
+            }
+        }
+
+        return new ListMarker($content, Color::resolve($rules['color'][1] ?? null, $style['color']),
+            $rules === [] ? $font : $font->child($rules, $this->rootFont), $transform, $inside, $group);
+    }
+
+    private function captureLabelCounters(Element $element, ElementCounters $counters): void
+    {
+        $style = $this->styles[$element] ?? [];
+        $names = $style['bookmark-label'][1]->counterNames ?? [];
+        // Repeated assignments on the same element can share one snapshot.
+        foreach ($style['string-set'][1] ?? [] as [$name, $source]) {
+            if (isset($this->stringNames[$name])) {
+                foreach ($source->counterNames as $counter => $nested) {
+                    $names[$counter] = $nested || ($names[$counter] ?? false);
+                }
+            }
+        }
+        if ($names !== []) {
+            $values = $counters->snapshot($names);
+            if ($values !== []) {
+                $this->labelCounters[$element] = $values;
+            }
+        }
+    }
+
+    private function resolvePseudoValues(
+        Element $element, array &$style, ElementCounters $counters, int $depth, array $quotes,
+    ): ?GeneratedText {
+        $content = PseudoElement::content($element, $style);
+        if ($content === null) {
+            return null;
+        }
+        $counters->apply($style, $depth);
+        if ($counters->counting) {
+            return null;
+        }
+        if ($content->counterNames !== []) {
+            $style['content'][1] = $content->withCounters($counters->snapshot($content->counterNames, $depth));
+        }
+        if ($content->hasQuotes) {
+            $style['content'][1] = $style['content'][1]->withQuotes($style['quotes'][1] ?? $quotes, $this->quoteDepth);
+        }
+
+        return $style['content'][1];
+    }
+
+    public function pseudoElements(Element $element): array
+    {
+        return $this->pseudo[$element] ?? [];
     }
 
     private static function pageBlocks(string $css, int &$offset): array
@@ -1207,21 +1215,32 @@ final class Stylesheet
             };
             $this->needsPageNumbers = $this->needsPageNumbers || $needsNumbers;
             $this->pageRules[$name][$kind] ??= [];
-            $this->cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
+            self::cascade($this->pageRules[$name][$kind], $declarations, [$name !== '', $first, $left + $right]);
         }
     }
 
-    private static function validate(array $declarations, ?Element $element, bool $active): ?string
+    private static function validate(array $declarations, Element|string $target, bool $active): ?string
     {
         $blockProperty = null;
+        $element = $target instanceof Element ? $target : null;
         $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         $inline = Markup::isInlineText($tag);
         $content = $inline || ($display === 'block' && $tag !== 'html');
-        // A later rule may set `display: block` on inline text or a pseudo-element.
-        // Inspect block properties after the cascade.
         $block = $active && $inline ? null : $display === 'block';
+        if (!$active && ($target === 'before' || $target === 'after')) {
+            // Inactive rules fall outside the print cascade, so only this rule's declarations can set display.
+            $rule = [];
+            self::cascade($rule, $declarations, []);
+            $block = ($rule['display'][1] ?? null) === 'block';
+        }
         foreach ($declarations as [$property, $value]) {
+            if ($target === 'marker') {
+                if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
+                }
+                continue;
+            }
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
@@ -1249,7 +1268,7 @@ final class Stylesheet
             }
             if (!$supported) {
                 if ($element === null) {
-                    throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::{$target}.");
                 }
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
@@ -1269,29 +1288,25 @@ final class Stylesheet
             return;
         }
         if ($blockProperty !== null) {
-            $this->blockProperties[spl_object_id($element)] ??= [$element, $blockProperty];
+            $this->blockProperties[spl_object_id($element)] ??= [$element, $blockProperty, null];
         }
 
         $properties = $this->styles[$element] ?? [];
-        $this->cascade($properties, $declarations, $specificity);
+        self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
-        $this->hasElementCounters = $this->hasElementCounters || isset($properties['counter-reset'])
-            || isset($properties['counter-increment']) || isset($properties['counter-set']);
-        $this->needsPageNumbers = $this->needsPageNumbers || ($properties['bookmark-label'][1]->hasCounters ?? false);
         $display = $properties['display'][1] ?? null;
+        $this->needsDocumentOrder = $this->needsDocumentOrder || $display === 'list-item'
+            || !empty($properties['bookmark-label'][1]->counterNames)
+            || array_any($properties['string-set'][1] ?? [], static fn (array $set) => $set[1]->counterNames !== []);
         $this->mayHideElements = $this->mayHideElements || $display === 'none';
-        $this->hasListItems = $this->hasListItems || $display === 'list-item';
     }
 
-    private function cascade(array &$properties, array $declarations, array $specificity): void
+    private static function cascade(array &$properties, array $declarations, array $specificity): void
     {
         foreach ($declarations as [$property, $value, $important]) {
             $rank = [$important, ...$specificity];
             if (!isset($properties[$property]) || $rank >= $properties[$property][0]) {
                 $properties[$property] = [$rank, $value];
-                if ($property === 'counter-reset' && !$this->hasAutomaticStart) {
-                    $this->hasAutomaticStart = array_any($value, static fn (array $reset) => $reset[1] === null);
-                }
             }
         }
     }
