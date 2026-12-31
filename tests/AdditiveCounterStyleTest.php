@@ -27,6 +27,24 @@ final class AdditiveCounterStyleTest extends TestCase
         return CounterExtension::resolve(['Folio' => $style])['Folio'];
     }
 
+    #[TestWith([[1 => 'I', 5 => 'V']])]
+    #[TestWith([[5 => 'V', 0 => 'Z', 1 => 'I']])]
+    #[TestWith([[-1 => 'I']])]
+    #[TestWith([['five' => 'V']])]
+    #[TestWith([['2147483648' => 'M']])]
+    #[TestWith([[1 => 42]])]
+    public function testTheFactoryRejectsInvalidAdditiveSymbols(array $symbols): void
+    {
+        self::assertNull(CounterSymbols::create('additive', $symbols));
+    }
+
+    public function testTheFactoryAcceptsDescendingWeightsIncludingZero(): void
+    {
+        $style = CounterSymbols::create('additive', [2147483647 => 'M', 5 => 'V', 1 => 'I', 0 => 'Z']);
+        self::assertNotNull($style);
+        self::assertSame(['M', 'VI', 'V', 'Z'], array_map($style->format(...), [2147483647, 6, 5, 0]));
+    }
+
     public function testUpstreamWeightsAndSymbolOrder(): void
     {
         $source = file_get_contents(self::WPT.'additive-symbols-syntax.html');
@@ -133,6 +151,17 @@ final class AdditiveCounterStyleTest extends TestCase
         self::assertSame('5', $this->style($base.'5 "'.str_repeat('A', 61).'"')->format(5));
     }
 
+    #[TestWith([5, '/P <56>'])]
+    #[TestWith([4, '/S /D /St 5'])]
+    public function testViewerLabelsDependOnTheWeightsAsWellAsTheSymbols(int $weight, string $label): void
+    {
+        $html = '<style>@counter-style A {system:additive;additive-symbols:5 V,1 I}'
+            .'@counter-style B {system:additive;additive-symbols:'.$weight.' V,1 I}'
+            .'@page {counter-set:page 5;@top-left {content:counter(page,A)}'
+            .'@bottom-right {content:counter(page,B)}}</style>X';
+        self::assertStringContainsString('/PageLabels << /Nums [0 << '.$label.' >>] >>', Pdf::html($html)->output());
+    }
+
     public function testInlineSymbolsDoNotAcceptWeightedSystems(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -144,6 +173,7 @@ final class AdditiveCounterStyleTest extends TestCase
     #[TestWith(['system:additive 2;additive-symbols:1 X'])]
     #[TestWith(['system:additive;additive-symbols:1 X,'])]
     #[TestWith(['system:additive;additive-symbols:0 X, 0 Y'])]
+    #[TestWith(['system:additive;additive-symbols:1 I, 5 V;additive-symbols:5 V, 1 I'])]
     #[TestWith(['system:additive;additive-symbols:1 X 2 Y'])]
     #[TestWith(['system:additive;additive-symbols:2147483648 X'])]
     #[TestWith(['system:additive;additive-symbols:1.0 X'])]

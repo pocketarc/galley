@@ -7,17 +7,19 @@ namespace PocketArc\Galley\Html;
 use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\CounterSymbols;
 use PocketArc\Galley\Css\ListSymbol;
 
 final class ListHints
 {
     private const array LISTS = ['ol', 'ul', 'menu'];
 
-    public static function forElement(Element $element, CounterStyle|ListSymbol $parent): array
-    {
+    public static function forElement(
+        Element $element, CounterStyle|CounterSymbols|ListSymbol $parent, array $styles,
+    ): array {
         $item = $element->localName === 'li';
         if ($item && !in_array($element->parentElement?->localName, self::LISTS, true)) {
-            throw new InvalidArgumentException('Put each <li> directly inside an <ol>, <ul> or <menu>.');
+            throw new InvalidArgumentException('Place each <li> directly inside an <ol>, <ul> or <menu> element.');
         }
 
         $type = $element->getAttribute('type') ?? '';
@@ -28,10 +30,10 @@ final class ListHints
         }
         $style = match ($type) {
             '1' => CounterStyle::Decimal,
-            'a' => CounterStyle::LowerAlpha,
-            'A' => CounterStyle::UpperAlpha,
-            'i' => CounterStyle::LowerRoman,
-            'I' => CounterStyle::UpperRoman,
+            'a' => CounterStyle::parse('lower-alpha', $styles),
+            'A' => CounterStyle::parse('upper-alpha', $styles),
+            'i' => CounterStyle::parse('lower-roman', $styles),
+            'I' => CounterStyle::parse('upper-roman', $styles),
             default => $item ? (ListSymbol::tryFrom(strtolower($type)) ?? $parent) : CounterStyle::Decimal,
         };
         $hints = ['list-style-type' => [[], $style]];
@@ -70,7 +72,7 @@ final class ListHints
             return null;
         }
         $number = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => -2147483648, 'max_range' => 2147483647],
+            'options' => ['min_range' => -2147483647 - 1, 'max_range' => 2147483647],
         ]);
         if ($number === false) {
             throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');
