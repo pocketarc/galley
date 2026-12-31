@@ -985,7 +985,7 @@ final class Stylesheet
     }
 
     private function markerContent(
-        Element $element, CounterStyle|CounterSymbols|ListSymbol $style, array $rules,
+        Element $element, CounterStyle|CounterSymbols|GeneratedText|ListSymbol $style, array $rules,
         ElementCounters $counters, int $depth, array $quotes,
     ): GeneratedText|string|ListSymbol|null {
         if (isset($rules['content']) && $rules['content'][1] === null) {
@@ -995,9 +995,8 @@ final class Stylesheet
 
         return $content ?? match (true) {
             $style === ListSymbol::None => null,
-            $style instanceof ListSymbol => $style,
-            $style instanceof CounterSymbols =>
-                throw new InvalidArgumentException('Galley does not support author-defined counter styles for list markers.'),
+            $style instanceof ListSymbol, $style instanceof GeneratedText => $style,
+            $style instanceof CounterSymbols => $style->marker($counters->listNumber()),
             default => $style->format($counters->listNumber()).'. ',
         };
     }

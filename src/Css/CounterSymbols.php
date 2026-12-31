@@ -17,6 +17,7 @@ final readonly class CounterSymbols
         private array $negative = ['-', ''],
         private array $ranges = [],
         private string $fallback = 'decimal',
+        private array $affixes = [],
         private array $styles = [],
     ) {}
 
@@ -42,7 +43,8 @@ final readonly class CounterSymbols
     {
         return new self($this->system, $this->symbols, $this->first,
             $rule->pad ?? $this->pad, $rule->negative ?? $this->negative,
-            $rule->ranges ?? $this->ranges, $rule->fallback ?? $this->fallback);
+            $rule->ranges ?? $this->ranges, $rule->fallback ?? $this->fallback,
+            $rule->affixes + $this->affixes);
     }
 
     public static function parse(string $value, array $strings): ?self
@@ -53,7 +55,7 @@ final readonly class CounterSymbols
         $system = $match[1] === '' ? 'symbolic' : strtolower($match[1]);
         $symbols = self::parseSymbols(substr($value, strlen($match[0]), -1), $strings, false);
 
-        return $symbols === null || $system === 'additive' ? null : self::create($system, $symbols);
+        return $symbols === null || $system === 'additive' ? null : self::create($system, $symbols, affixes: ['suffix' => ' ']);
     }
 
     public static function parseSymbols(string $value, array $strings, bool $identifiers = true): ?array
@@ -83,6 +85,7 @@ final readonly class CounterSymbols
         array $negative = ['-', ''],
         array $ranges = [],
         string $fallback = 'decimal',
+        array $affixes = [],
     ): ?self {
         $minimum = match ($system) {
             'cyclic', 'fixed', 'symbolic', 'additive' => 1,
@@ -103,7 +106,7 @@ final readonly class CounterSymbols
             }
         }
 
-        return new self($system, $symbols, $first, $pad, $negative, $ranges, $fallback);
+        return new self($system, $symbols, $first, $pad, $negative, $ranges, $fallback, $affixes);
     }
 
     public function matches(self $other): bool
@@ -120,7 +123,13 @@ final readonly class CounterSymbols
         }
 
         return new self($this->system, $this->symbols, $this->first, $this->pad, $this->negative,
-            $this->ranges, $this->fallback, $styles);
+            $this->ranges, $this->fallback, $this->affixes, $styles);
+    }
+
+    public function marker(int $number): GeneratedText
+    {
+        // The fallback style formats only the number, leaving the chosen style's prefix and suffix intact.
+        return GeneratedText::literal($this->affixes['prefix'] ?? '', $this->format($number), $this->affixes['suffix'] ?? '. ');
     }
 
     public function format(int $number): string

@@ -26,6 +26,11 @@ final readonly class GeneratedText
         private int $quoteDepth = 0,
     ) {}
 
+    public static function literal(string ...$parts): self
+    {
+        return new self($parts, []);
+    }
+
     public static function quotation(QuoteMark $mark): self
     {
         return new self([$mark], [], hasQuotes: true);

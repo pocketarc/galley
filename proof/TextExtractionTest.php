@@ -102,6 +102,14 @@ final class TextExtractionTest extends TestCase
         self::assertSame(['Bonjour Hello'], $this->extractPages(Pdf::html($mixed)->output()));
     }
 
+    public function testCopyingCustomListStylesPreservesPunctuationAcrossSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/list-counter-styles-print.html');
+        self::assertIsString($html);
+        self::assertSame(["(A) Pack\n(B) Seal\n(03) Send", "+ Add\n- Remove\n[ ] Check"],
+            $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testCopyingTransformedMarkersPreservesTheirOriginalCase(): void
     {
         $html = '<ol type="a" style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'

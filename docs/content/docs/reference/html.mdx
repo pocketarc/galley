@@ -11,6 +11,8 @@ sources:
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/bulleted-list-print.html
   - proof/fixtures/bulleted-list-ref.html
+  - proof/fixtures/list-counter-styles-print.html
+  - proof/fixtures/list-counter-styles-ref.html
   - proof/fixtures/list-markers-print.html
   - proof/fixtures/list-markers-ref.html
   - proof/wpt/html/rendering/non-replaced-elements/lists/lists-styles.html
@@ -238,6 +240,7 @@ sources:
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
   - tests/ListMarkerTest.php
+  - tests/ListCounterStyleTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -702,11 +705,13 @@ An ordered list defaults to decimal. An item inherits its list's style unless it
 
 `list-style-type: none` hides the default marker and keeps the automatic counter step. On `<ul>` and `<li>`, `type="none"` has the same effect. `<ol>` has no HTML `type="none"` hint. [`::marker`](#list-markers) can still supply a custom label. With [`display: block`](#display) on an item, Galley omits both the marker and the automatic step. `display: list-item` enables the automatic step again.
 
-Galley rejects an [`@counter-style` definition](#named-counter-styles) when it supplies the default marker through `list-style-type`, an HTML attribute or a CSS alias. For example, redefining `lower-alpha` rules out default markers selected by `type="a"`, `lower-alpha` or `lower-latin`. You can still use that definition in `li::marker { content: counter(list-item, lower-alpha) ". " }`.
+The HTML hints `a`, `A`, `i` and `I` use the current [counter style definitions](#named-counter-styles). For example, with `@counter-style lower-alpha { system: cyclic; symbols: "X" }`, `type="a"` on an `<ol>` or `<li>` gives the marker `X.`. CSS `lower-alpha` and `lower-latin` give the same result unless you define `lower-latin` separately.
 
 #### Marker placement and PDF tags
 
-The list has 40 pixels of left padding and no vertical margins by default. Text markers sit outside the item's left border, level with the first line. Galley adds a period and a space after a default number or letter. For a [custom label](#list-markers), include any punctuation and spaces in `content`. Wrapped lines keep the full content width. A text marker appears only once, even when the item spans pages.
+The list has 40 pixels of left padding and no vertical margins by default. Text markers sit outside the item's left border, level with the first line. Built-in numbers and letters end with a period and a space. For [custom list labels](#custom-list-labels), the spacing depends on the value of `list-style-type`. Wrapped lines keep the full content width. A text marker appears only once, even when the item spans pages.
+
+Each text marker must fit on one line and contain only printable ASCII (U+0020 through U+007E). Galley raises `InvalidArgumentException` if the expanded label exceeds 65,535 bytes, including the prefix, suffix and spaces. Galley skips expansion of the default label when the item is hidden or [`::marker`](#list-markers) replaces it.
 
 Text markers inherit the item's font and color. Galley applies the item's [letter and word spacing](#letter-and-word-spacing) and [text case](#letter-case) when measuring and printing them, including values inherited from the list. A child paragraph or heading can override those settings for its own text. With `type="a"` and `text-transform: uppercase`, the first marker prints as `A.` and copies as `a.`.
 
@@ -714,7 +719,7 @@ Galley raises `InvalidArgumentException` if a marker extends past the left edge 
 
 In the PDF structure tree, the list (`L`) contains one item (`LI`) for each visible entry. A text marker forms a label (`Lbl`). A shape bullet is an untagged path marked as a PDF artifact and has no `Lbl`. The item body (`LBody`) contains paragraphs, headings and nested lists. A child heading keeps its own tag and a marker stays out of its bookmark. A page break preserves the list and item. After 8,191 items, Galley continues the list in another `L` tag.
 
-An empty item with a text marker occupies one line and has just a label. An empty item with a shape reserves a line but has no tag by itself. An item with text and no marker has just a body. Galley omits an item with neither a label nor tagged content.
+An empty item with a nonempty text marker occupies one line and has just a label. An empty item with a shape reserves a line but has no tag by itself. An item with text and no marker has just a body. The same applies when the entire label is empty, as with `list-style-type: ""` or a named style with an empty symbol, prefix and suffix. Galley omits an item with neither a label nor tagged content.
 
 ### Bulleted lists
 
@@ -742,13 +747,47 @@ Use [`<ul>`](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ul
 
 Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list hides its markers. Every level adds 40 pixels of left padding by default. The list has no vertical margins.
 
-Use `list-style-type` on any list element or on an individual item. `<ol>`, `<ul>`, `<menu>` and `<li>` accept the shapes above, `none` and the [numbering styles](#ordered-lists) through CSS. On `<ul>` and `<li>`, the HTML `type` attribute accepts `disc`, `circle`, `square` and `none` without regard to ASCII letter case. Galley does not support a `type` attribute on `<menu>`. A CSS rule on the same element takes precedence.
+Use `list-style-type` on any list element or on an individual item. `<ol>`, `<ul>`, `<menu>` and `<li>` accept the shapes above, `none`, [numbering styles](#ordered-lists) and [custom labels](#custom-list-labels) through CSS. On `<ul>` and `<li>`, the HTML `type` attribute accepts `disc`, `circle`, `square` and `none` without regard to ASCII letter case. Galley does not support a `type` attribute on `<menu>`. A CSS rule on the same element takes precedence.
 
 A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` on an item omits its marker and automatic counter step. With `display: list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
 
 By default, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). A hollow circle uses an even-odd fill with an inner radius two thirds of the outer radius.
 
 Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet. A nested ordered list uses its own counter and can produce text labels inside a bulleted item's `LBody`.
+
+### Custom list labels
+
+Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on `ol`, `ul`, `menu` or `li`. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
+
+| Value | First three labels | Spacing |
+| --- | --- | --- |
+| `"[ ] "` | `[ ]`, `[ ]`, `[ ]` | One quoted string supplies the whole label. Galley preserves the spaces inside the quotes and adds no gap. |
+| [`symbols(cyclic "+" "-")`](#inline-counter-styles) | `+`, `-`, `+` | Galley adds one space after each symbol. |
+| [Named counter style](#named-counter-styles) | `(A)`, `(B)`, `(03)` for `Step` below | The style supplies the prefix and suffix. The default suffix is a period and a space. |
+
+```html
+<style>
+  @counter-style Step {
+    system: extends upper-alpha;
+    prefix: "(";
+    suffix: ") ";
+    range: 1 2;
+    fallback: decimal-leading-zero;
+  }
+  ol { list-style-type: Step }
+</style>
+<ol>
+  <li>Pack</li>
+  <li>Seal</li>
+  <li>Send</li>
+</ol>
+```
+
+The third item falls outside the range of `Step`. The fallback supplies `03` and `Step` supplies both parentheses and the space. An explicit [`::marker`](#list-markers) with `content: counter(list-item, Step)` would print `03` alone. Both `counter()` and `counters()` omit the style's prefix and suffix.
+
+A style that [extends](#extending-a-counter-style) `Step` inherits its prefix and suffix independently. For example, `@counter-style Short { system: extends Step; prefix: "" }` clears the opening parenthesis. With `list-style-type: Short`, the labels read `A)`, `B)` and `03)`, each followed by a space.
+
+Custom names are case-sensitive. With only `Step` defined, `list-style-type: step` raises `InvalidArgumentException`. The same [marker limits](#marker-placement-and-pdf-tags) apply to named styles, `symbols()` and quoted strings.
 
 ### List markers
 
@@ -786,7 +825,7 @@ The marker reads counters after the item's own changes and before `::before`. Bo
 
 If the item has no `data-code` attribute, `attr(data-code)` supplies an empty string and `attr(data-code, "OK")` supplies `OK`. With `attr(data-code raw-string)` and no fallback, a missing attribute restores `content: normal` for the whole marker. A present but empty attribute always supplies an empty string. If the entire label expands to an empty string, Galley omits the PDF label.
 
-Custom labels must fit on one line to the left of the item's border. Galley accepts up to 65,535 printable ASCII characters after expansion. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+An explicit `content` value follows the same [marker limits](#marker-placement-and-pdf-tags). Galley preserves spaces and adds no punctuation or gap to generated text. Include a trailing space in `content` to separate the marker from the text.
 
 The PDF gives each custom text marker its own [label](#marker-placement-and-pdf-tags) (`Lbl`). The label keeps the item's [language](#block-languages) even when a child paragraph on the same line uses another language. Copying the item includes the marker. In running titles and bookmarks, `content()` omits it.
 
@@ -2801,7 +2840,7 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 | [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. Extended styles follow their base system. |
 | [`range`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-range) | `auto` (default) or one or more pairs of bounds separated by commas | Each pair includes both endpoints. Use `infinite` for an open end. |
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
-| `prefix`, `suffix` | A single string or identifier each | Both counter functions omit them. Put surrounding text directly in `content`. A [list marker](#list-markers) can use a named definition in `counter()` or `counters()`. Galley rejects a named definition used as the default marker through `list-style-type`. |
+| `prefix`, `suffix` | A single string or identifier each | For [list labels](#custom-list-labels), the prefix defaults to `""` and the suffix to `". "`. Both go outside any negative signs. `counter()` and `counters()` omit them. |
 
 Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
 
@@ -2814,17 +2853,17 @@ Use a quoted string or an identifier for each symbol. The following style prints
 @page { @bottom-center { content: counter(page, Folio) } }
 ```
 
-Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same numbers print as `0001` and `(02)`. Galley counts grapheme clusters before it collapses whitespace. A padding symbol with two characters adds both characters for each missing position. Longer numbers keep all their digits. If the style cannot represent the value or the result exceeds 60 Unicode code points including padding and signs, Galley tries the [fallback style](#counter-ranges-and-fallbacks).
+Both parentheses count toward the minimum length. With `pad: 4 "0"`, the same numbers print as `0001` and `(02)`. Galley counts grapheme clusters before it collapses whitespace. A padding symbol with two characters adds both characters for each missing position. Longer numbers keep all their digits. If the style cannot represent the value or the result exceeds 60 Unicode code points including padding and signs, Galley tries the [fallback style](#counter-ranges-and-fallbacks). The list marker's prefix and suffix count only toward the [limit on the complete label](#marker-placement-and-pdf-tags).
 
 With repeated descriptors, the last value wins. With repeated definitions of the same name, the last matching rule replaces the whole definition. Galley rejects `!important`, images, escaped identifiers, other descriptors and other systems.
 
 Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. To use a style outside the [built-in table](#counter-styles) in `counter()` or `counters()`, define it in the document.
 
-In `counter()` and `counters()`, the built-in `upper-latin` style uses the current definition of `upper-alpha`. For example, `@counter-style upper-alpha { symbols: X }` makes both styles print `X` for 1. Defining `upper-latin` separately changes only `upper-latin`. The same rule applies to `lower-latin` and `lower-alpha`.
+In `list-style-type`, `counter()` and `counters()`, the built-in `upper-latin` style uses the current definition of `upper-alpha`. For example, `@counter-style upper-alpha { symbols: X }` gives both styles the list marker `X.` and the counter text `X` for 1. Defining `upper-latin` separately changes only `upper-latin`. The same rule applies to `lower-latin` and `lower-alpha`.
 
 ### Extending a counter style
 
-Set [`system: extends`](https://www.w3.org/TR/css-counter-styles-3/#extends-system) followed by the name of a built-in or custom style. The new style uses the base style's numbering system, symbols and starting value. You can replace its `pad`, `negative`, `range` and `fallback` descriptors individually. Omit both `symbols` and `additive-symbols` from the new rule.
+Set [`system: extends`](https://www.w3.org/TR/css-counter-styles-3/#extends-system) followed by the name of a built-in or custom style. The new style uses the base style's numbering system, symbols and starting value. You can replace its `pad`, `negative`, `prefix`, `suffix`, `range` and `fallback` descriptors individually. Omit both `symbols` and `additive-symbols` from the new rule.
 
 ```css
 @counter-style Intro {
@@ -2954,7 +2993,7 @@ Galley uses the running number from `counter(page)` or `counters(page, ".")` in 
 | `counters(page, ".", symbols(alphabetic "A" "B"))` on page 4 | `AB` |
 | Both `counter(page, lower-roman)` and `counter(page, upper-alpha)` on page 7 | `7` |
 
-Only the running number contributes to the viewer label. If its styles differ across the sheet, Galley uses decimal. The built-in `upper-latin` and `upper-alpha` count as one style. A separate [definition of `upper-latin`](#named-counter-styles) can make them differ.
+Only the running number contributes to the viewer label. Galley ignores [list marker](#custom-list-labels) prefixes and suffixes both when formatting the number and when comparing styles. If the styles differ in how they format the number, Galley uses decimal. The built-in `upper-latin` and `upper-alpha` count as one style. A separate [definition of `upper-latin`](#named-counter-styles) can make them differ.
 
 An [extension](#extending-a-counter-style) that keeps the base style's settings counts as the same style. For example, if `Header` only sets `system: extends upper-roman`, a sheet numbered 4 can use both `Header` and `upper-roman` and keep the viewer label `IV`. Adding `range: 1 5` to `Header` changes the viewer label to `4` even though both boxes still print `IV`.
 

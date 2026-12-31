@@ -207,15 +207,15 @@ final class OrderedListTest extends PaginationTestCase
     #[TestWith(['<ol style="list-style-type:lower-latin"><li>abc</ol>'])]
     #[TestWith(['<ol type="a"><li>abc</ol>'])]
     #[TestWith(['<ol><li type="a">abc</ol>'])]
-    public function testRejectsAuthorDefinitionsUsedByMarkers(string $body): void
+    public function testHtmlAndCssUseTheSameRedefinedStyleForMarkersAndCounters(string $body): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('author-defined counter styles');
-        Pdf::html('<style>@counter-style lower-alpha {system:cyclic; symbols:"X"}'
-            .'li::before {content:counter(list-item, lower-alpha)}</style>'.$body);
+        $css = '@counter-style lower-alpha {system:cyclic; symbols:"X"}'
+            .'li::before {content:counter(list-item, lower-alpha)}';
+        self::assertSame(['X.'], $this->markers('<style>'.$css.'</style>'.$body));
+        $this->assertPdfPages($css, $body, ['X.Xabc']);
     }
 
-    public function testOnlyTheWinningVisibleMarkerStyleNeedsMarkerSupport(): void
+    public function testHiddenItemsAndInactiveStylesDoNotAddMarkers(): void
     {
         $rule = '@counter-style lower-alpha {system:cyclic; symbols:"X"}';
         $this->assertPdfPages($rule.'li::before {content:counter(list-item, lower-alpha)}',

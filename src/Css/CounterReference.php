@@ -30,16 +30,11 @@ final readonly class CounterReference
             || ($plural && !isset($strings[$separator]))) {
             return null;
         }
-        $name = $token[4] ?? 'decimal';
-        $style = CounterStyle::parse($name, $styles) ?? CounterSymbols::parse($name, $strings);
+        $style = CounterStyle::resolve($token[4] ?? 'decimal', $styles, $strings);
         if ($style === null) {
             return null;
         }
         $offset += strlen($token[0]);
-
-        if ($style instanceof CounterSymbols) {
-            $style = $style->withFallbacks($styles);
-        }
 
         return new self($token[2], $style, $plural ? $strings[$separator] : null);
     }

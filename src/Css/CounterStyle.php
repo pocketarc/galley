@@ -66,6 +66,13 @@ enum CounterStyle: string
         return isset($styles[$name]) ? $name : (self::LATIN[$name] ?? $name);
     }
 
+    public static function resolve(string $name, array $styles, array $strings = []): self|CounterSymbols|null
+    {
+        $style = self::parse($name, $styles) ?? CounterSymbols::parse($name, $strings);
+
+        return $style instanceof CounterSymbols ? $style->withFallbacks($styles) : $style;
+    }
+
     public static function parse(string $name, array $styles = []): self|CounterSymbols|null
     {
         $name = self::resolveName($name, $styles);

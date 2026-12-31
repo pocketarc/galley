@@ -8,6 +8,7 @@ use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
 use PocketArc\Galley\Css\CounterSymbols;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\ListSymbol;
 
 final class ListHints
@@ -15,7 +16,7 @@ final class ListHints
     private const array LISTS = ['ol', 'ul', 'menu'];
 
     public static function forElement(
-        Element $element, CounterStyle|CounterSymbols|ListSymbol $parent, array $styles,
+        Element $element, CounterStyle|CounterSymbols|GeneratedText|ListSymbol $parent, array $styles,
     ): array {
         $item = $element->localName === 'li';
         if ($item && !in_array($element->parentElement?->localName, self::LISTS, true)) {
@@ -30,10 +31,10 @@ final class ListHints
         }
         $style = match ($type) {
             '1' => CounterStyle::Decimal,
-            'a' => CounterStyle::parse('lower-alpha', $styles),
-            'A' => CounterStyle::parse('upper-alpha', $styles),
-            'i' => CounterStyle::parse('lower-roman', $styles),
-            'I' => CounterStyle::parse('upper-roman', $styles),
+            'a' => CounterStyle::resolve('lower-alpha', $styles),
+            'A' => CounterStyle::resolve('upper-alpha', $styles),
+            'i' => CounterStyle::resolve('lower-roman', $styles),
+            'I' => CounterStyle::resolve('upper-roman', $styles),
             default => $item ? (ListSymbol::tryFrom(strtolower($type)) ?? $parent) : CounterStyle::Decimal,
         };
         $hints = ['list-style-type' => [[], $style]];
