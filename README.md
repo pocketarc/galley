@@ -140,6 +140,8 @@ Use `<ul>` or `<menu>` for a bulleted list. Wrap each item in an `<li>` element.
 
 To number headings, use `h2 { display: list-item; list-style: decimal inside }`. Galley preserves each heading's PDF tag and omits the number from the default bookmark text. You can also set `display: list-item` on paragraphs and inline text elements such as `span`. Each list item starts a new block.
 
+To add a step at the start of an ordered list, use `ol::before { display: list-item; content: "Check stock" }`. By default, the first `<li>` then gets the number 2. To color only the generated number, use `ol::before::marker { color: navy }`. Use `ol::after` to add a final step and `ol::after::marker` to style its marker.
+
 Use `list-style-position: inside` to place the marker on the first line without changing its type. Wrapped lines start at the item's content edge. To set both the marker type and position, use `list-style: upper-roman inside`. Using `list-style: inside` alone resets the marker to a solid disc. Galley does not support marker images.
 
 For labels such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }` and set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To give every item the same label, use a quoted string such as `list-style-type: "[ ] "`. Include any trailing space inside the quotes.
@@ -664,7 +666,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 110 of its 252 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 110 of its 253 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

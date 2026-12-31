@@ -250,6 +250,7 @@ sources:
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
   - tests/GeneratedBlockTest.php
+  - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/RunningHeaderTest.php
   - tests/FirstLetterContentTest.php
@@ -784,7 +785,7 @@ Copying the text omits the shape. The `list-item` counter still advances, so `li
 
 ### CSS list items
 
-Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items), including a supported `flow-root list-item` form, on `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley lays out each item as a block. Only `<li>` requires an `<ol>`, `<ul>` or `<menu>` parent.
+Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items), including a supported `flow-root list-item` form, on `body`, a [content block](#content-blocks), an [inline text element](#inline-fonts) or a [generated prefix or suffix](#generated-text). Galley lays out each item as a block. The item takes a step in the `list-item` counter even when its [marker](#list-markers) is hidden. An element with `display: none` takes no step. Only `<li>` requires an `<ol>`, `<ul>` or `<menu>` parent.
 
 ```html
 <style>
@@ -804,7 +805,7 @@ Consecutive sibling items share a PDF list. An `<li>` and a `span` with `display
 
 `list-style-type: none` hides the default marker. `::marker { content: none }` suppresses the marker regardless of type. Both preserve the block and its automatic counter step. `display: none` excludes the whole subtree from the count.
 
-The [`list-style` shorthand and its longhands](#list-marker-position) apply to `html`, `body`, content blocks and inline text elements. An ancestor can pass them down even if it has no marker. The initial marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
+The [`list-style` shorthand and its longhands](#list-marker-position) apply to `html`, `body`, content blocks, inline text elements and generated `::before` and `::after`. An ancestor can pass them down even if it has no marker. The initial marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
 
 A list item accepts [block properties](#block-layout) such as `width`, `height` and `break-before`. The final [display value](#display) determines whether an inline text element accepts these properties. Use `flow-root list-item` to keep the marker when setting [`flow-root`](#display).
 
@@ -882,7 +883,21 @@ Custom names are case-sensitive. With only `Step` defined, `list-style-type: ste
 
 ### List markers
 
-Use [`::marker`](https://www.w3.org/TR/css-lists-3/#marker-pseudo) to style the default marker or replace it with text. A bare `::marker` applies to every [list item](#css-list-items), including `<li>` by default. Galley ignores matches on elements whose final display is `block`, `inline` or `none`. Place `::marker` at the end of the selector, outside any function. Galley rejects the single-colon spelling `:marker`.
+Use [`::marker`](https://www.w3.org/TR/css-lists-3/#marker-pseudo) to style the default marker or replace it with text. A bare `::marker` matches an HTML element whose final display makes it a [list item](#css-list-items), including a default `<li>`. Galley ignores matches on elements whose final display is `block`, `flow-root`, `inline` or `none`. Place `::marker` at the end of the selector, outside any function. Galley rejects the single-colon spelling `:marker`.
+
+For a [generated list item](https://www.w3.org/TR/css-pseudo-4/#marker-pseudo), use the nested selector `::before::marker` or `::after::marker`. A bare `::marker` does not match generated list items. Each pseudo-element counts once toward selector specificity.
+
+```html
+<style>
+  ol::before { display: list-item; content: "Pick" }
+  ol::after { display: list-item; content: "Send" }
+  ol::before::marker { color: navy }
+  ol::after::marker { content: counter(list-item) ") " }
+</style>
+<ol reversed><li>Pack</li><li>Seal</li></ol>
+```
+
+The four steps read `4. Pick`, `3. Pack`, `2. Seal` and `1) Send`. Only the first number is navy. A generated item inherits the list style from its originating element. Its marker can read that element's attributes with `attr()`. Hiding just the marker keeps the step in the count. Removing the item with `content: none` or `display: none` skips the step.
 
 ```html
 <style>
@@ -912,9 +927,9 @@ The first label reads `(3)` and the second reads `OK`. Both print in bold navy t
 
 Galley rejects other properties on `::marker`, including `display`, margins, backgrounds, `counter-increment`, `text-transform`, `letter-spacing` and `word-spacing`. Set case and spacing on the item. A rule shared with `::before` or `::after` must use properties that each selector supports.
 
-Custom labels and explicit `content` values must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion and applies the same [marker limits](#marker-placement-and-pdf-tags) to both. For `::marker` text, Galley preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+An element's marker reads counters after the item's own changes and before `::before`. A generated item's marker reads counters after that item's changes and before its text. A generated item's marker changes quote depth before that generated item's text is resolved. An HTML item's marker is resolved before its generated prefix and suffix. Both `counter()` and `counters()` accept [named counter styles](#named-counter-styles). For example, `content: counters(list-item, ".") ") "` gives the first item nested under item 3 the label `3.1)`. Galley rejects the page counters `page` and `pages` here.
 
-The marker reads counters after the item's own changes and before `::before`. Both `counter()` and `counters()` accept [named counter styles](#named-counter-styles). For example, `content: counters(list-item, ".") ") "` gives the first item nested under item 3 the label `3.1)`. Galley rejects the page counters `page` and `pages` here.
+Custom labels and explicit `content` values must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion and applies the same [marker limits](#marker-placement-and-pdf-tags) to both. For `::marker` text, Galley preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
 
 If the item has no `data-code` attribute, `attr(data-code)` supplies an empty string and `attr(data-code, "OK")` supplies `OK`. With `attr(data-code raw-string)` and no fallback, a missing attribute restores `content: normal` for the whole marker. A present but empty attribute always supplies an empty string. If the entire label expands to an empty string, Galley omits the PDF label.
 
@@ -1104,7 +1119,7 @@ Galley chooses a value for each property separately. `!important` beats a normal
 
 ### Generated text
 
-Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Put the pseudo-element at the end of the selector, outside any function. A bare `::before` or `::after` matches `html`, which cannot take generated text. The same restriction applies to metadata, `br` and `wbr`.
+Use [`::before` and `::after`](https://www.w3.org/TR/css-pseudo-4/#generated-content) to print text at the start or end of `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley also accepts `:before` and `:after`. Place the pseudo-element outside any function. Only [`::marker`](#list-markers) can follow it. A bare `::before` or `::after` matches `html`, which cannot take generated text. The same restriction applies to metadata, `br` and `wbr`.
 
 ```html
 <style>
@@ -1124,8 +1139,9 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation keywords](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the box. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
-| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block`, `block flow-root` or `none` to suppress the box |
-| [Block layout](#block-layout) | With block or flow-root display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
+| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block`, `block flow-root`, [`list-item` and its block variants](#css-list-items) or `none` to suppress the box |
+| [List styles](#list-markers) | `list-style`, `list-style-position`, `list-style-type` and `list-style-image: none` |
+| [Block layout](#block-layout) | With block, flow-root or list-item display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [line height](#inline-font-size-and-line-height), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. On a pseudo-element, `attr()` reads the element's own attribute and accepts only a quoted string as a fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. An empty attribute gives an empty string even with a fallback.
@@ -1160,7 +1176,7 @@ An inline generated prefix or suffix can wrap across sheets and affect line heig
 
 The first line reads `A4` in navy. The next line reads `Shipping`. The empty suffix draws a line below the heading. The default bookmark reads `Shipping`.
 
-With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. For generated text, an inactive rule can supply block properties only when that same rule's winning display is `block` or `flow-root`. Declarations in separate inactive rules do not combine. Active declarations use the full print cascade. Matching inline text elements still reject block properties in inactive rules.
+With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. For generated text, an inactive rule can supply block properties only when that same rule's winning display is `block`, `flow-root`, `list-item` or `flow-root list-item`. Declarations in separate inactive rules do not combine. Active declarations use the full print cascade. Matching inline text elements still reject block properties in inactive rules.
 
 After a `<br>`, an empty inline suffix can inherit a line height large enough to push the next line onto another sheet. [List markers](#list-markers) have their own rules for `content` and must fit on one line.
 
@@ -2019,7 +2035,7 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
-The block forms `flow-root`, `flow-root block` and `block flow-root` work on `html`, ordinary block elements, inline text elements and generated `::before` and `::after`. They do not work on `br` or `wbr`. `html` and generated pseudo-elements do not accept `list-item` combinations.
+The block forms `flow-root`, `flow-root block` and `block flow-root` work on `html`, ordinary block elements, inline text elements and generated `::before` and `::after`. They do not work on `br` or `wbr`. `html` does not accept `list-item` combinations. Generated pseudo-elements can use the supported [`list-item` combinations](#css-list-items).
 
 With `display: block`, an [inline text element](#inline-fonts) starts on a new line. Any text after it starts on a new line too. `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block` and `block flow-root` have the same effect with the supported properties. The element keeps its default font styles. For example, `<strong>` still uses `font-weight: bolder`. Galley rejects `inline-block`.
 

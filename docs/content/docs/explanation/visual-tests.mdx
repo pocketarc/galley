@@ -214,6 +214,8 @@ sources:
   - proof/fixtures/inline-headers-ref.html
   - proof/fixtures/generated-blocks-print.html
   - proof/fixtures/generated-blocks-ref.html
+  - proof/fixtures/generated-list-items-print.html
+  - proof/fixtures/generated-list-items-ref.html
   - proof/fixtures/generated-content-print.html
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/generated-text-styles-print.html
@@ -419,6 +421,8 @@ sources:
   - proof/wpt/css/css-lists/counters-scope-002-ref.html
   - proof/wpt/css/css-lists/counters-scope-003.html
   - proof/wpt/css/css-lists/counters-scope-003-ref.html
+  - proof/wpt/css/css-lists/nested-marker-styling.html
+  - proof/wpt/css/css-lists/nested-marker-styling-ref.html
   - proof/wpt/css/css-lists/counter-10-ref.html
   - proof/wpt/css/css-lists/counter-reset-reversed-list-item-start.html
   - proof/wpt/css/css-lists/counter-reset-reversed-list-item.html
@@ -814,6 +818,7 @@ sources:
   - tests/ExtendedCounterStyleTest.php
   - tests/RunningHeaderTest.php
   - tests/GeneratedBlockTest.php
+  - tests/GeneratedListItemTest.php
   - tests/GeneratedContentTest.php
   - tests/HtmlInputTest.php
   - tests/BookmarkLabelTest.php
@@ -1780,6 +1785,14 @@ The paragraphs can match the lists pixel for pixel even if the PDF loses its lis
 
 Two PHP tests use the [WPT example of inherited Roman styles](#how-the-third-sheet-inherits-a-fallback). For the value 1, `ExtendedCounterStyleTest.php` expects the page counter and the PDF viewer label to read `I`. `ListCounterStyleTest.php` expects the full marker `Chapter I.` with a trailing space. It also compares complete labels against WPT references for ranges, fallbacks and circular definitions. These checks run separately from Proof.
 
+## Why two list entries start at four
+
+In `generated-list-items-print.html`, a reversed list has two `li` elements. The [generated items](/reference/html/#list-markers) before and after them bring the count to four. The first sheet reads `4. Pick` and `3. Pack`. The next reads `2. Seal` and `1) Send`. Only the first and last markers have their own colors.
+
+The reference uses ordinary paragraphs with literal numbers. Each three-character label takes 36 pixels in 20-pixel Courier, including the space. The reference sets a hanging indent of that width and forces the page break before `Seal`.
+
+`GeneratedListItemTest.php` also reads the [WPT nested marker example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/nested-marker-styling.html) and its reference. It omits the Ahem stylesheet link and font rule in memory so both use Courier. It compares the text and the positions of both markers and their lines. This check runs separately from Proof and is not one of the 253 comparisons.
+
 ## How the nested labels keep their alignment
 
 In `list-markers-print.html`, the outer list starts at 3. The [custom marker](/reference/html/#list-markers) joins the list numbers with `counters(list-item, ".")` and adds a closing parenthesis and a space. The first sheet holds just two lines, `3) Pack` and `3.1) Box`. The next sheet starts with `3.2) Seal`. The last item returns to the outer list and gets its label `OK` from the `data-id` attribute. All four markers use bold type. Only the last one changes from navy to green.
@@ -1960,9 +1973,9 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 252 comparisons. In 110 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The restored upstream reference pairs are `page-background-004` and `page-box-006`. The same WPT revision supplies 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 253 comparisons. In 110 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The restored upstream reference pairs are `page-background-004` and `page-box-006`. The same WPT revision supplies 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 133 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 134 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 42 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining six check a print media query, [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

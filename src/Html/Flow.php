@@ -100,11 +100,11 @@ final readonly class Flow implements IteratorAggregate
     private static function withGeneratedText(Element $element, array $sides): Generator
     {
         if (isset($sides['before'])) {
-            yield PseudoElement::expand($element, $sides['before']);
+            yield PseudoElement::expand($element, $sides['before'], $sides['before::marker'] ?? []);
         }
         yield from $element->childNodes;
         if (isset($sides['after'])) {
-            yield PseudoElement::expand($element, $sides['after']);
+            yield PseudoElement::expand($element, $sides['after'], $sides['after::marker'] ?? []);
         }
     }
 
@@ -116,7 +116,7 @@ final readonly class Flow implements IteratorAggregate
         bool &$hasMargins = false,
     ): ?string {
         $childMargins = false;
-        if ($parent instanceof Element && $styles->hasInsideMarker($parent)) {
+        if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
@@ -392,7 +392,7 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
             $item = null;
-            if ($tag === 'li' || ($node instanceof Element && $this->styles->isListItem($node))) {
+            if ($tag === 'li' || $this->styles->isListItem($node)) {
                 if ($listGroup === null || $listGroup->parent !== $childGroup) {
                     $listGroup = new StructureGroup(++$nextGroup, 'L', $childGroup);
                 }

@@ -131,7 +131,7 @@ final class FlowRootTest extends PaginationTestCase
     }
 
     #[TestWith(['html {display:flow-root list-item}'])]
-    #[TestWith(['p::before {content:"A";display:flow-root list-item}'])]
+    #[TestWith(['p::before {content:"A";display:inline flow-root list-item}'])]
     #[TestWith(['p::after {display:flow-root;padding:2px} p::after {display:inline}'])]
     #[TestWith(['br {display:flow-root}'])]
     public function testRejectsUnsupportedFlowRootTargets(string $css): void

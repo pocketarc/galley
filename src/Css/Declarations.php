@@ -76,7 +76,7 @@ final class Declarations
             } elseif ($context !== DeclarationContext::MarginBox
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $context)];
-            } elseif ($context === DeclarationContext::Element
+            } elseif ($context->isElement()
                 && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
                 $properties = ListStyle::parse($name, $value, $strings, $counterStyles);
             } elseif ($context->isElement() && $name === 'quotes') {

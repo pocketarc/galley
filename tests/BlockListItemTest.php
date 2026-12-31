@@ -186,7 +186,7 @@ final class BlockListItemTest extends PaginationTestCase
     #[TestWith(['<style>span {display:list-item;width:1px}</style><span style="display:inline">A</span>'])]
     #[TestWith(['<span style="display:list-item;display:none;height:0"></span>'])]
     #[TestWith(['<style>@media screen {span {width:1px}}</style><span>A</span>'])]
-    #[TestWith(['<style>p::before {display:list-item;content:"x"}</style><p>A</p>'])]
+    #[TestWith(['<style>p::before {display:inline list-item;content:"x"}</style><p>A</p>'])]
     #[TestWith(['<style>html {display:list-item}</style>'])]
     #[TestWith(['<br style="display:list-item">'])]
     #[TestWith(['<wbr style="display:list-item">'])]

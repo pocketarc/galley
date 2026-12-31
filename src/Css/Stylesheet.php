@@ -185,8 +185,11 @@ final class Stylesheet
         return $this->styles[$element]['display'][1] ?? null;
     }
 
-    public function isListItem(Element $element): bool
+    public function isListItem(Element|PseudoElement $element): bool
     {
+        if ($element instanceof PseudoElement) {
+            return self::isGeneratedItem($element->style);
+        }
         $display = $this->display($element);
 
         return $display === null ? $element->localName === 'li' : in_array($display, self::LIST_DISPLAYS, true);
@@ -204,7 +207,8 @@ final class Stylesheet
 
     public function hasBlockDescendant(Element $element, bool $includeBlockSpans = true): bool
     {
-        if ($includeBlockSpans && $this->generatedBlocks($element) !== []) {
+        if (array_any($this->generatedBlocks($element), static fn (array $style) =>
+            $includeBlockSpans || self::isGeneratedItem($style))) {
             return true;
         }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
@@ -247,7 +251,12 @@ final class Stylesheet
 
     private static function isGeneratedBlock(array $style): bool
     {
-        return in_array($style['display'][1] ?? null, self::BLOCK_DISPLAYS, true);
+        return self::isGeneratedItem($style) || in_array($style['display'][1] ?? null, self::BLOCK_DISPLAYS, true);
+    }
+
+    private static function isGeneratedItem(array $style): bool
+    {
+        return in_array($style['display'][1] ?? null, self::LIST_DISPLAYS, true);
     }
 
     private function generatedBlocks(Element $element): array
@@ -917,7 +926,7 @@ final class Stylesheet
                         if (!array_key_exists($side, $validated)) {
                             $validated[$side] = self::validate($generated, $side, $media !== MediaMatch::None);
                         }
-                        if ($side === 'marker') {
+                        if (str_ends_with($side, 'marker')) {
                             $markers[] = [$selector, $generated, $media];
                         } else {
                             $this->applyPseudo($selector, $generated, $media, $validated[$side]);
@@ -981,9 +990,15 @@ final class Stylesheet
         Selector $selector, array $declarations, MediaMatch $media, ?string $blockProperty = null,
     ): void {
         $side = $selector->pseudoElement;
+        $markerParent = match ($side) {
+            'before::marker' => 'before',
+            'after::marker' => 'after',
+            default => null,
+        };
         foreach ($selector->elements($this->document) as $element) {
             $tag = $element->localName;
-            if ($side === 'marker' && !$this->isListItem($element)) {
+            if (($side === 'marker' && !$this->isListItem($element))
+                || ($markerParent !== null && !self::isGeneratedItem($this->pseudo[$element][$markerParent] ?? []))) {
                 continue;
             }
             if ($tag !== 'body' && !Markup::isContentBlock($tag) && !Markup::isInlineText($tag)) {
@@ -998,7 +1013,8 @@ final class Stylesheet
                     $this->blockProperties[spl_object_id($element).$side] ??= [$element, $blockProperty, $side];
                 }
                 $content = $rules[$side]['content'][1] ?? null;
-                if ($content instanceof GeneratedText && ($content->hasQuotes || $content->counterNames !== [])) {
+                if (self::isGeneratedItem($rules[$side])
+                    || ($content instanceof GeneratedText && ($content->hasQuotes || $content->counterNames !== []))) {
                     $this->needsDocumentOrder = true;
                 }
             }
@@ -1056,13 +1072,9 @@ final class Stylesheet
         $sides = $this->pseudoElements($element);
         // The marker uses the item counter's value before ::before or a child element changes it.
         if ($item && !$counters->counting) {
-            $marker = $this->markerContent($element, $listType, $sides['marker'] ?? [],
-                $counters, $depth + 1, $quotes);
-            if ($marker !== null) {
-                $properties['marker'] = [[], $marker];
-                $properties['list-style-position'] = [[], $position];
-                $this->styles[$element] = $properties;
-            }
+            $this->attachMarker($properties, $element, $sides['marker'] ?? [],
+                $counters, $depth + 1, $quotes, $listType, $position);
+            $this->styles[$element] = $properties;
         }
         if ($element->localName === 'q') {
             // Authors can style quotation marks without overriding their default content.
@@ -1070,13 +1082,15 @@ final class Stylesheet
             $sides['after']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Close)];
         }
         if (isset($sides['before'])) {
-            $this->resolvePseudoValues($element, $sides['before'], $counters, $depth + 1, $quotes);
+            $this->resolvePseudoValues($element, $sides['before'], $sides['before::marker'] ?? [],
+                $counters, $depth + 1, $quotes, $listType, $position);
         }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             $this->resolveGeneratedValues($child, $counters, $depth + 1, $quotes, $listType, $position);
         }
         if (isset($sides['after'])) {
-            $this->resolvePseudoValues($element, $sides['after'], $counters, $depth + 1, $quotes);
+            $this->resolvePseudoValues($element, $sides['after'], $sides['after::marker'] ?? [],
+                $counters, $depth + 1, $quotes, $listType, $position);
         }
         $counters->leave($depth + 1);
         if (!$counters->counting && $sides !== []) {
@@ -1084,41 +1098,46 @@ final class Stylesheet
         }
     }
 
-    private function markerContent(
-        Element $element, CounterStyle|CounterSymbols|GeneratedText|ListSymbol $style, array $rules,
-        ElementCounters $counters, int $depth, array $quotes,
-    ): GeneratedText|string|ListSymbol|null {
+    private function attachMarker(
+        array &$properties, Element $element, array $rules, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|GeneratedText|ListSymbol $listType, string $position,
+    ): void {
         if (isset($rules['content']) && $rules['content'][1] === null) {
-            return null;
+            return;
         }
-        $content = $this->resolvePseudoValues($element, $rules, $counters, $depth, $quotes);
-
-        return $content ?? match (true) {
-            $style === ListSymbol::None => null,
-            $style instanceof ListSymbol, $style instanceof GeneratedText => $style,
-            $style instanceof CounterSymbols => $style->marker($counters->listNumber()),
-            default => $style->format($counters->listNumber()).'. ',
+        $content = PseudoElement::content($element, $rules);
+        $marker = match (true) {
+            $content !== null => $this->resolveContent($content, $counters, $depth, $rules['quotes'][1] ?? $quotes),
+            $listType === ListSymbol::None => null,
+            $listType instanceof ListSymbol, $listType instanceof GeneratedText => $listType,
+            $listType instanceof CounterSymbols => $listType->marker($counters->listNumber()),
+            default => $listType->format($counters->listNumber()).'. ',
         };
+        if ($marker !== null) {
+            $properties['marker'] = [[], $marker];
+            $properties['list-style-position'] = [[], $position];
+        }
     }
 
-    public function hasInsideMarker(Element $element): bool
+    public function hasInsideMarker(Element|PseudoElement $element): bool
     {
-        $style = $this->styles[$element] ?? [];
+        $style = $element instanceof PseudoElement ? $element->style : ($this->styles[$element] ?? []);
         $marker = $style['marker'][1] ?? null;
+        $origin = $element instanceof PseudoElement ? $element->origin : $element;
 
         return $marker !== null && $style['list-style-position'][1] === 'inside'
-            && (!$marker instanceof GeneratedText || $marker->expand($element) !== '');
+            && (!$marker instanceof GeneratedText || $marker->expand($origin) !== '');
     }
 
     public function listMarker(
-        Element $item, array $style, ComputedFont $font, TextTransform $transform, StructureGroup $group,
+        Element|PseudoElement $item, array $style, ComputedFont $font, TextTransform $transform, StructureGroup $group,
     ): ?ListMarker {
-        $rules = $this->pseudo[$item]['marker'] ?? [];
+        $rules = $item instanceof PseudoElement ? $item->markerRules : ($this->pseudo[$item]['marker'] ?? []);
         $content = $style['marker'];
         $inside = $style['list-style-position'] === 'inside';
         // Expanding labels before layout would store a copy of a long shared prefix for each item.
         if ($content instanceof GeneratedText) {
-            $content = $content->expand($item);
+            $content = $content->expand($item instanceof PseudoElement ? $item->origin : $item);
             if ($inside && $content === '') {
                 return null;
             }
@@ -1152,24 +1171,36 @@ final class Stylesheet
     }
 
     private function resolvePseudoValues(
-        Element $element, array &$style, ElementCounters $counters, int $depth, array $quotes,
-    ): ?GeneratedText {
+        Element $element, array &$style, array $markerRules, ElementCounters $counters, int $depth, array $quotes,
+        CounterStyle|CounterSymbols|GeneratedText|ListSymbol $listType, string $position,
+    ): void {
         $content = PseudoElement::content($element, $style);
         if ($content === null) {
-            return null;
+            return;
         }
-        $counters->apply($style, $depth);
+        $item = self::isGeneratedItem($style);
+        $counters->apply($style, $depth, $item);
         if ($counters->counting) {
-            return null;
+            return;
         }
+        $quotes = $style['quotes'][1] ?? $quotes;
+        // The marker can change the quote depth Galley uses for opening and closing quotes in the generated text.
+        if ($item) {
+            $this->attachMarker($style, $element, $markerRules, $counters, $depth + 1, $quotes,
+                $style['list-style-type'][1] ?? $listType, $style['list-style-position'][1] ?? $position);
+            $counters->leave($depth + 1);
+        }
+        $style['content'][1] = $this->resolveContent($content, $counters, $depth, $quotes);
+    }
+
+    private function resolveContent(
+        GeneratedText $content, ElementCounters $counters, int $depth, array $quotes,
+    ): GeneratedText {
         if ($content->counterNames !== []) {
-            $style['content'][1] = $content->withCounters($counters->snapshot($content->counterNames, $depth));
-        }
-        if ($content->hasQuotes) {
-            $style['content'][1] = $style['content'][1]->withQuotes($style['quotes'][1] ?? $quotes, $this->quoteDepth);
+            $content = $content->withCounters($counters->snapshot($content->counterNames, $depth));
         }
 
-        return $style['content'][1];
+        return $content->hasQuotes ? $content->withQuotes($quotes, $this->quoteDepth) : $content;
     }
 
     public function pseudoElements(Element $element): array
@@ -1259,7 +1290,7 @@ final class Stylesheet
             $block = self::isGeneratedBlock($rule);
         }
         foreach ($declarations as [$property, $value]) {
-            if ($target === 'marker') {
+            if (is_string($target) && str_ends_with($target, 'marker')) {
                 if (!in_array($property, ['content', 'color', 'quotes', ...Declarations::FONT_LONGHANDS], true)) {
                     throw new InvalidArgumentException("Galley does not support {$property} on ::marker.");
                 }
@@ -1268,10 +1299,10 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
+                'list-style-type', 'list-style-position', 'list-style-image' => $display === 'block' || $inline,
                 'display' => $display !== null && ($value === 'none' || $value === $display
                     || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
-                    || ($element !== null && $content && in_array($value, self::LIST_DISPLAYS, true))),
+                    || ($content && in_array($value, self::LIST_DISPLAYS, true))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

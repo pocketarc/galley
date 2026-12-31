@@ -161,8 +161,8 @@ final class GeneratedBlockTest extends PaginationTestCase
     #[TestWith(['p::before {display:block;string-set:n content()}'])]
     #[TestWith(['p::before {display:block;bookmark-level:1}'])]
     #[TestWith(['p::marker {display:block}'])]
-    #[TestWith(['p::before {display:list-item}'])]
-    #[TestWith(['p::after {content:"S";display:block;list-style:decimal}'])]
+    #[TestWith(['p::before {display:inline list-item}'])]
+    #[TestWith(['p::after {content:"S";display:block;list-style-image:url(icon.png)}'])]
     #[TestWith(['p::before {display:block;content:"A"} p::after {display:none;padding:2px}'])]
     public function testRejectsUnsupportedProperties(string $css): void
     {
