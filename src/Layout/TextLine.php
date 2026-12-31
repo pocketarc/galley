@@ -16,6 +16,7 @@ use PocketArc\Galley\Html\TextRole;
 final readonly class TextLine
 {
     public int $structure;
+    public bool $hyphenated;
 
     public function __construct(
         public string $text,
@@ -51,8 +52,10 @@ final readonly class TextLine
         public array $markers = [],
         ?int $structure = null,
         public ?Clip $clip = null,
+        public int $hyphenLength = 0,
     ) {
         $this->structure = $structure ?? $paragraph;
+        $this->hyphenated = $hyphenLength > 0;
     }
 
     public function at(
@@ -71,7 +74,8 @@ final readonly class TextLine
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
             $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
-            $this->firstInBlock, $this->label, $this->sourceLine, $markers, $this->structure, $clip);
+            $this->firstInBlock, $this->label, $this->sourceLine, $markers, $this->structure, $clip,
+            $this->hyphenLength);
     }
 
     public function letterSpacingChanges(): array
@@ -118,12 +122,19 @@ final readonly class TextLine
 
     public function stringValue(int $start = 0, ?int $length = null): string
     {
-        $text = $this->stringText ?? $this->original ?? $this->text;
+        $text = $this->sourceText();
         if ($length !== null || $start !== 0) {
             $text = substr($text, $start, $length);
         }
 
         return $this->stringText === null ? $text : str_replace(InlineText::NO_BREAK_SPACE, "\u{00a0}", $text);
+    }
+
+    public function sourceText(): string
+    {
+        $text = $this->stringText ?? $this->original ?? $this->text;
+
+        return $this->hyphenLength === 0 ? $text : substr($text, 0, -$this->hyphenLength);
     }
 
     public function firstLetter(?string $defaultLanguage, bool $named = false): string

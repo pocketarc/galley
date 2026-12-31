@@ -189,7 +189,7 @@ final readonly class CounterSymbols
     private static function length(string $value): int
     {
         // CRLF is the only pair of control characters that forms a single grapheme cluster.
-        return strlen(str_replace(["\r\n", "\u{00a0}", "\u{200b}"], ' ', $value));
+        return strlen(str_replace(["\r\n", "\u{00a0}", "\u{00ad}", "\u{200b}"], ' ', $value));
     }
 
     private function initial(int $number): ?string
@@ -282,6 +282,6 @@ final readonly class CounterSymbols
     private static function fits(string $symbol, int $copies = 1): bool
     {
         return strlen($symbol) <= 3 * self::LIMIT
-            && strlen(str_replace(["\u{00a0}", "\u{200b}"], ' ', $symbol)) <= intdiv(self::LIMIT, $copies);
+            && strlen(str_replace(["\u{00a0}", "\u{00ad}", "\u{200b}"], ' ', $symbol)) <= intdiv(self::LIMIT, $copies);
     }
 }

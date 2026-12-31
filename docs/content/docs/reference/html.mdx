@@ -12,6 +12,8 @@ sources:
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/block-display-print.html
   - proof/fixtures/block-display-ref.html
+  - proof/fixtures/soft-hyphens-print.html
+  - proof/fixtures/soft-hyphens-ref.html
   - proof/fixtures/clip-margin-print.html
   - proof/fixtures/clip-margin-ref.html
   - proof/fixtures/flow-root-print.html
@@ -303,12 +305,13 @@ sources:
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
+  - tests/SoftHyphenTest.php
   - tests/ZeroWidthSpaceTest.php
 ---
 
 ## Text
 
-Galley parses the input as UTF-8. It skips one [byte order mark](https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream) (`EF BB BF`) at the start of the file. A second mark or a mark after whitespace counts as text. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
+Galley parses the input as UTF-8. It skips one [byte order mark](https://html.spec.whatwg.org/multipage/parsing.html#the-input-byte-stream) (`EF BB BF`) at the start of the file. A second mark or a mark after whitespace counts as text. Body text supports printable ASCII from space through `~` (U+0020 to U+007E), [nonbreaking spaces](#nonbreaking-spaces) (U+00A0), [soft hyphens](#conditional-hyphens) (U+00AD) and [zero-width spaces](#optional-line-breaks) (U+200B). Galley checks characters **after** HTML character references expand. `&amp;` prints `&` and `&nbsp;` prints a space. `&eacute;` raises `InvalidArgumentException`.
 
 By default, Galley collapses spaces, tabs, line feeds, carriage returns and form feeds between words to one space. Use `<br>` for an explicit line break or [`white-space: pre-line`](/reference/html/#white-space) to keep the line breaks in the source.
 
@@ -350,6 +353,23 @@ A break at `<wbr>` counts as a wrapped line for [indentation](/reference/html/#t
 A zero-width space (U+200B) marks the same break in HTML text. You can write `BOX-&#8203;123456`, `BOX-&#x200B;123456` or `BOX-&ZeroWidthSpace;123456`. The marker takes no width, receives no word spacing and adds no character to copied text or bookmarks. The surrounding [white space rules](#white-space) control wrapping. With `white-space: nowrap` or `pre`, Galley skips the marker.
 
 Zero-width spaces count as text for `:empty`. They add no element for a selector such as `p > span:first-child` to count.
+
+### Conditional hyphens
+
+A soft hyphen (U+00AD) marks a place where Galley can wrap a word and print a hyphen. Write `book&shy;shop`, `book&#173;shop` or `book&#xAD;shop` to let Galley split the word at that point. The soft hyphen takes no space when the word stays together. If the word breaks there, Galley prints a hyphen using the marker's style.
+
+In a five-character Courier column, `book&shy;shop` prints `book-` above `shop`. The hyphen needs one column. In a four-character column that break no longer fits, so [`overflow-wrap`](#long-words) determines whether Galley can split the word elsewhere.
+
+[`hyphens`](https://www.w3.org/TR/css-text-3/#hyphenation) applies to `html`, `body`, [content blocks](#content-blocks) and [inline text](#inline-fonts). Children inherit the value.
+
+| Value | Effect |
+| --- | --- |
+| `manual` (initial) | Use soft hyphens as conditional break points. |
+| `none` | Ignore soft hyphens. |
+
+Galley skips soft hyphens with `white-space: nowrap`, `white-space: pre`, `word-break: break-all` or `line-break: anywhere`. It rejects `hyphens: auto` and has no hyphenation dictionaries. The printed character is always an ASCII hyphen (`-`).
+
+[Bookmark labels](/reference/html/#headings) and running titles keep `bookshop`. The PDF marks the printed hyphen with empty `ActualText`. Readers that honor this setting omit the hyphen when copying. They may still insert a line break.
 
 ### Wrapping between characters
 
@@ -582,7 +602,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language. The root box accepts [dimensions, `box-sizing`, margins, padding and borders](#block-layout). The element also accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`list-style` and its longhands](#list-marker-position), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language. The root box accepts [dimensions, `box-sizing`, margins, padding and borders](#block-layout). The element also accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`list-style` and its longhands](#list-marker-position), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](/reference/html/#document-metadata-in-page-margins). |
@@ -590,7 +610,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` plus `cite` on `<blockquote>`, `start`, `reversed` and `type` on `<ol>`, `type` on `<ul>`, and `value` and `type` on `<li>` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space by default. With [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items), start a new block and accept [block properties](#block-layout). Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`list-style` and its longhands](#list-marker-position), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space by default. With [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items), start a new block and accept [block properties](#block-layout). Accept the same properties as `<br>`, plus [`word-break`](#breaks-within-words), [`hyphens`](#conditional-hyphens), [`overflow-wrap`](#long-words), `font`, its [five properties](/reference/html/#inline-fonts), [`list-style` and its longhands](#list-marker-position), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). Galley also accepts [`word-break`](#breaks-within-words) and [`overflow-wrap`](#long-words) on `<br>`, but neither has any effect. |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. Neither `word-break` nor `overflow-wrap` has any effect here. |
 
@@ -1045,7 +1065,7 @@ The following properties apply to `<h1>` through `<h6>` and `<p>`. They follow t
 | [`bookmark-label`](https://www.w3.org/TR/css-content-3/#bookmark-label) | One or more quoted [CSS strings](/reference/html/#css-strings), `content()`, `content(text)`, [`content(before)` or `content(after)`](#generated-text), [`content(first-letter)`](/reference/html/#first-letters), [`attr()`](/reference/html/#bookmark-labels-from-attributes), [element counters](/reference/html/#numbers-in-titles-and-bookmarks) or [page counters](/reference/html/#page-numbers-in-bookmarks). | `content(text)` |
 | `bookmark-state` | `open` shows child entries. `closed` hides them until the reader expands the bookmark. | `open` |
 
-A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In quoted strings, attribute values and formatted counter values, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces. An empty string produces a blank label.
+A label or state alone won't create an entry. Galley joins the parts of a label in order without adding spaces. Both `content()` and `content(text)` insert the original text across all pages. In quoted strings, attribute values and formatted counter values, Galley replaces each tab, carriage return, line feed, form feed and nonbreaking space with an ordinary space. It omits zero-width spaces and soft hyphens. An empty string produces a blank label.
 
 ```html
 <style>
@@ -1337,6 +1357,7 @@ The [CSS-wide keywords](https://www.w3.org/TR/css-cascade-5/#defaulting-keywords
 | [`text-wrap` and `text-wrap-mode`](/reference/html/#white-space) | `wrap` |
 | [`line-break`](/reference/html/#wrapping-between-characters) | `auto` |
 | [`word-break`](#breaks-within-words) | `normal` |
+| [`hyphens`](#conditional-hyphens) | `manual` |
 | [`overflow-wrap` and `word-wrap`](/reference/html/#long-words) | `normal` |
 | [`text-indent`](/reference/html/#text-indentation) | `0` |
 | [`text-align`](/reference/html/#text-alignment) | `start` for `text-align-all` and `auto` for `text-align-last` |
@@ -2074,7 +2095,7 @@ An inline text element accepts [block properties](#block-layout) such as `width`
 
 A winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
-Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space in the body and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](/reference/html/#document-metadata-in-page-margins).
+Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `hyphens`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space in the body and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](/reference/html/#document-metadata-in-page-margins).
 
 ```html
 <style>
@@ -2484,11 +2505,11 @@ Some PDF readers treat wide gaps between letters as word breaks when you copy a 
 
 The page and `body` inherit their text colors independently from `html`. A `color` declaration in `@page` sets the default for all margin labels on matching sheets. A declaration inside a margin box affects only that box. With `color: currentColor`, the page uses the color of `html` and a box uses the page color.
 
-Galley joins the parts of `content` without adding spaces. It omits zero-width spaces, collapses runs of ASCII whitespace to one space and trims ASCII whitespace from both ends. Each nonbreaking space takes up the width of a space, even at the start or end of a label. For example, `content: "Page\A0\A0" counter(page)` leaves two spaces before the number.
+Galley joins the parts of `content` without adding spaces. It omits zero-width spaces and soft hyphens, collapses runs of ASCII whitespace to one space and trims ASCII whitespace from both ends. Each nonbreaking space takes up the width of a space, even at the start or end of a label. For example, `content: "Page\A0\A0" counter(page)` leaves two spaces before the number.
 
 Galley applies [letter case](/reference/html/#letter-case) to the complete label. With `content: "book" "shop"` and `text-transform: capitalize`, the label reads `Bookshop`. Each box starts a new word.
 
-Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace and zero-width spaces still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
+Galley omits the box if no `content` declaration applies or the winning value is `none` or `normal`. An empty string or one containing only ASCII whitespace, zero-width spaces or soft hyphens still creates a box. Its text takes up no width or height. Font, text color, background and alignment [cascade separately](/reference/html/#page-selectors), so a named rule can change a label and keep its formatting.
 
 ### Running headers and footers
 
@@ -2922,7 +2943,7 @@ Galley marks margin labels as pagination artifacts, so changing their `z-index` 
 
 ### CSS strings
 
-Use single or double quotes for [generated text](#generated-text), margin box `content`, [running titles](#running-headers-and-footers), [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, tabs, nonbreaking spaces (`\A0`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
+Use single or double quotes for [generated text](#generated-text), margin box `content`, [running titles](#running-headers-and-footers), [bookmark labels](/reference/html/#bookmark-properties) and [quoted attribute values](/reference/html/#attribute-selectors). Galley accepts printable ASCII, tabs, nonbreaking spaces (`\A0`), soft hyphens (`\AD`) and zero-width spaces (`\200B`). You can also escape a line feed, carriage return or form feed as `\A`, `\D` or `\C`.
 
 A hexadecimal escape consumes up to six digits and one optional whitespace character. For example, `"A\A0 B"` and `"A\0000A0B"` both put a nonbreaking space between `A` and `B`. Without the space after `\A0`, the `B` would count as another hex digit.
 

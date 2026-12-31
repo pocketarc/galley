@@ -12,6 +12,8 @@ use PocketArc\Galley\Layout\InlineBox;
 
 final readonly class TextRun
 {
+    public const string SOFT_HYPHEN = "\u{00ad}";
+
     public function __construct(
         public string $text,
         private TextTransform $transform,

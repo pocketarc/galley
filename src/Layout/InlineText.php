@@ -26,7 +26,8 @@ final class InlineText
     private bool $labelSpace = false;
     private bool $continuedLabel = false;
     private bool $generatedBreak = false;
-    private bool $pendingBreak = false;
+    private bool|TextRun $pendingBreak = false;
+    public private(set) bool $hasHyphens = false;
     private ?WrapContext $wrapping = null;
     private array $wrapModes = [];
     private array $spaceModes = [];
@@ -125,7 +126,10 @@ final class InlineText
     {
         $at = strlen($this->text);
         if ($this->pendingBreak && $beforeWord) {
-            $this->breaks[$at] = true;
+            $this->breaks[$at] = $this->pendingBreak;
+            if ($this->pendingBreak instanceof TextRun) {
+                $this->hasHyphens = true;
+            }
             // A zero-width box after a soft break belongs on the same line as the next character.
             ++$at;
         }
@@ -138,6 +142,13 @@ final class InlineText
 
     public function append(string|TextRun|InlineBox $part): void
     {
+        if ($part instanceof TextRun && $part->text === TextRun::SOFT_HYPHEN) {
+            if ($this->pendingBreak === false && $this->text !== '' && !str_ends_with($this->text, ' ')
+                && !str_ends_with($this->text, "\t") && !str_ends_with($this->text, self::NO_BREAK_SPACE)) {
+                $this->pendingBreak = $part;
+            }
+            return;
+        }
         $font = $part instanceof InlineBox ? $part : ($part->box ?? $this->baseFont);
         $addsHeight = $font->above > $this->baseFont->above || $font->below > $this->baseFont->below;
         $this->variableHeight = $this->variableHeight || $addsHeight;
@@ -188,6 +199,9 @@ final class InlineText
             return;
         }
 
+        if ($this->pendingBreak instanceof TextRun && ($piece[0] === ' ' || $piece[0] === "\t")) {
+            $this->pendingBreak = false;
+        }
         $breakPending = $this->pendingBreak;
         if ($this->pendingBreak || $this->pendingStrut !== null) {
             $this->finishBreak(beforeWord: !$leadingSpace);
@@ -196,7 +210,7 @@ final class InlineText
             // The nearest common ancestor controls breaks between letters. The element containing a space controls breaks at that space.
             $boundary = $spaces === SpaceMode::Collapse && $piece[0] === ' '
                 ? $mode : WrapContext::between($this->wrapping, $context);
-            $this->setWrapMode($offset, $breakPending ? WrapMode::AllowSplits : $boundary);
+            $this->setWrapMode($offset, $breakPending === true ? WrapMode::AllowSplits : $boundary);
             if (strlen($piece) > 1) {
                 $this->setWrapMode($offset + 1, $mode);
             }
@@ -288,9 +302,9 @@ final class InlineText
     public function slice(int $offset): self
     {
         $remaining = [];
-        foreach ($this->breaks as $at => $_) {
+        foreach ($this->breaks as $at => $break) {
             if ($at > $offset) {
-                $remaining[$at - $offset] = true;
+                $remaining[$at - $offset] = $break;
             }
         }
 
@@ -349,7 +363,7 @@ final class InlineText
         return $remaining;
     }
 
-    public function takeStyles(int $offset, int $length): LineStyle
+    public function takeStyles(int $offset, int $length, ?TextRun $hyphen = null): LineStyle
     {
         $last = $offset + $length === strlen($this->text);
         // When the sheet width changes, wrapping can resume mid-span.
@@ -407,6 +421,34 @@ final class InlineText
                 $decorations[$at - $offset] = $this->activeDecoration = $active;
             }
             next($this->styles);
+        }
+
+        if ($hyphen !== null) {
+            $box = $hyphen->box ?? $this->baseFont;
+            $above = max($above, $box->above);
+            $below = max($below, $box->below);
+            if ($box->face !== $this->activeFont->face) {
+                $fonts[$length] = $box->face;
+            }
+            if ($box->sizePx !== $this->activeFont->sizePx) {
+                $sizes[$length] = $box->sizePx;
+            }
+            if ($box->rise !== $this->activeFont->rise) {
+                $rises[$length] = $box->rise;
+            }
+            if ($hyphen->color !== $this->activeColor) {
+                $colors[$length] = $hyphen->color;
+            }
+            $language = $hyphen->language;
+            if ($language !== null && strcasecmp($language->tag, $this->language ?? '') === 0) {
+                $language = null;
+            }
+            if ($language?->tag !== $this->activeLanguage?->tag) {
+                $languages[$length] = $language;
+            }
+            if ($hyphen->decoration !== $this->activeDecoration) {
+                $decorations[$length] = $hyphen->decoration;
+            }
         }
 
         return new LineStyle($firstColor, $firstFont, above: $above, below: $below,

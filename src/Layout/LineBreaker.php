@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\SpaceMode;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
 use PocketArc\Galley\PdfWriter;
 
@@ -312,11 +313,19 @@ final readonly class LineBreaker
                 $afterSpace = $previous === SpaceMode::BreakAfter
                     || ($previous === SpaceMode::Hang && $current !== SpaceMode::Hang);
                 if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
+                    $extra = 0;
+                    if (($candidate = $breaks[$end] ?? null) instanceof TextRun) {
+                        $extra = $this->advance('-', $candidate->box ?? $this->base);
+                        if ($used + $extra > $limit) {
+                            $candidate = null;
+                            $extra = 0;
+                        }
+                    }
                     $opportunity = $this->anywhere || $afterSpace || $current === SpaceMode::Collapse
-                        || isset($breaks[$end]) || $mode->breaksBetween($text[$end - 1], $glyph);
+                        || $candidate !== null || $mode->breaksBetween($text[$end - 1], $glyph);
                     if ($opportunity || (!$preferred && $mode->allowsEmergencyBreak())) {
                         $preferred = $opportunity;
-                        $break = new WrapPoint($end, $width, $font, $mode, $spaces,
+                        $break = new WrapPoint($end, $width + $extra, $font, $mode, $spaces,
                             skipSpace: $current === SpaceMode::Collapse, hangingLength: $hung, finalSpacing: $finalSpacing);
                     }
                 }
@@ -367,6 +376,9 @@ final readonly class LineBreaker
                 $hung = 0;
             }
             $line = substr($text, $start, $end - $start);
+            if (($breaks[$end] ?? null) instanceof TextRun) {
+                $line .= '-';
+            }
             $spaceAfter = $skip || ($keepEmpty && $line !== '' && $end === strlen($text));
             yield new WrappedLine($line, $spaceAfter, $width / 1000, $tabs, $hung, $finalSpacing / 1000);
             $start = $skip ? $end + 1 : $end;

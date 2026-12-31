@@ -78,7 +78,7 @@ final class Row
     {
         // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
         // An inside marker occupies one position even when the first word wraps to the next line.
-        return $this->line === null ? 1 : max(1, strlen($this->line->text)
+        return $this->line === null ? 1 : max(1, strlen($this->line->text) - $this->line->hyphenLength
             + ($this->line->spaceAfter ? 1 : 0) + ($this->markerAdvance > 0 ? 1 : 0));
     }
 

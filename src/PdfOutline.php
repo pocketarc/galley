@@ -85,7 +85,7 @@ final class PdfOutline
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
-        $entry['label'] .= $line->label === null ? substr($line->original ?? $line->text, 0, $remaining)
+        $entry['label'] .= $line->label === null ? substr($line->sourceText(), 0, $remaining)
             : strtr(substr($line->label->text, 0, $remaining), "\t".InlineText::NO_BREAK_SPACE, '  ');
     }
 

@@ -1192,20 +1192,29 @@ final class TextLayout
                 $indent = $index === 0 ? $firstIndent : $restIndent;
                 $advance = $index === 0 ? $markerAdvance : 0;
                 $lineStart = $offset;
-                $source = $inline->originalFor($offset, $result->text);
-                $offset += strlen($result->text) + ($result->spaceAfter ? 1 : 0);
+                $length = strlen($result->text);
+                $hyphen = ($length > 0 && $result->text[$length - 1] === '-')
+                    ? ($inline->breaks[$offset + $length - 1] ?? null) : null;
+                $hyphen = $hyphen instanceof TextRun ? $hyphen : null;
+                $sourceLength = $length - ($hyphen === null ? 0 : 1);
+                $source = $inline->originalFor($offset, substr($result->text, 0, $sourceLength));
+                $offset += $sourceLength + ($result->spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles($lineStart, strlen($result->text));
+                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles($lineStart, $sourceLength, $hyphen);
                 $free = $width - $indent - $advance / 1000 - $result->widthPx;
                 [$shift, $word, $letter] = $alignment->offsets($result->alignedText(), $free, $wraps);
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
+                if ($source !== null && $hyphen !== null) {
+                    $source .= '-';
+                }
                 $row = $this->line($result->printable(), $position, $result->spaceAfter,
                     $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
                     $source === null ? null : $result->printable($source), $styles,
                     $this->stringDepth > 0 && str_contains($result->text, InlineText::NO_BREAK_SPACE)
-                        ? ($source ?? $result->text) : null, $firstInBlock, $inline->labelFor($wraps, $keepEmpty));
+                        ? ($source ?? $result->text) : null, $firstInBlock, $inline->labelFor($wraps, $keepEmpty),
+                    hyphenLength: $hyphen === null ? 0 : 1);
                 $firstInBlock = false;
                 $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;
@@ -1215,7 +1224,7 @@ final class TextLayout
                 $row->variableHeight = $inline->variableHeight;
                 $row->preservesSpaces = $preservesSpaces;
                 $row->canMeasureSuffix = !$row->differentFirstWidth && !$inline->variableHeight && $wrapModes === []
-                    && !$row->preservesSpaces;
+                    && !$row->preservesSpaces && !$inline->hasHyphens;
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $result->text !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];
@@ -1269,6 +1278,7 @@ final class TextLayout
         ?string $stringText = null,
         bool $firstInBlock = false,
         ?LabelText $label = null,
+        int $hyphenLength = 0,
     ): Row {
         $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
@@ -1291,7 +1301,7 @@ final class TextLayout
             tabAdjustments: $spacing->tabAdjustments ?? [], wordSpacingChanges: $spacing->wordChanges ?? [],
             letterSpacingChanges: $spacing->letterChanges ?? [],
             stringText: $stringText, firstInBlock: $firstInBlock, label: $label, sourceLine: $this->sourceLine,
-            structure: $this->structure);
+            structure: $this->structure, hyphenLength: $hyphenLength);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

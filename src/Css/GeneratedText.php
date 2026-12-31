@@ -252,8 +252,8 @@ final readonly class GeneratedText
 
     public static function normalize(string $value, bool $named): string
     {
-        if (preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
-            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');
+        if (preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{00ad}\x{200b}]/u', $value) !== 0) {
+            throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces, zero-width spaces and soft hyphens.');
         }
 
         if ($named) {
@@ -262,6 +262,6 @@ final readonly class GeneratedText
 
         $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
 
-        return str_replace("\u{200b}", '', $value);
+        return str_replace(["\u{00ad}", "\u{200b}"], '', $value);
     }
 }
