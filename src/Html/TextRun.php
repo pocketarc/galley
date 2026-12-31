@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Html;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Layout\InlineBox;
 
@@ -19,26 +20,28 @@ final readonly class TextRun
         public string $color,
         public ?Language $language = null,
         public ?InlineBox $box = null,
-        public array $decorations = [],
+        public ?TextDecoration $decoration = null,
         public ?WrapContext $wrapping = null,
         public SpaceMode $spaces = SpaceMode::Collapse,
         public Length|int|null $tabSize = null,
+        public bool $generated = false,
     ) {}
 
-    public function display(string $before, ?string $language): string
+    public function display(string $before, ?string $language, ?string $previousLanguage = null): string
     {
-        $language = $this->language->tag ?? $language;
-        $primary = $language === null ? '' : strtolower(substr($language, 0, strcspn($language, '-')));
+        $tag = $this->language->tag ?? $language;
         $display = match ($this->transform) {
             TextTransform::None => $this->text,
             TextTransform::Uppercase => strtoupper($this->text),
             TextTransform::Lowercase => strtolower($this->text),
-            TextTransform::Capitalize => $this->capitalize($before, in_array($primary, ['nl', 'nld', 'dut'], true)),
+            TextTransform::Capitalize => $this->capitalize($before, Language::isDutch($tag), $previousLanguage),
         };
-        if (in_array($primary, ['tr', 'tur', 'az', 'aze'], true)) {
+        if (in_array(Language::primary($tag), ['tr', 'tur', 'az', 'aze'], true)) {
             for ($i = 0; $i < strlen($display); ++$i) {
                 if ($display[$i] !== $this->text[$i] && ($display[$i] === 'I' || $display[$i] === 'i')) {
-                    throw new InvalidArgumentException('Galley supports only printable ASCII text.');
+                    throw new InvalidArgumentException(
+                        'Galley cannot change the case of this letter because it does not support the resulting character.'
+                    );
                 }
             }
         }
@@ -46,16 +49,20 @@ final readonly class TextRun
         return $display;
     }
 
-    private function capitalize(string $before, bool $dutch): string
+    private function capitalize(string $before, bool $dutch, ?string $previousLanguage): string
     {
-        // Recognizing an apostrophe within a word or a Dutch IJ can
-        // require letters from an adjacent span.
+        // A non-Dutch prefix still affects word boundaries, but its final 'i' cannot form a Dutch 'ij'.
         $prefix = substr($before, -3);
+        $start = strlen($prefix);
+        if ($dutch && Language::isDutch($previousLanguage)) {
+            --$start;
+        }
         $initial = $dutch ? '(?:[Ii][Jj]|[a-z])' : '[a-z]';
         $result = preg_replace_callback(
             "/(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]')".$initial.'/',
-            static fn (array $match) => strtoupper($match[0]),
+            static fn (array $match) => $match[0][1] < $start ? $match[0][0] : strtoupper($match[0][0]),
             $prefix.$this->text,
+            flags: PREG_OFFSET_CAPTURE,
         );
 
         return substr($result, strlen($prefix));

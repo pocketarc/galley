@@ -21,15 +21,21 @@ final readonly class CounterSymbols
         private array $styles = [],
     ) {}
 
-    public static function predefined(string $name): self
+    public static function fromStyle(CounterStyle|self $style): self
     {
-        return match (CounterStyle::parse($name)) {
+        if ($style instanceof self) {
+            return $style;
+        }
+
+        static $predefined = [];
+
+        return $predefined[$style->value] ??= match ($style) {
             CounterStyle::UpperRoman => new self('additive', CounterStyle::ROMAN, ranges: [[1, 3999]]),
             CounterStyle::LowerRoman => new self('additive', array_map(strtolower(...), CounterStyle::ROMAN), ranges: [[1, 3999]]),
             CounterStyle::UpperAlpha => new self('alphabetic', range('A', 'Z')),
             CounterStyle::LowerAlpha => new self('alphabetic', range('a', 'z')),
             CounterStyle::LeadingZero => new self('numeric', str_split('0123456789'), pad: [2, '0']),
-            default => new self('numeric', str_split('0123456789')),
+            CounterStyle::Decimal => new self('numeric', str_split('0123456789')),
         };
     }
 
@@ -90,6 +96,15 @@ final readonly class CounterSymbols
         if ($minimum === null || count($symbols) < $minimum) {
             return null;
         }
+        if ($system === 'additive') {
+            $maximum = 2147483647;
+            foreach ($symbols as $weight => $symbol) {
+                if (!is_int($weight) || $weight < 0 || $weight > $maximum || !is_string($symbol)) {
+                    return null;
+                }
+                $maximum = $weight - 1;
+            }
+        }
 
         return new self($system, $symbols, $first, $pad, $negative, $ranges, $fallback, $affixes);
     }
@@ -103,7 +118,7 @@ final readonly class CounterSymbols
 
     public function withFallbacks(array $styles): self
     {
-        if (!isset($styles[$this->fallback])) {
+        if (!(CounterStyle::parse($this->fallback, $styles) instanceof self)) {
             return $this;
         }
 
@@ -111,10 +126,10 @@ final readonly class CounterSymbols
             $this->ranges, $this->fallback, $this->affixes, $styles);
     }
 
-    public function marker(int $number): string
+    public function marker(int $number): GeneratedText
     {
-        // CSS list markers keep the chosen style's prefix and suffix even when a fallback style formats the number.
-        return ($this->affixes['prefix'] ?? '').$this->format($number).($this->affixes['suffix'] ?? '. ');
+        // The fallback style formats only the number, leaving the chosen style's prefix and suffix intact.
+        return GeneratedText::literal($this->affixes['prefix'] ?? '', $this->format($number), $this->affixes['suffix'] ?? '. ');
     }
 
     public function format(int $number): string
@@ -131,11 +146,11 @@ final readonly class CounterSymbols
             if (isset($seen[$name])) {
                 return strval($number);
             }
-            if (!isset($this->styles[$name])) {
-                return (CounterStyle::parse($name) ?? CounterStyle::Decimal)->format($number);
-            }
             $seen[$name] = true;
-            $style = $this->styles[$name];
+            $style = CounterStyle::parse($name, $this->styles) ?? CounterStyle::Decimal;
+            if ($style instanceof CounterStyle) {
+                return $style->format($number);
+            }
         }
     }
 

@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
@@ -31,15 +32,16 @@ final class BoxSizingTest extends TestCase
     public function testUpstreamKeywords(): void
     {
         foreach ($this->upstreamValues('valid', 2) as $value) {
-            self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value));
-            self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value, page: true));
+            foreach ([DeclarationContext::Element, DeclarationContext::Page] as $context) {
+                self::assertSame([['box-sizing', $value, false]], Declarations::parse('box-sizing: '.$value, $context));
+            }
             self::assertSame([['@top-left.box-sizing', $value, false]],
                 Declarations::marginBox('top-left', 'box-sizing: '.$value, []));
         }
         foreach ($this->upstreamValues('invalid', 7) as $value) {
-            foreach ([false, true] as $page) {
+            foreach ([DeclarationContext::Element, DeclarationContext::Page] as $context) {
                 try {
-                    Declarations::parse('box-sizing: '.$value, page: $page);
+                    Declarations::parse('box-sizing: '.$value, $context);
                     self::fail($value);
                 } catch (InvalidArgumentException $exception) {
                     self::assertStringContainsString($value, $exception->getMessage());

@@ -113,8 +113,35 @@ final class PageOrientationTest extends PaginationTestCase
         self::assertStringContainsString('18.00 78.00 Tm <312f32> Tj', $streams[0]);
         self::assertStringContainsString('18.00 78.00 Tm <322f32> Tj', $streams[1]);
         self::assertSame(1, preg_match('~/Kids \[(\d+) 0 R (\d+) 0 R\]~', $pdf->output(), $pages));
-        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 0 42.00 null]", $pdf->output());
-        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 108.00 72.00 null]", $pdf->output());
+        self::assertStringContainsString("/Dest [{$pages[1]} 0 R /XYZ 18.00 42.00 null]", $pdf->output());
+        self::assertStringContainsString("/Dest [{$pages[2]} 0 R /XYZ 25.20 72.00 null]", $pdf->output());
+    }
+
+    public function testClockwiseRotationTargetsTheLowestTextOnARightAlignedLine(): void
+    {
+        $html = '<style>@page {size:4000px; margin:20px; page-orientation:rotate-right}'
+            .'h1 {line-height:3600px; text-align:right}</style><h1>En<span style="vertical-align:-20px">d</span></h1>';
+        $output = Pdf::html($html)->output();
+        self::assertStringContainsString('2963.40 1632.00 Tm', $output);
+        self::assertStringContainsString('-15.00 Ts <64> Tj', $output);
+        self::assertStringContainsString('/XYZ 2963.40 1612.50 null]', $output);
+    }
+
+    public function testCounterclockwiseRotationIncludesFontChangesAndSpacingInTheRightEdge(): void
+    {
+        $html = '<style>@page {size:4000px; margin:20px; page-orientation:rotate-left}'
+            .'h1 {line-height:3600px; letter-spacing:1px; word-spacing:2px}</style>'
+            .'<h1>A <span style="font-size:24px; font-family:Times">W</span></h1>';
+        $output = Pdf::html($html)->output();
+        self::assertStringContainsString('15.00 1630.50 Tm', $output);
+        self::assertStringContainsString('/XYZ 49.39 1646.25 null]', $output);
+    }
+
+    public function testClockwiseRotationKeepsTheDestinationInsideATightPage(): void
+    {
+        $html = '<style>@page {size:100px 4px; margin:0; page-orientation:rotate-right}'
+            .'html {line-height:1px}</style><h1>Start</h1>';
+        self::assertStringContainsString('/XYZ 0 0.00 null]', Pdf::html($html)->output());
     }
 
     #[TestWith(['@page {page-orientation:portrait}'])]

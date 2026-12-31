@@ -128,6 +128,14 @@ final class SoftHyphenTest extends PaginationTestCase
         self::assertSame($space, $page[0]->spaceAfter);
     }
 
+    public function testSoftHyphenAfterNonbreakingSpaceDoesNotCreateABreak(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->pages('A&nbsp;&shy;<span style="font-size:25px">B</span>',
+            'body {font:20px/25px Courier;width:36px;overflow-wrap:normal}',
+            '@page {size:60px 100px;margin:0}');
+    }
+
     public function testProportionalHyphensIncludeLetterSpacing(): void
     {
         $body = 'AB<span lang="fr" style="color:green;font:10px Times;vertical-align:super">&shy;</span>CDEF';

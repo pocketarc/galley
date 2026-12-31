@@ -95,6 +95,72 @@ final class RootSizingTest extends PaginationTestCase
         self::assertSame([[['A', 0, 14], ['B', 0, 54]]], $this->lines($pages));
     }
 
+    public function testGeneratedItemsUseTheContainingBlockAcrossInlineElements(): void
+    {
+        $css = 'div {height:80px} em::before {content:"A";display:list-item;list-style:decimal inside;'
+            .'height:50%;background:navy}';
+        $pages = $this->pages('<div><em>B</em></div>', $css, self::SHEET);
+        self::assertEquals(new Rectangle('000080', 0, 0, 120, 40), $pages[0][0]);
+        self::assertSame([[['A', 28.8, 14], ['B', 0, 54]]], $this->lines($pages));
+    }
+
+    public function testNestedListsKeepDistinctItemsInsideASizedRoot(): void
+    {
+        $css = 'html, body, ol {height:100%} li {height:50%} ol ol {height:50%} ol ol li {height:100%}';
+        $body = '<ol><li>A<ol><li>B</li></ol></li><li>C</li></ol>';
+        $pdf = Pdf::html('<style>'.self::SHEET.$css.'</style>'.$body)->output();
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        $parent = ['LI', 'Lbl', ['LBody', 'P', ['L', $item]]];
+        self::assertSame(['Document', ['L', $parent, $item]], $this->structure($pdf, [6]));
+    }
+
+    #[TestWith(['height:0'])]
+    #[TestWith(['height:0;min-height:100%'])]
+    #[TestWith(['min-height:0;height:100%'])]
+    public function testZeroHeightDoesNotSelectAnEmptyChildsPage(string $size): void
+    {
+        $css = self::SHEET.'@page Cover {size:128px 96px} div {'.$size.'} p {page:Cover; width:100vw}';
+        $body = '<div><div style="page:Blank;height:100%"></div></div><p>X</p>';
+        self::assertEquals([new Paper(128, 96, 0)], Pdf::html('<style>'.$css.'</style>'.$body)->papers);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['height:0'])]
+    #[TestWith(['height:1em;box-sizing:border-box;padding-block:8px'])]
+    public function testAnUnusedPageDoesNotSupplyTheViewport(string $size): void
+    {
+        $css = self::SHEET.'@page Blank {size:1px} @page Cover {size:128px 96px} html {height:100%;width:100vw}'
+            .'div {page:Cover;'.$size.'} div::before {display:block;content:"";height:50%;page:Blank} p {page:Cover}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div><p>X</p>');
+        self::assertEquals([new Paper(128, 96, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['height:8px;padding:4px;box-sizing:border-box', 120])]
+    #[TestWith(['height:8px;border-block:4px solid;box-sizing:border-box', 120])]
+    #[TestWith(['height:10vh;padding-block:5px;box-sizing:border-box', 120])]
+    #[TestWith(['height:10vw;padding-block:6px;box-sizing:border-box', 160])]
+    #[TestWith(['height:1em;padding-block:8px;font-size:16px;box-sizing:border-box', 120])]
+    #[TestWith(['height:0;min-height:20px', 160])]
+    #[TestWith(['height:20px;padding:4px;box-sizing:border-box', 160])]
+    public function testEmptyGeneratedBlockNamesThePageOnlyWithPositiveContentHeight(string $size, int $width): void
+    {
+        $css = self::SHEET.'@page Label {size:160px 100px} div {'.$size.'}'
+            .'em::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div><em></em></div>');
+        self::assertEquals([new Paper($width, 100, 0)], $pdf->papers);
+    }
+
+    public function testAnEmptyGeneratedBlockUsesTheNamedSheetsPrintableHeight(): void
+    {
+        $css = self::SHEET.'@page Tall {size:120px 140px;margin:10px}'
+            .'html {height:100%} body {height:50%;padding-block:25px;box-sizing:border-box}'
+            .'body::before {display:block;content:"";height:100%;page:Tall;background:navy}';
+        $pdf = Pdf::html('<style>'.$css.'</style><body></body>');
+        self::assertEquals([new Paper(120, 140, 10)], $pdf->papers);
+        [$items] = $this->pages('<body></body>', $css, '');
+        self::assertEquals(new Rectangle('000080', 10, 35, 100, 10), $items[0]);
+    }
+
     #[TestWith(['height'])]
     #[TestWith(['min-height'])]
     public function testFirstPageNameSkipsAnIndefiniteEmptyBlock(string $property): void
