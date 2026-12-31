@@ -2,6 +2,8 @@
 
 `pocketarc/galley` is an experimental HTML-to-PDF engine written in PHP. It renders PDFs in the PHP process without a browser or external binaries.
 
+You can pass UTF-8 HTML to `Pdf::html()` with or without a leading byte order mark. For `<style>` elements, you can omit the `type` attribute, leave it empty or set it to `text/css`.
+
 By default, Galley uses Courier on US Letter pages and wraps text that contains printable ASCII characters and nonbreaking spaces. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
 
 Set `font-family` on the root element, `body` or any block inside `body`. In this example, Galley prints `h1` headings in Helvetica, stock codes in Courier and the rest of the text in Times-Roman.
@@ -633,7 +635,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) in 100 of its 229 visual comparisons.
+Of Proof's 230 visual comparisons, 100 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |

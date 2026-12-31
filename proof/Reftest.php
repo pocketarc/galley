@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Proof;
 
 use Dom\HTMLDocument;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 use RuntimeException;
@@ -32,7 +33,7 @@ final class Reftest
         Rasterizer $rasterizer = Rasterizer::Poppler,
     ): void {
         $html = self::read($path);
-        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        $document = Markup::parse($html);
         $links = $document->querySelectorAll('link[rel="match"], link[rel="mismatch"]');
         $link = $links->item(0);
         $href = $link?->getAttribute('href') ?? '';
@@ -48,7 +49,7 @@ final class Reftest
         $paper ??= new Paper(widthPx: 480, heightPx: 288, marginPx: 48);
         $test = Pdf::html($html, $paper, $font);
         $referenceHtml = self::read($reference);
-        $referenceDocument = HTMLDocument::createFromString($referenceHtml, LIBXML_NOERROR, 'UTF-8');
+        $referenceDocument = Markup::parse($referenceHtml);
         $control = Pdf::html($referenceHtml, $paper, $font);
 
         self::compare(
