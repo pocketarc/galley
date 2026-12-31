@@ -863,6 +863,9 @@ final class Stylesheet
                 $value = $font->style;
             } elseif ($name === 'line-height') {
                 $value = $font->lineHeightPx;
+            } elseif ($name === 'overflow-clip-margin') {
+                [$edge, $length] = $value;
+                $value = [$edge, $length?->resolveForFont($font, $this->rootFont, $paper) ?? 0];
             } elseif ($name === 'vertical-align' && $value instanceof SignedLength) {
                 $value = $value->isPercentage() ? $value->resolvePercentage($font->lineHeightPx)
                     : $value->resolveForFont($font, $this->rootFont, $paper);
@@ -1387,7 +1390,7 @@ final class Stylesheet
                 'text-decoration-thickness', 'text-underline-offset' => $display !== null,
                 'vertical-align' => $inline,
                 'background-color', 'background-clip' => $content,
-                'overflow-x', 'overflow-y' => $tag === 'html' || $tag === 'body' ? false : $block,
+                'overflow-x', 'overflow-y', 'overflow-clip-margin' => $tag === 'html' || $tag === 'body' ? false : $block,
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
                 'string-set' => $element !== null && ($content
                     || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),

@@ -670,13 +670,17 @@ final class PdfWriter
 
     private static function clipped(string $stream, ?Clip $clip, Paper $paper): string
     {
-        if ($clip === null) {
+        if ($clip === null || $stream === '') {
             return $stream;
+        }
+
+        if ($clip->right <= $clip->left || $clip->bottom <= $clip->top) {
+            return "q\n-2 -2 1 1 re W n\n".$stream."Q\n";
         }
 
         return sprintf("q\n%s %s %s %s re W n\n",
             self::points($clip->left), self::points($paper->heightPx - $clip->bottom),
-            self::points(max(0, $clip->right - $clip->left)), self::points(max(0, $clip->bottom - $clip->top)),
+            self::points($clip->right - $clip->left), self::points($clip->bottom - $clip->top),
         ).$stream."Q\n";
     }
 
@@ -688,27 +692,39 @@ final class PdfWriter
         foreach ($lines as $line) {
             $decorations = $line->decorations();
             foreach ($decorations['background'] ?? [] as $rectangle) {
-                $stream .= self::clipped(self::drawShape($rectangle, $paper), $line->clip, $paper);
+                $stream .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
             }
             foreach ($decorations['underline'] ?? [] as $rectangle) {
-                $underlines .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
+                $underlines .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
             }
             foreach ($decorations['overline'] ?? [] as $rectangle) {
-                $overlines .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
+                $overlines .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
             }
             foreach ($decorations['line-through'] ?? [] as $rectangle) {
-                $strikes .= self::clipped(self::drawDecoration($rectangle, $paper, $usesWave), $line->clip, $paper);
+                $strikes .= self::drawDecoration($rectangle, $paper, $usesWave, $line->clip);
             }
         }
 
         return [$underlines.$overlines, $strikes];
     }
 
-    private static function drawDecoration(Rectangle|PatternedLine $line, Paper $paper, bool &$usesWave): string
-    {
+    private static function drawDecoration(
+        Rectangle|PatternedLine $line,
+        Paper $paper,
+        bool &$usesWave,
+        ?Clip $clip,
+    ): string {
         if ($line instanceof Rectangle) {
-            return self::drawShape($line, $paper);
+            $area = $clip === null ? $line : $line->clipped($clip);
+
+            return $area === null ? '' : self::drawShape($area, $paper);
         }
+
+        return self::clipped(self::drawPattern($line, $paper, $usesWave), $clip, $paper);
+    }
+
+    private static function drawPattern(PatternedLine $line, Paper $paper, bool &$usesWave): string
+    {
         $bounds = $line->bounds;
         $scale = self::POINTS_PER_PX;
         $widthPt = sprintf('%.6F', $bounds->widthPx * $scale);
@@ -757,7 +773,9 @@ final class PdfWriter
         // Paths keep bullet shapes independent of the PDF reader's fonts.
         $bounds = $bullet->bounds;
         if ($bullet->symbol === ListSymbol::Square) {
-            return self::drawShape($bounds, $paper);
+            $area = $bullet->clip === null ? $bounds : $bounds->clipped($bullet->clip);
+
+            return $area === null ? '' : self::drawShape($area, $paper);
         }
 
         $radius = $bounds->widthPx / 2;

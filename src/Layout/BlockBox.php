@@ -100,18 +100,32 @@ final class BlockBox
         $right = $outer->right ?? $paper->widthPx;
         $top = $outer->top ?? 0;
         $bottom = $outer->bottom ?? $paper->heightPx;
+        $margin = $block->clipMargin;
         if ($block->clipX) {
-            $left = max($left, $this->left + $block->borderLeft);
-            $right = min($right, $this->left + $this->width - $block->borderRight);
+            [$start, $end] = match ($block->clipEdge) {
+                'content-box' => [$this->contentLeft, $this->contentLeft + $this->contentWidth],
+                'border-box' => [$this->left, $this->left + $this->width],
+                default => [$this->left + $block->borderLeft, $this->left + $this->width - $block->borderRight],
+            };
+            $left = max($left, $start - $margin);
+            $right = min($right, $end + $margin);
         }
         if ($block->clipY) {
+            [$before, $after] = match ($block->clipEdge) {
+                'content-box' => [$block->topInset, $block->bottomInset],
+                'border-box' => [0, 0],
+                default => [$block->borderTop, $block->borderBottom],
+            };
             $offset = $paper->printableTopPx - $pageTop;
-            $end = $this->bottom === null ? $pageBottom : min($pageBottom, $this->bottom - $block->borderBottom);
-            $top = max($top, $offset + max($pageTop, $this->top + $block->borderTop));
+            $expansion = max(0, $margin);
+            $start = $this->top < $pageTop ? $pageTop - $expansion : $this->top + $before - $margin;
+            $end = $this->bottom === null || $this->bottom > $pageBottom
+                ? $pageBottom + $expansion : $this->bottom - $after + $margin;
+            $top = max($top, $offset + $start);
             $bottom = min($bottom, $offset + $end);
         }
 
-        return new Clip($left, $top, $right, $bottom);
+        return new Clip($left, $top, max($left, $right), max($top, $bottom));
     }
 
     public function marker(
@@ -157,15 +171,25 @@ final class BlockBox
         return $this->left - $width;
     }
 
-    public function items(int $pageTop, int $pageBottom, int $printableTop): Generator
+    public function items(int $pageTop, int $pageBottom, int $printableTop, ?Clip $outer): Generator
     {
-        $shapes = $this->shapes($pageTop, $pageBottom, $printableTop);
+        $parts = [];
+        foreach ($this->shapes($pageTop, $pageBottom, $printableTop) as $shape) {
+            if ($outer !== null) {
+                $shape = $shape->clipped($outer);
+                if ($shape === null) {
+                    continue;
+                }
+            }
+            if ($this->block->isRule) {
+                $parts[] = $shape;
+            } else {
+                yield $shape;
+            }
+        }
         if (!$this->block->isRule) {
-            yield from $shapes;
             return;
         }
-
-        $parts = iterator_to_array($shapes);
         if ($parts === []) {
             $parts[] = new Rectangle(Color::TRANSPARENT, $this->left, $this->top + $printableTop - $pageTop,
                 $this->width, ($this->bottom ?? $pageBottom) - $this->top);

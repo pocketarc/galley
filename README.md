@@ -290,6 +290,10 @@ For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; bo
 
 Set `overflow: clip` on a block inside `body`. Galley clips the parts of letters, decorations, and list markers that extend past the block's padding edge. For horizontal clipping only, use `overflow: clip visible`. When you specify two values, the first controls horizontal clipping and the second controls vertical clipping. The clipped text remains in the PDF, and page breaks stay the same. Galley rejects content that does not fit the block.
 
+Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. Galley clips a child's ink at each ancestor's clip edge.
+
+With a negative length, Galley moves the clip edge inward (see the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin)). If a block spans pages, Galley applies the inset at the block's top and bottom. It adds no inset at page breaks.
+
 To frame a single sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. Galley resolves a child's percentage height against the content box height of its containing block. If that height depends on the block's contents, a percentage `height` behaves like `auto` and a percentage `min-height` sets no minimum. A fixed height must fit on one sheet.
 
 Set `height: 120px` and `max-height: 80px` to limit a block to 80 pixels. If `min-height` exceeds `max-height`, Galley uses `min-height`. With `height: auto`, Galley sizes the block to fit its contents. Galley rejects content that exceeds the height limit, even across multiple sheets. Set `max-block-size: none` to remove the limit.
@@ -673,7 +677,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 112 of its 256 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 112 of its 257 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -745,6 +749,8 @@ The five [HTML tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9a
 PHPUnit checks that the default `<hr>` styles match the WPT reference for `display: block`, gray color, 1-pixel border widths and automatic horizontal margins. Galley uses solid borders and zero vertical margins.
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
+
+PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley does not support `calc()` and rejects the 14 valid examples that use it.
 
 Proof pairs 7 WPT inputs with local references. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 

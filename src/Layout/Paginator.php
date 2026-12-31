@@ -408,7 +408,7 @@ final class Paginator
                         $box->bottom += $extensions[$id];
                     }
                     $painted[$id] = $box->clip($clip, $paper, $top, $bottom);
-                    foreach ($box->items($top, $bottom, $printableTop) as $item) {
+                    foreach ($box->items($top, $bottom, $printableTop, $clip) as $item) {
                         if ($item instanceof HorizontalRule && $row->markers !== []) {
                             $rule = $item;
                         } else {

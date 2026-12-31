@@ -12,6 +12,8 @@ sources:
   - proof/fixtures/generated-content-ref.html
   - proof/fixtures/block-display-print.html
   - proof/fixtures/block-display-ref.html
+  - proof/fixtures/clip-margin-print.html
+  - proof/fixtures/clip-margin-ref.html
   - proof/fixtures/flow-root-print.html
   - proof/fixtures/flow-root-ref.html
   - proof/fixtures/root-sizing-print.html
@@ -33,6 +35,8 @@ sources:
   - proof/wpt/css/css-lists/parsing/list-style-invalid.html
   - proof/wpt/css/css-lists/parsing/list-style-position-valid.html
   - proof/wpt/css/css-lists/parsing/list-style-position-invalid.html
+  - proof/wpt/css/css-overflow/parsing/overflow-clip-margin.html
+  - proof/wpt/css/css-overflow/parsing/overflow-clip-margin-computed.html
   - proof/wpt/html/rendering/non-replaced-elements/lists/lists-styles.html
   - proof/fixtures/generated-text-styles-print.html
   - proof/fixtures/generated-text-styles-ref.html
@@ -190,6 +194,7 @@ sources:
   - tests/HslColorTest.php
   - tests/HwbColorTest.php
   - tests/InkClippingTest.php
+  - tests/OverflowClipMarginTest.php
   - tests/InlineBackgroundTest.php
   - tests/InlineBaselineTest.php
   - tests/InlineColorTest.php
@@ -1563,7 +1568,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`overflow-clip-margin`](#overflow-clip-margin), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -1582,7 +1587,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](#viewport-units) use the first sheet's printable area. Percentages in [widths and their limits](#width-limits) and [horizontal margins and padding](#block-margins-and-padding) use the containing block's content width on the current sheet. On `html`, they use the printable width. [Percentage heights](#percentage-heights) require a definite height. |
+| Block dimensions, spacing, borders and [overflow clip margins](#overflow-clip-margin) | Local font size | Local line height | [Viewport units](#viewport-units) use the first sheet's printable area. Percentages in [widths and their limits](#width-limits) and [horizontal margins and padding](#block-margins-and-padding) use the containing block's content width on the current sheet. On `html`, they use the printable width. [Percentage heights](#percentage-heights) require a definite height. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
@@ -3425,7 +3430,23 @@ The underline disappears if it falls entirely below the bottom padding edge. A d
 
 Clipping affects what the reader sees. It leaves text in the PDF, so it cannot redact sensitive information. It also preserves margins, line breaks and page breaks. Galley rejects content that exceeds the block's layout limits, including its [height limits](#height-limits).
 
-Galley accepts only `visible` and `clip`. It rejects these properties on `html`, `body`, inline boxes, pages and margin boxes.
+Galley accepts only `visible` and `clip` for the overflow axes. It rejects overflow properties on `html`, `body`, inline boxes, pages and margin boxes.
+
+### Overflow clip margin
+
+[`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) changes the clipping edge only on axes set to `clip`. It accepts one box keyword (`content-box`, `padding-box` or `border-box`), one signed [length](#lengths) or both in either order. The box defaults to `padding-box` and the length to `0px`. Children do not inherit the property. Galley rejects percentages and `calc()`.
+
+| Value | Clipping edge |
+| --- | --- |
+| `content-box` | At the content edge, inside the padding |
+| `3px` | 3 pixels outside the padding edge |
+| `border-box -2px` | 2 pixels inside the outer edge of the border |
+
+When a block spans pages, a negative offset insets the top edge on the first page and the bottom edge on the last. Automatic and forced page breaks add no inset. With horizontal clipping, the left and right edges move inward on every page. A positive offset expands the clip on each page, including at page breaks.
+
+Galley follows the editor's draft for negative offsets. The [published Level 3 specification](https://www.w3.org/TR/css-overflow-3/#overflow-clip-margin) rejects them.
+
+A block's clip leaves its own background and border intact. It applies to the block's contents, including child backgrounds and borders. A child can narrow an ancestor's clip but cannot expand it. If an inset hides all the content, the content still occupies space and the text stays in the PDF.
 
 ### Block breaks
 

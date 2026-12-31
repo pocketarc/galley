@@ -33,6 +33,8 @@ final readonly class Block
     public bool $paints;
     public bool $clipX;
     public bool $clipY;
+    public string $clipEdge;
+    public int $clipMargin;
     public string $color;
     public ?string $background;
     public string $backgroundClip;
@@ -98,6 +100,7 @@ final readonly class Block
         $this->backgroundClip = $style['background-clip'] ?? 'border-box';
         $this->clipX = ($style['overflow-x'] ?? 'visible') === 'clip';
         $this->clipY = ($style['overflow-y'] ?? 'visible') === 'clip';
+        [$this->clipEdge, $this->clipMargin] = $style['overflow-clip-margin'] ?? ['padding-box', 0];
         $this->paints = $this->clipX || $this->clipY || $this->background !== null || $visibleBorder;
         $this->borderBox = ($style['box-sizing'] ?? 'content-box') === 'border-box';
         $this->width = $style['width'] ?? null;

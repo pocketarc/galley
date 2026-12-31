@@ -33,7 +33,7 @@ final class Declarations
 
     private const array ALIGNMENT_PROPERTIES = ['text-align', 'text-align-all', 'text-align-last', 'text-justify'];
     private const array BACKGROUND_PROPERTIES = ['background', 'background-color', 'background-clip'];
-    private const array BACKGROUND_BOXES = ['border-box', 'padding-box', 'content-box'];
+    private const array VISUAL_BOXES = ['border-box', 'padding-box', 'content-box'];
 
     private const array PAPER_SIZES = [
         'letter' => ['8.5in', '11in'],
@@ -764,6 +764,23 @@ final class Declarations
         if ($name === 'bookmark-state') {
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
         }
+        if ($name === 'overflow-clip-margin') {
+            $box = $length = null;
+            foreach (preg_split('/\s+/', $value, 3) as $part) {
+                if ($box === null && in_array($part, self::VISUAL_BOXES, true)) {
+                    $box = $part;
+                } elseif ($length === null) {
+                    $length = SignedLength::parse($part, viewport: true);
+                    if ($length === null) {
+                        return [];
+                    }
+                } else {
+                    return [];
+                }
+            }
+
+            return [$name => [$box ?? 'padding-box', $length]];
+        }
         if ($name === 'overflow') {
             if (!preg_match('/\A(clip|visible)(?:\s+(clip|visible))?\z/', $value, $axes)) {
                 return [];
@@ -882,7 +899,7 @@ final class Declarations
             return $name === 'background' ? $defaults : [$name => $defaults[$name]];
         }
         if ($name === 'background-clip') {
-            return in_array($value, self::BACKGROUND_BOXES, true) ? [$name => $value] : [];
+            return in_array($value, self::VISUAL_BOXES, true) ? [$name => $value] : [];
         }
         if ($name === 'background-color') {
             $color = Color::parsePaint($value);
@@ -898,7 +915,7 @@ final class Declarations
         $none = false;
         $boxes = 0;
         foreach ($parts as $part) {
-            if (in_array($part, self::BACKGROUND_BOXES, true)) {
+            if (in_array($part, self::VISUAL_BOXES, true)) {
                 if (++$boxes > 2) {
                     return [];
                 }

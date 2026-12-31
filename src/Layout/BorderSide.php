@@ -11,6 +11,13 @@ final readonly class BorderSide
 {
     private function __construct(public Rectangle $bounds, public array $corners) {}
 
+    public function clipped(Clip $clip): ?self
+    {
+        $bounds = $this->bounds->clipped($clip);
+
+        return $bounds === null ? null : new self($bounds, $this->corners);
+    }
+
     public static function shapes(
         array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height, array $styles = [],
     ): Generator {
