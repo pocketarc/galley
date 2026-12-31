@@ -69,6 +69,30 @@ final class BlockListItemTest extends PaginationTestCase
         ]], $this->structure(Pdf::html($html)->output(), [7]));
     }
 
+    #[TestWith(['background:red', ''])]
+    #[TestWith(['', 'background:navy;font:20px/8px Courier'])]
+    #[TestWith(['background:red;text-decoration:underline', 'background:yellow;text-decoration:overline'])]
+    public function testInlineListItemsPaintLikeBlocks(string $parent, string $item): void
+    {
+        $html = '<em style="'.$parent.'">Before<span style="display:list-item;list-style:none;'.$item.'">'
+            .'Text</span>After</em>';
+        $reference = str_replace(['<span', '</span>'], ['<div', '</div>'], $html);
+        self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['decimal inside', ['Lbl']])]
+    #[TestWith(['none', []])]
+    public function testListItemBetweenDescriptionGroupsKeepsReadingOrder(string $style, array $labels): void
+    {
+        $html = '<style>dl > div:nth-child(2) {display:list-item;list-style:'.$style.'}</style>'
+            .'<dl><div><dt>A</dt><dd>One</dd></div><div><dt>B</dt><dd>Two</dd></div>'
+            .'<div><dt>C</dt><dd>Three</dd></div></dl>';
+        $list = ['L', ['LI', 'Lbl', ['LBody', 'P']]];
+        $middle = ['L', ['LI', ...$labels, ['LBody', $list]]];
+        self::assertSame(['Document', $list, $middle, $list],
+            $this->structure(Pdf::html($html)->output(), [6 + count($labels)]));
+    }
+
     public function testListItemInsideATermStaysWithItsDescription(): void
     {
         $html = '<dl><dt><em><span style="display:list-item;list-style:decimal inside">Tag</span></em>'

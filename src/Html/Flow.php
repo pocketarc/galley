@@ -410,7 +410,7 @@ final readonly class Flow implements IteratorAggregate
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font->sizePx, $inline,
                     $style['vertical-align'] ?? 'baseline') : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box);
                 $empty = false;
                 if ($inlineChild) {
                     $source = null;
@@ -446,6 +446,7 @@ final readonly class Flow implements IteratorAggregate
                     $childGroup = new StructureGroup(++$nextGroup, $groupRole, $childGroup);
                 }
                 if ($tag === 'dl' || ($item !== null && $childList !== null)) {
+                    $childList?->interrupt();
                     $childList = new DescriptionList($childGroup, $this->styles);
                 }
                 $role = TextRole::tryFrom($tag) ?? TextRole::P;
