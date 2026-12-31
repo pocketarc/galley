@@ -56,7 +56,9 @@ final class SectionBlockTest extends TestCase
         $html = '<style>'.strtoupper($tag).' {'.$css.'}</style>'
             .'<'.$tag.' hidden style="color:navy"><p>Stock</p></'.$tag.'><div>Next</div>';
         $expected = '<div style="'.$css.';color:navy"><p>Stock</p></div><div>Next</div>';
-        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+        self::assertSame(1, preg_match_all('/^stream\n(.*?)endstream$/ms', Pdf::html($expected)->output(), $reference));
+        self::assertSame(1, preg_match_all('/^stream\n(.*?)endstream$/ms', Pdf::html($html)->output(), $actual));
+        self::assertSame($reference[1], $actual[1]);
     }
 
     public function testFigureMovesTheQuotationAndItsCaptionTogether(): void
@@ -90,8 +92,51 @@ final class SectionBlockTest extends TestCase
         $html = '<style>blockquote[cite="Book?a=1&b=2"] {color:navy}</style>'
             .'<figure><figcaption>Log</figcaption><blockquote CITE="Book?a=1&amp;b=2" lang="en" style="padding-left:4px">'
             .'North</blockquote><blockquote cite="book?a=1&amp;b=2">South</blockquote></figure>';
-        $expected = '<p>Log</p><p lang="en" style="color:navy;padding-left:4px">North</p><p>South</p>';
-        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertCount(1, $pages);
+        self::assertSame(['Log', 'North', 'South'], array_column($pages[0], 'text'));
+        self::assertSame(['000000', '000080', '000000'], array_column($pages[0], 'color'));
+        self::assertSame([48, 52, 48], array_column($pages[0], 'leftPx'));
+        self::assertSame('en', $pages[0][1]->language?->tag);
+        self::assertStringNotContainsString('/URI', Pdf::html($html)->output());
+    }
+
+    public function testFigureKeepsItsQuotationAndCaptionTogetherInTheTagTreeAcrossPages(): void
+    {
+        $html = '<style>@page {size:100px 80px; margin:0} @page :first {size:48px 20px}</style>'
+            .'<figure><blockquote lang="en">First Second<h2>End</h2></blockquote>'
+            .'<figcaption>Log</figcaption></figure><address>After</address>';
+        $pdf = Pdf::html($html)->output();
+        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $pdf, $matches);
+        $objects = array_combine($matches[1], $matches[2]);
+        self::assertSame(1, preg_match('~/Type /StructTreeRoot /K (\d+) 0 R~', $pdf, $root));
+        $document = $root[1];
+        self::assertSame(1, preg_match('~/S /Document /P \d+ 0 R /K \[(\d+) 0 R (\d+) 0 R\]~', $objects[$document], $body));
+        [, $figure, $address] = $body;
+        self::assertStringContainsString("/S /P /P {$document} 0 R", $objects[$address]);
+        self::assertSame(1, preg_match('~/S /Div /P '.$document.' 0 R /K \[(\d+) 0 R (\d+) 0 R\]~', $objects[$figure], $children));
+        [, $quote, $caption] = $children;
+        self::assertSame(1, preg_match('~/S /BlockQuote /P '.$figure.' 0 R /K \[(\d+) 0 R (\d+) 0 R\]~', $objects[$quote], $quoted));
+        [, $paragraph, $heading] = $quoted;
+        self::assertSame(1, preg_match('~/S /Caption /P '.$figure.' 0 R /K \[(\d+) 0 R\]~', $objects[$caption], $label));
+        self::assertStringContainsString("/S /P /P {$caption} 0 R", $objects[$label[1]]);
+        self::assertStringContainsString("/S /P /P {$quote} 0 R /Lang (en)", $objects[$paragraph]);
+        self::assertSame(2, substr_count($objects[$paragraph], '/Type /MCR '));
+        self::assertStringContainsString("/S /H2 /P {$quote} 0 R /Lang (en)", $objects[$heading]);
+        self::assertStringContainsString("/SE {$heading} 0 R", $pdf);
+        self::assertStringContainsString("/Nums [0 [{$paragraph} 0 R] 1 [{$paragraph} 0 R {$heading} 0 R {$label[1]} 0 R {$address} 0 R]]", $pdf);
+    }
+
+    public function testEmptyGroupsHaveNoTagsAndACaptionCanPrecedeTheQuotation(): void
+    {
+        $html = '<figure><blockquote> </blockquote><figcaption hidden>Draft</figcaption></figure>'
+            .'<figure><figcaption>Log</figcaption><blockquote>First</blockquote><blockquote>Second</blockquote></figure>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/S /Div '));
+        self::assertSame(1, preg_match('~/S /Div /P \d+ 0 R /K \[(\d+) 0 R (\d+) 0 R (\d+) 0 R\]~', $pdf, $children));
+        foreach ([1 => 'Caption', 2 => 'BlockQuote', 3 => 'BlockQuote'] as $index => $role) {
+            self::assertStringContainsString("\n{$children[$index]} 0 obj\n<< /Type /StructElem /S /{$role} ", $pdf);
+        }
     }
 
     public function testElementNamesStayDistinctForSelectorsAndSiblingCounts(): void
@@ -168,6 +213,8 @@ final class SectionBlockTest extends TestCase
     #[TestWith(['<blockquote cite="a" CITE="b">Text</blockquote>'])]
     #[TestWith(['<blockquote datetime="2026">Text</blockquote>'])]
     #[TestWith(['<figure><img src="chart.png"></figure>'])]
+    #[TestWith(['<h1 hidden><blockquote>Quote</blockquote></h1>'])]
+    #[TestWith(['<p>Before<figure>Text</figure></p>'])]
     public function testUnknownTagsAndUnsupportedStylesStillFail(string $input): void
     {
         $this->expectException(InvalidArgumentException::class);

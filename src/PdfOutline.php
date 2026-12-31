@@ -8,61 +8,95 @@ use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
+use PocketArc\Galley\Layout\InlineText;
 use PocketArc\Galley\Layout\TextLine;
 
 final class PdfOutline
 {
     private array $entries = [];
-    private array $pending = [];
+    private array $counters = [];
+    private int $leadingSpaces = 0;
+    private ?int $leadingStructure = null;
+    private int $leadingLine = 0;
+
+    public function __construct(private readonly ?string $language = null) {}
 
     public function add(
-        int $structureId, Bookmark $bookmark, int $pageId, float $left, float $top, TextLine $line, string $initial,
+        int $structureId, Bookmark $bookmark, int $pageId, int $pageIndex, float $left, float $top, TextLine $line,
     ): void {
-        // Bookmarks target the first line of visible text, even when the heading starts on an earlier page.
-        if (!isset($this->entries[$structureId])
-            && array_any($bookmark->label, static fn ($part) => $part instanceof CounterReference)) {
-            $this->pending[$pageId][] = $structureId;
+        if ($this->leadingStructure !== $structureId || $this->leadingLine !== $line->sourceLine) {
+            $this->leadingSpaces = 0;
         }
-        $this->entries[$structureId] ??= [
-            'level' => $bookmark->level,
-            'open' => $bookmark->open,
-            'page' => $pageId,
-            'left' => $left,
-            'top' => $top,
-            'parts' => $bookmark->label,
-            'initial' => $initial,
-            'label' => '',
-            'space' => false,
-        ];
+        $leading = $line->label !== null && ($this->entries[$structureId]['label'] ?? '') === ''
+            && trim($line->label->text, " \t".InlineText::NO_BREAK_SPACE) === '';
+        if ($leading) {
+            $this->leadingSpaces += strlen($line->label->text);
+            $this->leadingStructure = $structureId;
+            $this->leadingLine = $line->sourceLine;
+        }
+        if (!isset($this->entries[$structureId])) {
+            if (trim($line->text) === '') {
+                return;
+            }
+            $parts = $bookmark->labelParts();
+            // A full snapshot could keep a copy of every custom counter on every sheet.
+            foreach ($parts as $part) {
+                if ($part instanceof CounterReference) {
+                    $this->counters[$pageIndex][$part->name] = 0;
+                }
+            }
+            $this->entries[$structureId] = [
+                'level' => $bookmark->level,
+                'open' => $bookmark->open,
+                'page' => $pageId,
+                'index' => $pageIndex,
+                'left' => $left,
+                'top' => $top,
+                'parts' => $parts,
+                'needsText' => in_array(TextSource::Text, $parts, true),
+                'initial' => in_array(TextSource::FirstLetter, $parts, true) ? $line->firstLetter($this->language) : '',
+                'label' => '',
+                'space' => false,
+                'line' => $line->sourceLine,
+            ];
+        }
         $entry = &$this->entries[$structureId];
-        if (!$bookmark->needsText || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
+        if (!$entry['needsText'] || $leading || $line->label?->text === ''
+            || strlen($entry['label']) > PdfWriter::MAX_STRING_BYTES) {
             return;
         }
 
         // A line break adds a space to the bookmark label only if it's
         // explicit or falls between words.
-        if ($entry['space']) {
+        if ($entry['label'] !== '' && ($entry['space'] || $entry['line'] !== $line->sourceLine)) {
             $entry['label'] .= ' ';
         }
-        $entry['space'] = $line->spaceAfter;
+        if ($this->leadingSpaces > 0) {
+            $entry['label'] .= str_repeat(' ', min($this->leadingSpaces, PdfWriter::MAX_STRING_BYTES));
+            $this->leadingSpaces = 0;
+        }
+        $entry['space'] = $line->label === null && $line->spaceAfter;
+        $entry['line'] = $line->sourceLine;
 
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.
         $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($entry['label']);
-        $entry['label'] .= substr($line->original ?? $line->text, 0, $remaining);
+        $entry['label'] .= $line->label === null ? substr($line->original ?? $line->text, 0, $remaining)
+            : strtr(substr($line->label->text, 0, $remaining), "\t".InlineText::NO_BREAK_SPACE, '  ');
     }
 
-    public function resolveCounters(int $pageId, int $pages, array $counters): void
+    public function captureCounters(int $pageIndex, array $counters): void
     {
-        foreach ($this->pending[$pageId] ?? [] as $id) {
-            foreach ($this->entries[$id]['parts'] as $key => $part) {
-                if ($part instanceof CounterReference) {
-                    $text = $part->format($counters['page'], $pages, $counters);
-                    $this->entries[$id]['parts'][$key] = GeneratedText::normalize($text, false);
-                }
-            }
+        foreach ($this->counters[$pageIndex] ?? [] as $name => $_) {
+            $this->counters[$pageIndex][$name] = $counters[$name] ?? 0;
         }
-        unset($this->pending[$pageId]);
+    }
+
+    public function useDefaultCounters(int $pages): void
+    {
+        foreach (array_keys($this->counters) as $index) {
+            $this->captureCounters($index, ['page' => $index + 1, 'pages' => $pages]);
+        }
     }
 
     public function write(array &$objects): string
@@ -93,9 +127,12 @@ final class PdfOutline
                 if ($remaining === 0) {
                     break;
                 }
-                $text = match ($part) {
-                    TextSource::Text => $entry['label'],
-                    TextSource::FirstLetter => $entry['initial'],
+                $text = match (true) {
+                    $part === TextSource::Text => $entry['label'],
+                    $part === TextSource::FirstLetter => $entry['initial'],
+                    $part instanceof CounterReference => GeneratedText::normalize(
+                        $part->raw($this->counters[$entry['index']]), named: false
+                    ),
                     default => $part,
                 };
                 $label .= substr($text, 0, $remaining);

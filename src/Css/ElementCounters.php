@@ -11,7 +11,7 @@ final class ElementCounters
 
     public function apply(array $rules, int $depth): void
     {
-        // Galley applies counter-reset, counter-increment and counter-set in that order, regardless of declaration order.
+        // CSS applies counter-reset, counter-increment, then counter-set regardless of declaration order.
         foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
             $this->create($name, $depth, $value);
         }
@@ -28,8 +28,8 @@ final class ElementCounters
 
     private function create(string $name, int $depth, int $value): void
     {
-        // Resetting the same counter on a sibling replaces its previous value.
-        // Resetting it on a child creates a nested counter that stays in scope through the child's last sibling.
+        // A reset replaces a counter of the same name from an earlier sibling.
+        // A child's reset starts a nested counter that stays in scope through its last sibling.
         $this->values[$name][$depth] = $value;
         $this->created[$depth][$name] = true;
     }
@@ -54,22 +54,15 @@ final class ElementCounters
         unset($this->created[$depth]);
     }
 
-    public function fragments(CounterReference $reference, int $depth): iterable
+    public function snapshot(array $names, int $depth): array
     {
-        $name = $reference->name;
-        $level = $this->innermost($name, $depth);
-        if ($reference->separator === null) {
-            yield $reference->style->format($this->values[$name][$level]);
-            return;
+        // Storing expanded text can duplicate a long prefix for every matching element.
+        $values = [];
+        foreach ($names as $name => $nested) {
+            $level = $this->innermost($name, $depth);
+            $values[$name] = $nested ? $this->values[$name] : [$this->values[$name][$level]];
         }
 
-        $first = true;
-        foreach ($this->values[$name] as $value) {
-            if (!$first) {
-                yield $reference->separator;
-            }
-            yield $reference->style->format($value);
-            $first = false;
-        }
+        return $values;
     }
 }
