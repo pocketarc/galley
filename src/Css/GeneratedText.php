@@ -16,17 +16,17 @@ final readonly class GeneratedText
         \)\s*~Aix
         REGEX;
 
-    public bool $hasCounters;
-
-    private function __construct(private array $parts)
-    {
-        $this->hasCounters = array_any($parts, static fn ($part) => $part instanceof CounterReference);
-    }
+    private function __construct(
+        private array $parts,
+        private array $required,
+        public array $counterNames = [],
+        private array $counterValues = [],
+    ) {}
 
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
         $offset = 0;
-        $text = self::read($value, $strings, $offset, $styles, false, $pseudo);
+        $text = self::read($value, $strings, $offset, $styles, named: false, pseudo: $pseudo);
 
         return $offset === strlen($value) ? $text : null;
     }
@@ -45,7 +45,7 @@ final readonly class GeneratedText
                 return null;
             }
             $offset += strlen($token[0]);
-            $source = self::read($value, $strings, $offset, $styles, true);
+            $source = self::read($value, $strings, $offset, $styles, named: true);
             if ($source === null) {
                 return null;
             }
@@ -63,6 +63,8 @@ final readonly class GeneratedText
         string $value, array $strings, int &$offset, array $styles, bool $named, bool $pseudo = false,
     ): ?self {
         $parts = [];
+        $required = [];
+        $counterNames = [];
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
@@ -70,20 +72,25 @@ final readonly class GeneratedText
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');
             } elseif (preg_match(self::ATTRIBUTE, $value, $token, PREG_UNMATCHED_AS_NULL, $offset)) {
-                if (($token[3] !== null && !isset($strings[$token[3]])) || ($pseudo && $token[4] !== null)) {
+                [, $name, $type, $string, $content, $argument] = $token;
+                $name = strtolower($name);
+                if (($string !== null && !isset($strings[$string])) || ($pseudo && $content !== null)) {
                     return null;
                 }
                 $fallback = match (true) {
-                    $token[3] !== null => $pseudo ? $strings[$token[3]] : self::normalize($strings[$token[3]], $named),
-                    $token[4] !== null => self::source($token[5] ?? ''),
-                    $token[2] !== null => false,
+                    $string !== null => $pseudo ? $strings[$string] : self::normalize($strings[$string], $named),
+                    $content !== null => self::source($argument ?? ''),
                     default => '',
                 };
-                $parts[] = [strtolower($token[1]), $fallback];
-            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
-                if ($pseudo && ($counter->name === 'page' || $counter->name === 'pages')) {
-                    throw new InvalidArgumentException('Use the page and pages counters only in page margins, running titles or bookmarks.');
+                if ($type !== null && $string === null && $content === null) {
+                    $required[$name] = true;
                 }
+                $parts[] = [$name, $fallback];
+            } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
+                if ($pseudo) {
+                    Declarations::validateElementCounter($counter->name);
+                }
+                $counterNames[$counter->name] = $counter->separator !== null || ($counterNames[$counter->name] ?? false);
                 $parts[] = $counter;
                 continue;
             } else {
@@ -92,7 +99,14 @@ final readonly class GeneratedText
             $offset += strlen($token[0]);
         }
 
-        return $parts === [] ? null : new self($parts);
+        if ($parts === []) {
+            return null;
+        }
+        if ($pseudo && array_all($parts, static fn ($part) => is_string($part))) {
+            $parts = [implode('', $parts)];
+        }
+
+        return new self($parts, array_keys($required), $counterNames);
     }
 
     private static function source(string $argument): TextSource
@@ -100,103 +114,120 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function capture(ElementCounters $counters): self
+    public function withCounters(array $values): self
     {
-        if (!$this->hasCounters) {
-            return $this;
-        }
-
-        $parts = $this->parts;
-        foreach ($parts as $index => $part) {
-            if ($part instanceof CounterReference) {
-                $parts[$index] = $counters->capture($part);
-            }
-        }
-
-        return new self($parts);
+        return new self($this->parts, $this->required, $this->counterNames, $values);
     }
 
-    public function expand(Element $element, ElementCounters $counters, array $rules, int $depth): ?string
+    private function fragments(Element $element): iterable
     {
         $attributes = [];
-        $parts = $this->bind($element, $attributes, false, [], raw: true);
-        if ($parts === null) {
-            return null;
+        foreach ($this->parts as $part) {
+            if ($part instanceof CounterReference) {
+                yield from $part->fragments($this->counterValues[$part->name]);
+            } elseif (is_array($part)) {
+                [$name, $fallback] = $part;
+                $attributes[$name] ??= $element->getAttribute($name);
+                yield $attributes[$name] ?? $fallback;
+            } else {
+                yield $part;
+            }
         }
+    }
 
-        // If a typed attr() refers to a missing attribute and has no fallback,
-        // Galley omits the box and skips its counter changes.
-        $counters->apply($rules, $depth);
+    public function expand(Element $element): string
+    {
         $text = '';
-        foreach ($parts as $part) {
-            $fragments = $part instanceof CounterReference ? $counters->read($part, $depth)->fragments() : [$part];
-            foreach ($fragments as $fragment) {
-                if (strlen($text) + strlen($fragment) > 65535) {
-                    throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
-                }
-                $text .= $fragment;
+        foreach ($this->fragments($element) as $part) {
+            if (strlen($part) > 65535 - strlen($text)) {
+                throw new InvalidArgumentException('Generated text cannot exceed 65,535 bytes per pseudo-element.');
+            }
+            if ($text === '') {
+                $text = $part;
+            } else {
+                $text .= $part;
             }
         }
 
         return $text;
     }
 
-    public static function resolveAssignments(array $assignments, Element $element, array $generated = []): array
-    {
+    public static function resolveAssignments(
+        array $assignments, Element $element, array $names, array $pseudo = [], array $counters = [],
+    ): ?array {
+        // A missing required attribute invalidates the entire list, even if the margin never uses the affected name.
+        foreach ($assignments as [, $source]) {
+            if (!$source->hasRequiredAttributes($element)) {
+                return null;
+            }
+        }
+
         $result = [];
         $attributes = [];
         foreach ($assignments as [$name, $source]) {
-            $parts = $source->bind($element, $attributes, true, $generated);
-            if ($parts === null) {
-                return [];
+            if (isset($names[$name])) {
+                $result[] = [$name, $source->bind($element, $attributes, true, $pseudo, $counters)];
             }
-            $result[] = [$name, $parts];
         }
 
         return $result;
     }
 
-    public function resolve(Element $element, array $generated = []): ?array
+    public function hasRequiredAttributes(Element $element): bool
+    {
+        foreach ($this->required as $name) {
+            if (!$element->hasAttribute($name)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function resolve(Element $element, array $pseudo = []): array
     {
         $attributes = [];
 
-        return $this->bind($element, $attributes, false, $generated);
+        return $this->hasRequiredAttributes($element)
+            ? $this->bind($element, $attributes, false, $pseudo, $this->counterValues) : [TextSource::Text];
     }
 
-    private function bind(
-        Element $element, array &$attributes, bool $collapse, array $generated, bool $raw = false,
-    ): ?array {
-        $parts = [];
-        foreach ($this->parts as $part) {
+    private function bind(Element $element, array &$attributes, bool $named, array $pseudo, array $counters): array
+    {
+        $parts = $this->parts;
+        foreach ($this->parts as $index => $part) {
             if (is_array($part)) {
                 [$name, $fallback] = $part;
                 if (!array_key_exists($name, $attributes)) {
                     $value = $element->getAttribute($name);
-                    $attributes[$name] = $value === null || $raw ? $value : self::normalize($value, $collapse);
+                    $attributes[$name] = $value === null ? null : self::normalize($value, $named);
                 }
-                $part = $attributes[$name] ?? $fallback;
-                // If attr() has an explicit type and no fallback, a missing attribute invalidates the entire declaration at computed-value time.
-                if ($part === false) {
-                    return null;
-                }
+                $parts[$index] = $part = $attributes[$name] ?? $fallback;
             }
-            if ($part === TextSource::Before || $part === TextSource::After) {
-                $part = $generated[$part->value] ?? '';
+            if ($part instanceof CounterReference && isset($counters[$part->name])) {
+                $parts[$index] = new CounterValue($part, $counters[$part->name]);
+            } elseif ($part === TextSource::Before || $part === TextSource::After) {
+                $side = $part->value;
+                $parts[$index] = $attributes['::'.$side] ??= isset($pseudo[$side])
+                    ? MarginContent::normalize(PseudoElement::content($element, $pseudo[$side])?->expand($element) ?? '') : '';
             }
-            $parts[] = $part;
         }
 
         return $parts;
     }
 
-    public static function normalize(string $value, bool $collapse): string
+    public static function normalize(string $value, bool $named): string
     {
-        $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
-        $value = str_replace("\u{200b}", '', $value);
-        if (preg_match('/[^\x20-\x7e]/', $value)) {
+        if (preg_match('/[^\t\r\n\f\x20-\x7e\x{00a0}\x{200b}]/u', $value) !== 0) {
             throw new InvalidArgumentException('In bookmark labels and named strings, use only printable ASCII characters, whitespace, nonbreaking spaces and zero-width spaces.');
         }
 
-        return $collapse ? preg_replace('/ +/', ' ', $value) : $value;
+        if ($named) {
+            return MarginContent::collapseWhitespace($value);
+        }
+
+        $value = str_replace(["\t", "\r", "\n", "\f", "\u{00a0}"], ' ', $value);
+
+        return str_replace("\u{200b}", '', $value);
     }
 }

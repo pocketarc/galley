@@ -56,7 +56,7 @@ final class CssWordBreakTest extends PaginationTestCase
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
         $bytes = $pdf->output();
-        self::assertSame(1, substr_count($bytes, '/S /H2 '));
+        self::assertSame(['Document', 'H2', 'P', 'P'], $this->structure($bytes, [1, 3]));
         self::assertStringContainsString('/Title <'.bin2hex('id abcdef123').'>', $bytes);
         preg_match_all('/<([0-9a-f]+)> Tj/', $bytes, $text);
         self::assertSame('ID ABCDEF123ID ABCDEF123456789', hex2bin(implode('', $text[1])));
@@ -73,6 +73,18 @@ final class CssWordBreakTest extends PaginationTestCase
     {
         $css = 'html {font-size:20px;word-break:break-all} span {word-break:'.$value.'!important}';
         $body = 'ID <span style="word-break:break-all">AB<b>CDE</b>F</span>';
+        [$page] = $this->pages($body, $css, self::PAGE);
+        self::assertSame($expected, array_column($page, 'text'));
+    }
+
+    #[TestWith(['A<br>BC DEFG', ['A', 'BC', 'DEFG']])]
+    #[TestWith(['A<wbr>BC DEFG', ['ABC', 'DEFG']])]
+    #[TestWith(['AB<wbr>CDEFG', ['AB', 'CDEFG']])]
+    public function testWrappingRulesOnBreakElementsLeaveTheBreakAndSurroundingTextUnchanged(
+        string $body,
+        array $expected,
+    ): void {
+        $css = 'body {font:20px Courier;overflow-wrap:normal} br, wbr {word-break:break-all;overflow-wrap:anywhere}';
         [$page] = $this->pages($body, $css, self::PAGE);
         self::assertSame($expected, array_column($page, 'text'));
     }
@@ -141,6 +153,8 @@ final class CssWordBreakTest extends PaginationTestCase
     #[TestWith(['p {word-break:break-all;white-space:nowrap}'])]
     #[TestWith(['p {word-break:break-word;white-space:pre}'])]
     #[TestWith(['p {word-break:keep-all;overflow-wrap:normal}'])]
+    #[TestWith(['p {overflow-wrap:normal}', 'A<br style="overflow-wrap:anywhere;word-break:break-all">ABCDEFG'])]
+    #[TestWith(['p {overflow-wrap:normal}', 'A<wbr style="overflow-wrap:anywhere;word-break:break-all">ABCDEFG'])]
     #[TestWith(['p {word-break:break-all;overflow-wrap:normal}', '.......'])]
     #[TestWith(['p {word-break:break-/**/all}'])]
     #[TestWith(['@page {word-break:normal}'])]
