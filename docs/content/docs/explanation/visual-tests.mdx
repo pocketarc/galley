@@ -51,6 +51,8 @@ sources:
   - proof/fixtures/description-list-ref.html
   - proof/fixtures/ordered-list-print.html
   - proof/fixtures/ordered-list-ref.html
+  - proof/fixtures/bulleted-list-print.html
+  - proof/fixtures/bulleted-list-ref.html
   - proof/fixtures/double-decoration-print.html
   - proof/fixtures/double-decoration-ref.html
   - proof/fixtures/double-outline-print.html
@@ -661,6 +663,7 @@ sources:
   - src/Css/Color.php
   - src/Css/CompoundSelector.php
   - src/Css/CounterStyle.php
+  - src/Css/ListSymbol.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
   - src/Css/ReversedCounter.php
@@ -714,6 +717,7 @@ sources:
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
+  - src/Layout/Bullet.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
   - src/Layout/BorderSide.php
@@ -859,6 +863,7 @@ sources:
   - tests/RootLineHeightTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
+  - tests/BulletedListTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -1678,6 +1683,18 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 The rule and its reference look identical on paper. Only the rule marks a change of topic. The test follows the PDF tags to check that the first sheet has a single `Figure` labeled "Thematic break" between `One` and `Two`. On the second sheet the next `Figure` comes before `Three`. A separate check draws the same borders on a `<div>` and verifies that they stay out of the reading order.
 
+## Why the bullets change shape across sheets
+
+In `bulleted-list-print.html`, the first sheet has room for three lines. A solid disc marks `Tools`. The nested menu adds 40 pixels of padding and gives `Cut` and `Copy` hollow navy circles. The third level starts on the second sheet. Its green squares mark `Text` and `Image`. The last line returns to the first level, so `Help` gets a black disc.
+
+The reference uses four separate lists. Each sets its padding, color and [marker shape](/reference/html/#bulleted-lists) explicitly. A forced page break puts `Text` at the top of the second sheet. If Galley lost the nesting depth at the break, the square would become a disc. This pair checks the visual result, while the PHP test checks the layout independently.
+
+`BulletedListTest.php` checks the six text lines, their positions, the marker bounds and their colors. On page one the hollow bullets have 6-pixel bounds at `(75, 36)` and `(75, 56)`. The first is emitted at PDF coordinates `(58.50, 30.75)` points with a 2.25-point outer radius and a 1.50-point inner radius. The second uses the same x coordinate and `(58.50, 15.75)` points. The test checks the outer and inner Bézier paths independently of the fixture reference. It also reads 16 uppercase and lowercase `type` examples from the WPT list stylesheet.
+
+The PDF has six decorative bullet paths marked as artifacts. The paths do not create `Lbl` tags. The structure tree still keeps the list nesting across the page break with `L`, `LI` and `LBody` elements. A nested ordered list adds text markers with `Lbl` tags inside the bulleted item's `LBody`.
+
+`TextExtractionTest.php` checks that copied text from the two-page fixture is `Tools`, `Cut`, `Copy` on page one and `Text`, `Image`, `Help` on page two. The decorative shapes are absent. A mixed example copies `Tools`, `1. Cut`, `2. Copy` and `Help`, which shows that text markers remain in copied text even when they are nested in a `<ul>`.
+
 ## Why the second sheet starts with C
 
 In `ordered-list-print.html`, the outer [ordered list](/reference/html/#ordered-lists) counts down. The hidden item takes no number, so the three visible items read `3. Box`, `2. Send` and `1. Done`. The nested list under `Send` counts up in letters. The first sheet has room for three 24-pixel lines, so `A. Air` fills the last line. The next item adds two to the counter. Page two starts with `C. Sea` and the outer list resumes at `1. Done`.
@@ -1828,7 +1845,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 241 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 242 comparisons. In 106 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, five [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

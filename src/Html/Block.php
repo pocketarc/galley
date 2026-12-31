@@ -8,6 +8,7 @@ use Dom\Element;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Layout\StructureGroup;
@@ -52,7 +53,7 @@ final readonly class Block
         public ?StructureGroup $group = null,
         public bool $isRule = false,
         public ?Element $stringSource = null,
-        public ?TextRun $marker = null,
+        public TextRun|ListSymbol|null $marker = null,
     ) {
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
         $this->marginRight = array_key_exists('margin-right', $style) ? $style['margin-right'] : 0;

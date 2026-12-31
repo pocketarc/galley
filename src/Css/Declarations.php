@@ -77,7 +77,7 @@ final class Declarations
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $context)];
             } elseif ($context === DeclarationContext::Element && $name === 'list-style-type') {
-                $style = $value === 'none' ? 'none' : CounterStyle::parse($value, $counterStyles);
+                $style = ListSymbol::tryFrom($value) ?? CounterStyle::parse($value, $counterStyles);
                 $properties = $style === null ? [] : [$name => $style];
             } elseif ($context->isElement() && $name === 'quotes') {
                 $properties = match ($value) {

@@ -83,6 +83,15 @@ final class TextExtractionTest extends TestCase
         self::assertSame(["3. Box\n2. Send\nA. Air", "C. Sea\n1. Done"], $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingNestedListsOmitsDecorativeBulletsAndPreservesNumbers(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/bulleted-list-print.html');
+        self::assertIsString($html);
+        self::assertSame(["Tools\nCut\nCopy", "Text\nImage\nHelp"], $this->extractPages(Pdf::html($html)->output()));
+        $mixed = '<ul><li><h2>Tools</h2><ol><li>Cut<li>Copy</ol><li>Help</ul>';
+        self::assertSame(["Tools\n1. Cut\n2. Copy\nHelp"], $this->extractPages(Pdf::html($mixed)->output()));
+    }
+
     public function testCopyingTransformedMarkersPreservesTheirOriginalCase(): void
     {
         $html = '<ol type="a" style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'

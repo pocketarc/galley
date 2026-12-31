@@ -370,13 +370,20 @@ final class Paginator
                 foreach ($row->markers as $box) {
                     // The marker must fit beside the item's first line after pagination and alignment.
                     $marker = $box->marker($paper, $baseline);
-                    $right = $marker->textRightPx();
-                    if (round($marker->leftPx - $previousRight, 3) < 0
+                    if ($marker instanceof Bullet) {
+                        $start = $marker->bounds->leftPx;
+                        $right = $start + $marker->bounds->widthPx;
+                        $page[] = $marker;
+                    } else {
+                        $start = $marker->leftPx;
+                        $right = $marker->textRightPx();
+                        $markers[] = $marker;
+                    }
+                    if (round($start - $previousRight, 3) < 0
                         || ($line->text !== '' && round($right - $left, 3) > 0)) {
                         throw new InvalidArgumentException('Increase the list indentation or adjust the text indent to keep markers clear of the text.');
                     }
                     $previousRight = $right;
-                    $markers[] = $marker;
                 }
                 $page[] = $line->at($left, $baseline, markers: $markers);
             }
