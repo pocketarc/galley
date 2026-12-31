@@ -56,7 +56,8 @@ final class Stylesheet
     private SplObjectStorage $pseudo;
     private SplObjectStorage $labelCounters;
     private bool $mayHideElements;
-    private bool $needsElementCounters = false;
+    private bool $needsDocumentOrder = false;
+    private int $quoteDepth = 0;
     private readonly bool $mayHavePageBorder;
 
     public function __construct(
@@ -81,9 +82,9 @@ final class Stylesheet
             array_any($rules, static fn (array $style) => array_any(Declarations::BORDER_STYLES,
                 static fn (string $name) => self::reservesBorderWidth($style[$name][1] ?? null))));
         $root = $document->documentElement;
-        // Counting during pagination can advance a counter twice for the same element.
-        if ($root !== null && $this->needsElementCounters) {
-            $this->resolveCounters($root, new ElementCounters(), 0);
+        // Galley can reprocess an element during pagination. Counter values and quotation depth must follow document order.
+        if ($root !== null && ($this->needsDocumentOrder || $document->querySelector('q') !== null)) {
+            $this->resolveGeneratedValues($root, new ElementCounters(), 0, QuoteMark::DEFAULT_PAIRS);
         }
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
@@ -877,12 +878,13 @@ final class Stylesheet
                 $rules[$side] ??= [];
                 self::cascade($rules[$side], $declarations, $selector->specificity);
                 $this->pseudo[$element] = $rules;
-                $this->needsElementCounters = $this->needsElementCounters || !empty($rules[$side]['content'][1]->counterNames);
+                $content = $rules[$side]['content'][1] ?? null;
+                $this->needsDocumentOrder = $this->needsDocumentOrder || $content?->hasQuotes || !empty($content->counterNames);
             }
         }
     }
 
-    private function resolveCounters(Element $element, ElementCounters $counters, int $depth): void
+    private function resolveGeneratedValues(Element $element, ElementCounters $counters, int $depth, array $quotes): void
     {
         // Galley can read running titles from <title> and <meta> even when <head> is hidden.
         if ($element->localName === 'head') {
@@ -900,15 +902,21 @@ final class Stylesheet
         if ($hidden) {
             return;
         }
+        $quotes = $this->styles[$element]['quotes'][1] ?? $quotes;
         $sides = $this->pseudoElements($element);
+        if ($element->localName === 'q') {
+            // Authors can style quotation marks without overriding their default content.
+            $sides['before']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Open)];
+            $sides['after']['content'] ??= [[], GeneratedText::quotation(QuoteMark::Close)];
+        }
         if (isset($sides['before'])) {
-            $this->resolvePseudoCounters($element, $sides['before'], $counters, $depth + 1);
+            $this->resolvePseudoValues($element, $sides['before'], $counters, $depth + 1, $quotes);
         }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            $this->resolveCounters($child, $counters, $depth + 1);
+            $this->resolveGeneratedValues($child, $counters, $depth + 1, $quotes);
         }
         if (isset($sides['after'])) {
-            $this->resolvePseudoCounters($element, $sides['after'], $counters, $depth + 1);
+            $this->resolvePseudoValues($element, $sides['after'], $counters, $depth + 1, $quotes);
         }
         $counters->leave($depth + 1);
         if ($sides !== []) {
@@ -936,8 +944,9 @@ final class Stylesheet
         }
     }
 
-    private function resolvePseudoCounters(Element $element, array &$style, ElementCounters $counters, int $depth): void
-    {
+    private function resolvePseudoValues(
+        Element $element, array &$style, ElementCounters $counters, int $depth, array $quotes,
+    ): void {
         $content = PseudoElement::content($element, $style);
         if ($content === null) {
             return;
@@ -945,6 +954,9 @@ final class Stylesheet
         $counters->apply($style, $depth);
         if ($content->counterNames !== []) {
             $style['content'][1] = $content->withCounters($counters->snapshot($content->counterNames, $depth));
+        }
+        if ($content->hasQuotes) {
+            $style['content'][1] = $style['content'][1]->withQuotes($style['quotes'][1] ?? $quotes, $this->quoteDepth);
         }
     }
 
@@ -1026,7 +1038,7 @@ final class Stylesheet
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
                 'content' => $element === null,
-                'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
+                'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
@@ -1066,7 +1078,7 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
-        $this->needsElementCounters = $this->needsElementCounters || !empty($properties['bookmark-label'][1]->counterNames)
+        $this->needsDocumentOrder = $this->needsDocumentOrder || !empty($properties['bookmark-label'][1]->counterNames)
             || array_any($properties['string-set'][1] ?? [], static fn (array $set) => $set[1]->counterNames !== []);
         $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }

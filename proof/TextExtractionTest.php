@@ -64,6 +64,7 @@ final class TextExtractionTest extends TestCase
     #[TestWith(['html-input', ["Item 14\nReturns"]])]
     #[TestWith(['section-counters', ["1 Orders\n1.1 Items\n1.2 Prices\n1 Orders", "2 Returns\n2.1 Postage\n2 Returns"]])]
     #[TestWith(['counter-labels', ["Orders\nItems\n1.1 Items / 1\nI. Orders", "Prices\n1.2 Prices / 2\nI. Orders"]])]
+    #[TestWith(['inline-quotes', ['[Read (Orders) first.', 'Then (Returns) A3.]']])]
     #[TestWith(['first-letter-content', [
         "Apples\nOranges\nA - O", "IJssel\nKiwi\nIJ - K", "(P)ears\nZ-star\n(P) - Z",
     ]])]

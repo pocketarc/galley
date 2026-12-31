@@ -76,6 +76,13 @@ final class Declarations
             } elseif ($context !== DeclarationContext::MarginBox
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name === 'counter-increment', $context)];
+            } elseif ($context->isElement() && $name === 'quotes') {
+                $properties = match ($value) {
+                    'match-parent' => [$name => null],
+                    'auto' => [$name => QuoteMark::DEFAULT_PAIRS],
+                    'none' => [$name => []],
+                    default => self::quotes($value, $strings),
+                };
             } elseif ($context === DeclarationContext::PseudoElement && $name === 'content') {
                 $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
                     : (GeneratedText::parse($value, $strings, $counterStyles, pseudo: true)
@@ -146,6 +153,22 @@ final class Declarations
         return $declarations;
     }
 
+    private static function quotes(string $value, array $strings): array
+    {
+        $pairs = [];
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (!preg_match('/\x1f(\d+)\x1f\s*\x1f(\d+)\x1f\s*/A', $value, $pair, 0, $offset)
+                || !isset($strings[$pair[1]], $strings[$pair[2]])) {
+                return [];
+            }
+            $pairs[] = [$strings[$pair[1]], $strings[$pair[2]]];
+            $offset += strlen($pair[0]);
+        }
+
+        return $pairs === [] ? [] : ['quotes' => $pairs];
+    }
+
     private static function expandSides(array $values): array
     {
         $top = $values[0];
@@ -190,6 +213,7 @@ final class Declarations
             'word-break' => [$name => $initial ? 'normal' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
+            'quotes' => [$name => $initial ? QuoteMark::DEFAULT_PAIRS : null],
             'writing-mode' => [$name => $initial ? 'horizontal-tb' : null],
             'direction' => [$name => $initial ? 'ltr' : null],
             default => null,

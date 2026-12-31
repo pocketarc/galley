@@ -20,6 +20,7 @@ final class Markup
         'link' => ['rel', 'href'],
         'body' => self::TEXT_ATTRIBUTES,
         'blockquote' => [...self::TEXT_ATTRIBUTES, 'cite'],
+        'q' => [...self::TEXT_ATTRIBUTES, 'cite'],
         'time' => [...self::TEXT_ATTRIBUTES, 'datetime'],
         'data' => [...self::TEXT_ATTRIBUTES, 'value'],
         'ins' => [...self::TEXT_ATTRIBUTES, 'datetime', 'cite'],
@@ -47,7 +48,7 @@ final class Markup
     {
         return in_array($tag, [
             'span', 'strong', 'b', 'em', 'i', 'cite', 'dfn', 'var', 'code', 'kbd', 'samp', 'abbr', 'u', 's', 'ins', 'del',
-            'small', 'sub', 'sup', 'mark', 'time', 'data',
+            'small', 'sub', 'sup', 'mark', 'time', 'data', 'q',
         ], true);
     }
 

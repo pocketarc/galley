@@ -38,10 +38,13 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<abbr>` | Dotted underline when `title` is present |
 | `<u>`, `<ins>` | Underline |
 | `<s>`, `<del>` | Strikethrough |
+| `<q>` | Straight quotation marks |
 | `<mark>` | Black text on a yellow background |
 | `<small>` | Smaller text |
 | `<sub>` | Smaller text below the baseline |
 | `<sup>` | Smaller text above the baseline |
+
+Wrap an inline quotation in `<q>`. In every language, Galley uses straight double quotes for the outermost quotation and straight single quotes for all nested quotations. To render `<q>one <q>two</q></q>` as `[one (two)]`, use `body { quotes: "[" "]" "(" ")" }`. Use `quotes: none` to hide the quotation marks. You can use the optional `cite` attribute in CSS selectors and `attr()`.
 
 You can nest inline elements to combine styles.
 
@@ -518,7 +521,7 @@ The `appendix` counter increases only on sheets named `Appendix`. The `page` cou
 
 Use `counter(page, symbols(cyclic "Front" "Back"))` to alternate page labels between `Front` and `Back`. With `symbols(alphabetic "A" "B")`, the first four labels are `A`, `B`, `AA` and `AB`. Use quoted strings for symbols. Galley falls back to decimal numbers if the formatted value would exceed 60 Unicode code points.
 
-The separator in `counters()` appears only between nested counter values. In Galley, each sheet has one value per counter name. For example, `counters(page, ".", lower-roman)` produces the same page number as `counter(page, lower-roman)`.
+The separator in `counters()` appears only between nested counter values. Each page counter has one value per sheet. For example, `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` produce the same page number.
 
 Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `counter(page, Side)` in both the header and the footer. The labels alternate between `Front` and `Back` on successive pages. On each page, the header and footer have the same label. The name `Side` is case-sensitive. If you define `Side` again, the last matching definition replaces the entire earlier rule.
 
@@ -639,7 +642,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 103 of its 235 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 104 of its 237 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -647,6 +650,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
+| CSS Generated Content | 1 |
 | CSS Lists and Counters | 3 |
 | CSS Selectors | 8 |
 | HTML | 5 |

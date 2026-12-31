@@ -21,7 +21,15 @@ final readonly class GeneratedText
         private array $required,
         public array $counterNames = [],
         private array $counterValues = [],
+        public bool $hasQuotes = false,
+        private array $quotes = [],
+        private int $quoteDepth = 0,
     ) {}
+
+    public static function quotation(QuoteMark $mark): self
+    {
+        return new self([$mark], [], hasQuotes: true);
+    }
 
     public static function parse(string $value, array $strings, array $styles = [], bool $pseudo = false): ?self
     {
@@ -65,9 +73,13 @@ final readonly class GeneratedText
         $parts = [];
         $required = [];
         $counterNames = [];
+        $hasQuotes = false;
         while ($offset < strlen($value) && $value[$offset] !== ',') {
             if (preg_match('/\x1f(\d+)\x1f\s*/A', $value, $token, 0, $offset) && isset($strings[$token[1]])) {
                 $parts[] = $pseudo ? $strings[$token[1]] : self::normalize($strings[$token[1]], $named);
+            } elseif ($pseudo && preg_match('/((?:no-)?(?:open|close)-quote)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+                $hasQuotes = true;
+                $parts[] = QuoteMark::from(strtolower($token[1]));
             } elseif (!$pseudo && (preg_match('/content\(\s*(?:(text|first-letter|before|after)\s*)?\)\s*/Ai', $value, $token, 0, $offset)
                 || ($named && preg_match('/contents(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)))) {
                 $parts[] = self::source($token[1] ?? '');
@@ -106,7 +118,7 @@ final readonly class GeneratedText
             $parts = [implode('', $parts)];
         }
 
-        return new self($parts, array_keys($required), $counterNames);
+        return new self($parts, array_keys($required), $counterNames, hasQuotes: $hasQuotes);
     }
 
     private static function source(string $argument): TextSource
@@ -116,15 +128,32 @@ final readonly class GeneratedText
 
     public function withCounters(array $values): self
     {
-        return new self($this->parts, $this->required, $this->counterNames, $values);
+        return new self($this->parts, $this->required, $this->counterNames, $values,
+            $this->hasQuotes, $this->quotes, $this->quoteDepth);
+    }
+
+    public function withQuotes(array $pairs, int &$depth): self
+    {
+        // Each pseudo-element must start both layout passes at the same quotation depth.
+        $start = $depth;
+        foreach ($this->parts as $part) {
+            if ($part instanceof QuoteMark) {
+                $part->advance($depth);
+            }
+        }
+
+        return new self($this->parts, $this->required, $this->counterNames, $this->counterValues, true, $pairs, $start);
     }
 
     private function fragments(Element $element): iterable
     {
         $attributes = [];
+        $depth = $this->quoteDepth;
         foreach ($this->parts as $part) {
             if ($part instanceof CounterReference) {
                 yield from $part->fragments($this->counterValues[$part->name]);
+            } elseif ($part instanceof QuoteMark) {
+                yield $part->insert($this->quotes, $depth);
             } elseif (is_array($part)) {
                 [$name, $fallback] = $part;
                 $attributes[$name] ??= $element->getAttribute($name);

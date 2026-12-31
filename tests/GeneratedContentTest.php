@@ -243,6 +243,7 @@ final class GeneratedContentTest extends TestCase
     #[TestWith(['" "', 'color:navy'])]
     #[TestWith(['attr(title)', 'font-weight:bold'])]
     #[TestWith(['counter(n, symbols(cyclic " "))', 'color:navy'])]
+    #[TestWith(['no-open-quote no-close-quote', 'color:navy'])]
     public function testRepeatedPrefixesUseBoundedMemory(string $middle, string $style): void
     {
         $spaces = str_repeat(' ', 32500);
