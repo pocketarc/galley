@@ -346,6 +346,7 @@ final class Paginator
         $painted = [];
         $page = [];
         foreach ($rows as $row) {
+            $rule = null;
             foreach ($row->boxes as $box) {
                 $id = spl_object_id($box);
                 if (!isset($painted[$id])) {
@@ -353,7 +354,11 @@ final class Paginator
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
                     foreach ($box->items($top, $bottom, $printableTop) as $item) {
-                        $page[] = $item;
+                        if ($item instanceof HorizontalRule && $row->markers !== []) {
+                            $rule = $item;
+                        } else {
+                            $page[] = $item;
+                        }
                     }
                 }
             }
@@ -389,6 +394,9 @@ final class Paginator
                     $previousRight = $right;
                 }
                 $page[] = $line->at($textLeft, $baseline, markers: $markers);
+            }
+            if ($rule !== null) {
+                $page[] = $rule;
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

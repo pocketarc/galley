@@ -59,6 +59,7 @@ final class PdfOutline
                 'label' => '',
                 'space' => false,
                 'line' => $line->sourceLine,
+                'paragraph' => $line->paragraph,
             ];
         }
         $entry = &$this->entries[$structureId];
@@ -69,7 +70,8 @@ final class PdfOutline
 
         // A line break adds a space to the bookmark label only if it's
         // explicit or falls between words.
-        if ($entry['label'] !== '' && ($entry['space'] || $entry['line'] !== $line->sourceLine)) {
+        if ($entry['label'] !== '' && ($entry['space'] || $entry['line'] !== $line->sourceLine
+            || $entry['paragraph'] !== $line->paragraph)) {
             $entry['label'] .= ' ';
         }
         if ($this->leadingSpaces > 0) {
@@ -78,6 +80,7 @@ final class PdfOutline
         }
         $entry['space'] = $line->label === null && $line->spaceAfter;
         $entry['line'] = $line->sourceLine;
+        $entry['paragraph'] = $line->paragraph;
 
         // One byte past the label limit is enough to detect overflow
         // without storing the rest of the text.

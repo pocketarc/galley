@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use Dom\Element;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Layout\StructureGroup;
 
 final class DescriptionList
@@ -13,7 +14,10 @@ final class DescriptionList
     private ?StructureGroup $item = null;
     private bool $seenDescription = false;
 
-    public function __construct(private readonly ?StructureGroup $parent) {}
+    public function __construct(
+        private readonly ?StructureGroup $parent,
+        private readonly Stylesheet $styles,
+    ) {}
 
     public function interrupt(): void
     {
@@ -31,10 +35,8 @@ final class DescriptionList
             return new StructureGroup(++$nextGroup, 'LBody', $this->item);
         }
         // Lbl must wrap any blocks in the term.
-        for ($child = $entry->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
-            if (Markup::isContentBlock($child->localName)) {
-                return new StructureGroup(++$nextGroup, 'Lbl', $this->item);
-            }
+        if ($this->styles->isListItem($entry) || $this->styles->hasBlockDescendant($entry)) {
+            return new StructureGroup(++$nextGroup, 'Lbl', $this->item);
         }
 
         return $this->item;

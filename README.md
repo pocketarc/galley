@@ -138,6 +138,8 @@ Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the fi
 
 Use `<ul>` or `<menu>` for a bulleted list. Wrap each item in an `<li>` element. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley preserves the list structure in the PDF for screen readers. Because Galley draws bullets as shapes, they do not appear in copied text.
 
+To number headings, use `h2 { display: list-item; list-style: decimal inside }`. Galley preserves each heading's PDF tag and omits the number from the default bookmark text. You can also set `display: list-item` on paragraphs and inline text elements such as `span`. Each list item starts a new block.
+
 Use `list-style-position: inside` to place the marker on the first line without changing its type. Wrapped lines start at the item's content edge. To set both the marker type and position, use `list-style: upper-roman inside`. Using `list-style: inside` alone resets the marker to a solid disc. Galley does not support marker images.
 
 For labels such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }` and set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To give every item the same label, use a quoted string such as `list-style-type: "[ ] "`. Include any trailing space inside the quotes.
@@ -654,7 +656,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 245 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 108 of its 248 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -663,7 +665,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
-| CSS Lists and Counters | 5 |
+| CSS Lists and Counters | 7 |
 | CSS Selectors | 8 |
 | HTML | 5 |
 

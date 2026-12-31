@@ -16,14 +16,16 @@ final readonly class Bookmark
         private Element $element,
         public bool $open,
         private array $pseudo,
+        public ?int $groupId,
     ) {}
 
-    public static function forBlock(TextRole $role, array $style, Element $element, array $pseudo = []): ?self
-    {
+    public static function forBlock(
+        TextRole $role, array $style, Element $element, array $pseudo = [], ?int $groupId = null,
+    ): ?self {
         $level = array_key_exists('bookmark-level', $style) ? $style['bookmark-level'] : $role->bookmarkLevel();
 
         return $level === null ? null : new self($level, $style['bookmark-label'] ?? null, $element,
-            ($style['bookmark-state'] ?? 'open') === 'open', $pseudo);
+            ($style['bookmark-state'] ?? 'open') === 'open', $pseudo, $groupId);
     }
 
     public function labelParts(): array

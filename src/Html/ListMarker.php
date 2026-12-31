@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Html;
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Css\TextTransform;
+use PocketArc\Galley\Layout\StructureGroup;
 
 final readonly class ListMarker
 {
@@ -19,6 +20,7 @@ final readonly class ListMarker
         public ComputedFont $font,
         TextTransform $transform,
         public bool $inside,
+        public StructureGroup $group,
     ) {
         $this->spaceAfter = is_string($content) && str_ends_with($content, ' ');
         $this->content = $content instanceof ListSymbol ? $content

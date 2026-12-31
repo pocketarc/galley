@@ -110,11 +110,11 @@ final class BlockBox
 
         // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
         return new TextLine($text, $left, $baseline, $font->sizePx,
-            paragraph: -$this->group->id, spaceAfter: $marker->spaceAfter, color: $marker->color,
+            paragraph: -$marker->group->id, spaceAfter: $marker->spaceAfter, color: $marker->color,
             wordSpacingPx: $this->markerBreaker->wordSpacingPx,
             letterSpacingPx: strlen($text) > 1 ? $this->markerBreaker->letterSpacingPx : 0,
             original: $text === $content->text ? null : $content->text, language: $this->language,
-            font: $font->face, group: $this->group->parent);
+            font: $font->face, group: $marker->group);
     }
 
     private function markerLeft(int|float|null $width): int|float

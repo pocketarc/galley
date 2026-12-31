@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use PocketArc\Galley\Html\Markup;
+use PocketArc\Galley\Layout\InlineBox;
 
 final readonly class TextDecoration
 {
@@ -91,7 +91,7 @@ final readonly class TextDecoration
         array $style,
         TextAlignment $alignment,
         ?self $parent,
-        int $risePx = 0,
+        ?InlineBox $box = null,
     ): ?self {
         $size = $alignment->font->sizePx;
         $lines = $style['text-decoration-line'] ?? match ($tag) {
@@ -120,7 +120,8 @@ final readonly class TextDecoration
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent?->active;
-        $inline = Markup::isInlineText($tag);
+        $inline = $box !== null;
+        $risePx = $box->rise ?? 0;
         // With negative letter spacing, a child's background can cover an earlier sibling
         // even when it matches the parent's background.
         $canOverlap = $inline && $alignment->letterSpacingPx < 0;

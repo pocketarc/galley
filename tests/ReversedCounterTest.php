@@ -16,13 +16,15 @@ use PocketArc\Galley\Pdf;
 
 final class ReversedCounterTest extends TestCase
 {
-    #[TestWith(['', 10])]
-    #[TestWith(['-start', 7])]
+    #[TestWith(['not-list-item', 10])]
+    #[TestWith(['not-list-item-start', 7])]
+    #[TestWith(['list-item', 7])]
+    #[TestWith(['list-item-start', 7])]
     public function testUpstreamReversedCounter(string $suffix, int $value): void
     {
         $path = __DIR__.'/../proof/wpt/css/css-lists/';
         $streams = [];
-        foreach (['counter-reset-reversed-not-list-item'.$suffix.'.html', 'counter-'.$value.'-ref.html'] as $file) {
+        foreach (['counter-reset-reversed-'.$suffix.'.html', 'counter-'.$value.'-ref.html'] as $file) {
             $html = file_get_contents($path.$file);
             self::assertIsString($html);
             $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);

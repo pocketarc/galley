@@ -201,11 +201,12 @@ final class PdfWriter
                 $foreground .= $behind."/{$role} << /MCID {$mcid} >> BDC\nBT\n";
                 foreach ($lines as $line) {
                     if ($bookmark !== null) {
+                        $target = $bookmark->groupId === null ? $id : $groupIds[$bookmark->groupId];
                         // PDF destinations use unrotated page coordinates.
                         $left = $paper->orientation === PageOrientation::RotateLeft ? $line->textRightPx() : $line->leftPx;
                         $edge = $line->verticalTextEdgePx(bottom: $paper->orientation === PageOrientation::RotateRight);
                         $top = $paper->heightPx - max(0, min($edge, $paper->heightPx));
-                        $bookmarks->add($id, $bookmark, $pageId, $pageIndex,
+                        $bookmarks->add($target, $bookmark, $pageId, $pageIndex,
                             $left * self::POINTS_PER_PX, $top * self::POINTS_PER_PX, $line);
                     }
                     $foreground .= self::drawLine($line, $paper, $fontIds, $mapped, $languageIds);

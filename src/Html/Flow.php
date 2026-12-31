@@ -306,6 +306,7 @@ final readonly class Flow implements IteratorAggregate
         Length|int|null $tabSize = null,
         ?StructureGroup $group = null,
         ?DescriptionList $list = null,
+        ?Bookmark $parentBookmark = null,
     ): Generator {
         $empty = true;
         $listGroup = null;
@@ -383,15 +384,18 @@ final readonly class Flow implements IteratorAggregate
                 }
                 continue;
             }
-            if ($tag === 'li') {
-                $listGroup ??= new StructureGroup(++$nextGroup, 'L', $group);
+            $item = null;
+            if ($tag === 'li' || ($node instanceof Element && $this->styles->isListItem($node))) {
+                if ($listGroup === null || $listGroup->parent !== $childGroup) {
+                    $listGroup = new StructureGroup(++$nextGroup, 'L', $childGroup);
+                }
                 $item = new StructureGroup(++$nextGroup, 'LI', $listGroup);
                 $childGroup = new StructureGroup(++$nextGroup, 'LBody', $item);
             } elseif ($listGroup !== null && !Markup::isMetadata($tag)) {
                 $listGroup = null;
             }
-            $inlineChild = Markup::isInlineText($tag);
-            if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
+            $inlineChild = $item === null && Markup::isInlineText($tag);
+            if ($item !== null || $inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
@@ -406,7 +410,7 @@ final readonly class Flow implements IteratorAggregate
                 $font = $childAlignment->font;
                 $box = $inlineChild ? InlineBox::forChild($font, $alignment->font->sizePx, $inline,
                     $style['vertical-align'] ?? 'baseline') : null;
-                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box->rise ?? 0);
+                $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box);
                 $empty = false;
                 if ($inlineChild) {
                     $source = null;
@@ -418,7 +422,7 @@ final readonly class Flow implements IteratorAggregate
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
-                        $childTabSize, $childGroup, $childList);
+                        $childTabSize, $childGroup, $childList, $parentBookmark);
                     if ($source !== null) {
                         yield ElementStrings::end();
                         unset($this->inlineStrings[$node]);
@@ -439,20 +443,28 @@ final readonly class Flow implements IteratorAggregate
                     default => null,
                 };
                 if ($groupRole !== null) {
-                    $childGroup = new StructureGroup(++$nextGroup, $groupRole, $group);
+                    $childGroup = new StructureGroup(++$nextGroup, $groupRole, $childGroup);
                 }
-                if ($tag === 'dl') {
-                    $childList = new DescriptionList($group);
+                if ($tag === 'dl' || ($item !== null && $childList !== null)) {
+                    $childList?->interrupt();
+                    $childList = new DescriptionList($childGroup, $this->styles);
                 }
+                $role = TextRole::tryFrom($tag) ?? TextRole::P;
+                $bookmarkGroup = null;
+                if (($role !== TextRole::P || isset($style['bookmark-level'])) && $this->styles->hasBlockDescendant($node)) {
+                    $bookmarkGroup = ++$nextGroup;
+                    $childGroup = new StructureGroup($bookmarkGroup, $role->name, $childGroup);
+                }
+                $bookmark = $parentBookmark ?? Bookmark::forBlock($role, $style, $node,
+                    $this->styles->pseudoElements($node), $bookmarkGroup);
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
-                    group: $childGroup, list: $childList);
-                $role = TextRole::tryFrom($tag) ?? TextRole::P;
-                $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node));
-                $marker = isset($style['marker'])
-                    ? $this->styles->listMarker($node, $style, $font, $style['text-transform'] ?? $transform) : null;
-                yield new Block($style, $children, $pageName, $childAlignment, $role,
+                    group: $childGroup, list: $childList, parentBookmark: $bookmark?->groupId === null ? null : $bookmark);
+                // The marker belongs to the list item even when it contains a nested structure group such as a block quote.
+                $marker = $item !== null && isset($style['marker'])
+                    ? $this->styles->listMarker($node, $style, $font, $style['text-transform'] ?? $transform, $item) : null;
+                yield new Block($style, $children, $pageName, $childAlignment, $bookmarkGroup === null ? $role : TextRole::P,
                     $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
                     isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,
                     marker: $marker, wrapping: $childWrapping->mode ?? WrapMode::AllowSplits);

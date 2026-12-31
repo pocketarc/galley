@@ -10,6 +10,8 @@ sources:
   - proof/TextExtractionTest.php
   - proof/fixtures/generated-content-print.html
   - proof/fixtures/generated-content-ref.html
+  - proof/fixtures/block-list-items-print.html
+  - proof/fixtures/block-list-items-ref.html
   - proof/fixtures/bulleted-list-print.html
   - proof/fixtures/bulleted-list-ref.html
   - proof/fixtures/list-counter-styles-print.html
@@ -135,6 +137,7 @@ sources:
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
+  - tests/BlockListItemTest.php
   - tests/BlockSpacingTest.php
   - tests/BlockWidthTest.php
   - tests/BorderColorTest.php
@@ -283,7 +286,7 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Text markers in ordered and bulleted lists get label tags (`Lbl`). Visible description-list terms also get `Lbl` tags, including plain terms and terms containing blocks. Shape bullets are decorative paths and have no label tag. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. An empty block produces no text tag unless it has a text list marker.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Text [list markers](#list-markers) get label tags (`Lbl`). Visible description-list terms also get `Lbl` tags, including plain terms and terms containing blocks. Shape bullets are decorative paths and have no label tag. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, text with `display: inline`, `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. An empty block produces no text tag unless it has a text list marker.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 tags for paragraphs, headings, list labels and [horizontal rules](/reference/html/#horizontal-rules) combined. A paragraph that spans several pages counts once on each of those pages. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
@@ -322,7 +325,7 @@ Zero-width spaces count as text for `:empty`. They add no element for a selector
 
 ### Wrapping between characters
 
-Set [`line-break`](https://www.w3.org/TR/css-text-3/#line-break-property) on `html`, `body` or a [content block](/reference/html/#content-blocks). Child blocks inherit the setting. Galley accepts two values.
+Set [`line-break`](https://www.w3.org/TR/css-text-3/#line-break-property) on `html`, `body`, a [content block](#content-blocks) or a [CSS list item](#css-list-items). Child blocks inherit the setting. Galley accepts two values.
 
 | Value | Where the line ends |
 | --- | --- |
@@ -342,7 +345,7 @@ In Courier the first paragraph prints `ID ABC` above `DEF`. The second prints `I
 
 With `anywhere`, a space or `<wbr>` has the same priority as every other place the line can wrap. Galley still trims collapsed spaces at the edges of a line. A `<br>` or a newline preserved by [`white-space: pre-line`](/reference/html/#white-space) still ends the line.
 
-Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on inline elements, on `@page` or in its margin boxes. If the next character alone exceeds the available width, both modes raise `InvalidArgumentException`.
+Galley rejects `loose`, `normal` and `strict`. You cannot set `line-break` on elements with `display: inline`, on `@page` or in its margin boxes. If the next character alone exceeds the available width, both modes raise `InvalidArgumentException`.
 
 ### Breaks within words
 
@@ -551,7 +554,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`list-style` and its longhands](#list-marker-position), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](/reference/html/#document-metadata-in-page-margins). |
@@ -559,7 +562,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` plus `cite` on `<blockquote>`, `start`, `reversed` and `type` on `<ol>`, `type` on `<ul>`, and `value` and `type` on `<li>` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space by default. With [`display: list-item`](#css-list-items), start a new block. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`list-style` and its longhands](#list-marker-position), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). Galley also accepts [`word-break`](#breaks-within-words) and [`overflow-wrap`](#long-words) on `<br>`, but neither has any effect. |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. Neither `word-break` nor `overflow-wrap` has any effect here. |
 
@@ -595,7 +598,7 @@ The time prints in navy. Galley strikes through `$24` and underlines `$18` in gr
 
 ### Block languages
 
-`lang` on `html` sets the document default. A `body` or [content block](/reference/html/#content-blocks) with its own `lang` sets the language for that block and its descendants. The nearest declaration wins. Use `lang=""` for an unknown language. Galley rejects `lang` on `br` and `wbr`.
+`lang` on `html` sets the document default. A `body`, [content block](#content-blocks) or [CSS list item](#css-list-items) with its own `lang` sets the language for that block and its descendants. The nearest declaration wins. Use `lang=""` for an unknown language. Galley rejects `lang` on `br` and `wbr`.
 
 ```html
 <html lang="en">
@@ -670,7 +673,7 @@ By default, the rule fills the available width. It has a solid 1-pixel border on
 
 The example clears all four borders and adds a single top border. The automatic margins center the line. In a 160-pixel block the line measures 80 pixels and leaves 40 pixels on each side. To keep the rule with the next paragraph when both fit on a sheet, set `break-after: avoid`.
 
-Galley puts one `Figure` tag between the two paragraphs in the PDF reading order. Its alternative text is "Thematic break", marked as English. The rule adds no printed text or bookmark. For a decorative line, use a [border](/reference/html/#block-borders) on a paragraph or `<div>`. Galley marks those borders as PDF artifacts.
+Galley puts one `Figure` tag between the two paragraphs in the PDF reading order. Its alternative text is "Thematic break", marked as English. The rule adds no printed text by default. With [`display: list-item`](#css-list-items), any text marker precedes the `Figure` in reading order. The rule creates no bookmark. For a decorative line, use a [border](/reference/html/#block-borders) on a paragraph or `<div>`. Galley marks those borders as PDF artifacts.
 
 A rule uses [block layout](/reference/html/#block-layout). Setting `border-color: transparent` keeps the space and the tag. Setting `display: none` removes both. A rule whose total height is zero also has no tag.
 
@@ -696,9 +699,9 @@ The `reversed` attribute makes the list count down, even with `reversed="false"`
 
 Each `<ol>`, `<ul>` and `<menu>` resets the [element counter](#element-counters) named `list-item`. Each nested list starts its own count. A CSS `counter-reset` on the list replaces the HTML reset, including `start` and `reversed`. The first item applies its step to the CSS reset value. For example, `counter-reset: reversed(list-item) 9` gives 8 and 7 for the first two items. A CSS `counter-set` on an item overrides `value`, even with `counter-set: none`.
 
-Each item adds 1, or subtracts 1 for a reversed counter, unless `counter-increment` names `list-item`. Use `counter-increment: list-item 0` to repeat a number. With `counter-increment: none`, the automatic step still applies.
+Each [CSS list item](#css-list-items), including an `<li>` with its default display, adds 1 by default. For a reversed counter, it subtracts 1. An explicit increment for `list-item` replaces that step. Use `counter-increment: list-item 0` to repeat a number. With `counter-increment: none`, the automatic step still applies.
 
-Galley takes the marker's number before processing `li::before`. In [generated text](#generated-text), `counter(list-item)` prints the current number and `counters(list-item, ".")` joins the numbers from the outermost list to the innermost, as in `2.3`.
+Galley takes the marker's number before processing the item's `::before`. In [generated text](#generated-text), `counter(list-item)` prints the current number and `counters(list-item, ".")` joins the numbers from the outermost list to the innermost, as in `2.3`.
 
 #### Marker styles
 
@@ -712,7 +715,7 @@ Galley takes the marker's number before processing `li::before`. In [generated t
 
 An ordered list defaults to decimal. An item inherits its list's style unless it has its own recognized `type` or CSS rule. On either element, `list-style-type` overrides `type`. Letters continue from `Z` to `AA` and use decimal below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero`, which pads 0 through 9 to two digits.
 
-`list-style-type: none` hides the default marker and keeps the automatic counter step. On `<ul>` and `<li>`, `type="none"` has the same effect. `<ol>` has no HTML `type="none"` hint. [`::marker`](#list-markers) can still supply a custom label. With [`display: block`](#display) on an item, Galley omits both the marker and the automatic step. `display: list-item` enables the automatic step again.
+`list-style-type: none` hides the default marker and keeps the automatic counter step. On `<ul>` and `<li>`, `type="none"` has the same effect. `<ol>` has no HTML `type="none"` hint. [`::marker`](#list-markers) can still supply a custom label. With [`display: block`](#display) on `<li>`, Galley omits both the marker and the automatic step. `display: list-item` enables the automatic step again.
 
 The HTML hints `a`, `A`, `i` and `I` use the current [counter style definitions](#named-counter-styles). For example, with `@counter-style lower-alpha { system: cyclic; symbols: "X" }`, `type="a"` on an `<ol>` or `<li>` gives the marker `X.`. CSS `lower-alpha` and `lower-latin` give the same result unless you define `lower-latin` separately.
 
@@ -758,15 +761,41 @@ Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list
 
 Use `list-style-type` on any list element or on an individual item. `<ol>`, `<ul>`, `<menu>` and `<li>` accept the shapes above, `none`, [numbering styles](#ordered-lists) and [custom labels](#custom-list-labels) through CSS. On `<ul>` and `<li>`, the HTML `type` attribute accepts `disc`, `circle`, `square` and `none` without regard to ASCII letter case. Galley does not support a `type` attribute on `<menu>`. A CSS rule on the same element takes precedence.
 
-A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` on an item omits its marker and automatic counter step. With `display: list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
+A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` on `<li>` omits its marker and automatic counter step. With `display: list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
 
 With the default outside position, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). A hollow circle uses an even-odd fill with an inner radius two thirds of the outer radius.
 
 Copying the text omits the shape. The `list-item` counter still advances, so `li::before { content: counter(list-item) }` can show the number alongside the bullet. A nested ordered list uses its own counter and can produce text labels inside a bulleted item's `LBody`.
 
+### CSS list items
+
+Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items) on `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley lays out each item as a block. Only `<li>` requires an `<ol>`, `<ul>` or `<menu>` parent.
+
+```html
+<style>
+  section { counter-reset: list-item; list-style: decimal inside }
+  h2 { display: list-item }
+</style>
+<section>
+  <h2>Pack</h2>
+  <p>Check the label.</p>
+  <h2>Send</h2>
+</section>
+```
+
+The headings print as `1. Pack` and `2. Send`. Each section restarts the numbering. The paragraph separates the headings into two lists (`L`) in the PDF without interrupting the count. Each item has a label (`Lbl`) and a body (`LBody`) containing the `H2` tag. The default bookmarks read `Pack` and `Send`.
+
+Consecutive sibling items share a PDF list. An `<li>` and a `span` with `display: list-item` use the same [`list-item` counter](#the-list-item-counter) unless a reset starts a new count. Numbering starts at 1 by default.
+
+`list-style-type: none` hides the default marker. `::marker { content: none }` suppresses the marker regardless of type. Both preserve the block and its automatic counter step. `display: none` excludes the whole subtree from the count.
+
+The [`list-style` shorthand and its longhands](#list-marker-position) apply to `html`, `body`, content blocks and inline text elements. An ancestor can pass them down even if it has no marker. The initial marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
+
+An inline text element accepts [block properties](#block-layout) such as `width`, `height` and `break-before` only when `list-item` wins the [cascade](#css-rules). For example, `span { width: 48px }` can precede `span { display: list-item }`. If `inline` or `none` wins, that width raises `InvalidArgumentException`. Galley also rejects block properties on matching inline text elements in inactive rules such as `@media screen`. [Bookmark properties](#bookmark-properties) still apply only to headings and paragraphs.
+
 ### List marker position
 
-Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on `ol`, `ul`, `menu` or `li`. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
+Set [`list-style-position`](https://www.w3.org/TR/css-lists-3/#list-style-position-property) on a [list item](#css-list-items) or an ancestor. Items and nested lists inherit the position. The list keeps its default padding unless you change it.
 
 | Value | Where the marker appears |
 | --- | --- |
@@ -804,7 +833,7 @@ The shorthand and all three longhands accept `initial`, `inherit` and `unset`. T
 
 ### Custom list labels
 
-Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on `ol`, `ul`, `menu` or `li`. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
+Set [`list-style-type`](https://www.w3.org/TR/css-lists-3/#list-style-type-property) on a [list item](#css-list-items) or an ancestor. The following values work alongside the built-in [numbers](#ordered-lists) and [bullets](#bulleted-lists).
 
 | Value | First three labels | Spacing |
 | --- | --- | --- |
@@ -838,7 +867,7 @@ Custom names are case-sensitive. With only `Step` defined, `list-style-type: ste
 
 ### List markers
 
-Use [`::marker`](https://www.w3.org/TR/css-lists-3/#marker-pseudo) to style the default marker or replace it with text. It applies only to `<li>` elements with `display: list-item`. Place `::marker` at the end of the selector, outside any function. Galley rejects the single-colon spelling `:marker`.
+Use [`::marker`](https://www.w3.org/TR/css-lists-3/#marker-pseudo) to style the default marker or replace it with text. A bare `::marker` applies to every [list item](#css-list-items), including `<li>` by default. Galley ignores matches on elements whose final display is `block`, `inline` or `none`. Place `::marker` at the end of the selector, outside any function. Galley rejects the single-colon spelling `:marker`.
 
 ```html
 <style>
@@ -868,7 +897,7 @@ The first label reads `(3)` and the second reads `OK`. Both print in bold navy t
 
 Galley rejects other properties on `::marker`, including `display`, margins, backgrounds, `counter-increment`, `text-transform`, `letter-spacing` and `word-spacing`. Set case and spacing on the item. A rule shared with `::before` or `::after` must use properties that each selector supports.
 
-Custom labels and explicit `content` values must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion and applies the same [marker limits](#marker-placement-and-pdf-tags) to both. It preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
+Custom labels and explicit `content` values must fit on one line at the chosen [marker position](#list-marker-position). Galley accepts up to 65,535 printable ASCII characters after expansion and applies the same [marker limits](#marker-placement-and-pdf-tags) to both. For `::marker` text, Galley preserves spaces and adds no punctuation or gap. Include a trailing space in `content` to separate the marker from the text.
 
 The marker reads counters after the item's own changes and before `::before`. Both `counter()` and `counters()` accept [named counter styles](#named-counter-styles). For example, `content: counters(list-item, ".") ") "` gives the first item nested under item 3 the label `3.1)`. Galley rejects the page counters `page` and `pages` here.
 
@@ -925,9 +954,11 @@ In the PDF structure tree, a `<figure>` with visible text or a tagged horizontal
 
 `<h1>` through `<h6>` produce PDF structure tags `H1` through `H6`. The element name sets the level. Nesting an `<h1>` inside an `<article>` or `<section>` leaves it at level 1. Inside an `<hgroup>`, a subtitle in a `<p>` keeps its paragraph tag.
 
-Use text and inline elements such as `<span>` and `<br>` inside a heading. Galley throws an `InvalidArgumentException` for a block element such as `<div>` inside a heading, even if a `<span>` wraps the block.
+Use text and inline elements such as `<span>` and `<br>` inside a heading. Galley throws an `InvalidArgumentException` for an HTML [content block](#content-blocks) such as `<div>` inside a heading, even if a `<span>` wraps the block.
 
-A heading counts toward the [tag limit](/reference/html/#text) only on pages where it has text. For example, `<h1><br></h1>` leaves a blank line and adds no heading tag.
+An inline text element inside a heading can use [`display: list-item`](#css-list-items). For example, with `span { display: list-item; list-style: decimal inside }`, `<h2>One<em><span>Two</span><span>Three</span></em>Four</h2>` produces one `H2` containing the text `One`, a two-item list and the text `Four`. The default bookmark reads `One Two Three Four`, even across a page break.
+
+A heading with a nested list uses a grouping tag. Its paragraphs and list labels count toward the [page limit on tags](/reference/html/#text). A plain heading counts only on pages where it has text. For example, `<h1><br></h1>` leaves a blank line and adds no heading tag.
 
 Headings inherit their [font family](/reference/html/#block-fonts), [style](/reference/html/#font-style), [weight](/reference/html/#font-weight), [size and line height](/reference/html/#block-font-size-and-line-height) from their parent. Galley adds no extra margins. Use `h1 { font-size: 150%; font-weight: bold }` for larger, bold level 1 headings.
 
@@ -956,7 +987,7 @@ Galley nests each bookmark under the nearest preceding bookmark with a smaller l
 
 Here `Orders` and `Shipping` appear at the top level. Both `Returns` and `Refunds` sit directly under `Orders`. Skipping level 2 before `Returns` leaves its PDF structure tag at `H3`.
 
-The default label omits [generated text](#generated-text). A heading that prints only generated text creates a bookmark with a blank label.
+The default label omits [list markers](#list-markers) and [generated text](#generated-text). A heading that prints only generated text creates a bookmark with a blank label.
 
 The default label keeps the original capitalization even with [`text-transform`](/reference/html/#letter-case). Line breaks between words become spaces. A word that wraps in the middle stays intact, even across pages. If a label exceeds 65,535 ASCII characters, Galley keeps the first 65,532 and adds `...`. The full text still prints.
 
@@ -1195,7 +1226,7 @@ The counter starts at 4. Each visible heading subtracts 1 before its prefix prin
 
 Only the declarations that win the [cascade](#css-rules) contribute to an automatic start. Galley adds up the increments for that counter on each box to get its step. For example, `counter-increment: step -3 step 1` gives a step of `-2`. An element, its `::before` and its `::after` count as separate boxes.
 
-A nested reset of the same name starts a separate count. Galley skips hidden subtrees and suppressed prefixes and suffixes. An empty prefix with `content: ""` still counts.
+A nested reset of the same name starts a separate count. Galley skips hidden subtrees and suppressed prefixes and suffixes. An empty prefix with `content: ""` still counts. For `reversed(list-item)`, each [list item](#css-list-items) contributes its automatic step of `-1` unless an explicit increment for `list-item` replaces it. Suppressing the marker leaves the step unchanged.
 
 Galley calculates the [automatic start](https://drafts.csswg.org/css-lists-3/#instantiating-counters) in document order.
 
@@ -1951,12 +1982,16 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html`, `body` and [content blocks](/reference/html/#content-blocks) except `li` | `block` | `none`, `flow`, `block flow`, `flow block` |
-| `li` | `list-item` | `none`, the block values above, or `list-item` with `block`, `flow` or both in any order |
-| [Inline text elements](/reference/html/#inline-fonts), `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
+| `html` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `body` and [content blocks](#content-blocks) except `li` | `block` | `none`, `flow`, `block flow`, `flow block`, [`list-item`](#css-list-items) |
+| `li` | `list-item` | `none`, `block`, `flow`, `block flow`, `flow block` |
+| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, [`list-item`](#css-list-items) |
+| `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
-On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
+Combine `list-item` with `block`, `flow` or both in any order. For example, `flow list-item block` and `list-item` have the same effect. Galley rejects `inline list-item` and `flow-root list-item`. On `<li>`, `block`, `flow`, `block flow` and `flow block` remove the marker and automatic counter step. The item keeps its `LI` tag if it has tagged content.
+
+A winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
 Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space in the body and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](/reference/html/#document-metadata-in-page-margins).
 
@@ -1979,7 +2014,7 @@ Directly inside `@page`, Galley accepts all the `display` values in the table ab
 
 ## Named pages
 
-The `page` property applies to `html`, `body` and [content blocks](/reference/html/#content-blocks). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
+The `page` property applies to `html`, `body`, [content blocks](#content-blocks) and [CSS list items](#css-list-items). It takes one name or the keyword `auto` (the default). With `auto`, the element uses the nearest ancestor's explicit page name. If no ancestor supplies a name, the page is unnamed.
 
 Names are case-sensitive, unescaped ASCII identifiers. A name starts with a letter or underscore, optionally preceded by a hyphen, or with two hyphens. The remaining characters can be letters, digits, underscores or hyphens. Examples include `Report_2-A`, `-notes`, `--part` and `none`. The keyword `auto` is case-insensitive.
 
@@ -2407,7 +2442,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text, [element counters](/reference/html/#numbers-in-titles-and-bookmarks) and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. A [heading](/reference/html/#headings) can contain text and inline elements only.
+Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text, [element counters](/reference/html/#numbers-in-titles-and-bookmarks) and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. When a [list item](#css-list-items) occurs inside the source element, `content()` separates the item's text from the surrounding words with spaces and omits the marker.
 
 Use [`content(before)` or `content(after)`](#generated-text) for the element's generated prefix or suffix. Use [`content(first-letter)`](#first-letters) for its initial.
 
@@ -3079,7 +3114,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-The properties in this table apply to `body` and [content blocks](/reference/html/#content-blocks). Both accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table apply to `body`, [content blocks](#content-blocks) and [inline text elements with `display: list-item`](#css-list-items). All three accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3116,7 +3151,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `body` and content blocks, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
+- On `body`, content blocks and CSS list items, Galley rejects `max-block-size`, nonzero top and bottom margins and nonzero percentages for top and bottom padding.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3138,7 +3173,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-On `body` and each [content block](/reference/html/#content-blocks), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
+On `body`, [content blocks](#content-blocks) and [CSS list items](#css-list-items), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3180,7 +3215,7 @@ If adjacent borders have different colors, they meet along the diagonal from the
 
 #### Logical border widths, styles and colors
 
-The [writing mode](/reference/html/#writing-mode-and-direction) determines which edges each property sets. The same mapping applies to `body`, [content blocks](/reference/html/#content-blocks), [pages](/reference/html/#page-borders) and [margin boxes](/reference/html/#margin-box-borders).
+The [writing mode](/reference/html/#writing-mode-and-direction) determines which edges each property sets. The same mapping applies to `body`, [content blocks](#content-blocks), [CSS list items](#css-list-items), [pages](/reference/html/#page-borders) and [margin boxes](/reference/html/#margin-box-borders).
 
 | Property | Start | End |
 | --- | --- | --- |
@@ -3266,7 +3301,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text indentation
 
-Use `text-indent` on `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
+Use `text-indent` on `html`, `body`, [content blocks](#content-blocks), [CSS list items](#css-list-items), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
 
 | Value | Lines that move 24 pixels to the right with left alignment |
 | --- | --- |
@@ -3293,7 +3328,7 @@ Galley subtracts the indent before wrapping and [aligning](/reference/html/#text
 
 ## Letter and word spacing
 
-Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](/reference/html/#content-blocks), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). The two properties inherit independently. Use `normal` to reset either adjustment to zero.
+Use `letter-spacing` and `word-spacing` on `html`, `body`, a [content block](#content-blocks), a [CSS list item](#css-list-items), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default) or one signed [length](/reference/html/#lengths). The two properties inherit independently. Use `normal` to reset either adjustment to zero.
 
 Galley checks the winning values on each visible block, including empty blocks. Invalid spacing on a parent raises an error even if every child resets that property to `normal`.
 
@@ -3312,7 +3347,7 @@ Galley checks the winning values on each visible block, including empty blocks. 
 
 In Courier, the three characters in `A B` take 36 pixels. The two gaps add 4 pixels and the space gains another 4. The result fills exactly 44 pixels. The `C` wraps onto the next line. Galley adds no spacing at either edge of a line. [Justification](/reference/html/#text-alignment) distributes any space left after these adjustments.
 
-An inline element boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on inline elements. It also rejects percentages and `calc()`.
+An inline element boundary or an unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing between adjacent letters unchanged. Galley rejects these properties on elements with `display: inline`. It also rejects percentages and `calc()`.
 
 A page inherits both adjustments from `html`. Each margin box inherits them from its page. A length keeps the pixel value it had where you set it.
 
@@ -3336,7 +3371,7 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Text alignment
 
-`text-align`, `text-align-all`, `text-align-last` and `text-justify` apply to `html`, `body`, [content blocks](/reference/html/#content-blocks), `@page` and [margin boxes](/reference/html/#margin-boxes). Galley aligns each line in the space left after [indentation](/reference/html/#text-indentation) on the current sheet. Alignment leaves line breaks and page breaks unchanged.
+`text-align`, `text-align-all`, `text-align-last` and `text-justify` apply to `html`, `body`, [content blocks](#content-blocks), [CSS list items](#css-list-items), `@page` and [margin boxes](/reference/html/#margin-boxes). Galley aligns each line in the space left after [indentation](/reference/html/#text-indentation) on the current sheet. Alignment leaves line breaks and page breaks unchanged.
 
 The `text-align` shorthand sets two properties. Each takes one case-insensitive keyword and inherits independently after the [cascade](/reference/html/#css-rules).
 
@@ -3361,7 +3396,7 @@ The shorthand `text-align: justify-all` sets both properties to `justify`. With 
 
 Galley measures the visible text using the font's character advances, including spaces between words. A trailing space kept for PDF text extraction takes no part in alignment or justification.
 
-Alignment in `@page` affects [margin labels](/reference/html/#margin-boxes) that inherit it. It leaves the document body unchanged. Galley rejects text alignment on inline elements and rejects `direction: rtl`.
+Alignment in `@page` affects [margin labels](/reference/html/#margin-boxes) that inherit it. It leaves the document body unchanged. Galley rejects text alignment on elements with `display: inline` and rejects `direction: rtl`.
 
 ### Justification method
 
@@ -3398,11 +3433,11 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` and [margin boxes](/reference/html/#margin-box-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body` | With `border-box`, `padding-box` or `content-box`, the `body` background shows through the gaps in double borders on both `body` and `@page`. |
-| `background`, `background-color` | [Content blocks](/reference/html/#content-blocks) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
-| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](/reference/html/#content-blocks) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
-| `background`, `background-color` | [Inline text elements](/reference/html/#inline-fonts) | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
-| [`background-clip`](/reference/html/#background-clipping) | [Inline text elements](/reference/html/#inline-fonts) | `border-box`, `padding-box` and `content-box` give the same highlight because inline text has no padding or borders. |
-| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `body` and [content blocks](/reference/html/#content-blocks) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
+| `background`, `background-color` | [Content blocks](#content-blocks) and [inline text elements with `display: list-item`](#css-list-items) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
+| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](#content-blocks) and [inline text elements with `display: list-item`](#css-list-items) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
+| `background`, `background-color` | [Inline text elements](#inline-fonts) with `display: inline` | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
+| [`background-clip`](/reference/html/#background-clipping) | [Inline text elements](#inline-fonts) with `display: inline` | `border-box`, `padding-box` and `content-box` give the same highlight because inline text has no padding or borders. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders), `body`, [content blocks](#content-blocks) and [CSS list items](#css-list-items) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 ```html

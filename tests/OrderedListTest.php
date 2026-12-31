@@ -235,7 +235,7 @@ final class OrderedListTest extends PaginationTestCase
     #[TestWith(['<ol><li value=-2147483649>A</ol>'])]
     #[TestWith(['<ol style="list-style-type:unknown"><li>A</ol>'])]
     #[TestWith(['<ol><li style="display:inline">A</ol>'])]
-    #[TestWith(['<p style="display:list-item">A</p>'])]
+    #[TestWith(['<p style="display:inline list-item">A</p>'])]
     #[TestWith(['<style>@page {margin:0}</style><ol style="padding:0"><li>A</ol>'])]
     #[TestWith(['<style>@page {margin:0}</style><ol><li style="word-spacing:12px">A</ol>'])]
     #[TestWith(['<html lang="tr"><ol type="i" style="text-transform:uppercase"><li>A</ol></html>'])]

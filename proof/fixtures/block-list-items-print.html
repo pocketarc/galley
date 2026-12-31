@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="block-list-items-ref.html">
+<style>
+  @page { size: 164px 68px; margin: 10px }
+  body { font: 20px/24px Courier; list-style: upper-alpha inside }
+  h2, span, p { display: list-item }
+  ::marker { color: navy }
+  span::marker { content: "(" counter(list-item) ") " }
+</style>
+<h2>Start</h2>
+<span>Pack it well</span>
+<p>Send</p>
