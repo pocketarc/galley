@@ -6,11 +6,11 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Pdf;
 
-final class CustomPageCounterTest extends TestCase
+final class CustomPageCounterTest extends PaginationTestCase
 {
     #[TestWith(['counter-reset', 16, 15])]
     #[TestWith(['counter-increment', 10, 13])]
@@ -52,7 +52,7 @@ final class CustomPageCounterTest extends TestCase
                     if ($increment) {
                         $list[] = ['page', 1];
                     }
-                    self::assertSame([[$property, $list, false]], Declarations::parse($css, page: true), $css);
+                    self::assertSame([[$property, $list, false]], Declarations::parse($css, DeclarationContext::Page), $css);
                     unset($expected[$value]);
                     continue;
                 }
@@ -68,7 +68,7 @@ final class CustomPageCounterTest extends TestCase
                     }
                 }
                 try {
-                    Declarations::parse($css, page: true);
+                    Declarations::parse($css, DeclarationContext::Page);
                     self::fail($css);
                 } catch (InvalidArgumentException $error) {
                     self::assertStringContainsString('page counter declaration', $error->getMessage(), $css);
@@ -85,15 +85,18 @@ final class CustomPageCounterTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(3, $pdf->papers);
-        self::assertStringNotContainsString('/PageLabels', $pdf->output());
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertStringNotContainsString('/PageLabels', $bytes);
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1, 1]));
+        self::assertSame(3, preg_match_all('/^stream\n(.*?)endstream$/ms', $bytes, $streams));
         foreach (['1/3', 'A / 2/3', 'B / 3/3'] as $i => $text) {
             $stream = $streams[1][$i];
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
             self::assertStringContainsString('15.00 67.50 Tm <'.bin2hex('Sheet 0'.($i + 1)).'> Tj', $stream);
             $left = $i === 0 ? '76.50' : '58.50';
             self::assertStringContainsString($left.' 7.50 Tm <'.bin2hex($text).'> Tj', $stream);
         }
-        self::assertSame($pdf->output(), Pdf::html($html)->output());
+        self::assertSame($bytes, Pdf::html($html)->output());
     }
 
     public function testRepeatedNamesCompoundIncrementsAndKeepTheLastResetAndSet(): void
@@ -142,6 +145,16 @@ final class CustomPageCounterTest extends TestCase
         $html = '<style>@page {counter-increment:index; @top-left {content:counter(index)}'
             .'@bottom-center {content:counter(index, upper-roman)}}</style>X<p style="break-before:page">Y</p>';
         self::assertSame(['1', 'I', '2', 'II'], $this->labels($html));
+    }
+
+    public function testThePhysicalTotalSurvivesChangesToOtherCountersInTheSameList(): void
+    {
+        $html = '<style>@page {counter-increment:pages 80 count 2 page 3;'
+            .'@top-left {content:counter(count) "/" counter(page) "/" counter(pages)}'
+            .'@bottom-left {content:counter(pages) "/" counter(page) "/" counter(count)}}'
+            .'@page :first {counter-reset:pages 10 count 1; counter-set:page 7 pages 99}</style>'
+            .'A<p style="break-before:page">B</p>';
+        self::assertSame(['3/7/2', '2/7/3', '5/10/2', '2/10/5'], $this->labels($html));
     }
 
     public function testTheLabelMustFitWhenTheCustomCounterGainsADigit(): void

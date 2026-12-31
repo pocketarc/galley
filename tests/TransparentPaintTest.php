@@ -76,13 +76,15 @@ final class TransparentPaintTest extends PaginationTestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($css.'<p>A<span>B</span>C</p>')->output());
     }
 
-    public function testPageRulesRestoreAnOutlineWithoutResettingItsWidthOrOffset(): void
+    #[TestWith(['3px', 3])]
+    #[TestWith(['-.25em', -5])]
+    public function testPageRulesRestoreAnOutlineWithoutResettingItsWidthOrOffset(string $offset, int $pixels): void
     {
-        $css = '<style>@page {outline:solid 4px transparent; outline-offset:3px}'
-            .'@page :left {outline-color:navy} @page :first {outline-color:rgb(0 0 0 / 0)}</style>';
+        $css = '<style>@page {outline:solid 4px transparent; outline-offset:'.$offset.'}'
+            .'@page :left {font-size:20px; outline-color:navy} @page :first {outline-color:rgb(0 0 0 / 0)}</style>';
         $flow = Flow::read($css.'A', new Paper());
         self::assertNull($flow->pageOutlineFor('', 0));
-        self::assertSame(['000080', 4, 3, 'solid'], $flow->pageOutlineFor('', 1));
+        self::assertSame(['000080', 4, $pixels, 'solid'], $flow->pageOutlineFor('', 1));
         self::assertNull($flow->pageOutlineFor('', 2));
     }
 
