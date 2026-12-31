@@ -136,6 +136,15 @@ final class SoftHyphenTest extends PaginationTestCase
             '@page {size:60px 100px;margin:0}');
     }
 
+    public function testSoftHyphenBreaksSurvivePageContinuation(): void
+    {
+        $html = '<style>@page {size:66px 75px;margin:0} @page :first {size:60px 25px}'
+            .'h2 {font:20px/25px Courier;overflow-wrap:normal}</style>'
+            .'<h2>book&shy;shop&shy;store</h2>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[['book-', 0, 18]], [['shop-', 0, 18], ['store', 0, 43]]], $this->lines($pages));
+    }
+
     public function testProportionalHyphensIncludeLetterSpacing(): void
     {
         $body = 'AB<span lang="fr" style="color:green;font:10px Times;vertical-align:super">&shy;</span>CDEF';

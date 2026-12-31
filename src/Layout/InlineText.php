@@ -302,9 +302,9 @@ final class InlineText
     public function slice(int $offset): self
     {
         $remaining = [];
-        foreach ($this->breaks as $at => $_) {
+        foreach ($this->breaks as $at => $break) {
             if ($at > $offset) {
-                $remaining[$at - $offset] = true;
+                $remaining[$at - $offset] = $break;
             }
         }
 
