@@ -15,9 +15,13 @@ final class Row
     public int $minimumBottom = 0;
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
+    public bool $spaceAfterBlock = false;
+    public bool $retryOnNextPage = false;
     public bool $canMeasureSuffix = true;
     public int $markerAdvance = 0;
     public bool $preservesSpaces = false;
+    public bool $differentFirstWidth = false;
+    public bool $variableHeight = false;
     public int $avoidInsideDepth = 0;
     public ?LineBreaker $breaker = null;
 
@@ -41,7 +45,7 @@ final class Row
     public function progress(): int
     {
         // Empty lines and sized empty blocks count as progress even when the byte offset stays the same.
-        // An inside marker counts as one position even when the first word wraps.
+        // An inside marker occupies one position even when the first word wraps to the next line.
         return $this->line === null ? 1 : max(1, strlen($this->line->text)
             + ($this->line->spaceAfter ? 1 : 0) + ($this->markerAdvance > 0 ? 1 : 0));
     }
