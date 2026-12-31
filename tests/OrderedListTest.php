@@ -72,6 +72,12 @@ final class OrderedListTest extends PaginationTestCase
     #[TestWith(['<ol><li style="counter-increment:list-item 0">A<li style="counter-increment:list-item 3">B</ol>', ['0.', '3.']])]
     #[TestWith(['<ol><li value="10" style="counter-set:none">A<li value="2" style="counter-set:list-item 5">B</ol>', ['1.', '5.']])]
     #[TestWith(['<ol reversed><li style="counter-increment:list-item -2">A<li>B<li>C</ol>', ['3.', '2.', '1.']])]
+    #[TestWith(['<ol start="-002147483648" style="padding-left:200px"><li>A<li>B</ol>', ['-2147483648.', '-2147483647.']])]
+    #[TestWith(['<ol reversed start="+02147483647" style="padding-left:200px"><li>A<li>B</ol>', ['2147483647.', '2147483646.']])]
+    #[TestWith(['<ol start="-2147483648"><li value="3">A<li>B</ol>', ['3.', '4.']])]
+    #[TestWith(['<ol><li><ol start="1000" style="padding-left:60px"><li>A</ol></ol>', ['1. 1000.']])]
+    #[TestWith(['<ol><li style="text-indent:-8px">A<li style="text-indent:-20px;text-align:right">B</ol>', ['1.', '2.']])]
+    #[TestWith(['<ol><li style="padding-left:20px"><p style="text-indent:-20px">A</p></ol>', ['1.']])]
     public function testMarkers(string $html, array $expected): void
     {
         self::assertSame($expected, $this->markers($html));
@@ -95,13 +101,19 @@ final class OrderedListTest extends PaginationTestCase
         ], $this->lines($pages));
         self::assertSame(['3.', '2.', 'A.', 'C.', '1.'], $this->markers($html));
         foreach (array_merge(...$pages) as $line) {
+            self::assertFalse($line->spaceAfter);
             $marker = $line->markers[0];
+            self::assertTrue($marker->spaceAfter);
             self::assertSame($line->leftPx - 36, $marker->leftPx);
             self::assertSame($line->baselinePx, $marker->baselinePx);
             self::assertSame($line->color, $marker->color);
         }
         $pdf = Pdf::html($html)->output();
-        self::assertSame(5, substr_count($pdf, '/S /P '));
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $item,
+            ['LI', 'Lbl', ['LBody', 'P', ['L', $item, $item]]],
+            $item,
+        ]], $this->structure($pdf, [6, 4]));
         self::assertStringContainsString('<432e20> Tj', $pdf);
     }
 
@@ -111,6 +123,9 @@ final class OrderedListTest extends PaginationTestCase
         $body = '<ol><li>abc def ghi jkl mno pqr stu vwx yz<li>B</ol>';
         self::assertSame(['1.', '', '', '', '', '', '2.'], $this->markers('<style>'.$rules.'</style>'.$body));
         $this->assertPdfPages($rules, $body, ['1.abc defghi jkl', 'mnopqrstu', 'vwx yz2.B']);
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        $pdf = Pdf::html('<style>'.$rules.'</style>'.$body)->output();
+        self::assertSame(['Document', ['L', $item, $item]], $this->structure($pdf, [2, 1, 3]));
     }
 
     public function testItemStyleAndBorderDetermineTheMarkerPosition(): void
@@ -137,7 +152,75 @@ final class OrderedListTest extends PaginationTestCase
         self::assertStringContainsString('<'.bin2hex('1/Book').'> Tj', Pdf::html($html)->output());
         $heading = Pdf::html('<ol><li><h1>Book</h1></li></ol>')->output();
         self::assertStringContainsString('/Title <'.bin2hex('Book').'>', $heading);
-        self::assertSame(1, substr_count($heading, '/S /H1 '));
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody', 'H1']]]], $this->structure($heading, [2]));
+    }
+
+    public function testLabelsStayInReadingOrderWithEmptyItemsAndInterveningBlocks(): void
+    {
+        $pdf = Pdf::html('<ol><li><span hidden>A</span><li hidden>B</li> <li><hr>C</li>'
+            .'<p>Next</p><li style="list-style-type:none">D</ol>')->output();
+        self::assertSame(['Document',
+            ['L', ['LI', 'Lbl'], ['LI', 'Lbl', ['LBody', 'Figure', 'P']]],
+            'P', ['L', ['LI', ['LBody', 'P']]],
+        ], $this->structure($pdf, [6]));
+    }
+
+    public function testSharedFirstLineKeepsBothLabelsOutsideTheHeading(): void
+    {
+        $pdf = Pdf::html('<ol><li><ol><li><h2>Item</h2></ol></ol>')->output();
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody',
+            ['L', ['LI', 'Lbl', ['LBody', 'H2']]],
+        ]]]], $this->structure($pdf, [3]));
+        self::assertStringContainsString('/Title <'.bin2hex('Item').'>', $pdf);
+    }
+
+    public function testMarkerUsesItemSpacingAndCaseEvenWhenTheChildOverridesBoth(): void
+    {
+        $body = '<ol type="a"><li><p>abc</p></ol>';
+        $css = 'ol {text-transform:uppercase; letter-spacing:5px; word-spacing:2px}'
+            .'p {text-transform:none; letter-spacing:normal; word-spacing:normal}';
+        $line = $this->pages($body, $css, '')[0][0];
+        $marker = $line->markers[0];
+        self::assertSame('abc', $line->text);
+        self::assertSame('A.', $marker->text);
+        self::assertSame('a.', $marker->original);
+        self::assertSame(5.0, $marker->letterSpacingPx);
+        self::assertSame(2.0, $marker->wordSpacingPx);
+        self::assertEqualsWithDelta(40.8, $line->leftPx - $marker->leftPx, 0.001);
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$body)->output();
+        self::assertStringContainsString('1.500000 Tw 3.750000 Tc /F2 12.00 Tf <41> Tj', $pdf);
+        self::assertStringContainsString('<41> <5A> <0061>', $pdf);
+    }
+
+    #[TestWith(['<ol><li><ol start="1000"><li>A</ol></ol>'])]
+    #[TestWith(['<ol><li style="text-indent:-20px">ABC</ol>'])]
+    #[TestWith(['<ol><li><p style="text-indent:-20px">ABC</p></ol>'])]
+    #[TestWith(['<ol><li><ol><li style="letter-spacing:12px">ABC</ol></ol>'])]
+    public function testRejectsOverlappingMarkersAndText(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('list indentation');
+        Pdf::html($html);
+    }
+
+    #[TestWith(['<ol style="list-style-type:lower-alpha"><li>abc</ol>'])]
+    #[TestWith(['<ol style="list-style-type:lower-latin"><li>abc</ol>'])]
+    #[TestWith(['<ol type="a"><li>abc</ol>'])]
+    #[TestWith(['<ol><li type="a">abc</ol>'])]
+    public function testHtmlAndCssUseTheSameRedefinedStyleForMarkersAndCounters(string $body): void
+    {
+        $css = '@counter-style lower-alpha {system:cyclic; symbols:"X"}'
+            .'li::before {content:counter(list-item, lower-alpha)}';
+        self::assertSame(['X.'], $this->markers('<style>'.$css.'</style>'.$body));
+        $this->assertPdfPages($css, $body, ['X.Xabc']);
+    }
+
+    public function testHiddenItemsAndInactiveStylesDoNotAddMarkers(): void
+    {
+        $rule = '@counter-style lower-alpha {system:cyclic; symbols:"X"}';
+        $this->assertPdfPages($rule.'li::before {content:counter(list-item, lower-alpha)}',
+            '<ol type="a"><li hidden>A<li style="list-style-type:none">B</ol>', ['XB']);
+        self::assertSame(['a.'], $this->markers('<style media="screen">'.$rule.'</style><ol type="a"><li>A</ol>'));
     }
 
     public function testCustomPrefixCanUseTheWholeNumberPath(): void
@@ -154,6 +237,8 @@ final class OrderedListTest extends PaginationTestCase
     #[TestWith(['<ol><li style="display:inline">A</ol>'])]
     #[TestWith(['<p style="display:list-item">A</p>'])]
     #[TestWith(['<style>@page {margin:0}</style><ol style="padding:0"><li>A</ol>'])]
+    #[TestWith(['<style>@page {margin:0}</style><ol><li style="word-spacing:12px">A</ol>'])]
+    #[TestWith(['<html lang="tr"><ol type="i" style="text-transform:uppercase"><li>A</ol></html>'])]
     public function testRejectsUnsupportedLists(string $html): void
     {
         $this->expectException(InvalidArgumentException::class);

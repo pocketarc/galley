@@ -56,6 +56,17 @@ final class FirstLetterContentTest extends TestCase
     }
 
     #[TestWith(['ijssel', '', 'nl-NL', 'ij'])]
+    #[TestWith(['ijssel', 'style="text-transform:capitalize"', 'nld', 'ij'])]
+    #[TestWith(['ijssel', 'style="text-transform:capitalize"', 'dut-BE', 'ij'])]
+    #[TestWith(['ijssel', 'lang="DUT"', 'en', 'ij'])]
+    #[TestWith(['i<span lang="NLD-nl">j</span>ssel', '', 'nl', 'ij'])]
+    #[TestWith(['<span lang="dut-BE">i</span>jssel', '', 'nld', 'ij'])]
+    #[TestWith(['(<span lang="nld">i</span><span lang="dut">j!</span>)', '', 'en', '(ij!)'])]
+    #[TestWith(['"&nbsp;&nbsp;i<span lang="dut-BE">j</span>ssel', '', 'nld', '"  ij'])]
+    #[TestWith(['i<span lang="en">j</span>ssel', '', 'dut', 'i'])]
+    #[TestWith(['<span lang="en">i</span>jssel', '', 'nld', 'i'])]
+    #[TestWith(['i<span lang="">j</span>ssel', '', 'nld', 'i'])]
+    #[TestWith(['ijssel', '', 'nldx', 'i'])]
     #[TestWith(['<span>I</span><span>J</span>muiden', 'lang="NL"', 'en', 'IJ'])]
     #[TestWith(['(<span lang="nl">Ij!</span>)', '', 'en', '(Ij!)'])]
     #[TestWith(['<span lang="en">ij</span>ssel', '', 'nl', 'i'])]
@@ -103,6 +114,31 @@ final class FirstLetterContentTest extends TestCase
         $style = '<style>@page {size:200px 88px; margin:32px 8px}</style>';
         $this->check(str_replace('<style>', $style.'<style>', $this->document('<br>Next')), '', 2, 2);
         $this->check(str_replace('<style>', $style.'<style>', $this->document('First<br>Next')), 'F', 2);
+    }
+
+    public function testAnInitialAndCounterStayTogetherWhenTheNextSheetIsWider(): void
+    {
+        $html = <<<'HTML'
+            <html lang="nld">
+            <style>
+              @page {
+                size: 220px 80px; margin: 30px 10px;
+                @top-left { font: 12px Courier; content: "[" string(title) "]" }
+              }
+              @page :first { size: 180px 80px }
+              h2 {
+                width: 25%;
+                text-transform: capitalize;
+                bookmark-label: content(first-letter) " / " content();
+                string-set: title content(first-letter) " / " content() " / " counter(page);
+              }
+            </style>
+            <h2>i<span lang="dut-BE">j</span>ssel</h2>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertCount(2, $pdf->papers);
+        self::assertStringContainsString('/Title <'.bin2hex('ij / ijssel').'> /Parent ', $pdf->output());
+        self::assertSame(2, substr_count($pdf->output(), '<'.bin2hex('[ij / ijssel / 1]').'> Tj'));
     }
 
     #[TestWith(['content(first)'])]

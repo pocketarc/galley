@@ -52,7 +52,8 @@ final class Paginator
             }
             $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
-            if ($row->requiredBottom() - $top <= $height) {
+            // A row that fits vertically can still contain all the text Galley couldn't wrap.
+            if (!$row->retryOnNextPage && $row->requiredBottom() - $top <= $height) {
                 $page[] = $row;
                 $rows->next();
                 continue;
@@ -351,8 +352,8 @@ final class Paginator
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
-                    foreach ($box->shapes($top, $bottom, $printableTop) as $shape) {
-                        $page[] = $shape;
+                    foreach ($box->items($top, $bottom, $printableTop) as $item) {
+                        $page[] = $item;
                     }
                 }
             }
@@ -365,15 +366,29 @@ final class Paginator
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
                 $baseline = $printableTop + $line->baselinePx - $top;
                 $markers = [];
-                foreach ($row->markers as [$box, $breaker]) {
-                    $marker = $box->marker($paper, $baseline, $breaker, $left);
+                $textLeft = $left + $row->markerAdvance / 1000;
+                $previousRight = 0;
+                foreach ($row->markers as $box) {
+                    // The marker must fit beside the item's first line after pagination and alignment.
+                    $marker = $box->marker($paper, $baseline, $left);
                     if ($marker instanceof Bullet) {
+                        $start = $marker->bounds->leftPx;
+                        $right = $start + $marker->bounds->widthPx;
                         $page[] = $marker;
+                    } elseif ($marker->text === '' && !$marker->spaceAfter) {
+                        continue;
                     } else {
+                        $start = $marker->leftPx;
+                        $right = $marker->textRightPx();
                         $markers[] = $marker;
                     }
+                    if (round($start - $previousRight, 3) < 0
+                        || ($line->text !== '' && round($right - $textLeft, 3) > 0)) {
+                        throw new InvalidArgumentException('Increase the list indentation or adjust the text indent to keep markers clear of the text.');
+                    }
+                    $previousRight = $right;
                 }
-                $page[] = $line->at($left + $row->markerAdvance / 1000, $baseline, markers: $markers);
+                $page[] = $line->at($textLeft, $baseline, markers: $markers);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

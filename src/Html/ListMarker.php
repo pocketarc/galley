@@ -6,13 +6,22 @@ namespace PocketArc\Galley\Html;
 
 use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\ListSymbol;
+use PocketArc\Galley\Css\TextTransform;
 
 final readonly class ListMarker
 {
+    public TextRun|ListSymbol $content;
+    public bool $spaceAfter;
+
     public function __construct(
-        public string|ListSymbol $content,
+        string|ListSymbol $content,
         public string $color,
         public ComputedFont $font,
-        public bool $inside = false,
-    ) {}
+        TextTransform $transform,
+        public bool $inside,
+    ) {
+        $this->spaceAfter = is_string($content) && str_ends_with($content, ' ');
+        $this->content = $content instanceof ListSymbol ? $content
+            : new TextRun($this->spaceAfter ? substr($content, 0, -1) : $content, $transform, $color);
+    }
 }
