@@ -162,6 +162,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FlowRootTest.php
   - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
@@ -291,7 +292,7 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Text [list markers](#list-markers) get label tags (`Lbl`). Visible description-list terms also get `Lbl` tags, including plain terms and terms containing blocks. Shape bullets are decorative paths and have no label tag. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, text with `display: inline`, `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. An inline text element with [`display: block`](#display) also keeps the tag of its enclosing heading or paragraph. An empty block produces no text tag unless it has a text list marker.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Text [list markers](#list-markers) get label tags (`Lbl`). Visible description-list terms also get `Lbl` tags, including plain terms and terms containing blocks. Shape bullets are decorative paths and have no label tag. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, text with `display: inline`, `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. An inline text element with [`display: block`](#display) or [`display: flow-root`](#display) also keeps the tag of its enclosing heading or paragraph. With [`display: list-item`](#css-list-items), it gets its own list item instead. An empty block produces no text tag unless it has a text list marker.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 tags for paragraphs, headings, list labels and [horizontal rules](/reference/html/#horizontal-rules) combined. A paragraph that spans several pages counts once on each of those pages. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
@@ -567,7 +568,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
 | [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` plus `cite` on `<blockquote>`, `start`, `reversed` and `type` on `<ol>`, `type` on `<ul>`, and `value` and `type` on `<li>` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
-| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space by default. With [`display: block`](#display) or [`display: list-item`](#css-list-items), start a new block and accept [block properties](#block-layout). Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`list-style` and its longhands](#list-marker-position), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
+| [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space by default. With [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items), start a new block and accept [block properties](#block-layout). Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`list-style` and its longhands](#list-marker-position), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). Galley also accepts [`word-break`](#breaks-within-words) and [`overflow-wrap`](#long-words) on `<br>`, but neither has any effect. |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. Neither `word-break` nor `overflow-wrap` has any effect here. |
 
@@ -722,7 +723,7 @@ Galley takes the marker's number before processing the item's `::before`. In [ge
 
 An ordered list defaults to decimal. An item inherits its list's style unless it has its own recognized `type` or CSS rule. On either element, `list-style-type` overrides `type`. Letters continue from `Z` to `AA` and use decimal below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero`, which pads 0 through 9 to two digits.
 
-`list-style-type: none` hides the default marker and keeps the automatic counter step. On `<ul>` and `<li>`, `type="none"` has the same effect. `<ol>` has no HTML `type="none"` hint. [`::marker`](#list-markers) can still supply a custom label. With [`display: block`](#display) on `<li>`, Galley omits both the marker and the automatic step. `display: list-item` enables the automatic step again.
+`list-style-type: none` hides the default marker and keeps the automatic counter step. On `<ul>` and `<li>`, `type="none"` has the same effect. `<ol>` has no HTML `type="none"` hint. [`::marker`](#list-markers) can still supply a custom label. With [`display: block`](#display) or [`display: flow-root`](#display) on `<li>`, Galley omits both the marker and the automatic step. `display: list-item` or `display: flow-root list-item` enables the automatic step again.
 
 The HTML hints `a`, `A`, `i` and `I` use the current [counter style definitions](#named-counter-styles). For example, with `@counter-style lower-alpha { system: cyclic; symbols: "X" }`, `type="a"` on an `<ol>` or `<li>` gives the marker `X.`. CSS `lower-alpha` and `lower-latin` give the same result unless you define `lower-latin` separately.
 
@@ -768,7 +769,7 @@ Each enclosing `<ol>`, `<ul>` or `<menu>` adds one level, even if the outer list
 
 Use `list-style-type` on any list element or on an individual item. `<ol>`, `<ul>`, `<menu>` and `<li>` accept the shapes above, `none`, [numbering styles](#ordered-lists) and [custom labels](#custom-list-labels) through CSS. On `<ul>` and `<li>`, the HTML `type` attribute accepts `disc`, `circle`, `square` and `none` without regard to ASCII letter case. Galley does not support a `type` attribute on `<menu>`. A CSS rule on the same element takes precedence.
 
-A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` on `<li>` omits its marker and automatic counter step. With `display: list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
+A list element defaults to block display and `<li>` defaults to `list-item`. `display: none` hides the list or item. `display: block` or `display: flow-root` on `<li>` omits its marker and automatic counter step. With `display: list-item` or `display: flow-root list-item`, the automatic step resumes and [`::marker`](#list-markers) can replace or hide the bullet.
 
 With the default outside position, a bullet uses the item's text color and font size. At 16 pixels, the bullet is 6 pixels across. Its center sits 12 pixels to the left of the item's border and 5 pixels above the first baseline. These distances scale with the font size. The PDF draws each [bullet as a shape](https://www.w3.org/TR/css-counter-styles-3/#simple-symbolic). A hollow circle uses an even-odd fill with an inner radius two thirds of the outer radius.
 
@@ -776,7 +777,7 @@ Copying the text omits the shape. The `list-item` counter still advances, so `li
 
 ### CSS list items
 
-Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items) on `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley lays out each item as a block. Only `<li>` requires an `<ol>`, `<ul>` or `<menu>` parent.
+Set [`display: list-item`](https://www.w3.org/TR/css-display-3/#list-items), including a supported `flow-root list-item` form, on `body`, a [content block](#content-blocks) or an [inline text element](#inline-fonts). Galley lays out each item as a block. Only `<li>` requires an `<ol>`, `<ul>` or `<menu>` parent.
 
 ```html
 <style>
@@ -798,7 +799,7 @@ Consecutive sibling items share a PDF list. An `<li>` and a `span` with `display
 
 The [`list-style` shorthand and its longhands](#list-marker-position) apply to `html`, `body`, content blocks and inline text elements. An ancestor can pass them down even if it has no marker. The initial marker is a solid disc outside the block. HTML lists supply their own [numbering](#ordered-lists) or [bullet shape](#bulleted-lists).
 
-A list item accepts [block properties](#block-layout) such as `width`, `height` and `break-before`. The final [display value](#display) determines whether an inline text element accepts these properties.
+A list item accepts [block properties](#block-layout) such as `width`, `height` and `break-before`. The final [display value](#display) determines whether an inline text element accepts these properties. Use `flow-root list-item` to keep the marker when setting [`flow-root`](#display).
 
 ### List marker position
 
@@ -1116,8 +1117,8 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 | `content` | One or more [quoted strings](#css-strings), [`attr()` expressions](#bookmark-labels-from-attributes), [quotation keywords](#inline-quotations) or [element counters](#element-counters) in any order. `none` and `normal` each suppress the box. |
 | [`quotes`](#inline-quotations) | `auto`, `none`, `match-parent`, one or more pairs of quoted strings, `inherit`, `initial` or `unset` |
 | [Counters](#element-counters) | `counter-reset`, `counter-increment` and `counter-set` |
-| `display` | `inline` (default), its aliases `inline flow` and `flow inline`, `block`, its aliases `flow`, `block flow` and `flow block`, or `none` to suppress the box |
-| [Block layout](#block-layout) | With block display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
+| `display` | `inline` (default), `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block`, `block flow-root` or `none` to suppress the box |
+| [Block layout](#block-layout) | With block or flow-root display, the same dimensions, spacing, borders, alignment and page breaks as a block `span`. |
 | Text styles | The same [fonts](#inline-fonts), [line height](#inline-font-size-and-line-height), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. On a pseudo-element, `attr()` reads the element's own attribute and accepts only a quoted string as a fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. An empty attribute gives an empty string even with a fallback.
@@ -1140,7 +1141,7 @@ data::after {
 
 For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy type. The title keeps its own font and color. For `<data value="120" data-unit="3">120 cm</data>`, Galley raises the final `3` above the baseline.
 
-An inline generated prefix or suffix can wrap across sheets and affect line height. Use [block display](https://www.w3.org/TR/CSS22/generate.html#before-after-content) to put the prefix above the text or the suffix below it. The aliases `flow`, `block flow` and `flow block` have the same block layout.
+An inline generated prefix or suffix can wrap across sheets and affect line height. Use [block display](https://www.w3.org/TR/CSS22/generate.html#before-after-content) to put the prefix above the text or the suffix below it. The aliases `flow`, `block flow` and `flow block` have the same block layout. `flow-root`, `flow-root block` and `block flow-root` use the same supported layout.
 
 ```html
 <style>
@@ -1152,11 +1153,11 @@ An inline generated prefix or suffix can wrap across sheets and affect line heig
 
 The first line reads `A4` in navy. The next line reads `Shipping`. The empty suffix draws a line below the heading. The default bookmark reads `Shipping`.
 
-With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. In an inactive media rule, that display value comes from the rule's own cascade, so a screen-only rule can set `display: block` and block properties without changing print layout. Active declarations use the full print cascade.
+With `content: ""`, Galley creates an empty box. A block can still have a height, padding and borders. An inline box can affect the line height. Use `content: none` to remove the box. Block properties require a winning block display value. For generated text, an inactive rule can supply block properties only when that same rule's winning display is `block` or `flow-root`. Declarations in separate inactive rules do not combine. Active declarations use the full print cascade. Matching inline text elements still reject block properties in inactive rules.
 
 After a `<br>`, an empty inline suffix can inherit a line height large enough to push the next line onto another sheet. [List markers](#list-markers) have their own rules for `content` and must fit on one line.
 
-If you omit `content`, only [`<q>`](#inline-quotations) gets a prefix and suffix by default. Suppressing a pseudo-element removes its box. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix. Selectors such as `:empty` and `:has(span)` see only the source HTML.
+CSS requires a `content` value to generate a box. If you omit `content`, only [`<q>`](#inline-quotations) gets a prefix and suffix by default. Suppressing a pseudo-element removes its box. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix. Selectors such as `:empty` and `:has(span)` see only the source HTML.
 
 `string-set` and bookmark properties belong on the element itself. In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix in its original case. Galley collapses ASCII whitespace and trims it at both ends. In the first example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. In the second, it gives `a3.`. An absent or suppressed side gives an empty string.
 
@@ -2004,14 +2005,16 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html` | `block` | `none`, `flow`, `block flow`, `flow block` |
-| `body` and [content blocks](#content-blocks) except `li` | `block` | `none`, `flow`, `block flow`, `flow block`, [`list-item`](#css-list-items) |
-| `li` | `list-item` | `none`, `block`, `flow`, `block flow`, `flow block` |
-| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, `block`, `flow`, `block flow`, `flow block`, [`list-item`](#css-list-items) |
+| `html` | `block` | `none`, `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block`, `block flow-root` |
+| `body` and [content blocks](#content-blocks) except `li` | `block` | The values for `html` and [`list-item`](#css-list-items) |
+| `li` | `list-item` | The values for `html`, including `block`, plus [`list-item`](#css-list-items) |
+| [Inline text elements](#inline-fonts) | `inline` | `none`, `inline flow`, `flow inline`, the values for `html` and [`list-item`](#css-list-items) |
 | `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
-With `display: block`, an [inline text element](#inline-fonts) starts on a new line. Any text after it starts on a new line too. `flow`, `block flow` and `flow block` have the same effect. The element keeps its default font styles. For example, `<strong>` still uses `font-weight: bolder`. Galley rejects `inline-block`.
+The block forms `flow-root`, `flow-root block` and `block flow-root` work on `html`, ordinary block elements, inline text elements and generated `::before` and `::after`. They do not work on `br` or `wbr`. `html` and generated pseudo-elements do not accept `list-item` combinations.
+
+With `display: block`, an [inline text element](#inline-fonts) starts on a new line. Any text after it starts on a new line too. `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block` and `block flow-root` have the same effect with the supported properties. The element keeps its default font styles. For example, `<strong>` still uses `font-weight: bolder`. Galley rejects `inline-block`.
 
 ```html
 <style>
@@ -2026,9 +2029,11 @@ A span with `display: block` keeps the PDF tag of its enclosing heading or parag
 
 With [`display: list-item`](#css-list-items), the span gets its own item (`LI`) in a PDF list (`L`). A [heading containing a list](#headings) keeps one bookmark and omits the markers from its default label.
 
-An inline text element accepts [block properties](#block-layout) such as `width`, `height`, `padding`, `border` and `break-before` when `block` or `list-item` wins the [cascade](#css-rules). For example, `span { width: 48px }` can precede `span { display: list-item }`. If `inline` or `none` wins, that width raises `InvalidArgumentException`. Galley also rejects block properties on matching inline text elements in inactive rules such as `@media screen`. [Bookmark properties](#bookmark-properties) still apply only to headings and paragraphs.
+An inline text element accepts [block properties](#block-layout) such as `width`, `height`, `padding`, `border` and `break-before` when `block`, `flow-root` or `list-item` wins the [cascade](#css-rules). For example, `span { width: 48px }` can precede `span { display: list-item }`. If `inline` or `none` wins, that width raises `InvalidArgumentException`. Galley also rejects block properties on matching inline text elements in inactive rules such as `@media screen`. [Bookmark properties](#bookmark-properties) still apply only to headings and paragraphs.
 
-Combine `list-item` with `block`, `flow` or both in any order. For example, `flow list-item block` and `list-item` have the same effect. Galley rejects `inline list-item` and `flow-root list-item`. On `<li>`, `block`, `flow`, `block flow` and `flow block` remove the marker and automatic counter step. The item keeps its `LI` tag if it has tagged content.
+`list-item` alone works. It may include optional `block` and optionally either `flow` or `flow-root`, in any order. For example, `flow-root list-item block` keeps the marker and the automatic counter step. Galley rejects `inline list-item`. On `<li>`, `block`, `flow`, `block flow`, `flow block`, `flow-root`, `flow-root block` and `block flow-root` remove the marker and automatic counter step. The item keeps its `LI` tag if it has tagged content.
+
+[`flow-root`](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) starts a new block formatting context. Galley rejects floats and nonzero vertical margins on elements, so `flow-root` and `block` give the same layout with the supported properties. The contents can still span pages.
 
 A winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
@@ -2481,7 +2486,7 @@ h2 { string-set: Section content(), Code "Part " attr(data-code) }
 h2.appendix { string-set: none }
 ```
 
-Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text, [element counters](/reference/html/#numbers-in-titles-and-bookmarks) and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. When the source element contains an [inline text element with `display: block`](#display) or a [list item](#css-list-items), `content()` separates its text from the surrounding words with spaces and omits any list marker.
+Galley joins quoted strings, [attribute values](/reference/html/#bookmark-labels-from-attributes), text, [element counters](/reference/html/#numbers-in-titles-and-bookmarks) and [page counters](/reference/html/#page-counters) in order. `content()`, `content(text)` and `contents` use the element's original text, including lines that continue on later sheets. When the source element contains an [inline text element with `display: block`](#display), [`display: flow-root`](#display) or a [list item](#css-list-items), `content()` separates its text from the surrounding words with spaces and omits any list marker.
 
 Use [`content(before)` or `content(after)`](#generated-text) for the element's generated prefix or suffix. Use [`content(first-letter)`](#first-letters) for its initial.
 
@@ -3153,7 +3158,7 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-The properties in this table apply to `body`, [content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display) or [`display: list-item`](#css-list-items). These elements also accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table apply to `body`, [content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items). These elements also accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3472,8 +3477,8 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` and [margin boxes](/reference/html/#margin-box-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body` | With `border-box`, `padding-box` or `content-box`, the `body` background shows through the gaps in double borders on both `body` and `@page`. |
-| `background`, `background-color` | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display) or [`display: list-item`](#css-list-items) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
-| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display) or [`display: list-item`](#css-list-items) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
+| `background`, `background-color` | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
+| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
 | `background`, `background-color` | [Inline text elements](#inline-fonts) with `display: inline` | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
 | [`background-clip`](/reference/html/#background-clipping) | [Inline text elements](#inline-fonts) with `display: inline` | `border-box`, `padding-box` and `content-box` give the same highlight because inline text has no padding or borders. |
 | `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders) and [blocks](#block-layout) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |

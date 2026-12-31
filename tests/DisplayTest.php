@@ -16,7 +16,7 @@ use PocketArc\Galley\Pdf;
 
 final class DisplayTest extends TestCase
 {
-    #[TestWith(['valid', 108, 19])]
+    #[TestWith(['valid', 108, 30])]
     #[TestWith(['invalid', 55, 0])]
     public function testUpstreamDisplayValues(string $kind, int $count, int $accepted): void
     {
@@ -30,7 +30,9 @@ final class DisplayTest extends TestCase
         foreach ($cases as $case) {
             $css = 'display:'.$case[1];
             $expected = $case[2] ?? $case[1];
-            if ($kind === 'valid' && in_array($expected, ['none', 'inline', 'block', 'list-item'], true)) {
+            if ($kind === 'valid' && in_array($expected, [
+                'none', 'inline', 'block', 'list-item', 'flow-root', 'flow-root list-item',
+            ], true)) {
                 self::assertSame([['display', $expected, false]], Declarations::parse($css));
                 ++$parsed;
                 continue;

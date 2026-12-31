@@ -73,6 +73,8 @@ sources:
   - proof/fixtures/document-selectors-ref.html
   - proof/fixtures/filtered-siblings-print.html
   - proof/fixtures/filtered-siblings-ref.html
+  - proof/fixtures/flow-root-print.html
+  - proof/fixtures/flow-root-ref.html
   - proof/fixtures/font-family-print.html
   - proof/fixtures/font-family-ref.html
   - proof/fixtures/font-defaults-print.html
@@ -343,6 +345,10 @@ sources:
   - proof/wpt/css/css-color/rgba-006.html
   - proof/wpt/css/css-color/rgba-007.html
   - proof/wpt/css/css-color/rgba-008.html
+  - proof/wpt/css/css-display/display-flow-root-001-ref.html
+  - proof/wpt/css/css-display/display-flow-root-001.html
+  - proof/wpt/css/css-display/display-flow-root-list-item-001-ref.html
+  - proof/wpt/css/css-display/display-flow-root-list-item-001.html
   - proof/wpt/css/css-display/parsing/display-invalid.html
   - proof/wpt/css/css-display/parsing/display-valid.html
   - proof/wpt/css/css-fonts/parsing/font-family-invalid.html
@@ -814,6 +820,7 @@ sources:
   - tests/DocumentSelectorTest.php
   - tests/FilteredSiblingTest.php
   - tests/FirstPageTest.php
+  - tests/FlowRootTest.php
   - tests/FontDefaultsTest.php
   - tests/FontFamilyTest.php
   - tests/FontMetricTest.php
@@ -1858,7 +1865,13 @@ In `display-print.html`, the order number comes first, a stock note comes second
 
 The sheet has room for exactly three lines. Hiding a `<br>` keeps `2 books` together and leaves the last line for `Total 42`. The reference omits the note and line break and sets the background directly on the second paragraph. If Galley counted only visible children, the shading would move to the total.
 
-`DisplayTest.php` also checks the three paragraph tags and the text in the PDF. It reads 163 [CSS Display cases from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing) separately. The parser accepts 19 values and rejects 55 invalid values and 89 valid ones outside Galley's supported set.
+`DisplayTest.php` also checks the three paragraph tags and the text in the PDF. It reads 108 valid and 55 invalid [CSS Display values from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display/parsing) separately. Galley accepts 30 of the 108 valid values and rejects all 55 invalid values. The other 78 valid values are outside Galley's supported set and are rejected.
+
+## Why the second marker starts a new sheet
+
+In `flow-root-print.html`, the [`flow-root` block](/reference/html/#display) has 18-pixel left and right margins. Its content area has two lines on the first sheet. The generated label `Queue` takes the first line. The two spans use `list-item flow-root block`, so the first sheet ends with `1. Check` and the second sheet starts with `2. Ship`. The reference uses three paragraphs with a fixed width of 144 pixels and writes the numbers directly in the text.
+
+`FlowRootTest.php` also extracts the last bordered box from each of two [WPT examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display) and compares each excerpt with its reference. The 3-pixel border surrounds a box with a content height of 10 pixels. The test uses a 10-pixel line height so the list marker fits. It leaves out the parts that need floats or nonzero vertical margins.
 
 ## Why the gap between the lines is pale blue
 
@@ -1936,7 +1949,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 250 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 251 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
@@ -2153,7 +2166,7 @@ The reference positions the squares without [side selectors](/reference/html/#pa
 
 In [`page-box-006`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), both sheets measure 400 pixels square. The [page background](/reference/html/#color) fills the first sheet with white and the second with blue. On both sheets the yellow body background covers the central 300 pixels in each direction. Only the 50-pixel margins show the page color.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print-ref.html) uses vertical margins and `display: flow-root`, which Galley doesn't support. The local reference sets the page margins to zero and wraps each yellow square in a block with 50 pixels of padding. Only the second wrapper has a blue background.
+The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print-ref.html) puts `margin: 50px` on the yellow blocks and uses `display: flow-root` on a blue wrapper. The [CSS Display Module Level 3](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) defines `flow-root` as starting a new block formatting context. Galley accepts `flow-root` and rejects nonzero vertical margins on elements. The local reference sets the page margins to zero and wraps each yellow square in a block with 50 pixels of padding. Only the second wrapper has a blue background.
 
 On the first sheet, a missing white fill would look exactly like a white page. `PageBackgroundTest.php` checks the PDF drawing commands to verify that Galley fills each whole sheet before drawing the yellow square. It also checks the position and wording of each sentence.
 

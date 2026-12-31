@@ -96,13 +96,15 @@ final class Declarations
                 };
                 $properties = [$name => $content];
             } elseif ($name === 'display' && $context !== DeclarationContext::MarginBox) {
-                $properties = match (preg_replace('/\s+/', ' ', $value)) {
+                $keywords = preg_split('/\s+/', $value, 4);
+                sort($keywords, SORT_STRING);
+                $properties = match (implode(' ', $keywords)) {
                     'none' => [$name => 'none'],
-                    'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
-                    'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
-                    'list-item', 'flow list-item', 'list-item flow', 'block list-item', 'list-item block',
-                    'flow block list-item', 'block flow list-item', 'list-item flow block', 'list-item block flow',
-                    'block list-item flow', 'flow list-item block' => [$name => 'list-item'],
+                    'block', 'flow', 'block flow' => [$name => 'block'],
+                    'inline', 'flow inline' => [$name => 'inline'],
+                    'flow-root', 'block flow-root' => [$name => 'flow-root'],
+                    'list-item', 'flow list-item', 'block list-item', 'block flow list-item' => [$name => 'list-item'],
+                    'flow-root list-item', 'block flow-root list-item' => [$name => 'flow-root list-item'],
                     default => [],
                 };
                 if ($context === DeclarationContext::Page && $properties !== []) {

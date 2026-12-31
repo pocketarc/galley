@@ -1,0 +1,13 @@
+<!doctype html>
+<link rel="match" href="flow-root-ref.html">
+<style>
+  @page { size: 200px 68px; margin: 10px }
+  body { font: 20px/24px Courier }
+  section { display: flow-root; margin: 0 18px; background: #ddeeff }
+  section::before { display: flow-root; content: "Queue"; color: navy }
+  span { display: list-item flow-root block; list-style: decimal inside }
+</style>
+<section>
+  <span>Check</span>
+  <span>Ship</span>
+</section>

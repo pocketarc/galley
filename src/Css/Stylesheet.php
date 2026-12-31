@@ -39,6 +39,9 @@ final class Stylesheet
         'left-top' => [TextAlign::Center, 'top'],
     ];
 
+    private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
+    private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
+
     public readonly Font $font;
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
@@ -186,17 +189,17 @@ final class Stylesheet
     {
         $display = $this->display($element);
 
-        return $display === null ? $element->localName === 'li' : $display === 'list-item';
+        return $display === null ? $element->localName === 'li' : in_array($display, self::LIST_DISPLAYS, true);
     }
 
     public function isBlock(Element|PseudoElement $element): bool
     {
         if ($element instanceof PseudoElement) {
-            return ($element->style['display'][1] ?? null) === 'block';
+            return self::isGeneratedBlock($element->style);
         }
         $display = $this->display($element) ?? Markup::defaultDisplay($element->localName);
 
-        return $display === 'block' || $display === 'list-item';
+        return in_array($display, [...self::BLOCK_DISPLAYS, ...self::LIST_DISPLAYS], true);
     }
 
     public function hasBlockDescendant(Element $element, bool $includeBlockSpans = true): bool
@@ -206,7 +209,7 @@ final class Stylesheet
         }
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             if (!$this->hidesSubtree($child) && (Markup::isContentBlock($child->localName)
-                || $this->isListItem($child) || ($includeBlockSpans && $this->display($child) === 'block')
+                || $this->isListItem($child) || ($includeBlockSpans && $this->isBlock($child))
                 || $this->hasBlockDescendant($child, $includeBlockSpans))) {
                 return true;
             }
@@ -242,11 +245,16 @@ final class Stylesheet
         }
     }
 
+    private static function isGeneratedBlock(array $style): bool
+    {
+        return in_array($style['display'][1] ?? null, self::BLOCK_DISPLAYS, true);
+    }
+
     private function generatedBlocks(Element $element): array
     {
         // Generated blocks have no nodes in the document tree but can still require page breaks.
         return array_filter($this->pseudo[$element] ?? [], static fn (array $style) =>
-            ($style['display'][1] ?? null) === 'block' && PseudoElement::content($element, $style) !== null);
+            self::isGeneratedBlock($style) && PseudoElement::content($element, $style) !== null);
     }
 
     private function visibleStyles(HTMLDocument|Element $parent): iterable
@@ -925,7 +933,7 @@ final class Stylesheet
         // Block properties depend on the final display value because a later CSS rule can turn an inline element into a block or list item.
         foreach ($this->blockProperties as [$element, $property, $side]) {
             if ($side !== null) {
-                if (($this->pseudo[$element][$side]['display'][1] ?? null) !== 'block') {
+                if (!self::isGeneratedBlock($this->pseudo[$element][$side])) {
                     throw new InvalidArgumentException("Galley does not support {$property} on ::{$side}.");
                 }
             } elseif (!$this->isBlock($element)) {
@@ -1232,7 +1240,7 @@ final class Stylesheet
             // Inactive rules fall outside the print cascade, so only this rule's declarations can set display.
             $rule = [];
             self::cascade($rule, $declarations, []);
-            $block = ($rule['display'][1] ?? null) === 'block';
+            $block = self::isGeneratedBlock($rule);
         }
         foreach ($declarations as [$property, $value]) {
             if ($target === 'marker') {
@@ -1246,7 +1254,8 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($content && ($value === 'block' || ($element !== null && $value === 'list-item')))),
+                    || (($content || $tag === 'html') && in_array($value, self::BLOCK_DISPLAYS, true))
+                    || ($element !== null && $content && in_array($value, self::LIST_DISPLAYS, true))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
@@ -1295,7 +1304,7 @@ final class Stylesheet
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
         $display = $properties['display'][1] ?? null;
-        $this->needsDocumentOrder = $this->needsDocumentOrder || $display === 'list-item'
+        $this->needsDocumentOrder = $this->needsDocumentOrder || in_array($display, self::LIST_DISPLAYS, true)
             || !empty($properties['bookmark-label'][1]->counterNames)
             || array_any($properties['string-set'][1] ?? [], static fn (array $set) => $set[1]->counterNames !== []);
         $this->mayHideElements = $this->mayHideElements || $display === 'none';
