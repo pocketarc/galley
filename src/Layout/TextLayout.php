@@ -27,10 +27,15 @@ final class TextLayout
     private readonly LineBreaker $breaker;
 
     private int $cursor = 0;
+    private int $pendingMargin = 0;
+    private int $pendingTop = 0;
+    private ?int $leadingMargin = null;
+    private int $minimumId = 0;
     private int $paragraph = 0;
     private int $structure = 0;
     private PageBreak $pendingBefore = PageBreak::Auto;
     private PageBreak $pendingAfter = PageBreak::Auto;
+    private PageBreak $beforeFlowRoot = PageBreak::Auto;
     private array $boxes = [];
     private Paper $paper;
     private string $pageName;
@@ -156,7 +161,7 @@ final class TextLayout
         $closed = $this->closedMinimums;
         $opened = array_reverse($this->openedMinimums);
         $span = $this->previousRow->bottom - $top;
-        $limit = $available * max($height, $next);
+        $limit = $available * max($height, $next) + $plan->gapHeight;
         if ($closed === [] && $failure === null) {
             $ends = $plan->endingSides($height, $next, []);
             if ($opened === [] && $ends !== [] && $span <= $limit) {
@@ -679,9 +684,18 @@ final class TextLayout
     private function rows(): Generator
     {
         $skip = $this->resumeAfter;
+        $opening = true;
+        $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
             if ($this->openingOnly && $row === PageBreak::Forced) {
                 return;
+            }
+            if ($row === PageBreak::Forced) {
+                $forced = true;
+            } elseif ($opening || $forced) {
+                // The next row keeps its top margin after a forced break and starts at the top of the printable area after an automatic break.
+                $row->top = $opening ? 0 : $row->top - $row->leadingMargin;
+                $opening = $forced = false;
             }
             if ($skip > 0) {
                 --$skip;
@@ -723,6 +737,9 @@ final class TextLayout
         if ($this->pendingStrings !== []) {
             $row->stringsBefore = $this->takeStrings();
         }
+        $row->leadingMargin = $this->leadingMargin ?? 0;
+        $row->afterCover = $this->resumeAfter > 0 && $this->rowCount === $this->resumeAfter;
+        $this->leadingMargin = null;
         $this->previousRow = $row;
         ++$this->rowCount;
 
@@ -737,10 +754,15 @@ final class TextLayout
         return $strings;
     }
 
+    private function pendingBreak(): PageBreak
+    {
+        return $this->pendingBefore->combine($this->beforeFlowRoot)->combine($this->pendingAfter);
+    }
+
     private function takeBreak(): PageBreak
     {
-        $break = $this->pendingBefore->combine($this->pendingAfter);
-        $this->pendingBefore = $this->pendingAfter = PageBreak::Auto;
+        $break = $this->pendingBreak();
+        $this->pendingBefore = $this->pendingAfter = $this->beforeFlowRoot = PageBreak::Auto;
 
         return $break;
     }
@@ -800,7 +822,7 @@ final class TextLayout
                 if ($inline->text !== '') {
                     // A hidden block can change the running title without interrupting the surrounding text.
                     $inline->addStrings($part);
-                } elseif ($this->pendingAfter === PageBreak::Forced || $this->pendingBefore === PageBreak::Forced) {
+                } elseif ($this->pendingBreak() === PageBreak::Forced) {
                     $this->pendingStrings[] = $part;
                 } elseif ($this->rowCount === $start) {
                     // Applying a hidden heading's title before paginating the section's first row can put the title on the previous page.
@@ -862,6 +884,17 @@ final class TextLayout
         }
     }
 
+    private function applyMargins(bool $leading = true): int
+    {
+        if ($leading) {
+            $this->leadingMargin ??= $this->pendingTop;
+        }
+        $this->cursor += $this->pendingMargin;
+        $this->pendingMargin = $this->pendingTop = 0;
+
+        return $this->cursor;
+    }
+
     private function block(Block $block, ?BlockBox $parent): Generator
     {
         // Even an empty first row of a block can trigger a page break before the inline title.
@@ -877,17 +910,26 @@ final class TextLayout
         }
         $reservesSpace = $block->minimumHeight > 0 || $block->topInset > 0 || $block->bottomInset > 0;
         $incoming = $reservesSpace ? $this->takeBreak() : $this->pendingBefore;
+        $outside = $this->beforeFlowRoot;
+        $after = $this->pendingAfter;
+        if ($block->flowRoot && $after !== PageBreak::Auto) {
+            $this->beforeFlowRoot = $outside->combine($after);
+            $this->pendingAfter = PageBreak::Auto;
+        }
         $this->pendingBefore = $incoming->combine($block->breakBefore);
-        $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
-        $start = $this->cursor;
+        $afterBreak = $this->pendingBreak() === PageBreak::Forced;
+        $outerTop = $this->pendingTop;
+        $outerLeading = $this->leadingMargin;
+        $this->pendingTop = max($outerTop, $block->marginTop);
+        $this->pendingMargin = max($this->pendingMargin, $block->marginTop);
         $breaker = ($parent->breaker ?? $this->breaker)->withAlignment($block->alignment);
-        $box = new BlockBox($block, $parent, $start, $breaker, $this->flow->language);
+        $box = new BlockBox($block, $parent, $breaker, $this->flow->language);
         // A nested item and its parent can share their first line.
         if ($block->marker !== null) {
             $this->pendingMarkers[spl_object_id($box)] = $box;
         }
         $children = $this->contents($block->children, $box, $block->pageName);
-        if (!$reservesSpace && !$block->paints && $block->height === null
+        if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
@@ -909,7 +951,16 @@ final class TextLayout
             }
             $this->pendingHidden = [];
         }
-        if ($start === $this->cursor && $box->constraint->needsMeasurement()) {
+        $this->pendingMargin = max($this->pendingMargin, $block->marginBottom);
+        if ($firstRow === $this->rowCount) {
+            $this->pendingTop = $outerTop;
+            $this->leadingMargin = $outerLeading;
+            if ($block->flowRoot && $after !== PageBreak::Auto) {
+                $this->beforeFlowRoot = $outside;
+                $this->pendingAfter = $after->combine($this->pendingAfter);
+            }
+        }
+        if ($firstRow === $this->rowCount && $box->constraint->needsMeasurement()) {
             if ($this->rowCount === 0) {
                 $error = $box->measure($this->paper);
                 if ($error !== null) {
@@ -927,7 +978,8 @@ final class TextLayout
     private function blockRows(Block $block, iterable $children, BlockBox $box): Generator
     {
         $first = $this->measuringCover ? max(0, $this->rowCount - $this->resumeAfter) : null;
-        $start = $this->cursor;
+        // The first child's margin can shift the parent's top edge unless a border, padding or a new formatting context separates them.
+        $start = $block->topInset > 0 || $block->flowRoot ? $this->applyMargins() : null;
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
         $keepBox = $block->paints || $block->isRule;
@@ -937,6 +989,9 @@ final class TextLayout
 
         $started = false;
         $spanning = false;
+        $minimum = $block->height === null && $block->minimumHeight > 0 ? ++$this->minimumId : null;
+        $gaps = 0;
+        $beforeBreak = null;
         $last = null;
         foreach ($children as $row) {
             if ($row === PageBreak::Forced) {
@@ -953,19 +1008,36 @@ final class TextLayout
                         $spanning = true;
                     }
                     // The block's bottom border belongs on its last row, even across a forced break.
+                    $beforeBreak = $last->bottom;
                     yield $last;
                     $last = null;
                 }
                 yield $row;
                 continue;
             }
+            if ($beforeBreak !== null) {
+                $minimumBottom += $row->top - $row->leadingMargin - $beforeBreak;
+                $beforeBreak = null;
+            }
             if (!$started) {
                 $started = true;
-                $row->top = $start;
+                $start ??= $row->top;
+                $box->top = $row->top = $start;
+                $minimumBottom = $start + $block->topInset + $block->minimumHeight;
                 if ($block->reservedHeight > 0) {
                     $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
                 }
             } elseif ($last !== null) {
+                if ($minimum !== null && $last->bottom - $gaps < $minimumBottom && $row->top > $last->bottom) {
+                    $gap = $row->top - $last->bottom;
+                    if ($row->afterCover) {
+                        // Rewrapping starts after an automatic break, so the discarded gap cannot count toward the minimum height.
+                        $minimumBottom += $gap;
+                    } else {
+                        $row->marginGaps[$minimum] = $gap;
+                        $gaps += $gap;
+                    }
+                }
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
                 }
@@ -980,6 +1052,26 @@ final class TextLayout
             $last = $row;
         }
 
+        if (!$started) {
+            if ($start === null && ($block->minimumHeight > 0 || $block->bottomInset > 0)) {
+                $start = $this->applyMargins();
+            }
+            $box->top = $start ??= $this->cursor;
+            $minimumBottom = $start + $block->topInset + $block->minimumHeight;
+        }
+        if ($block->flowRoot || $block->bottomInset > 0 || ($block->height !== null && ($started || $block->topInset > 0))) {
+            $this->applyMargins(leading: false);
+            if ($block->height !== null && $this->cursor > $minimumBottom) {
+                if ($last === null) {
+                    throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                }
+                $last->error ??= "The content exceeds the block's fixed height.";
+            }
+        }
+
+        if ($gaps > 0 && $last !== null) {
+            $last->minimumEnds[$minimum] = [max(0, $this->cursor - $minimumBottom), count($this->boxes)];
+        }
         if ($spanning) {
             $this->closedMinimums[] = [$this->rowCount, $this->cursor];
         } else {
@@ -992,11 +1084,12 @@ final class TextLayout
         }
         $this->cursor += $block->bottomInset;
         if ($last === null && $this->cursor > $start) {
-            yield from $this->selectPage($block->pageName, $this->pendingBefore);
+            $before = $this->pendingBefore->combine($this->beforeFlowRoot);
+            yield from $this->selectPage($block->pageName, $before);
             $error = $box->measure($this->paper);
-            $last = new Row($start, $this->cursor, $this->paper, $this->pageName, $this->pendingBefore,
+            $last = new Row($start, $this->cursor, $this->paper, $this->pageName, $before,
                 $this->boxes, error: $error);
-            $this->pendingBefore = PageBreak::Auto;
+            $this->pendingBefore = $this->beforeFlowRoot = PageBreak::Auto;
             $this->advance($last);
         }
         if ($keepBox) {
@@ -1024,7 +1117,7 @@ final class TextLayout
         if ($inline->text === '' && !$keepEmpty && !$markerLine && !($firstInBlock && $parent?->insideMarker !== null)) {
             return;
         }
-        yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
+        yield from $this->selectPage($name, $this->pendingBreak());
         if ($this->skippingSection) {
             // One row keeps the enclosing blocks open across the forced break.
             yield $this->line('', 0, false, null, $parent);
@@ -1158,7 +1251,7 @@ final class TextLayout
         bool $firstInBlock = false,
         ?LabelText $label = null,
     ): Row {
-        $top = $this->cursor;
+        $top = $this->applyMargins();
         $breaker = $parent->breaker ?? $this->breaker;
         $styles ??= LineStyle::plain($parent->color ?? Color::BLACK, $breaker->base);
         $above = $styles->above;

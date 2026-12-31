@@ -30,6 +30,8 @@ final class BlockSpacingTest extends TestCase
         self::assertCount($count, $matches);
 
         $supported = [
+            'margin:10px' => ['margin-top' => 10, 'margin-right' => 10, 'margin-bottom' => 10, 'margin-left' => 10],
+            'margin-top:10px' => ['margin-top' => 10],
             'margin:auto' => ['margin-top' => null, 'margin-right' => null, 'margin-bottom' => null, 'margin-left' => null],
             'margin-right:20%' => ['margin-right' => 60],
             'margin-left:auto' => ['margin-left' => null],
@@ -64,7 +66,7 @@ final class BlockSpacingTest extends TestCase
                 self::assertStringContainsString($css, $error->getMessage());
             }
         }
-        $valid = $property === 'padding' ? 7 : 3;
+        $valid = $property === 'padding' ? 7 : 5;
         self::assertSame($kind === 'valid' ? $valid : 0, $accepted);
     }
 
@@ -168,13 +170,13 @@ final class BlockSpacingTest extends TestCase
     #[TestWith(['width:100%; margin:0 auto; padding-left:1%'])]
     #[TestWith(['margin:0 5% 0 auto; min-width:96%'])]
     #[TestWith(['padding-right:0.5%'])]
-    #[TestWith(['margin:0 auto 1px'])]
+    #[TestWith(['margin:0 auto 1%'])]
     #[TestWith(['padding:0 0 0 auto'])]
     #[TestWith(['margin:0 0 0 0 0'])]
     #[TestWith(['padding:0 0 0 0 0'])]
     #[TestWith(['padding-top:1%'])]
     #[TestWith(['margin-left:-10%'])]
-    #[TestWith(['margin:auto; margin-bottom:1px'])]
+    #[TestWith(['margin:auto; margin-bottom:-1px'])]
     public function testRejectsUnsupportedOrUnusableSpacing(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

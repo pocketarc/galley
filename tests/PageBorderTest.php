@@ -65,7 +65,7 @@ final class PageBorderTest extends TestCase
 
     public function testUpstreamPageBackgroundExtendsPastAllThreeClippingBoxes(): void
     {
-        $dir = __DIR__.'/../proof/wpt/with-local-references/page-backgrounds/';
+        $dir = __DIR__.'/../proof/wpt/css/css-page/';
         foreach (['', '-ref'] as $suffix) {
             $html = file_get_contents($dir.'page-background-004-print'.$suffix.'.html');
             self::assertIsString($html);

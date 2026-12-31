@@ -288,6 +288,8 @@ For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; bo
 
 `min-width` and `max-width` apply to `body` and every block inside it. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide. When the parent is 360 pixels wide, the paragraph is 168 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
 
+Use `margin-block: 8px 12px` to leave 8 pixels above each paragraph and 12 pixels below it. The margins between adjacent paragraphs collapse to 12 pixels. At an automatic page break, Galley discards both adjoining margins. At a forced page break, Galley preserves the next paragraph's top margin. For top and bottom margins, use nonnegative lengths or `auto`. Galley treats `auto` as zero and does not support nonzero percentages for vertical block margins.
+
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
 Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
@@ -589,7 +591,7 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
-Use `display: flow-root` for a block and `display: flow-root list-item` to keep a list item's marker and automatic numbering. With the CSS Galley supports, these values produce the same layout as `block` and `list-item`, respectively. Galley rejects floats and nonzero vertical margins on elements.
+Use `display: flow-root` to keep a block's margins from collapsing with its children's margins. With `display: flow-root list-item`, the item also keeps its marker and automatic numbering. Galley does not support floats.
 
 Use `h2 span { display: block }` to put part of a heading on its own line. Galley keeps the entire heading under one PDF tag and one bookmark, even across page breaks. Use `display: inline` to restore the span's inline layout.
 
@@ -662,11 +664,11 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) in 108 of its 251 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 110 of its 252 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
-| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 40 |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 42 |
 | CSS Color | 45 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
@@ -683,6 +685,8 @@ Proof uses its default print settings for the CSS Page tests.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.
+- In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. In the WPT reference, the blue background of the enclosing `flow-root` block extends behind the yellow block's top and bottom margins.
+- In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of the three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. In the WPT reference, each block has a black border and 50-pixel margins.
 - 1 comparison checks [page padding](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html). The test uses percentage padding to position a yellow rectangle. The reference uses four different border widths to place it in the same spot.
 - In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
@@ -731,7 +735,7 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-For 11 more comparisons, Proof pairs WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof pairs WPT test files with local references for 9 more comparisons. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -745,11 +749,7 @@ The [empty margin box test](https://github.com/web-platform-tests/wpt/blob/d5811
 
 Proof compares five original [page counter inputs](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes) against local references. The upstream references use CSS Grid, which Galley does not support. The local references use fixed-height blocks and literal page numbers.
 
-Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference. The upstream reference uses clipping and vertical margins that Galley doesn't support. The local reference uses fixed-height blocks to position the yellow squares in opposite corners.
-
-In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. The upstream reference uses `display: flow-root` and vertical margins. Galley supports `flow-root` but rejects nonzero vertical margins on elements. In the local reference, each yellow block has 50 pixels of padding around it.
-
-In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. The three black borders are positioned with vertical margins in the upstream reference and with padding in the local reference.
+Proof also compares the original [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) with a local reference because Galley does not support `overflow: clip` in the upstream reference. The local reference uses fixed-height blocks to place the yellow squares at the bottom left of odd-numbered sheets and the top right of even-numbered sheets.
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 

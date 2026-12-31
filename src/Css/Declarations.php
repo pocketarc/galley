@@ -1080,7 +1080,7 @@ final class Declarations
                 return [];
             }
             $vertical = $edge === 'top' || $edge === 'bottom';
-            if ($element && $vertical && !$length->isZero() && ($property === 'margin' || $length->isPercentage())) {
+            if ($element && $vertical && !$length->isZero() && $length->isPercentage()) {
                 return [];
             }
             $declarations[$name] = $length;

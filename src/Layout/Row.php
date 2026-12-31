@@ -13,6 +13,11 @@ final class Row
     public array $stringsBefore = [];
     public array $stringsAfter = [];
     public int $minimumBottom = 0;
+    public int $leadingMargin = 0;
+    public bool $afterCover = false;
+    public array $marginGaps = [];
+    public array $minimumEnds = [];
+    public array $extensions = [];
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
     public bool $spaceAfterBlock = false;
@@ -40,6 +45,21 @@ final class Row
     public function requiredBottom(): int
     {
         return max($this->bottom, $this->minimumBottom);
+    }
+
+    public function extend(array $discarded, int $added): int
+    {
+        $this->extensions = [];
+        foreach ($this->minimumEnds as $id => [$surplus, $depth]) {
+            // Extra height in a nested block also counts toward its parent's minimum height.
+            $extra = ($discarded[$id] ?? 0) - $surplus - $added;
+            if ($extra > 0) {
+                $this->extensions[$depth] = ($this->extensions[$depth] ?? 0) + $extra;
+                $added += $extra;
+            }
+        }
+
+        return $added;
     }
 
     public function progress(): int

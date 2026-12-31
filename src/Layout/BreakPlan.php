@@ -8,6 +8,7 @@ use Generator;
 
 final class BreakPlan
 {
+    public private(set) int $gapHeight = 0;
     private int $offset = 0;
     private int $count = 0;
     private int $tallest = 0;
@@ -19,6 +20,9 @@ final class BreakPlan
     private readonly BreakPenalties $penalties;
     private array $fits = [];
     private array $previousCuts = [];
+    private array $marginGaps = [];
+    private array $minimumEnds = [];
+    private array $discarded = [];
     private ?self $original = null;
     private int $lastChange = -1;
 
@@ -48,6 +52,7 @@ final class BreakPlan
     public function advance(int $count): void
     {
         $this->offset += $count;
+        $this->discarded = $this->afterBreak($this->discarded, $this->offset);
         $this->side = 1 - $this->side;
     }
 
@@ -103,7 +108,8 @@ final class BreakPlan
                 }
                 $fallback ??= $cut;
                 // A second break could leave the moved lines alone on the next page.
-                [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
+                $discarded = $this->afterBreak($this->discarded, $start);
+                [$first, $last] = $this->heightsFor($discarded)->breakRange($start, $height, $followingHeight);
                 $preferred = $this->penalties->preferred($first, $last);
                 if ($preferred !== null && $preferred > $this->offset + $boundary) {
                     return $cut;
@@ -171,7 +177,8 @@ final class BreakPlan
 
     private function measure(Generator $rows, int $lineHeight): array
     {
-        $heights = $minimums = $starts = $penalties = [];
+        $heights = $minimums = $starts = $penalties = $gaps = [];
+        $bottom = null;
         $previousStart = $previousHeight = 0;
         // Most rows contain one line of text and can start a new page.
         foreach ($rows as $row) {
@@ -192,7 +199,20 @@ final class BreakPlan
                 $this->precedingHeight = $previousHeight;
             }
             $height = $row->bottom - $row->top;
-            if ($height !== $lineHeight) {
+            // The gap between rows takes up space only when both rows share a sheet.
+            $gap = $row->top - ($bottom ?? $row->top);
+            $bottom = $row->bottom;
+            if ($gap > 0) {
+                $gaps[$index] = $gap;
+                $this->gapHeight += $gap;
+            }
+            if ($row->marginGaps !== []) {
+                $this->marginGaps[$index] = $row->marginGaps;
+            }
+            foreach ($row->minimumEnds as $id => [$surplus]) {
+                $this->minimumEnds[$id] = [$index, $surplus];
+            }
+            if ($height !== $lineHeight || $gap > 0) {
                 $heights[$index] = $height;
             }
             if ($row->minimumBottom > $row->bottom) {
@@ -207,9 +227,51 @@ final class BreakPlan
         }
 
         return [
-            new RowHeights($this->count, $lineHeight, $heights, $minimums),
+            new RowHeights($this->count, $lineHeight, $heights, $minimums, $gaps),
             new BreakPenalties($this->count, $starts, $penalties),
         ];
+    }
+
+    private function afterBreak(array $discarded, int $cut): array
+    {
+        if ($discarded === [] && !isset($this->marginGaps[$cut])) {
+            return [];
+        }
+        $added = 0;
+        foreach ($discarded as $id => $gap) {
+            [$last, $surplus] = $this->minimumEnds[$id];
+            if ($last < $cut) {
+                $added = max($added, $gap - $surplus);
+                unset($discarded[$id]);
+            } else {
+                $discarded[$id] -= $added;
+            }
+        }
+        foreach ($this->marginGaps[$cut] ?? [] as $id => $gap) {
+            if (isset($this->minimumEnds[$id])) {
+                $discarded[$id] = ($discarded[$id] ?? 0) + $gap;
+            }
+        }
+        // Block IDs follow opening order. Count inner blocks first so their extra height contributes to each enclosing block's minimum height.
+        krsort($discarded);
+
+        return $discarded;
+    }
+
+    private function heightsFor(array $discarded): RowHeights
+    {
+        $extra = [];
+        $added = 0;
+        foreach ($discarded as $id => $gap) {
+            [$last, $surplus] = $this->minimumEnds[$id];
+            $space = $gap - $surplus - $added;
+            if ($space > 0) {
+                $extra[$last] = ($extra[$last] ?? 0) + $space;
+                $added += $space;
+            }
+        }
+
+        return $extra === [] ? $this->heights : $this->heights->withExtra($extra);
     }
 
     private function fits(
@@ -220,6 +282,9 @@ final class BreakPlan
         bool $alternatives,
         ?int $endSide,
     ): bool {
+        if ($this->marginGaps !== []) {
+            return $this->search($start, $side, $height, $followingHeight, $alternatives, $endSide);
+        }
         $taller = max($height, $followingHeight);
         $shorter = min($height, $followingHeight);
         // If every indivisible group fits on the shorter sheet, any overflowing group fits intact on the next page.
@@ -242,6 +307,13 @@ final class BreakPlan
         return $this->search($start, $side, $height, $followingHeight, $alternatives, $endSide);
     }
 
+    private static function mode(bool $alternatives, array $discarded): int|string
+    {
+        $mode = $alternatives ? 1 : 0;
+
+        return $discarded === [] ? $mode : $mode.serialize($discarded);
+    }
+
     private function search(
         int $start,
         int $side,
@@ -251,10 +323,10 @@ final class BreakPlan
         ?int $endSide,
         int $minimumBreak = 0,
     ): bool {
-        // The first page can have its own size. On subsequent pages, only the
-        // starting row and the page side determine which rows fit.
         $end = $endSide ?? 2;
-        $mode = $alternatives ? 1 : 0;
+        // Even with the same first row on a sheet, each enclosing block can have a different height left to fill.
+        $discarded = $this->afterBreak($this->discarded, $start);
+        $mode = self::mode($alternatives, $discarded);
         $known = $this->cacheFor($start)->fits[$end][$mode][$side][$start] ?? null;
         if ($known !== null && ($minimumBreak === 0 || !$known)) {
             return $known;
@@ -264,7 +336,7 @@ final class BreakPlan
         $stack = [];
         $current = $side;
         $row = $start;
-        [$first, $last] = $this->heights->breakRange($start, $height, $followingHeight);
+        [$first, $last] = $this->heightsFor($discarded)->breakRange($start, $height, $followingHeight);
         $first = max($first, $minimumBreak);
         while (true) {
             $next = 1 - $current;
@@ -272,7 +344,7 @@ final class BreakPlan
             // Once the remaining rows fit on the next sheet, later breaks can't change
             // which side the section ends on. Only the exhaustive search can skip them.
             // The first pass must stop at the first zero-penalty break.
-            if ($alternatives && $current === $endSide && $last < $this->count) {
+            if ($this->marginGaps === [] && $alternatives && $current === $endSide && $last < $this->count) {
                 $limit ??= $this->heights->firstFittingStart($heights[$next]) - 1;
                 $last = min($last, $limit);
             }
@@ -291,12 +363,16 @@ final class BreakPlan
                     break;
                 }
                 $cache = $this->cacheFor($cut);
-                $known = $cache->fits[$end][$mode][$next][$cut] ?? null;
+                $remaining = $this->afterBreak($discarded, $cut);
+                $nextMode = self::mode($alternatives, $remaining);
+                $known = $cache->fits[$end][$nextMode][$next][$cut] ?? null;
                 if ($known === null) {
-                    $stack[$row] = $first;
+                    $stack[$row] = [$first, $discarded, $mode];
                     $row = $cut;
                     $current = $next;
-                    [$first, $last] = $this->heights->breakRange($row, $heights[$current], $heights[1 - $current]);
+                    $discarded = $remaining;
+                    $mode = $nextMode;
+                    [$first, $last] = $this->heightsFor($discarded)->breakRange($row, $heights[$current], $heights[1 - $current]);
                     continue 2;
                 }
                 if ($known || (!$alternatives && $penalty === 0)) {
@@ -316,7 +392,7 @@ final class BreakPlan
             }
             $last = $row;
             $row = array_key_last($stack);
-            $first = $stack[$row];
+            [$first, $discarded, $mode] = $stack[$row];
             unset($stack[$row]);
             $current = $next;
         }

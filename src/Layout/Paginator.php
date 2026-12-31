@@ -33,6 +33,8 @@ final class Paginator
         $height = null;
         $plan = null;
         $overLimit = false;
+        $discarded = [];
+        $added = 0;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
                 $page = self::validated($page);
@@ -40,6 +42,10 @@ final class Paginator
                     throw self::sectionError($failure);
                 }
                 yield $page;
+                if ($discarded !== []) {
+                    $discarded = self::remainingMargins($discarded, $page);
+                    $added = 0;
+                }
                 $sections?->advance($side);
                 $side = 1 - $side;
                 $page = [];
@@ -53,7 +59,10 @@ final class Paginator
             $height ??= $row->paper->printableHeightPx;
             $top = $page[0]->top ?? $row->top;
             // A row that fits vertically can still contain all the text Galley couldn't wrap.
-            if (!$row->retryOnNextPage && $row->requiredBottom() - $top <= $height) {
+            $extended = $discarded === [] ? 0 : $row->extend($discarded, $added);
+            $required = max($row->bottom + $extended, $row->minimumBottom + $added);
+            if (!$row->retryOnNextPage && $required - $top <= $height) {
+                $added = $extended;
                 $page[] = $row;
                 $rows->next();
                 continue;
@@ -98,7 +107,7 @@ final class Paginator
                 return;
             }
             $cut = $candidates[0];
-            if ($alternatives && ($coverProgress !== null || count($candidates) > 1)) {
+            if ($alternatives && ($coverProgress !== null || count($candidates) > 1 || ($page[$cut] ?? $row)->marginGaps !== [])) {
                 $following = self::followingHeight($nextPaper, $row->pageName, $next);
                 if ($endSide !== null || $height !== $next->printableHeightPx || $height !== $following) {
                     if ($plan === null) {
@@ -114,7 +123,20 @@ final class Paginator
             }
             // The caller can reject this trial if the first rewrapped page contains only cover text.
             if (!$overLimit || $coverProgress !== null) {
-                yield self::validated(array_splice($page, 0, $cut));
+                $finished = self::validated(array_splice($page, 0, $cut));
+                yield $finished;
+                $gaps = ($page[0] ?? $row)->marginGaps;
+                if ($discarded !== [] || $gaps !== []) {
+                    $discarded = self::remainingMargins($discarded, $finished);
+                    foreach ($gaps as $id => $gap) {
+                        $discarded[$id] = ($discarded[$id] ?? 0) + $gap;
+                    }
+                    $added = 0;
+                    foreach ($page as $moved) {
+                        $added = $moved->extend($discarded, $added);
+                    }
+                }
+                unset($finished);
             }
             if ($overLimit) {
                 throw new PageLimitExceeded();
@@ -127,6 +149,23 @@ final class Paginator
         }
 
         yield self::validated($page);
+    }
+
+    private static function remainingMargins(array $discarded, array $page): array
+    {
+        // Only blocks that span the break may need extra height on the next sheet.
+        $added = 0;
+        foreach ($page as $row) {
+            foreach ($row->minimumEnds as $id => $_) {
+                unset($discarded[$id]);
+            }
+            $added += array_sum($row->extensions);
+        }
+        foreach ($discarded as $id => $gap) {
+            $discarded[$id] = $gap - $added;
+        }
+
+        return $discarded;
     }
 
     private static function resumeAfterCover(
@@ -342,6 +381,17 @@ final class Paginator
 
         $top = $rows[0]->top;
         $bottom = $rows[array_key_last($rows)]->bottom;
+        $extensions = [];
+        foreach ($rows as $row) {
+            foreach ($row->extensions as $depth => $height) {
+                // A box ending on this row need not enclose the block that's short of its minimum height.
+                for ($i = 0; $i < $depth; ++$i) {
+                    $id = spl_object_id($row->boxes[$i]);
+                    $extensions[$id] = ($extensions[$id] ?? 0) + $height;
+                }
+                $bottom += $height;
+            }
+        }
         $printableTop = $paper->printableTopPx;
         $painted = [];
         $page = [];
@@ -353,6 +403,10 @@ final class Paginator
                     $painted[$id] = true;
                     // The box may already have the next fragment's dimensions when Galley paints the previous sheet.
                     $box->measure($paper);
+                    if (isset($extensions[$id]) && $box->bottom !== null) {
+                        $box = clone $box;
+                        $box->bottom += $extensions[$id];
+                    }
                     foreach ($box->items($top, $bottom, $printableTop) as $item) {
                         if ($item instanceof HorizontalRule && $row->markers !== []) {
                             $rule = $item;
@@ -400,6 +454,11 @@ final class Paginator
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;
+            }
+            if ($row->extensions !== []) {
+                $shift = array_sum($row->extensions);
+                $top -= $shift;
+                $bottom -= $shift;
             }
         }
 

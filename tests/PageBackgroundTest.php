@@ -21,7 +21,7 @@ final class PageBackgroundTest extends TestCase
 
     public function testUpstreamPageBackgroundShowsThroughTheMarginsOnBothSheets(): void
     {
-        $file = dirname(__DIR__).'/proof/wpt/with-local-references/page-backgrounds/page-box-006-print.html';
+        $file = dirname(__DIR__).'/proof/wpt/css/css-page/page-box-006-print.html';
         $html = file_get_contents($file);
         self::assertIsString($html);
         $pdf = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);

@@ -113,7 +113,9 @@ final readonly class Flow implements IteratorAggregate
         Stylesheet $styles,
         string $name,
         string $collapse = 'collapse',
+        bool &$hasMargins = false,
     ): ?string {
+        $childMargins = false;
         if ($parent instanceof Element && $styles->hasInsideMarker($parent)) {
             return $name;
         }
@@ -143,14 +145,19 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($node instanceof Element || $node instanceof PseudoElement) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse);
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse, $childMargins);
                 if ($first !== null) {
                     return $first;
                 }
             }
         }
 
-        return $styles->reservesSpace($parent) ? $name : null;
+        if ($styles->reservesSpace($parent, $childMargins)) {
+            return $name;
+        }
+        $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
+
+        return null;
     }
 
     public function metadataStrings(): iterable

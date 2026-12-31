@@ -708,9 +708,25 @@ final class Stylesheet
         };
     }
 
-    public function reservesSpace(Element|PseudoElement $element): bool
+    public static function isFlowRoot(?string $display): bool
+    {
+        return $display === 'flow-root' || $display === 'flow-root list-item';
+    }
+
+    public function hasVerticalMargin(Element|PseudoElement $element): bool
     {
         $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+
+        return (isset($style['margin-top'][1]) && !$style['margin-top'][1]->isZero())
+            || (isset($style['margin-bottom'][1]) && !$style['margin-bottom'][1]->isZero());
+    }
+
+    public function reservesSpace(Element|PseudoElement $element, bool $childMargins = false): bool
+    {
+        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        if ($childMargins && self::isFlowRoot($style['display'][1] ?? null)) {
+            return true;
+        }
         if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
             return true;
         }

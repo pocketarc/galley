@@ -260,6 +260,8 @@ sources:
   - proof/fixtures/two-pages-ref.html
   - proof/fixtures/variable-height-print.html
   - proof/fixtures/variable-height-ref.html
+  - proof/fixtures/vertical-margins-print.html
+  - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
   - proof/fixtures/viewport-sides-print.html
@@ -463,6 +465,10 @@ sources:
   - proof/wpt/css/css-page/margin-boxes/paint-order-003-print-ref.html
   - proof/wpt/css/css-page/media-queries-001-print.html
   - proof/wpt/css/css-page/media-queries-001-print-ref.html
+  - proof/wpt/css/css-page/page-background-004-print-ref.html
+  - proof/wpt/css/css-page/page-background-004-print.html
+  - proof/wpt/css/css-page/page-box-006-print-ref.html
+  - proof/wpt/css/css-page/page-box-006-print.html
   - proof/wpt/css/css-page/page-box-007-print.html
   - proof/wpt/css/css-page/page-box-007-print-ref.html
   - proof/wpt/css/css-page/page-box-010-print.html
@@ -671,10 +677,6 @@ sources:
   - proof/wpt/with-local-references/margin-boxes/content-009-print-ref.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print.html
   - proof/wpt/with-local-references/margin-boxes/dimensions-010-print-ref.html
-  - proof/wpt/with-local-references/page-backgrounds/page-background-004-print.html
-  - proof/wpt/with-local-references/page-backgrounds/page-background-004-print-ref.html
-  - proof/wpt/with-local-references/page-backgrounds/page-box-006-print.html
-  - proof/wpt/with-local-references/page-backgrounds/page-box-006-print-ref.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print.html
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
@@ -744,6 +746,7 @@ sources:
   - src/Html/TextRun.php
   - src/Html/WrapContext.php
   - src/Layout/BlockBox.php
+  - src/Layout/BreakPlan.php
   - src/Layout/Bullet.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
@@ -763,6 +766,7 @@ sources:
   - src/Layout/PatternedLine.php
   - src/Layout/Rectangle.php
   - src/Layout/Row.php
+  - src/Layout/RowHeights.php
   - src/Layout/StructureGroup.php
   - src/Layout/TextLayout.php
   - src/Layout/SpaceStyle.php
@@ -914,6 +918,7 @@ sources:
   - tests/TransparentPaintTest.php
   - tests/PdfTest.php
   - tests/PrintMediaTest.php
+  - tests/VerticalMarginTest.php
   - tests/VerticalPaddingTest.php
   - tests/ViewportUnitTest.php
   - tests/PreformattedTest.php
@@ -1653,7 +1658,13 @@ On the first sheet, 200 printable pixels give the navy block 160 pixels. The yel
 
 The second sheet has 300 printable pixels. The navy block grows to 240 pixels, so the paragraph's left margin grows to 48 pixels and its left padding to 12. The text `paid in full` starts 100 pixels from the sheet edge. Reusing the first sheet's left padding would move it four pixels to the left.
 
-The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts ten. It rejects 17 invalid declarations and 16 valid declarations that use unsupported CSS.
+The reference gives each sheet its own paragraph with widths, margins and padding in pixels. Proof compares the colored areas and the text on both sheets. Separately, `BlockSpacingTest.php` checks that the PDF keeps one paragraph tag across the break. It also reads 43 declarations from four [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-box/parsing). Galley accepts 12. It rejects 17 invalid declarations and 14 valid declarations that use unsupported CSS.
+
+## Where the gaps between blocks go
+
+In `vertical-margins-print.html`, the header ends 26 pixels from the top of the sheet. Its 11-pixel bottom margin and the next section's 8-pixel top margin [collapse into one gap](/reference/html/#block-margins-and-padding). The green background starts at 37 pixels. The section uses `display: flow-root`, so the paragraph's 4-pixel top margin and 5-pixel bottom margin stay inside the green area.
+
+The remaining 14 pixels can't fit another line. The automatic break drops both adjoining margins, so `Dispatch` starts at the top of the second sheet. The forced break before `Receipt` keeps its 9-pixel top margin on the third sheet. The three-sheet reference replaces the vertical margins with padding and uses two explicit breaks. `VerticalMarginTest.php` checks the green section, all three pages and the copied text.
 
 ## Why a navy bar follows the last line
 
@@ -1871,7 +1882,7 @@ The sheet has room for exactly three lines. Hiding a `<br>` keeps `2 books` toge
 
 In `flow-root-print.html`, the [`flow-root` block](/reference/html/#display) has 18-pixel left and right margins. Its content area has two lines on the first sheet. The generated label `Queue` takes the first line. The two spans use `list-item flow-root block`, so the first sheet ends with `1. Check` and the second sheet starts with `2. Ship`. The reference uses three paragraphs with a fixed width of 144 pixels and writes the numbers directly in the text.
 
-`FlowRootTest.php` also extracts the last bordered box from each of two [WPT examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display) and compares each excerpt with its reference. The 3-pixel border surrounds a box with a content height of 10 pixels. The test uses a 10-pixel line height so the list marker fits. It leaves out the parts that need floats or nonzero vertical margins.
+`FlowRootTest.php` extracts the first bordered box from each of two [WPT examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-display) in one test and the last bordered box in another. The first box has 20-pixel margins on both the parent and child, leaving 40 pixels above and below the text. The last box has a 3-pixel border around a 10-pixel content height. A 10-pixel line height keeps its list marker inside the box. The tests leave out the parts that need floats.
 
 ## Why the gap between the lines is pale blue
 
@@ -1949,11 +1960,11 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 251 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 252 comparisons. In 110 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The restored upstream reference pairs are `page-background-004` and `page-box-006`. The same WPT revision supplies 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
-Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
+Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 133 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
-Of the 40 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining four check a print media query, [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
+Of the 42 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining six check a print media query, [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
 ### Named pages
 
@@ -2158,7 +2169,7 @@ PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That m
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
 
-The upstream reference uses `overflow: clip` and `margin-top: 200px`, which Galley doesn't support. The local reference uses fixed-height blocks with zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
+The upstream reference uses `overflow: clip` and `margin-top: 200px`. Galley does not support `overflow: clip`, so Proof keeps a local reference with fixed-height blocks and zero page margins. A 200-pixel spacer puts the first yellow square at the bottom. A 500-pixel left margin puts the next square at the right edge.
 
 The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the PDF.
 
@@ -2166,7 +2177,7 @@ The reference positions the squares without [side selectors](/reference/html/#pa
 
 In [`page-box-006`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), both sheets measure 400 pixels square. The [page background](/reference/html/#color) fills the first sheet with white and the second with blue. On both sheets the yellow body background covers the central 300 pixels in each direction. Only the 50-pixel margins show the page color.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print-ref.html) puts `margin: 50px` on the yellow blocks and uses `display: flow-root` on a blue wrapper. The [CSS Display Module Level 3](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) defines `flow-root` as starting a new block formatting context. Galley accepts `flow-root` and rejects nonzero vertical margins on elements. The local reference sets the page margins to zero and wraps each yellow square in a block with 50 pixels of padding. Only the second wrapper has a blue background.
+The [restored upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print-ref.html) sets the page margins to zero and puts `margin: 50px` on each yellow block. The second sheet wraps its block in a blue `display: flow-root` box. The [CSS Display Module Level 3](https://www.w3.org/TR/css-display-3/#valdef-display-flow-root) defines `flow-root` as starting a new block formatting context, which keeps the yellow block's margins inside the blue background.
 
 On the first sheet, a missing white fill would look exactly like a white page. `PageBackgroundTest.php` checks the PDF drawing commands to verify that Galley fills each whole sheet before drawing the yellow square. It also checks the position and wording of each sentence.
 
@@ -2174,7 +2185,7 @@ On the first sheet, a missing white fill would look exactly like a white page. `
 
 In [`page-background-004`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of three named pages has a black border 50 pixels from the edge. The pages use different values for [`background-clip`](/reference/html/#color). All three sheets should be yellow right out to the edge. Clipping to any of the three boxes would leave a white margin.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print-ref.html) uses vertical margins on blocks. Galley accepts only zero or automatic vertical margins, so the local reference uses a wrapper with 50 pixels of padding. Inside it, a paragraph has a 10-pixel border and another 50 pixels of padding. The sentence starts 110 pixels from the left edge on every sheet.
+The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print-ref.html) gives each block a 50-pixel margin, a 10-pixel border and 50 pixels of padding. The forced page breaks preserve the top margins. The sentence starts 110 pixels from the left edge on every sheet.
 
 ## Why the pink strips have four different widths
 

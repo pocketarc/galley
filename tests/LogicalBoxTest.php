@@ -147,7 +147,7 @@ final class LogicalBoxTest extends PaginationTestCase
     #[TestWith(['p {margin-inline:0 auto 0}'])]
     #[TestWith(['p {padding-inline-start:0 1px}'])]
     #[TestWith(['p {padding-block:auto}'])]
-    #[TestWith(['p {margin-block:0 1px}'])]
+    #[TestWith(['p {margin-block:0 1%}'])]
     #[TestWith(['p {padding-block:10% 0}'])]
     #[TestWith(['p {max-block-size:100px}'])]
     #[TestWith(['p {block-size:50%}'])]
