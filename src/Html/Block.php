@@ -47,6 +47,7 @@ final readonly class Block
 
     public function __construct(
         array $style,
+        BlockHeight $size,
         public iterable $children,
         public string $pageName,
         public TextAlignment $alignment,
@@ -59,8 +60,9 @@ final readonly class Block
         public ?ListMarker $marker = null,
         public WrapMode $wrapping = WrapMode::AllowSplits,
         public bool $continuesParagraph = false,
+        bool $root = false,
     ) {
-        $this->flowRoot = Stylesheet::isFlowRoot($style['display'] ?? null);
+        $this->flowRoot = $root || Stylesheet::isFlowRoot($style['display'] ?? null);
         $this->marginTop = $style['margin-top'] ?? 0;
         $this->marginBottom = $style['margin-bottom'] ?? 0;
         $this->marginLeft = array_key_exists('margin-left', $style) ? $style['margin-left'] : 0;
@@ -71,8 +73,8 @@ final readonly class Block
         $this->borderRight = $style['border-right-width'] ?? 0;
         $this->borderBottom = $style['border-bottom-width'] ?? 0;
         $this->borderLeft = $style['border-left-width'] ?? 0;
-        $this->topInset = $this->borderTop + ($style['padding-top'] ?? 0);
-        $this->bottomInset = $this->borderBottom + ($style['padding-bottom'] ?? 0);
+        $this->topInset = $size->topInset;
+        $this->bottomInset = $size->bottomInset;
         $colors = [];
         $styles = [];
         $visibleBorder = false;
@@ -96,14 +98,9 @@ final readonly class Block
         $this->width = $style['width'] ?? null;
         $this->minimumWidth = $style['min-width'] ?? null;
         $this->maximumWidth = $style['max-width'] ?? null;
-        $insets = $this->topInset + $this->bottomInset;
-        $includedHeight = $this->borderBox ? $insets : 0;
-        $minimum = max($style['height'] ?? 0, $style['min-height'] ?? 0);
-        $this->height = isset($style['height']) ? max(0, $style['height'] - $includedHeight) : null;
-        $this->minimumHeight = max(0, $minimum - $includedHeight);
-        $this->reservedHeight = $minimum > 0 && !$this->borderBox
-            ? $minimum + $insets
-            : $minimum;
+        $this->height = $size->height;
+        $this->minimumHeight = $size->minimumHeight;
+        $this->reservedHeight = $size->reservedHeight;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;
         $this->breakInside = $style['break-inside'] ?? PageBreak::Auto;

@@ -110,7 +110,7 @@ final class LogicalBorderTest extends PaginationTestCase
     #[TestWith(['p {border-block-start-style:solid hidden}'])]
     #[TestWith(['p {border-inline-width:0 0 0}'])]
     #[TestWith(['p {border-inline-end-width:5%}'])]
-    #[TestWith(['html {border-block-width:1px}'])]
+    #[TestWith(['head {border-block-width:1px}'])]
     #[TestWith(['span {border-inline-start-style:solid}'])]
     #[TestWith(['@page {border-block-style:solid none double}'])]
     #[TestWith(['@page {border-inline-width:2px 3px 4px}'])]

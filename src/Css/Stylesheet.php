@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\BlockHeight;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
@@ -41,6 +43,10 @@ final class Stylesheet
 
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
+    private const array HEIGHT_PROPERTIES = [
+        'height', 'min-height', 'box-sizing', 'padding-top', 'padding-bottom',
+        'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
+    ];
 
     public readonly Font $font;
     public readonly int $fontSizePx;
@@ -730,8 +736,48 @@ final class Stylesheet
             || (isset($style['margin-bottom'][1]) && !$style['margin-bottom'][1]->isZero());
     }
 
-    public function reservesSpace(Element|PseudoElement $element, bool $childMargins = false): bool
+    public function firstPageContext(Element $element, ?Closure $parent, ?ComputedFont $inherited = null): array
     {
+        $style = $this->elementStyle($element);
+        $font = $inherited?->child($style, $this->rootFont) ?? $this->rootFont;
+        if (!$this->isBlock($element)) {
+            return [$parent, $font];
+        }
+        $height = $style['height'][1] ?? null;
+        if ($height === null || ($height->isPercentage() && $parent === null)) {
+            return [null, $font];
+        }
+        $minimum = $style['min-height'][1] ?? null;
+        if ($height->isZero() && ($minimum === null || $minimum->isZero())) {
+            return [static fn (string $name) => 0, $font];
+        }
+        if (!$height->isPercentage() && !$minimum?->isPercentage()) {
+            $parent = null;
+        }
+        $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
+        $viewport = array_any($style, static fn (array $pair) => $pair[1] instanceof Length && $pair[1]->usesViewport());
+
+        // An empty block can name the first page only if it generates a row.
+        // Its height may depend on the candidate page's dimensions.
+        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewport): int {
+            static $page = null, $content = 0;
+            if ($page !== $name) {
+                $paper = $viewport ? $this->paperFor($name, 0) : $this->defaults;
+                $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
+                $basis = $parent === null ? null : $parent($name);
+                $content = new BlockHeight($values, $basis)->height ?? 0;
+                $page = $name;
+            }
+
+            return $content;
+        };
+
+        return [$resolve, $font];
+    }
+
+    public function reservesSpace(
+        Element|PseudoElement $element, bool $childMargins = false, ?Closure $parentHeight = null, string $pageName = '',
+    ): bool {
         $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
         if ($childMargins && self::isFlowRoot($style['display'][1] ?? null)) {
             return true;
@@ -739,10 +785,16 @@ final class Stylesheet
         if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
             return true;
         }
+        $percentage = false;
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
-            if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
+            $length = $style[$name][1] ?? null;
+            if ($length === null || $length->isZero()) {
+                continue;
+            }
+            if (!$length->isPercentage()) {
                 return true;
             }
+            $percentage = true;
         }
 
         foreach (['top', 'bottom'] as $side) {
@@ -752,7 +804,7 @@ final class Stylesheet
             }
         }
 
-        return false;
+        return $percentage && $parentHeight !== null && $parentHeight($pageName) > 0;
     }
 
     public function properties(
@@ -761,9 +813,15 @@ final class Stylesheet
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
     ): array {
-        $properties = [];
         $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
-        $parent ??= $this->rootDefaults;
+
+        return $this->computedProperties($element, $style, $paper, $parentColor, $parent ?? $this->rootDefaults);
+    }
+
+    private function computedProperties(
+        Element|PseudoElement $element, array $style, Paper $paper, string $parentColor, TextAlignment $parent,
+    ): array {
+        $properties = [];
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
         $font = $setsFont && $element !== $this->document->documentElement
@@ -810,6 +868,10 @@ final class Stylesheet
             } elseif ($value instanceof TextIndent) {
                 $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
+                $properties[$name] = $value;
+                continue;
+            } elseif ($value instanceof Length && $value->isPercentage() && ($name === 'height' || $name === 'min-height')) {
+                // Even `0%` behaves like `auto` when the containing block's height depends on its contents.
                 $properties[$name] = $value;
                 continue;
             } elseif ($value instanceof Length && $value->isZero()) {
@@ -1274,6 +1336,13 @@ final class Stylesheet
         }
     }
 
+    public static function rootBoxProperty(string $property): bool
+    {
+        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height'], true)
+            || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
+            || str_starts_with($property, 'border-');
+    }
+
     private static function validate(array $declarations, Element|string $target, bool $active): ?string
     {
         $blockProperty = null;
@@ -1316,7 +1385,7 @@ final class Stylesheet
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $block,
                 'print-color-adjust' => $tag === 'html',
-                default => $tag === 'html' ? false : $block,
+                default => $tag === 'html' ? self::rootBoxProperty($property) : $block,
             };
             if ($supported === null) {
                 $blockProperty ??= $property;

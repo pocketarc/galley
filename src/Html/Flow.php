@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
+use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\PseudoElement;
@@ -78,7 +80,9 @@ final readonly class Flow implements IteratorAggregate
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $name = self::firstPageName($body, $styles, $name) ?? $name;
+            $viewport = fn (string $page) => $styles->paperFor($page, 0)->printableHeightPx;
+            [$height, $font] = $styles->firstPageContext($root, $viewport);
+            $name = self::firstPageName($body, $styles, $name, $height, $font) ?? $name;
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
@@ -112,12 +116,18 @@ final readonly class Flow implements IteratorAggregate
         Element|PseudoElement $parent,
         Stylesheet $styles,
         string $name,
+        ?Closure $parentHeight,
+        ComputedFont $font,
         string $collapse = 'collapse',
         bool &$hasMargins = false,
     ): ?string {
         $childMargins = false;
         if ($styles->hasInsideMarker($parent)) {
             return $name;
+        }
+        $height = null;
+        if ($parent instanceof Element) {
+            [$height, $font] = $styles->firstPageContext($parent, $parentHeight, $font);
         }
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
         $content = match ($collapse) {
@@ -145,14 +155,15 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($node instanceof Element || $node instanceof PseudoElement) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name, $collapse, $childMargins);
+                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name,
+                    $height, $font, $collapse, $childMargins);
                 if ($first !== null) {
                     return $first;
                 }
             }
         }
 
-        if ($styles->reservesSpace($parent, $childMargins)) {
+        if ($styles->reservesSpace($parent, $childMargins, $parentHeight, $name)) {
             return $name;
         }
         $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
@@ -314,6 +325,7 @@ final readonly class Flow implements IteratorAggregate
         ?DescriptionList $list = null,
         ?Bookmark $parentBookmark = null,
         bool $inParagraph = false,
+        ?int $containingHeight = null,
     ): Generator {
         $empty = true;
         $listGroup = null;
@@ -408,10 +420,17 @@ final readonly class Flow implements IteratorAggregate
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
                 if ($tag === 'html') {
-                    yield from $this->children($node, $style['page'] ?? $name, $color, $alignment, $nextGroup,
+                    $pageName = $style['page'] ?? $name;
+                    $size = new BlockHeight($style, $this->paper->printableHeightPx);
+                    $children = $this->children($node, $pageName, $color, $alignment, $nextGroup,
                         transform: $style['text-transform'] ?? $transform,
                         decoration: TextDecoration::forElement($tag, $style, $alignment, null),
-                        wrapping: $childWrapping, tabSize: $childTabSize);
+                        wrapping: $childWrapping, tabSize: $childTabSize, containingHeight: $size->height);
+                    if (array_any(array_keys($style), Stylesheet::rootBoxProperty(...))) {
+                        yield new Block($style, $size, $children, $pageName, $alignment, TextRole::P, null, root: true);
+                    } else {
+                        yield from $children;
+                    }
                     continue;
                 }
                 $childAlignment = $alignment->forChild($style);
@@ -431,7 +450,7 @@ final readonly class Flow implements IteratorAggregate
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $language, $childDecoration, $box, $childWrapping, $childTabSize, $childGroup,
-                        $childList, $parentBookmark, $inParagraph);
+                        $childList, $parentBookmark, $inParagraph, $containingHeight);
                     if ($source !== null) {
                         yield ElementStrings::end();
                         unset($this->inlineStrings[$node]);
@@ -471,15 +490,16 @@ final readonly class Flow implements IteratorAggregate
                 if ($bookmark === null && $textRole !== null) {
                     $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node), $bookmarkGroup);
                 }
+                $size = new BlockHeight($style, $containingHeight);
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                     $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
                     group: $childGroup, list: $childList, parentBookmark: $bookmark?->groupId === null ? null : $bookmark,
-                    inParagraph: $continues || $textRole !== null);
+                    inParagraph: $continues || $textRole !== null, containingHeight: $size->height);
                 // The marker belongs to the list item even when it contains a nested structure group such as a block quote.
                 $marker = $item !== null && isset($style['marker'])
                     ? $this->styles->listMarker($node, $style, $font, $style['text-transform'] ?? $transform, $item) : null;
-                yield new Block($style, $children, $pageName, $childAlignment, $bookmarkGroup === null ? $role : TextRole::P,
+                yield new Block($style, $size, $children, $pageName, $childAlignment, $bookmarkGroup === null ? $role : TextRole::P,
                     $bookmark, $continues ? null : $language, $childGroup,
                     isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,
                     marker: $marker, wrapping: $childWrapping->mode ?? WrapMode::AllowSplits, continuesParagraph: $continues);

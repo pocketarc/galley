@@ -111,6 +111,11 @@ final class Length
         return $this->unit === '%';
     }
 
+    public function usesViewport(): bool
+    {
+        return !$this->isZero() && str_starts_with($this->unit, 'v');
+    }
+
     public function key(): string
     {
         return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction.$this->unit;

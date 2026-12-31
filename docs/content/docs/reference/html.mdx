@@ -14,6 +14,8 @@ sources:
   - proof/fixtures/block-display-ref.html
   - proof/fixtures/flow-root-print.html
   - proof/fixtures/flow-root-ref.html
+  - proof/fixtures/root-sizing-print.html
+  - proof/fixtures/root-sizing-ref.html
   - proof/fixtures/vertical-margins-print.html
   - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/block-list-items-print.html
@@ -85,6 +87,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/BlockHeight.php
   - src/Html/Bookmark.php
   - src/Html/BreakType.php
   - src/Html/DescriptionList.php
@@ -260,6 +263,7 @@ sources:
   - tests/RelationalSelectorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
+  - tests/RootSizingTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -568,7 +572,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 
 | Element | Additional attributes | Effect |
 | --- | --- | --- |
-| `<html>` | `lang`, `style` | Sets the document language and accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`list-style` and its longhands](#list-marker-position), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
+| `<html>` | `lang`, `style` | Sets the document language. The root box accepts [dimensions, `box-sizing`, margins, padding and borders](#block-layout). The element also accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`display`](/reference/html/#display), [`font`](/reference/html/#font-shorthand), [`font-family`](/reference/html/#root-font-family), [`font-size`](/reference/html/#root-font-size), [`font-style`](/reference/html/#font-style), [`font-weight`](/reference/html/#font-weight), [`line-break`](/reference/html/#wrapping-between-characters), [`line-height`](/reference/html/#root-line-height), [`list-style` and its longhands](#list-marker-position), [`overflow-wrap`](/reference/html/#long-words), [`word-break`](#breaks-within-words), `page`, `print-color-adjust`, [`text-transform`](/reference/html/#letter-case), [letter and word spacing](/reference/html/#letter-and-word-spacing), [text decorations](/reference/html/#text-decorations), [text indentation](/reference/html/#text-indentation), the [white space properties](/reference/html/#white-space) and the [text alignment properties](/reference/html/#text-alignment). |
 | `<head>` | None | Groups document metadata. |
 | `<body>` | [`lang`](/reference/html/#block-languages), `style` | Contains the page content. Its background covers the area inside the page margins, including any page padding. |
 | `<title>` | None | Sets the PDF title. A stylesheet can also use the title in [page margins](/reference/html/#document-metadata-in-page-margins). |
@@ -1574,7 +1578,7 @@ The available relative units depend on where the length appears. Galley measures
 | [Margin box borders](/reference/html/#margin-box-borders), [outline width and offset](/reference/html/#margin-box-outlines) | Box font size | Box line height | None |
 | [Margin box dimensions](/reference/html/#margin-box-dimensions), [padding](/reference/html/#margin-box-padding) and [margins](/reference/html/#spacing-between-margin-boxes) | Box font size | Box line height | `%` of the margin's width or height between the corners, or of the corner itself |
 | `@page` margins, padding, width, height and size limits | Page font size | Page line height | `%` of the [sheet dimension](/reference/html/#page-size-and-margins) |
-| Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](/reference/html/#viewport-units) use the first sheet's printable area. [Widths and their limits](/reference/html/#width-limits) and [horizontal margins and padding](/reference/html/#block-margins-and-padding) accept `%` of the parent's content width on the current sheet. |
+| Block dimensions, spacing and borders | Local font size | Local line height | [Viewport units](#viewport-units) use the first sheet's printable area. Percentages in [widths and their limits](#width-limits) and [horizontal margins and padding](#block-margins-and-padding) use the containing block's content width on the current sheet. On `html`, they use the printable width. [Percentage heights](#percentage-heights) require a definite height. |
 | [Text indentation](/reference/html/#text-indentation) | Local font size | Local line height | Viewport units on HTML elements use the first sheet's printable area. Percentages use the block's or [margin box's](/reference/html/#margin-label-indentation) own content width on the current sheet. |
 | [Letter and word spacing](/reference/html/#letter-and-word-spacing) on elements | Local font size | Local line height | Viewport units use the first sheet's printable area. |
 | Letter and word spacing in `@page` or a margin box | Local font size | Local line height | None |
@@ -2087,7 +2091,9 @@ Names are case-sensitive, unescaped ASCII identifiers. A name starts with a lett
 
 Galley starts a new sheet when successive rows use different names, including a change to or from an unnamed page. This forces a break even if the names have no matching `@page` rules or the sheets have identical dimensions. Adjacent blocks with the same name can share a sheet.
 
-The [first row](/explanation/pagination/#which-block-names-the-sheet) determines the first sheet's name. An empty block contributes a row if it has a positive `height` or `min-height`, padding above or below the content, or a visible [top or bottom border](/reference/html/#block-borders). A document with no rows gets one sheet with the name that applies to `body`.
+The [first row](/explanation/pagination/#which-block-names-the-sheet) determines the first sheet's name. An empty block can supply that row if it has a positive height or minimum height, vertical padding or a [top or bottom border](#block-borders) that takes up space. A [list marker](#list-markers) or a [flow root that contains a child's margins](#block-margins-and-padding) can also supply the first row. A document with no rows gets one sheet with the name that applies to `body`.
+
+For an empty block with a [percentage height or minimum height](#percentage-heights), Galley uses the block's page name for any sheet dimensions it needs to calculate the containing block's content height. If that height is zero or depends on the contents, the percentage alone cannot select the sheet. The same rule applies to an empty [generated block](#generated-text).
 
 ### Page selectors
 
@@ -3181,7 +3187,9 @@ Galley lays out each line from left to right and stacks lines from top to bottom
 
 ## Block layout
 
-The properties in this table apply to `body`, [content blocks](#content-blocks), CSS list items and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items). They also apply to generated `::before` and `::after` blocks when a winning display value makes the pseudo-element a block. These elements also accept [borders](/reference/html/#block-borders). The [lengths](/reference/html/#lengths) in the table accept all 24 [viewport units](/reference/html/#viewport-units).
+The properties in this table and [block borders](#block-borders) apply to `body`, [content blocks](#content-blocks) and [CSS list items](#css-list-items). They also apply to [inline text elements](#inline-fonts) and [generated `::before` and `::after` boxes](#generated-text) when [`display: block`, `display: flow-root` or `display: list-item`](#display) wins the cascade.
+
+The root element (`html`) accepts the dimensions and limits in the table, `box-sizing`, margins, padding and borders. Galley rejects [break properties](#block-breaks) and [backgrounds](#color) on `html`. All [lengths](#lengths) in the table accept the 24 [viewport units](#viewport-units).
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3194,12 +3202,34 @@ The properties in this table apply to `body`, [content blocks](#content-blocks),
 | `margin-top`, `margin-bottom` | A nonnegative length, `0%` or `auto` | Leave space outside the border. `auto` gives zero space. Adjoining margins collapse to the largest value. |
 | `padding-top`, `padding-bottom` | A nonnegative length or `0%` | Reserve space above or below the content. Galley rejects nonzero percentages on these sides. |
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
-| `height` | `auto` or a length | `auto` grows with the contents. A fixed height reserves space on one page. |
-| `min-height` | One length | Reserves at least this much space, even for an empty block. It can raise a smaller fixed height. |
+| `height` | `auto` (default), a length or a [percentage](#percentage-heights) | `auto` grows with the contents. A fixed height reserves space on one page. |
+| `min-height` | `auto` (default), a length or a [percentage](#percentage-heights) | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
 | `page-break-inside` | `auto` or `avoid` | Legacy alias for `break-inside`. |
+
+### Percentage heights
+
+On `html`, percentages in `height` and `min-height` use the first sheet's printable height. Galley applies any [named page rules](#named-pages) and subtracts [page margins, borders and padding](#page-size-and-margins) before calculating that height.
+
+On other blocks, a [percentage height](https://www.w3.org/TR/CSS22/visudet.html#the-height-property) uses the containing block's content height. Galley first raises the containing block's fixed height to its minimum if necessary. With [`box-sizing: border-box`](#box-sizing), it then subtracts the top and bottom padding and borders. If they take up the full height or more, the content height is zero.
+
+Each percentage that resolves to a length must give a whole number of pixels. A resolved `height` fixes the block's height on one sheet. A resolved `min-height` alone allows the block to grow and span sheets.
+
+```css
+@page { size: 240px 160px; margin: 10px }
+html { height: 100%; box-sizing: border-box; padding: 8px; border: 2px solid }
+body { height: 75% }
+```
+
+The printable area is 140 pixels tall. The root's padding and borders take 10 pixels at each end, leaving 120 pixels for content. The body gets 90 pixels.
+
+A [generated block](#generated-text) or list item uses the same rule. Inline elements between it and its containing block do not affect the calculation. For example, if an inline `em` sits in a paragraph with `height: 80px`, a generated `em::before` block with `height: 50%` is 40 pixels tall.
+
+If the containing block's height depends on its contents, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. This applies even to `0%`. Setting only `min-height` on the containing block leaves its height automatic.
+
+With a definite height on the containing block, `height: 0%` sets a fixed height of zero before any minimum applies. If the containing block has zero content height, every percentage of that height resolves to zero.
 
 ### Logical sizes, margins and padding
 
@@ -3218,7 +3248,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `body`, content blocks, CSS list items, promoted inline text elements and generated blocks, block margins must be nonnegative lengths, `0%` or `auto` (which computes to zero). Galley rejects negative block margins, nonzero percentages for top and bottom margins or padding and `max-block-size`.
+- On `html` and all other [blocks](#block-layout), Galley rejects `max-block-size`, negative margins and padding, and nonzero percentages for top and bottom margins or padding. Top and bottom margins accept `auto`, which gives zero space.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3226,15 +3256,15 @@ The logical and physical names for each dimension or side share a [cascade](/ref
 
 Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) and [bulleted lists](#bulleted-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
-With `p { margin-block: 8px 12px }`, the first paragraph has 8 pixels above it. Between paragraphs, the 12-pixel bottom margin and the next 8-pixel top margin [collapse](https://www.w3.org/TR/CSS22/box.html#collapsing-margins) to 12 pixels. An empty block with no border, padding or minimum height can join its own margins to that gap. Only the largest margin counts.
+With `p { margin-block: 8px 12px }`, the first paragraph has 8 pixels above it. Between paragraphs, the 12-pixel bottom margin and the next 8-pixel top margin [collapse](https://www.w3.org/TR/CSS22/box.html#collapsing-margins) to 12 pixels. An empty block can join its margins to that gap if its height is zero or automatic, it has no positive minimum height and it has no padding or border at the top or bottom. Only the largest margin counts.
 
-A first child's top margin can collapse with its parent's top margin. A last child's bottom margin can collapse with the bottom margin of a parent whose height is `auto`. A border, padding or a line of text between the margins keeps them separate. Set [`display: flow-root`](#display) on the parent to keep both margins of its children inside the parent.
+The margins of `html` and `body` stay separate. The top margin of `body` can still collapse with its first child's top margin. The same applies to other parents below `html`. A last child's bottom margin can collapse with the bottom margin of a parent whose height is `auto`. A border, padding or a line of text between the margins keeps them separate. Set [`display: flow-root`](#display) on the parent to keep both margins of its children inside the parent.
 
 At an [automatic page break](https://www.w3.org/TR/css-break-3/#break-margins), both adjoining margins disappear and do not count toward a block's minimum height. A forced break discards the preceding bottom margin and keeps the following block's top margin. For example, `h2 { break-before: page; margin-top: 12px }` places the heading 12 pixels below the top of the printable area.
 
 An empty flow root with no generated row does not pass its top margin to the next block at a forced break. A flow root that is laid out because an empty child has margins still honors a preceding `break-after` and can select the first named page. An ordinary empty collapsing margin alone cannot select that page.
 
-For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
+For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the containing block's content width on the current sheet, even if the block itself is narrower. For `html`, use the sheet's printable width. For `body`, use the content width of `html`. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 
 With `padding: 7px 12px 11px`, the block has 7 pixels of top padding, 12 on each side and 11 at the bottom. Across a [page break](/explanation/pagination/#where-the-background-and-borders-end), the top padding stays with the first row and the bottom padding with the last. An empty block keeps both on the same sheet.
 
@@ -3248,7 +3278,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block borders
 
-On any [block](#block-layout), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
+On `html` and any other [block](#block-layout), you can set the width, style and [color](/reference/html/#color) of each border separately. Children inherit none of the border properties. [Horizontal rules](/reference/html/#horizontal-rules) start with 1-pixel solid borders on all four sides.
 
 | Property | Values | Effect |
 | --- | --- | --- |
@@ -3319,7 +3349,7 @@ The shorthands `border-inline` and `border-block` take one combination of width,
 
 `width`, `min-width` and `max-width` [cascade](/reference/html/#css-rules) independently. Children inherit none of them. Galley applies the maximum first, then the minimum, even when `width` is `auto`. If the minimum exceeds the maximum, the minimum wins.
 
-For all three properties, Galley calculates percentages from the parent's content width on the current sheet. For `body`, the basis is the sheet's printable width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each percentage must resolve to a whole number of pixels, even if another limit determines the final width.
+For all three properties, Galley calculates percentages from the containing block's content width on the current sheet. The root uses the sheet's printable width. The body uses the root's content width. When a [nested block spans pages](/explanation/pagination/#when-the-next-sheet-is-wider), Galley recalculates the parent and child widths on each sheet. Each percentage must resolve to a whole number of pixels, even if another limit determines the final width.
 
 ```html
 <p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>
@@ -3508,11 +3538,11 @@ Text defaults to black. After the [cascade](/reference/html/#css-rules), an elem
 | `outline-color`, [`outline`](/reference/html/#page-outlines) | `@page` and [margin boxes](/reference/html/#margin-box-outlines) | One color. Omitting the color in `outline` resets it to `currentColor`. |
 | `background`, `background-color` | `body` | One color. Covers the area inside the page margins, including page padding, even on a page without text. Galley draws the page border over this background. |
 | [`background-clip`](/reference/html/#background-clipping) | `body` | With `border-box`, `padding-box` or `content-box`, the `body` background shows through the gaps in double borders on both `body` and `@page`. |
-| `background`, `background-color` | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items) | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
-| [`background-clip`](/reference/html/#background-clipping) | [Content blocks](#content-blocks) and [inline text elements](#inline-fonts) with [`display: block`](#display), [`display: flow-root`](#display) or [`display: list-item`](#css-list-items) | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
+| `background`, `background-color` | [Blocks](#block-layout) other than `html` and `body`, including generated blocks and list items | One color. Fills the content, padding and area behind the border by default. The underlying background shows through the margins and any block without a background. |
+| [`background-clip`](/reference/html/#background-clipping) | [Blocks](#block-layout) other than `html` and `body`, including generated blocks and list items | `border-box` shows the block's background through transparent borders and gaps in double borders, even without padding. `padding-box` leaves the border area clear. `content-box` also leaves the padding clear. |
 | `background`, `background-color` | [Inline text elements](#inline-fonts) with `display: inline` | One color. Fills the area behind each [part of the text](/reference/html/#inline-backgrounds). |
 | [`background-clip`](/reference/html/#background-clipping) | [Inline text elements](#inline-fonts) with `display: inline` | `border-box`, `padding-box` and `content-box` give the same highlight because inline text has no padding or borders. |
-| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders) and [blocks](#block-layout) | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
+| `border-color`, [`border`](/reference/html/#block-borders) | [`@page`](/reference/html/#page-borders), [margin boxes](/reference/html/#margin-box-borders) and [blocks](#block-layout) including `html` | `border-color` takes one to four colors. `border` sets one color for all sides and resets it to `currentColor` if omitted. |
 | `print-color-adjust` | `html` | `exact`. Galley already prints the specified colors by default. |
 
 ```html
@@ -3664,7 +3694,7 @@ For the document, [blocks](/reference/html/#block-languages) and [inline text](/
 
 Examples of unsupported input include `<img>`, `<table>`, `<p hidden="until-found">`, `<p align="right">`, `<p style="display: inline">` and `<style>p { display: grid }</style>`. Galley checks the original markup before parsing so that even a stray `<td>` cannot disappear silently.
 
-Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { border: 1px solid red }` fails even inside an inactive group.
+Galley checks the syntax of every query, selector and declaration, including those in inactive groups such as `@media screen`. An unsupported declaration is an error even if its selector matches nothing or another declaration overrides it. Galley also checks property support on every matching element, so `html { background: red }` fails even inside an inactive group.
 
 Galley rejects transparent text and partially transparent [colors](/reference/html/#color), including `#639E`, `#663399FE` and `rgb(0 0 0 / 50%)`. It also rejects `calc()` in color channels and any color space other than `srgb` in `color()`. The same limits apply in `@page` and its margin boxes.
 
@@ -3674,7 +3704,7 @@ Whitespace separates `@page` from a page name. The name and any pseudo-classes m
 
 Galley throws `InvalidArgumentException` if an automatic break onto the third or a later sheet changes the [printable width](/reference/html/#printable-dimensions-at-page-breaks). For example, with a printable width of 200 pixels on the right and 180 on the left, text can flow from the first sheet to the second. An automatic break onto the third sheet fails.
 
-Galley checks absolute lengths and media query lengths as it parses them. It resolves relative font sizes, page dimensions and block lengths after the cascade. An unused page name never triggers a check of the resulting sheet dimensions.
+Galley checks absolute lengths and media query lengths as it parses them. It resolves relative font sizes, page dimensions and block lengths after the cascade. When an empty block could [name the first sheet](#named-pages), Galley may need that sheet's dimensions to resolve a percentage height.
 
 For example, `@page { size: 400px 201px; margin: 10% }` fails because the top and bottom margins would each be 20.1 pixels. If `@page :first` sets a height of 200 pixels through `size: 400px 200px`, the fractional margins cause an error only when the document needs a second sheet.
 

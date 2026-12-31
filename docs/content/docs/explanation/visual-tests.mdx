@@ -266,6 +266,8 @@ sources:
   - proof/fixtures/vertical-margins-ref.html
   - proof/fixtures/vertical-padding-print.html
   - proof/fixtures/vertical-padding-ref.html
+  - proof/fixtures/root-sizing-print.html
+  - proof/fixtures/root-sizing-ref.html
   - proof/fixtures/viewport-sides-print.html
   - proof/fixtures/viewport-sides-ref.html
   - proof/fixtures/width-limits-print.html
@@ -613,6 +615,8 @@ sources:
   - proof/wpt/css/css-values/rch-invalidation.html
   - proof/wpt/css/css-values/rex-invalidation.html
   - proof/wpt/css/css-values/ric-invalidation.html
+  - proof/wpt/css/css-values/viewport-units-001-print.html
+  - proof/wpt/css/css-values/viewport-units-001-print-ref.html
   - proof/wpt/css/css-values/viewport-units-compute.html
   - proof/wpt/css/css-values/viewport-units-parsing.html
   - proof/wpt/css/selectors/has-basic.html
@@ -685,8 +689,6 @@ sources:
   - proof/wpt/with-local-references/page-margins/page-left-right-001-print-ref.html
   - proof/wpt/with-local-references/text-align/text-align-007.html
   - proof/wpt/with-local-references/text-align/text-align-007-ref.html
-  - proof/wpt/with-local-references/viewport-units/viewport-units-001-print.html
-  - proof/wpt/with-local-references/viewport-units/viewport-units-001-print-ref.html
   - src/Css/AnPlusB.php
   - src/Css/AspectRatio.php
   - src/Css/AttributeSelector.php
@@ -734,6 +736,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/BlockHeight.php
   - src/Html/Bookmark.php
   - src/Html/DescriptionList.php
   - src/Html/Flow.php
@@ -901,6 +904,7 @@ sources:
   - tests/RelationalSelectorTest.php
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
+  - tests/RootSizingTest.php
   - tests/DescriptionListTest.php
   - tests/OrderedListTest.php
   - tests/BulletedListTest.php
@@ -1254,6 +1258,14 @@ In `root-line-height-print.html`, [`line-height: 1.5`](/reference/html/#root-lin
 The reference keeps the normal 20-pixel lines and adds two pixels of padding above and below each item. That puts the text on the same baselines without using `line-height`. It also forces the break before the second header and prints the labels as ordinary text. A misplaced label or a sixth item on the first page changes the image.
 
 Separately, `RootLineHeightTest.php` reads 31 examples from the [WPT line-height tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-inline/parsing). It applies the values to the root element and checks the resulting line height or the expected error. Galley rejects all eight invalid examples. It also rejects some valid CSS, including zero heights, fractional pixel results and `calc()` expressions.
+
+## Why the two bands fill 90 pixels
+
+In `root-sizing-print.html`, the sheet is 160 pixels tall. The 10-pixel top and bottom margins leave 140 pixels of printable height. The root's `block-size: 100%` and `box-sizing: border-box` include the navy border and padding in those 140 pixels. At each end, the border takes 2 pixels and the padding takes 8. That leaves 120 pixels for content.
+
+The body takes 75% of those 120 pixels, or 90 pixels. The light blue header takes 40% of the body's height. The light green section's `min-block-size: 60%` reserves the remaining 54 pixels. Its single line fits within that minimum, so the two bands fill exactly 90 pixels.
+
+The reference moves the border and padding to a body with a fixed content height of 120 pixels. It gives the bands fixed heights of 36 and 54 pixels. If Galley used the root's full 140 pixels to calculate the body's [percentage height](/reference/html/#percentage-heights), the blue band would grow to 42 pixels and the green band would start 6 pixels too low.
 
 ## Why the box stays the same size on a taller sheet
 
@@ -1791,7 +1803,7 @@ In `generated-list-items-print.html`, a reversed list has two `li` elements. The
 
 The reference uses ordinary paragraphs with literal numbers. Each three-character label takes 36 pixels in 20-pixel Courier, including the space. The reference sets a hanging indent of that width and forces the page break before `Seal`.
 
-`GeneratedListItemTest.php` also reads the [WPT nested marker example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/nested-marker-styling.html) and its reference. It omits the Ahem stylesheet link and font rule in memory so both use Courier. It compares the text and the positions of both markers and their lines. This check runs separately from Proof and is not one of the 253 comparisons.
+`GeneratedListItemTest.php` also reads the [WPT nested marker example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists/nested-marker-styling.html) and its reference. It omits the Ahem stylesheet link and font rule in memory so both use Courier. It compares the text and the positions of both markers and their lines. This check runs separately from Proof.
 
 ## How the nested labels keep their alignment
 
@@ -1973,9 +1985,11 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 253 comparisons. In 110 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The restored upstream reference pairs are `page-background-004` and `page-box-006`. The same WPT revision supplies 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 254 comparisons. In 111 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The 42 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs include the restored upstream references for [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
-Nine more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other four check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining 134 comparisons use [local fixtures](/how-to/visual-test/) and local references.
+The same WPT revision supplies 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+
+Eight more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other three check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 135 comparisons use [local fixtures](/how-to/visual-test/) and local references.
 
 Of the 42 CSS Page pairs, 15 check named pages, five check pagination, nine check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining six check a print media query, [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -2248,9 +2262,9 @@ If Galley ignored `text-align`, case 006 could still pass. In 007 the words woul
 
 ## Why the border fits on one page
 
-The [WPT print input](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html) sets a block to `100vw` by `100vh`. On Proof's 480 by 288 pixel sheet, the 48-pixel margins leave 384 by 192 pixels. The block uses `box-sizing: border-box`, so its one-pixel border fits inside those dimensions.
+The [`viewport-units-001-print` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html) sets a block to `100vw` by `100vh`. On Proof's 480 by 288 pixel sheet, the 48-pixel margins leave 384 by 192 pixels. The block uses `box-sizing: border-box`, so its one-pixel border fits inside those dimensions.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print-ref.html) sets `height: 100%` on the root element. Galley doesn't support percentage heights. The local reference gives the content a fixed width of 382 pixels and a height of 190 pixels. Adding the border on each side fills the printable area exactly.
+The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print-ref.html) sets `width: 100%` and `height: 100%` on the root element. Now that Galley supports [percentage heights](/reference/html/#percentage-heights) and borders on `html`, Proof can use that reference unchanged. The root's border box fills the printable area, leaving 382 by 190 pixels for content. If Galley measured viewport units from the full sheet, only the test would try to fit a 480 by 288 pixel box between the margins.
 
 `ViewportUnitTest.php` checks the four border positions and verifies that the sentence prints once on a single page. Separately, it reads all 24 units from the [WPT parsing test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-parsing.html) and checks the 28 simple lengths in the [computed height test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-compute.html) against a 200 by 100 pixel printable area. It also checks that Galley rejects the six expressions that use CSS math functions.
 

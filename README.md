@@ -288,7 +288,9 @@ With `box-sizing: border-box`, a block's width, height and minimum height includ
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
-`min-width` and `max-width` apply to `body` and every block inside it. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide. When the parent is 360 pixels wide, the paragraph is 168 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
+To frame a single sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. Galley resolves a child's percentage height against the content box height of its containing block. If that height depends on the block's contents, a percentage `height` behaves like `auto` and a percentage `min-height` sets no minimum. A fixed height must fit on one sheet.
+
+`min-width` and `max-width` apply to `html`, `body` and every block inside `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide and 168 pixels wide when its parent is 360 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
 
 Use `margin-block: 8px 12px` to leave 8 pixels above each paragraph and 12 pixels below it. The margins between adjacent paragraphs collapse to 12 pixels. At an automatic page break, Galley discards both adjoining margins. At a forced page break, Galley preserves the next paragraph's top margin. For top and bottom margins, use nonnegative lengths or `auto`. Galley treats `auto` as zero and does not support nonzero percentages for vertical block margins.
 
@@ -296,7 +298,7 @@ To center a block, set `margin: 0 auto`. Galley divides the remaining space equa
 
 Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
 
-Use logical properties to set sizes, margins and padding on `body` and its block descendants. You can also set the width, style and color of each border.
+Use logical properties to set sizes, margins and padding on `html`, `body` and their block descendants. You can set the width, style and color of each border separately.
 
 | Logical size property | Physical equivalent |
 | --- | --- |
@@ -666,12 +668,13 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 110 of its 253 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 111 of its 254 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
 | [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 42 |
 | CSS Color | 45 |
+| CSS Values and Units | 1 |
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
@@ -737,7 +740,7 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-Proof pairs WPT test files with local references for 9 more comparisons. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+For 8 more comparisons, Proof pairs WPT test files with local reference files. The remaining comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -755,7 +758,7 @@ Proof also compares the original [facing pages test](https://github.com/web-plat
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 
-In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The upstream reference sets the root element's height as a percentage. Because Galley does not support percentage heights, Proof uses a local reference with fixed pixel dimensions.
+In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The WPT reference gives `html` a one-pixel border and sets both its width and height to `100%`. Both boxes should fill the same printable area on one sheet.
 
 | Tests | Initial font in Proof |
 | --- | --- |

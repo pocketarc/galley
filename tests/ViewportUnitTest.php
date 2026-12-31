@@ -76,7 +76,7 @@ final class ViewportUnitTest extends TestCase
 
     public function testUpstreamBorderFitsExactlyOnOneSheet(): void
     {
-        $path = __DIR__.'/../proof/wpt/with-local-references/viewport-units/viewport-units-001-print.html';
+        $path = __DIR__.'/../proof/wpt/css/css-values/viewport-units-001-print.html';
         $html = file_get_contents($path);
         self::assertIsString($html);
         $paper = new Paper(480, 288, 48);

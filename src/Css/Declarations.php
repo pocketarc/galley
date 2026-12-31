@@ -817,14 +817,16 @@ final class Declarations
         if ($name === 'print-color-adjust' && $value === 'exact') {
             return [$name => $value];
         }
-        if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height'], true))
+        if (($value === 'auto' && in_array($name, ['width', 'min-width', 'height', 'min-height'], true))
             || ($name === 'max-width' && $value === 'none')) {
             return [$name => null];
         }
-        $width = in_array($name, ['width', 'min-width', 'max-width'], true);
-        $length = Length::parse($value, percentage: $width, viewport: true);
+        if (!in_array($name, ['width', 'min-width', 'max-width', 'height', 'min-height'], true)) {
+            return [];
+        }
+        $length = Length::parse($value, percentage: true, viewport: true);
 
-        return ($width || $name === 'height' || $name === 'min-height') && $length !== null ? [$name => $length] : [];
+        return $length === null ? [] : [$name => $length];
     }
 
     private static function physicalDimension(string $name): string

@@ -48,6 +48,7 @@ $suites = [
     'Web Platform Tests for reversed counters' => [
         'wpt/css/css-lists/counter-reset-reversed-*list-item*.html', Font::TimesRoman, null,
     ],
+    'Web Platform Tests for CSS Values and Units' => ['wpt/css/css-values/*-print.html', Font::TimesRoman, null],
     'CSS Color Web Platform Tests' => ['wpt/css/css-color/*-[0-9][0-9][0-9].html', Font::TimesRoman, new Paper(480, 384, 48)],
     'CSS Text Web Platform Tests' => ['wpt/css/css-text/text-align/*-[0-9][0-9][0-9].html', Font::TimesRoman, null],
     'CSS Logical Properties Web Platform Tests' => [
