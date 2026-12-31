@@ -57,33 +57,13 @@ final class Declarations
         }
     }
 
-    public static function pseudo(string $css, array $strings): array
-    {
-        $declarations = [];
-        foreach (self::split($css) as $declaration => [$name, $value, $important]) {
-            $keyword = strtolower($value);
-            if ($name === 'content') {
-                $value = in_array($keyword, ['normal', 'none'], true) ? null
-                    : (GeneratedText::parse($value, $strings, pseudo: true)
-                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
-            } elseif ($name === 'display' && in_array($keyword, ['inline', 'none'], true)) {
-                $value = $keyword;
-            } else {
-                throw new InvalidArgumentException('On ::before and ::after, Galley supports only the content and display properties. Set display to inline or none.');
-            }
-            $declarations[] = [$name, $value, $important];
-        }
-
-        return $declarations;
-    }
-
     public static function parse(
         string $css,
         DeclarationContext $context = DeclarationContext::Element,
         array $strings = [],
         array $counterStyles = [],
     ): array {
-        $viewport = $context === DeclarationContext::Element;
+        $viewport = $context->isElement();
         $declarations = [];
         foreach (self::split($css) as $declaration => [$name, $value, $important]) {
             if (!in_array($name, ['page', 'content', 'string-set', 'bookmark-label'], true)
@@ -93,6 +73,11 @@ final class Declarations
             $defaults = self::textDefaults($name, $value, $context);
             if ($defaults !== null) {
                 $properties = $defaults;
+            } elseif ($context === DeclarationContext::PseudoElement && $name === 'content') {
+                $content = in_array(strtolower($value), ['normal', 'none'], true) ? null
+                    : (GeneratedText::parse($value, $strings, pseudo: true)
+                        ?? throw new InvalidArgumentException("Unsupported CSS declaration: {$declaration}."));
+                $properties = [$name => $content];
             } elseif ($name === 'display' && $context !== DeclarationContext::MarginBox) {
                 $properties = match (preg_replace('/\s+/', ' ', $value)) {
                     'none' => [$name => 'none'],
@@ -130,7 +115,7 @@ final class Declarations
                 $properties = self::spacing($parts[1], $parts[2] ?? null, $value, $context);
             } elseif ($name === 'box-sizing') {
                 $properties = in_array($value, ['content-box', 'border-box'], true) ? [$name => $value] : [];
-            } elseif ($context !== DeclarationContext::Element && in_array($name, self::PAGE_DIMENSIONS, true)) {
+            } elseif (!$context->isElement() && in_array($name, self::PAGE_DIMENSIONS, true)) {
                 $properties = self::pageDimension($name, $value, $context);
             } elseif ($name === 'color') {
                 $color = Color::parse($value);
@@ -139,7 +124,7 @@ final class Declarations
                 $properties = self::background($name, $value);
             } else {
                 $properties = match ($context) {
-                    DeclarationContext::Element => self::element($name, $value),
+                    DeclarationContext::Element, DeclarationContext::PseudoElement => self::element($name, $value),
                     DeclarationContext::Page => self::page($name, $value),
                     DeclarationContext::MarginBox => self::marginProperty($name, $value, $strings, $counterStyles),
                 };
@@ -190,7 +175,7 @@ final class Declarations
             'word-spacing', 'letter-spacing' => [$name => $initial ? self::textSpacing('normal', viewport: false) : null],
             default => null,
         };
-        if ($context !== DeclarationContext::Element || $shared !== null) {
+        if (!$context->isElement() || $shared !== null) {
             return $shared;
         }
 
@@ -1017,7 +1002,7 @@ final class Declarations
             return [];
         }
 
-        $element = $context === DeclarationContext::Element;
+        $element = $context->isElement();
         $declarations = [];
         $values = self::expandSides($values);
         foreach ($edges as $index => $edge) {

@@ -89,6 +89,30 @@ final class DescriptionListTest extends PaginationTestCase
         self::assertSame(['Document', $list, 'P', $list], $this->structure(Pdf::html($html)->output(), [5]));
     }
 
+    #[TestWith(['before', 'content:""'])]
+    #[TestWith(['after', 'content:attr(title); font-size:48px'])]
+    #[TestWith(['before', 'content:"  \9 "; color:navy'])]
+    #[TestWith(['after', 'content:"\200B"'])]
+    #[TestWith(['before', 'content:"\a "; white-space:pre-wrap'])]
+    #[TestWith(['after', 'content:"Note"; display:none'])]
+    public function testGeneratedBoxesWithoutTextKeepGroupedEntriesInOneList(string $side, string $rule): void
+    {
+        $html = '<style>dl > div::'.$side.' {'.$rule.'}</style>'
+            .'<dl><div><dt>A</dt><dd>B</dd></div><div><dt>C</dt><dd>D</dd></div></dl>';
+        $entry = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $entry, $entry]], $this->structure(Pdf::html($html)->output(), [4]));
+    }
+
+    #[TestWith(['div:first-child::after', 'content:"Note"'])]
+    #[TestWith(['div + div::before', 'content:" "; white-space:pre'])]
+    public function testGeneratedTextBetweenGroupsStaysInReadingOrder(string $selector, string $rule): void
+    {
+        $html = '<style>dl > '.$selector.' {'.$rule.'}</style>'
+            .'<dl><div><dt>A</dt><dd>B</dd></div><div><dt>C</dt><dd>D</dd></div></dl>';
+        $list = ['L', ['LI', 'Lbl', ['LBody', 'P']]];
+        self::assertSame(['Document', $list, 'P', $list], $this->structure(Pdf::html($html)->output(), [5]));
+    }
+
     public function testLongListsKeepItemsDirectlyUnderListTags(): void
     {
         $html = '<style>html {font-size:1px}</style><dl>'.str_repeat('<dt>A<dd>B', 8192).'</dl>';

@@ -575,8 +575,11 @@ final class Stylesheet
         return $this->styles[$element]['string-set'][1] ?? [];
     }
 
-    public function whiteSpaceCollapse(Element $element, string $inherited): string
+    public function whiteSpaceCollapse(Element|PseudoElement $element, string $inherited): string
     {
+        if ($element instanceof PseudoElement) {
+            return $element->style['white-space-collapse'][1] ?? $inherited;
+        }
         if ($element->localName === 'body') {
             $inherited = $this->styles[$this->document->documentElement]['white-space-collapse'][1] ?? 'collapse';
         }
@@ -641,13 +644,13 @@ final class Stylesheet
     }
 
     public function properties(
-        Element $element,
+        Element|PseudoElement $element,
         Paper $paper,
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
     ): array {
         $properties = [];
-        $style = $this->elementStyle($element);
+        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
         $parent ??= $this->rootDefaults;
         $setsFont = isset($style['font-family']) || isset($style['font-weight']) || isset($style['font-style'])
             || isset($style['font-size']) || isset($style['line-height']);
@@ -802,7 +805,10 @@ final class Stylesheet
                 $declarations = $generated = null;
                 foreach (Selector::listFromTokens($list, $strings) as $selector) {
                     if ($selector->pseudoElement !== null) {
-                        $generated ??= Declarations::pseudo($blocks, $strings);
+                        if ($generated === null) {
+                            $generated = Declarations::parse($blocks, DeclarationContext::PseudoElement, $strings);
+                            self::validate($generated, null);
+                        }
                         $this->applyPseudo($selector, $generated, $media);
                         continue;
                     }
@@ -858,14 +864,7 @@ final class Stylesheet
 
     public function pseudoElements(Element $element): array
     {
-        $sides = [];
-        foreach ($this->pseudo[$element] ?? [] as $side => $style) {
-            if (isset($style['content'][1]) && ($style['display'][1] ?? null) !== 'none') {
-                $sides[$side] = $style['content'][1];
-            }
-        }
-
-        return $sides;
+        return $this->pseudo[$element] ?? [];
     }
 
     private static function pageBlocks(string $css, int &$offset): array
@@ -934,16 +933,13 @@ final class Stylesheet
         }
     }
 
-    private function apply(
-        Element $element,
-        array $declarations,
-        array $specificity,
-        MediaMatch $media = MediaMatch::AnySize,
-    ): void {
-        $tag = $element->localName;
+    private static function validate(array $declarations, ?Element $element): void
+    {
+        $tag = $element->localName ?? 'span';
         $display = Markup::defaultDisplay($tag);
         foreach ($declarations as [$property, $value]) {
             $supported = match ($property) {
+                'content' => $element === null,
                 'display' => $display !== null && ($value === 'none' || $value === $display),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
@@ -952,8 +948,8 @@ final class Stylesheet
                 'vertical-align' => Markup::isInlineText($tag),
                 'background-color', 'background-clip' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag),
                 'bookmark-level', 'bookmark-label', 'bookmark-state' => TextRole::tryFrom($tag) !== null,
-                'string-set' => ($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
-                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head'),
+                'string-set' => $element !== null && (($display === 'block' && $tag !== 'html') || Markup::isInlineText($tag)
+                    || (($tag === 'title' || $tag === 'meta') && $element->parentElement?->localName === 'head')),
                 'font-family', 'font-weight', 'font-style', 'font-size', 'line-height' => $display === 'block' || Markup::isInlineText($tag),
                 'page', 'text-align-all', 'text-align-last', 'text-justify', 'text-indent',
                 'letter-spacing', 'word-spacing', 'line-break' => $display === 'block',
@@ -961,10 +957,21 @@ final class Stylesheet
                 default => $display === 'block' && $tag !== 'html',
             };
             if (!$supported) {
+                if ($element === null) {
+                    throw new InvalidArgumentException("Galley does not support {$property} on ::before or ::after.");
+                }
                 throw new InvalidArgumentException("Unsupported CSS property on <{$tag}>: {$property}.");
             }
         }
+    }
 
+    private function apply(
+        Element $element,
+        array $declarations,
+        array $specificity,
+        MediaMatch $media = MediaMatch::AnySize,
+    ): void {
+        self::validate($declarations, $element);
         if ($media === MediaMatch::None) {
             return;
         }

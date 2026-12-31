@@ -9,6 +9,8 @@ sources:
   - proof/TextExtractionTest.php
   - proof/fixtures/generated-content-print.html
   - proof/fixtures/generated-content-ref.html
+  - proof/fixtures/generated-text-styles-print.html
+  - proof/fixtures/generated-text-styles-ref.html
   - proof/fixtures/inline-headers-print.html
   - proof/fixtures/inline-headers-ref.html
   - proof/fixtures/variable-height-print.html
@@ -23,6 +25,7 @@ sources:
   - src/Css/Stylesheet.php
   - src/Css/Tokenizer.php
   - src/Css/GeneratedText.php
+  - src/Css/PseudoElement.php
   - src/Css/TextSource.php
   - src/Css/FirstLetter.php
   - src/Css/ComputedFont.php
@@ -833,16 +836,35 @@ Both the heading and the page header read `3. Returns`. The default PDF bookmark
 
 | Property | Values on the pseudo-element |
 | --- | --- |
-| `content` | One or more [quoted strings](#css-strings) and [`attr()` expressions](#bookmark-labels-from-attributes) in any order. `none` and `normal` each suppress the text. |
-| `display` | `inline` (default) or `none` to suppress the text |
-
-Galley accepts only these two properties on `::before` and `::after`. It applies the cascade separately to each property on each side. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix.
+| `content` | One or more [quoted strings](#css-strings) and [`attr()` expressions](#bookmark-labels-from-attributes) in any order. `none` and `normal` each suppress the box. |
+| `display` | `inline` (default), its aliases `inline flow` and `flow inline`, or `none` to suppress the box |
+| Text styles | The same [fonts](#inline-fonts), [line height](#inline-font-size-and-line-height), [colors](#color), [backgrounds](#inline-backgrounds), [decorations](#text-decorations), [vertical alignment](#inline-vertical-alignment), [letter case](#letter-case), [white space](#white-space) and wrapping rules as a `span`. |
 
 Galley joins the parts without adding spaces. On a pseudo-element, `attr()` reads the element's own attribute and accepts only a quoted string as a fallback. A missing attribute gives an empty string unless you supply a fallback or specify `raw-string`. With `raw-string` and no fallback, a missing attribute suppresses the entire prefix or suffix. An empty attribute gives an empty string even with a fallback.
 
-Galley expands only the winning `content` value for each visible prefix or suffix. It throws an `InvalidArgumentException` if either side exceeds 65,535 bytes after expansion. Generated text inherits the element's text styles, wraps with the surrounding text and leaves selectors such as `:empty` unchanged.
+The prefix and suffix inherit text styles from their element. Galley applies the [cascade](#css-rules) separately to each property on each side. It expands only the winning `content` value for each visible side and throws an `InvalidArgumentException` if either side exceeds 65,535 bytes after expansion.
 
-In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix. Galley collapses ASCII whitespace and trims it at both ends. In the example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. An absent or suppressed side gives an empty string.
+```css
+h2::before {
+  content: attr(data-code) ". ";
+  font-weight: bold;
+  color: navy;
+  text-transform: uppercase;
+}
+data::after {
+  content: attr(data-unit);
+  vertical-align: super;
+  font-size: smaller;
+}
+```
+
+For `<h2 data-code="a3">Returns</h2>`, the prefix prints as `A3.` in bold navy type. The title keeps its own font and color. For `<data value="120" data-unit="3">120 cm</data>`, Galley raises the final `3` above the baseline.
+
+Generated text wraps with the surrounding text and can span sheets. Even `content: ""` creates an inline box. After a `<br>`, an empty suffix can inherit a line height large enough to push the next line onto another sheet.
+
+Galley creates no box if you omit `content` or suppress the pseudo-element. For example, `p::before { display: none }` hides the prefix and leaves the paragraph and its suffix visible. A hidden element prints neither prefix nor suffix. Selectors such as `:empty` and `:has(span)` see only the source HTML.
+
+`string-set` and bookmark properties belong on the element itself. In [running titles](#running-headers-and-footers) and [bookmark labels](#pdf-bookmarks), `content(before)` and `content(after)` read just that element's prefix or suffix in its original case. Galley collapses ASCII whitespace and trims it at both ends. In the first example, `content(before)` gives `3.`, so `string-set` supplies the space before `Returns`. In the second, it gives `a3.`. An absent or suppressed side gives an empty string.
 
 `content()` and `content(text)` omit generated text on the element and its descendants. The original text keeps its own whitespace rules. For example, in `One<em>Two</em>Three`, a line break from `em::after` leaves `content()` equal to `OneTwoThree`. [`content(first-letter)`](#first-letters) can take its initial from generated text.
 

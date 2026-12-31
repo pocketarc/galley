@@ -104,10 +104,10 @@ final readonly class GeneratedText
         return $argument === '' ? TextSource::Text : TextSource::from(strtolower($argument));
     }
 
-    public function expand(Element $element): string
+    public function expand(Element $element): ?string
     {
         if (!$this->hasRequiredAttributes($element)) {
-            return '';
+            return null;
         }
 
         $text = '';
@@ -185,7 +185,7 @@ final readonly class GeneratedText
             if ($part === TextSource::Before || $part === TextSource::After) {
                 $side = $part->value;
                 $parts[$index] = $attributes['::'.$side] ??= isset($pseudo[$side])
-                    ? MarginContent::normalize($pseudo[$side]->expand($element)) : '';
+                    ? MarginContent::normalize(PseudoElement::content($pseudo[$side])?->expand($element) ?? '') : '';
             }
         }
 

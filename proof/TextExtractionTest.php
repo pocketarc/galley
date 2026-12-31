@@ -60,6 +60,7 @@ final class TextExtractionTest extends TestCase
         "Orders\nOrders - 001 / p. 1\ni / 3", "Quantities\nOrders - 001 / p. 1\nii / 3",
         "Returns\nReturns - 003 / p. 3\niii / 3",
     ]])]
+    #[TestWith(['generated-text-styles', ["a3. Returns\nBox volume: 120 cm3.\na3."]])]
     #[TestWith(['first-letter-content', [
         "Apples\nOranges\nA - O", "IJssel\nKiwi\nIJ - K", "(P)ears\nZ-star\n(P) - Z",
     ]])]

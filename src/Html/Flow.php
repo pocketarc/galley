@@ -13,6 +13,7 @@ use IteratorAggregate;
 use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
+use PocketArc\Galley\Css\PseudoElement;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextDecoration;
@@ -87,8 +88,12 @@ final readonly class Flow implements IteratorAggregate
         return new self($document, $styles, $first, $name, $languages, $document->title, $background);
     }
 
-    private static function nodes(HTMLDocument|Element $parent, Stylesheet $styles): iterable
+    private static function nodes(HTMLDocument|Element|PseudoElement $parent, Stylesheet $styles): iterable
     {
+        if ($parent instanceof PseudoElement) {
+            return [$parent->text];
+        }
+
         $sides = $parent instanceof Element ? $styles->pseudoElements($parent) : [];
 
         return $sides === [] ? $parent->childNodes : self::withGeneratedText($parent, $sides);
@@ -97,16 +102,16 @@ final readonly class Flow implements IteratorAggregate
     private static function withGeneratedText(Element $element, array $sides): Generator
     {
         if (isset($sides['before'])) {
-            yield $sides['before']->expand($element);
+            yield PseudoElement::expand($element, $sides['before']);
         }
         yield from $element->childNodes;
         if (isset($sides['after'])) {
-            yield $sides['after']->expand($element);
+            yield PseudoElement::expand($element, $sides['after']);
         }
     }
 
     private static function firstPageName(
-        Element $parent,
+        Element|PseudoElement $parent,
         Stylesheet $styles,
         string $name,
         string $collapse = 'collapse',
@@ -125,6 +130,12 @@ final readonly class Flow implements IteratorAggregate
                 }
                 continue;
             }
+            if ($node instanceof PseudoElement) {
+                if (self::firstPageName($node, $styles, $name, $collapse) !== null) {
+                    return $name;
+                }
+                continue;
+            }
             if (!$node instanceof Element || $styles->hidesSubtree($node)) {
                 continue;
             }
@@ -139,7 +150,7 @@ final readonly class Flow implements IteratorAggregate
             }
         }
 
-        return $styles->reservesSpace($parent) ? $name : null;
+        return $parent instanceof Element && $styles->reservesSpace($parent) ? $name : null;
     }
 
     public function metadataStrings(): iterable
@@ -281,7 +292,7 @@ final readonly class Flow implements IteratorAggregate
     }
 
     private function children(
-        HTMLDocument|Element $parent,
+        HTMLDocument|Element|PseudoElement $parent,
         string $name,
         string $color,
         TextAlignment $alignment,
@@ -306,13 +317,6 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
-                if ($list !== null) {
-                    $content = str_replace(self::ZERO_WIDTH_SPACE, '', $text);
-                    if ($content !== '' && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $content))) {
-                        $list->interrupt();
-                    }
-                }
-
                 $breaks = $collapse === 'collapse' ? '/'.self::ZERO_WIDTH_SPACE.'/' : '/'.self::ZERO_WIDTH_SPACE.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
@@ -321,6 +325,9 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
+                        if ($list !== null && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $part))) {
+                            $list->interrupt();
+                        }
                         yield !$generated && $inline === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
                             && $spaces === SpaceMode::Collapse
@@ -347,15 +354,15 @@ final readonly class Flow implements IteratorAggregate
                 continue;
             }
 
-            if (!$node instanceof Element) {
+            if (!$node instanceof Element && !$node instanceof PseudoElement) {
                 continue;
             }
 
-            $tag = $node->localName;
+            $tag = $node instanceof PseudoElement ? 'span' : $node->localName;
             $childGroup = $group;
-            $childList = null;
-            $hidden = $this->styles->hidesSubtree($node);
-            if ($list !== null) {
+            $childList = $node instanceof PseudoElement ? $list : null;
+            $hidden = $node instanceof Element && $this->styles->hidesSubtree($node);
+            if ($list !== null && $node instanceof Element) {
                 // A hidden term still separates its descriptions from the previous term's.
                 if ($tag === 'dt' || $tag === 'dd') {
                     $childGroup = $list->entry($node, $nextGroup);
@@ -400,7 +407,7 @@ final readonly class Flow implements IteratorAggregate
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
                         $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
-                        $childTabSize, $childGroup);
+                        $childTabSize, $childGroup, $childList);
                     if ($source !== null) {
                         yield ElementStrings::end();
                         unset($this->inlineStrings[$node]);

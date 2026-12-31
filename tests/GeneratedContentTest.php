@@ -135,12 +135,117 @@ final class GeneratedContentTest extends TestCase
         self::assertSame(Pdf::html($control, $paper)->output(), Pdf::html($html, $paper)->output());
     }
 
-    #[TestWith(['" "'])]
-    #[TestWith(['attr(title)'])]
-    public function testRepeatedPrefixesUseBoundedMemory(string $middle): void
+    public function testStyledHeadingAndSuperscript(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/generated-text-styles-';
+        $html = file_get_contents($path.'print.html');
+        $reference = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($reference);
+        $bytes = Pdf::html($html)->output();
+        self::assertStringContainsString('/Title <'.bin2hex('Returns').'>', $bytes);
+        self::assertStringContainsString('/BaseFont /Courier-Bold', $bytes);
+        self::assertStringContainsString('/BaseFont /Helvetica-Oblique', $bytes);
+        $selectable = str_replace('<span>A3.', '<span style="text-transform:uppercase">a3.', $reference);
+        self::assertSame(Pdf::html($selectable)->output(), $bytes);
+    }
+
+    public function testStylesCascadeSeparatelyAndSelectorsCannotReachTheGeneratedText(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              #id {color:green}
+              #id::before {color:red;content:"A";font-weight:bold}
+              p:empty::after {content:"B";font:italic 18px Courier}
+              @media print {p::before, p::after {color:navy !important}}
+              @media screen {#id::after {color:blue !important}}
+              p::before {font-weight:normal}
+              span, p:has(span) {display:none}
+              span::before {content:"X"}
+            </style>
+            <p id="id"></p>
+            HTML;
+        $control = '<p style="color:navy"><b>A</b><i style="font-size:18px">B</i></p>';
+        self::assertSame(Pdf::html($control)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['color:currentColor; background-color:#ffc; text-decoration:underline dotted'])]
+    #[TestWith(['font-size:150%;line-height:1.5; font-weight:normal; vertical-align:super'])]
+    #[TestWith(['font-family:Helvetica; font-style:italic; text-transform:uppercase'])]
+    #[TestWith(['font:inherit; text-transform:initial; color:unset; vertical-align:inherit'])]
+    #[TestWith(['white-space:pre-wrap; tab-size:2; word-break:break-all'])]
+    #[TestWith(['text-decoration:inherit; text-underline-offset:2px; color:red'])]
+    #[TestWith(['overflow-wrap:anywhere; display:flow inline; direction:ltr'])]
+    public function testNestedInlineFormattingMatchesASpan(string $rules): void
+    {
+        $start = '<p style="font:16px/20px Courier;color:navy;text-transform:lowercase">Box '
+            .'<strong style="text-decoration:underline;vertical-align:2px">Code';
+        $end = '</strong> ready.</p>';
+        $css = '<style>strong::after {content:" A\9 B\a  C";'.$rules.'}</style>';
+        $expected = $start.'<span style="'.$rules.'">'." A\tB\n C".'</span>'.$end;
+        $paper = new Paper(112, 64, 0);
+        self::assertSame(Pdf::html($expected, $paper)->output(), Pdf::html($css.$start.$end, $paper)->output());
+    }
+
+    #[TestWith(['content:""', true])]
+    #[TestWith(['content:attr(title)', true])]
+    #[TestWith(['content:attr(title raw-string, "")', true])]
+    #[TestWith(['content:attr(title raw-string)', false])]
+    #[TestWith(['content:none', false])]
+    #[TestWith(['content:normal', false])]
+    #[TestWith(['content:"";display:none', false])]
+    #[TestWith(['color:navy', false])]
+    public function testOnlyGeneratedBoxesContributeToTheLineHeight(string $css, bool $box): void
+    {
+        $html = '<style>p:before {font-size:48px;'.$css.'}</style><p>A</p>';
+        $expected = '<p>'.($box ? '<span style="font-size:48px"></span>' : '').'A</p>';
+        self::assertSame(Pdf::html($expected)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['content:""', 2])]
+    #[TestWith(['content:"";color:inherit', 2])]
+    #[TestWith(['content:attr(title)', 2])]
+    #[TestWith(['content:attr(title raw-string)', 1])]
+    #[TestWith(['content:none', 1])]
+    #[TestWith(['content:"";display:none', 1])]
+    public function testEmptySuffixInheritsLineHeightAfterABreak(string $rule, int $pages): void
+    {
+        $paper = new Paper(160, 84, 0);
+        $start = '<p><span style="font-size:48px">A<br>';
+        $end = '</span>B</p>';
+        $html = '<style>span::after {'.$rule.'}</style>'.$start.$end;
+        $expected = $start.($pages === 2 ? '<span></span>' : '').$end;
+        $pdf = Pdf::html($html, $paper);
+        self::assertCount($pages, $pdf->papers);
+        self::assertSame(Pdf::html($expected, $paper)->output(), $pdf->output());
+    }
+
+    public function testStyledAttributesStayLiteralAndDoNotReceiveOtherSpanStyles(): void
+    {
+        $text = '&lt;b&gt;A &amp; B&lt;/b&gt;';
+        $html = '<style>span {color:red} p::after {content:attr(title);color:navy}</style><p title="'.$text.'">Code </p>';
+        $control = '<p>Code <span style="color:navy">'.$text.'</span></p>';
+        self::assertSame(Pdf::html($control)->output(), Pdf::html($html)->output());
+    }
+
+    public function testPreservedPrefixSelectsTheFirstSheet(): void
+    {
+        $style = '<style>@page {size:200px 60px; margin:0} @page Intro {size:120px 60px} div {page:Intro}</style>';
+        $input = '<style>div:before {content:"\a";white-space:pre}</style><div></div><p>Body</p>';
+        $expected = '<div><span style="white-space:pre">'."\n".'</span></div><p>Body</p>';
+        $pdf = Pdf::html($style.$input);
+        self::assertSame(120, $pdf->papers[0]->widthPx);
+        self::assertSame(Pdf::html($style.$expected)->output(), $pdf->output());
+    }
+
+    #[TestWith(['" "', ''])]
+    #[TestWith(['attr(title)', ''])]
+    #[TestWith(['" "', 'color:navy'])]
+    #[TestWith(['attr(title)', 'font-weight:bold'])]
+    public function testRepeatedPrefixesUseBoundedMemory(string $middle, string $style): void
     {
         $spaces = str_repeat(' ', 32500);
-        $html = '<style>p::before {content:"'.$spaces.'" '.$middle.' "'.$spaces.'"}</style>'
+        $html = '<style>p::before {content:"'.$spaces.'" '.$middle.' "'.$spaces.'";'.$style.'}</style>'
             .str_repeat('<p title=" "></p>', 300).'<div>End</div>';
 
         memory_reset_peak_usage();
@@ -175,7 +280,12 @@ final class GeneratedContentTest extends TestCase
     #[TestWith(['p::after {content:normal "text"}'])]
     #[TestWith(['p::after {content:"text", "more"}'])]
     #[TestWith(['p::after {display:block}'])]
-    #[TestWith(['p::after {color:red}'])]
+    #[TestWith(['p::after {margin:0}'])]
+    #[TestWith(['.missing::before {string-set:title "x"}'])]
+    #[TestWith(['.missing::after {page:Intro}'])]
+    #[TestWith(['.missing::after {bookmark-level:1}'])]
+    #[TestWith(['p::before {border:1px solid}'])]
+    #[TestWith(['p::before {font-weight:heavy}'])]
     #[TestWith(['p, span::after {content:"text"}'])]
     #[TestWith(['span::after, p {content:"text"}'])]
     #[TestWith(['br::before {content:"text"}'])]
