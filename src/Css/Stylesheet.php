@@ -54,6 +54,7 @@ final class Stylesheet
     private array $papers = [];
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
+    private SplObjectStorage $labelCounters;
     private bool $mayHideElements;
     private bool $needsElementCounters = false;
     private readonly bool $mayHavePageBorder;
@@ -66,6 +67,7 @@ final class Stylesheet
         $this->mayHideElements = $document->querySelector('[hidden]') !== null;
         $this->styles = new SplObjectStorage();
         $this->pseudo = new SplObjectStorage();
+        $this->labelCounters = new SplObjectStorage();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
@@ -584,6 +586,12 @@ final class Stylesheet
         return $this->styles[$element]['string-set'][1] ?? [];
     }
 
+    public function stringAssignments(Element $element, array $pseudo = []): ?array
+    {
+        return GeneratedText::resolveAssignments($this->stringSet($element), $element, $this->stringNames,
+            $pseudo, $this->labelCounters[$element] ?? []);
+    }
+
     public function whiteSpaceCollapse(Element|PseudoElement $element, string $inherited): string
     {
         if ($element instanceof PseudoElement) {
@@ -683,7 +691,9 @@ final class Stylesheet
                 || !array_any($value, fn (array $set) => isset($this->stringNames[$set[0]])))) {
                 continue;
             }
-            if ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
+            if ($name === 'bookmark-label' && isset($this->labelCounters[$element])) {
+                $value = $value->withCounters($this->labelCounters[$element]);
+            } elseif ($name === 'overflow-wrap' && $value === null && $element === $this->document->documentElement) {
                 $value = 'normal';
             } elseif ($name === 'font-size') {
                 $value = $font->sizePx;
@@ -874,10 +884,22 @@ final class Stylesheet
 
     private function resolveCounters(Element $element, ElementCounters $counters, int $depth): void
     {
-        if ($this->hidesSubtree($element) || Markup::isMetadata($element->localName)) {
+        // Galley can read running titles from <title> and <meta> even when <head> is hidden.
+        if ($element->localName === 'head') {
+            for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+                $this->captureLabelCounters($child, $counters);
+            }
             return;
         }
-        $counters->apply($this->styles[$element] ?? [], $depth);
+        $hidden = $this->hidesSubtree($element) || Markup::isMetadata($element->localName);
+        if (!$hidden) {
+            $counters->apply($this->styles[$element] ?? [], $depth);
+        }
+        // Processing a prefix or child can change the counter before Galley lays out the heading.
+        $this->captureLabelCounters($element, $counters);
+        if ($hidden) {
+            return;
+        }
         $sides = $this->pseudoElements($element);
         if (isset($sides['before'])) {
             $this->resolvePseudoCounters($element, $sides['before'], $counters, $depth + 1);
@@ -891,6 +913,26 @@ final class Stylesheet
         $counters->leave($depth + 1);
         if ($sides !== []) {
             $this->pseudo[$element] = $sides;
+        }
+    }
+
+    private function captureLabelCounters(Element $element, ElementCounters $counters): void
+    {
+        $style = $this->styles[$element] ?? [];
+        $names = $style['bookmark-label'][1]->counterNames ?? [];
+        // Repeated assignments on the same element can share one snapshot.
+        foreach ($style['string-set'][1] ?? [] as [$name, $source]) {
+            if (isset($this->stringNames[$name])) {
+                foreach ($source->counterNames as $counter => $nested) {
+                    $names[$counter] = $nested || ($names[$counter] ?? false);
+                }
+            }
+        }
+        if ($names !== []) {
+            $values = $counters->snapshot($names);
+            if ($values !== []) {
+                $this->labelCounters[$element] = $values;
+            }
         }
     }
 
@@ -1024,6 +1066,8 @@ final class Stylesheet
         $properties = $this->styles[$element] ?? [];
         self::cascade($properties, $declarations, $specificity);
         $this->styles[$element] = $properties;
+        $this->needsElementCounters = $this->needsElementCounters || !empty($properties['bookmark-label'][1]->counterNames)
+            || array_any($properties['string-set'][1] ?? [], static fn (array $set) => $set[1]->counterNames !== []);
         $this->mayHideElements = $this->mayHideElements || ($properties['display'][1] ?? null) === 'none';
     }
 

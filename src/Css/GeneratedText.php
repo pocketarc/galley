@@ -89,8 +89,8 @@ final readonly class GeneratedText
             } elseif (($counter = CounterReference::read($value, $offset, $strings, $styles)) !== null) {
                 if ($pseudo) {
                     Declarations::validateElementCounter($counter->name);
-                    $counterNames[$counter->name] = $counter->separator !== null || ($counterNames[$counter->name] ?? false);
                 }
+                $counterNames[$counter->name] = $counter->separator !== null || ($counterNames[$counter->name] ?? false);
                 $parts[] = $counter;
                 continue;
             } else {
@@ -153,7 +153,7 @@ final readonly class GeneratedText
     }
 
     public static function resolveAssignments(
-        array $assignments, Element $element, array $names, array $pseudo = [],
+        array $assignments, Element $element, array $names, array $pseudo = [], array $counters = [],
     ): ?array {
         // A missing required attribute invalidates the entire list, even if the margin never uses the affected name.
         foreach ($assignments as [, $source]) {
@@ -166,7 +166,7 @@ final readonly class GeneratedText
         $attributes = [];
         foreach ($assignments as [$name, $source]) {
             if (isset($names[$name])) {
-                $result[] = [$name, $source->bind($element, $attributes, true, $pseudo)];
+                $result[] = [$name, $source->bind($element, $attributes, true, $pseudo, $counters)];
             }
         }
 
@@ -188,10 +188,11 @@ final readonly class GeneratedText
     {
         $attributes = [];
 
-        return $this->hasRequiredAttributes($element) ? $this->bind($element, $attributes, false, $pseudo) : [TextSource::Text];
+        return $this->hasRequiredAttributes($element)
+            ? $this->bind($element, $attributes, false, $pseudo, $this->counterValues) : [TextSource::Text];
     }
 
-    private function bind(Element $element, array &$attributes, bool $named, array $pseudo): array
+    private function bind(Element $element, array &$attributes, bool $named, array $pseudo, array $counters): array
     {
         $parts = $this->parts;
         foreach ($this->parts as $index => $part) {
@@ -203,7 +204,9 @@ final readonly class GeneratedText
                 }
                 $parts[$index] = $part = $attributes[$name] ?? $fallback;
             }
-            if ($part === TextSource::Before || $part === TextSource::After) {
+            if ($part instanceof CounterReference && isset($counters[$part->name])) {
+                $parts[$index] = new CounterValue($part, $counters[$part->name]);
+            } elseif ($part === TextSource::Before || $part === TextSource::After) {
                 $side = $part->value;
                 $parts[$index] = $attributes['::'.$side] ??= isset($pseudo[$side])
                     ? MarginContent::normalize(PseudoElement::content($element, $pseudo[$side])?->expand($element) ?? '') : '';

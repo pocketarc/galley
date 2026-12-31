@@ -884,6 +884,119 @@ final class RunningHeaderTest extends TestCase
         self::assertSame($expected[1], $actual[1]);
     }
 
+    public function testInlineTitlesReadTheElementCounterAndKeepItAcrossPages(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                counter-increment:n 10;
+                @top-left {content:string(x, first) "/" string(x, last) "/" counter(n)}
+              }
+              @counter-style Code {system:extends decimal; pad:2 "0"}
+              span {counter-increment:n; string-set:x counter(n, Code) " " content()}
+              p + p {break-before:page}
+            </style>
+            <p><span>Red</span> <span>Blue</span></p><p>Next</p>
+            HTML;
+        self::assertSame([['01 Red/02 Blue/10'], ['02 Blue/02 Blue/20']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testTitleInTheHeadCanReadTheRootCounter(): void
+    {
+        $html = '<title>Names</title><style>html {counter-reset:n 8} body {counter-increment:n}'
+            .'title {string-set:t counter(n) " " content()} @page {@top-center {content:string(t)}}'
+            .'</style><p>First</p>';
+        self::assertSame([['8 Names']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testHiddenHeadKeepsRootCountersForTitleAndMeta(): void
+    {
+        $html = <<<'HTML'
+            <title>Names</title><meta name="author" content="Ada">
+            <style>
+              @page {counter-set:n 42; @top-center {content:string(t) "/" string(a) "/" string(b)}}
+              html {counter-reset:n 8}
+              head {display:none}
+              title {string-set:t counter(n) " " content()}
+              meta {string-set:a counter(n) " " attr(content)}
+              body {counter-increment:n; string-set:b counter(n)}
+            </style>
+            <p>First</p>
+            HTML;
+        self::assertSame([['8 Names/8 Ada/9']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNestedCounterSeparatorsUseTheAdjustedSpaceWidth(): void
+    {
+        $html = '<style>@page {size:84px 100px; margin:30px 0; @top-left {font:20px Courier; word-spacing:-11px;'
+            .'content:string(h)}} body, section, p {counter-reset:n 1}'
+            .'p {string-set:h counters(n,"'.str_repeat("\u{00a0}", 24).'")}</style><section><p>X</p></section>';
+        self::assertSame([['1'.str_repeat(' ', 24).'1'.str_repeat(' ', 24).'1']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([0, 30])]
+    #[TestWith([-12, 65535])]
+    public function testOversizedCounterSeparatorsUseBoundedMemory(int $spacing, int $limit): void
+    {
+        $html = '<style>@page {size:360px 160px; margin:30px; @top-left {font:20px Courier; word-spacing:'.$spacing.'px;'
+            .'content:string(h)}} div {counter-reset:n 1} p {string-set:h counters(n,"'.str_repeat("\u{00a0}", 60000).'")}'
+            .'</style>'.str_repeat('<div>', 190).'<p>X</p>'.str_repeat('</div>', 190);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            Pdf::html($html);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            self::assertStringEndsWith("The complete label exceeds the {$limit}-character limit.", $error->getMessage());
+        }
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testRepeatedCounterAssignmentsShareTheElementValues(): void
+    {
+        $html = '<style>@page { @top-left {content:string(x) "/" string(x, last)} } body {counter-reset:n 7}'
+            .'p {counter-reset:n 2; string-set:x counter(n),'.str_repeat('x counter(n),', 400).'x counters(n,".")}'
+            .'</style>'.str_repeat('<p>X</p>', 300);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame(array_fill(0, count($pdf->papers), ['2/7.2']), $this->margins($pdf));
+    }
+
+    public function testSuppressedTitleReadsTheCounterWithoutChangingIt(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content:string(a) "/" string(b)} }
+              body {counter-reset:n 3}
+              h2 {display:none; counter-increment:n; string-set:a counter(n) " " content()}
+              p {counter-increment:n; string-set:b counter(n) " " content()}
+            </style>
+            <h2>Before</h2><p>After</p>
+            HTML;
+        self::assertSame([['3 Before/4 After']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNestedTitleKeepsItsOuterNumberAndCollapsesWhitespace(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center {content:string(t, first) "/" string(t, last)} }
+              body {counter-set:n 2}
+              section {counter-reset:n}
+              h2 {counter-increment:n}
+            </style>
+            <section>
+              <h2 style='string-set:t counters(n, "   -   ", lower-alpha)'>One</h2>
+              <h2 style='string-set:t counters(n, "   -   ", lower-alpha)'>Two</h2>
+            </section>
+            HTML;
+        self::assertSame([['b - a/b - b']], $this->margins(Pdf::html($html)));
+    }
+
     public function testOnlyLiveCountersDetermineViewerLabels(): void
     {
         $fixture = file_get_contents(__DIR__.'/../proof/fixtures/running-counters-print.html');

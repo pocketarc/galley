@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley;
 
 use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\CounterValue;
 use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\Bookmark;
@@ -99,6 +100,26 @@ final class PdfOutline
         }
     }
 
+    private function labelFragments(array $entry): iterable
+    {
+        foreach ($entry['parts'] as $part) {
+            if ($part instanceof CounterValue) {
+                foreach ($part->fragments() as $fragment) {
+                    yield GeneratedText::normalize($fragment, named: false);
+                }
+                continue;
+            }
+            yield match (true) {
+                $part === TextSource::Text => $entry['label'],
+                $part === TextSource::FirstLetter => $entry['initial'],
+                $part instanceof CounterReference => GeneratedText::normalize(
+                    $part->raw($this->counters[$entry['index']]), named: false
+                ),
+                default => $part,
+            };
+        }
+    }
+
     public function write(array &$objects): string
     {
         if ($this->entries === []) {
@@ -122,20 +143,12 @@ final class PdfOutline
             $open[$id] = $entry['open'];
             // The PDF string length limit applies to the entire label after content() expansion.
             $label = '';
-            foreach ($entry['parts'] as $part) {
+            foreach ($this->labelFragments($entry) as $text) {
                 $remaining = PdfWriter::MAX_STRING_BYTES + 1 - strlen($label);
-                if ($remaining === 0) {
+                $label .= substr($text, 0, $remaining);
+                if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
                     break;
                 }
-                $text = match (true) {
-                    $part === TextSource::Text => $entry['label'],
-                    $part === TextSource::FirstLetter => $entry['initial'],
-                    $part instanceof CounterReference => GeneratedText::normalize(
-                        $part->raw($this->counters[$entry['index']]), named: false
-                    ),
-                    default => $part,
-                };
-                $label .= substr($text, 0, $remaining);
             }
             if (strlen($label) > PdfWriter::MAX_STRING_BYTES) {
                 $label = substr($label, 0, PdfWriter::MAX_STRING_BYTES - 3).'...';

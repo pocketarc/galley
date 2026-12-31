@@ -54,12 +54,16 @@ final class ElementCounters
         unset($this->created[$depth]);
     }
 
-    public function snapshot(array $names, int $depth): array
+    public function snapshot(array $names, ?int $depth = null): array
     {
         // Storing expanded text can duplicate a long prefix for every matching element.
         $values = [];
         foreach ($names as $name => $nested) {
-            $level = $this->innermost($name, $depth);
+            // Without a matching element counter, a label may use a page counter whose value depends on pagination.
+            if ($depth === null && !isset($this->values[$name])) {
+                continue;
+            }
+            $level = $depth === null ? array_key_last($this->values[$name]) : $this->innermost($name, $depth);
             $values[$name] = $nested ? $this->values[$name] : [$this->values[$name][$level]];
         }
 

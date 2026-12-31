@@ -10,7 +10,6 @@ use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
-use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\PseudoElement;
@@ -274,8 +273,7 @@ final readonly class Flow implements IteratorAggregate
 
     public function stringAssignments(Element $element): array
     {
-        return GeneratedText::resolveAssignments($this->styles->stringSet($element), $element,
-            $this->styles->stringNames, $this->styles->pseudoElements($element)) ?? [];
+        return $this->styles->stringAssignments($element, $this->styles->pseudoElements($element)) ?? [];
     }
 
     public function needsPageNumbers(): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use PocketArc\Galley\Css\CounterReference;
+use PocketArc\Galley\Css\CounterValue;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\ElementStrings;
@@ -163,6 +164,12 @@ final class RunningStrings
         if ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
+                if ($part instanceof CounterValue) {
+                    foreach ($part->fragments() as $fragment) {
+                        yield MarginContent::collapseWhitespace($fragment);
+                    }
+                    continue;
+                }
                 if ($part === TextSource::Text && $text instanceof BlockStrings) {
                     $text = $text->text($this->text);
                 } elseif ($part === TextSource::Text && $text instanceof ElementStrings) {

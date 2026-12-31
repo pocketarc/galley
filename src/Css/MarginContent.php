@@ -80,12 +80,13 @@ final readonly class MarginContent
             if ($fragment === '') {
                 continue;
             }
-            if ($join && $text !== '') {
-                $text .= ' ';
-            }
             $fragment = str_replace("\u{00a0}", ' ', $fragment);
-            if (strlen($fragment) > $limit - strlen($text)) {
+            $join = $join && $text !== '';
+            if (strlen($fragment) + ($join ? 1 : 0) > $limit - strlen($text)) {
                 return null;
+            }
+            if ($join) {
+                $text .= ' ';
             }
             $text .= $fragment;
         }
