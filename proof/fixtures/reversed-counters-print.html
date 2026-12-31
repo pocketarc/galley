@@ -1,0 +1,21 @@
+<!doctype html>
+<link rel="match" href="reversed-counters-ref.html">
+<style>
+  @page {
+    size: 320px 154px;
+    margin: 36px 16px;
+    @top-left { content: string(step); }
+  }
+  body { counter-reset: reversed(task); }
+  h2 {
+    counter-increment: task -1;
+    string-set: step "Step " counter(task);
+    bookmark-label: counter(task) ". " content();
+  }
+  h2::before { content: counter(task) ". "; }
+  .next { break-before: page; }
+</style>
+<h2>Pack</h2>
+<h2 hidden>Review</h2>
+<h2>Seal</h2>
+<h2 class="next">Send</h2>

@@ -154,6 +154,8 @@ Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="
 
 To number `h2` headings, reset the counter with `body { counter-reset: chapter }` and increment it with `h2 { counter-increment: chapter }`. Display the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For numbers such as `2.1`, reset the nested counter on an empty `section::before` pseudo-element and increment it on each `h3`. See the [nested counter example](docs/content/docs/reference/html.mdx#element-counters).
 
+To count down, reset the counter with `body { counter-reset: reversed(step) }`. Subtract 1 at each heading with `h2 { counter-increment: step -1 }`. Display the number with `h2::before { content: counter(step) ". " }`. With three visible headings, Galley displays 3, 2 and 1. To display 10 first, set `counter-reset: reversed(step) 11`. Keep `-1` because the default increment is 1.
+
 To number only the bookmarks, use `h2 { counter-increment: chapter; bookmark-label: counter(chapter) ". " content() }`. You can use the same number in `string-set`. For both properties, Galley reads the counter after applying the heading's counter changes and before processing `::before`. An element counter in scope takes precedence over a page counter with the same name.
 
 To print a heading number in bold navy type, use `h2::before { content: attr(data-number) ". "; font-weight: bold; color: navy }`. The heading text keeps its own font and color. The same inline text styles work with `::after`.
@@ -642,7 +644,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 104 of its 237 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 106 of its 240 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -651,7 +653,7 @@ Proof uses unmodified test and reference files from Web Platform Tests (WPT) for
 | CSS Text | 1 |
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
-| CSS Lists and Counters | 3 |
+| CSS Lists and Counters | 5 |
 | CSS Selectors | 8 |
 | HTML | 5 |
 

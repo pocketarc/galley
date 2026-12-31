@@ -75,7 +75,7 @@ final class Declarations
                 $properties = $defaults;
             } elseif ($context !== DeclarationContext::MarginBox
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
-                $properties = [$name => self::counters($value, $name === 'counter-increment', $context)];
+                $properties = [$name => self::counters($value, $name, $context)];
             } elseif ($context->isElement() && $name === 'quotes') {
                 $properties = match ($value) {
                     'match-parent' => [$name => null],
@@ -261,7 +261,7 @@ final class Declarations
         return [];
     }
 
-    private static function counters(string $value, bool $increment, DeclarationContext $context): array
+    private static function counters(string $value, string $property, DeclarationContext $context): array
     {
         $page = $context === DeclarationContext::Page;
         $error = $page ? 'Galley does not support this page counter declaration.'
@@ -269,23 +269,33 @@ final class Declarations
         if ($value === '') {
             throw new InvalidArgumentException($error);
         }
-        $tokens = strtolower($value) === 'none' ? [] : preg_split('/\s+|(?=\+)/', $value, flags: PREG_SPLIT_NO_EMPTY);
+        $increment = $property === 'counter-increment';
+        $allowReversed = !$page && $property === 'counter-reset';
         $counters = [];
         $hasPage = false;
-        for ($i = 0; $i < count($tokens); ++$i) {
-            $name = $tokens[$i];
+        $offset = strtolower($value) === 'none' ? strlen($value) : 0;
+        while ($offset < strlen($value)) {
+            if ($allowReversed && preg_match('/reversed\(\s*([a-z0-9_-]++)\s*\)\s*/Ai', $value, $token, 0, $offset)) {
+                $amount = null;
+            } elseif (preg_match('/([a-z0-9_-]++)\s*/Ai', $value, $token, 0, $offset)) {
+                $amount = $increment ? 1 : 0;
+            } else {
+                throw new InvalidArgumentException($error);
+            }
+            $offset += strlen($token[0]);
+            $name = $token[1];
             if (!self::isCounterName($name)) {
                 throw new InvalidArgumentException($error);
             }
             if (!$page) {
                 self::validateElementCounter($name);
             }
-            $amount = isset($tokens[$i + 1]) ? self::signedInteger($tokens[$i + 1]) : null;
-            if ($amount !== null) {
-                ++$i;
+            if (preg_match('/([+-]?\d++)(?![a-z0-9_-])\s*/Ai', $value, $token, 0, $offset)) {
+                $offset += strlen($token[0]);
+                $amount = self::signedInteger($token[1]) ?? throw new InvalidArgumentException($error);
             }
             if ($name !== 'pages') {
-                $counters[] = [$name, $amount ?? ($increment ? 1 : 0)];
+                $counters[] = [$name, $amount];
                 $hasPage = $hasPage || $name === 'page';
             }
         }

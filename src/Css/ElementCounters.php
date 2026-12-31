@@ -8,17 +8,47 @@ final class ElementCounters
 {
     private array $values = [];
     private array $created = [];
+    private array $reversed = [];
+    private int $next = 0;
+
+    public function __construct(public private(set) bool $counting = false) {}
+
+    public function finishCounting(): void
+    {
+        $this->leave(0);
+        $this->counting = false;
+    }
+
+    public static function effectiveResets(array $rules): array
+    {
+        // In both passes, only the last reset for each name determines whether to calculate a starting value.
+        $resets = $rules['counter-reset'][1] ?? [];
+
+        return count($resets) > 1 ? array_column($resets, null, 0) : $resets;
+    }
 
     public function apply(array $rules, int $depth): void
     {
         // CSS applies counter-reset, counter-increment, then counter-set regardless of declaration order.
-        foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
+        foreach (self::effectiveResets($rules) as [$name, $value]) {
+            if ($value === null) {
+                if ($this->counting) {
+                    $value = new ReversedCounter();
+                    $this->reversed[] = $value;
+                } else {
+                    $value = $this->reversed[$this->next++]->start();
+                }
+            }
             $this->create($name, $depth, $value);
+        }
+        if ($this->counting) {
+            $this->countSteps($rules);
+            return;
         }
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $step]) {
             $level = $this->innermost($name, $depth);
             $value = $this->values[$name][$level] + $step;
-            $this->values[$name][$level] = min(2147483647, max(-2147483648, $value));
+            $this->values[$name][$level] = min(2147483647, max(-2147483647 - 1, $value));
         }
         foreach ($rules['counter-set'][1] ?? [] as [$name, $value]) {
             $level = $this->innermost($name, $depth);
@@ -26,7 +56,28 @@ final class ElementCounters
         }
     }
 
-    private function create(string $name, int $depth, int $value): void
+    private function countSteps(array $rules): void
+    {
+        $steps = [];
+        foreach ($rules['counter-increment'][1] ?? [] as [$name, $amount]) {
+            $steps[$name] ??= new CounterSum();
+            $steps[$name]->add($amount);
+        }
+        $sets = array_column($rules['counter-set'][1] ?? [], 1, 0);
+        foreach ($steps + $sets as $name => $_) {
+            // Increments still apply to the inner counter after a nested reset with a fixed starting value.
+            if (!isset($this->values[$name])) {
+                continue;
+            }
+            $levels = $this->values[$name];
+            $counter = $levels[array_key_last($levels)];
+            if ($counter instanceof ReversedCounter) {
+                $counter->visit($steps[$name] ?? null, $sets[$name] ?? null);
+            }
+        }
+    }
+
+    private function create(string $name, int $depth, int|ReversedCounter $value): void
     {
         // A reset replaces a counter of the same name from an earlier sibling.
         // A child's reset starts a nested counter that stays in scope through its last sibling.

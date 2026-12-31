@@ -30,6 +30,13 @@ final class CustomPageCounterTest extends PaginationTestCase
         if ($property === 'counter-reset') {
             $expected['chapter chapter 9'] = [['chapter', 0], ['chapter', 9]];
         }
+        $reversed = $property === 'counter-reset' ? [
+            'reversed(chapter)' => [['chapter', null]],
+            'chapter reversed(chapter)' => [['chapter', 0], ['chapter', null]],
+            'reversed(chapter) 9 chapter' => [['chapter', 9], ['chapter', 0]],
+            'reversed(section) -1' => [['section', -1]],
+            'reversed(first) -1 reversed(second) third 99' => [['first', -1], ['second', null], ['third', 99]],
+        ] : [];
         foreach (['valid' => $valid, 'invalid' => $invalid] as $kind => $count) {
             $path = __DIR__.'/../proof/wpt/css/css-lists/parsing/'.$property.'-'.$kind.'.html';
             $source = file_get_contents($path);
@@ -49,11 +56,16 @@ final class CustomPageCounterTest extends PaginationTestCase
                     unset($expected[$value]);
                     continue;
                 }
-                try {
-                    Declarations::parse($css);
-                    self::fail($css);
-                } catch (InvalidArgumentException $error) {
-                    self::assertStringContainsString('counter declaration', $error->getMessage(), $css);
+                if ($kind === 'valid' && isset($reversed[$value])) {
+                    self::assertSame([[$property, $reversed[$value], false]], Declarations::parse($css), $css);
+                    unset($reversed[$value]);
+                } else {
+                    try {
+                        Declarations::parse($css);
+                        self::fail($css);
+                    } catch (InvalidArgumentException $error) {
+                        self::assertStringContainsString('counter declaration', $error->getMessage(), $css);
+                    }
                 }
                 try {
                     Declarations::parse($css, DeclarationContext::Page);
@@ -64,6 +76,7 @@ final class CustomPageCounterTest extends PaginationTestCase
             }
         }
         self::assertSame([], $expected);
+        self::assertSame([], $reversed);
     }
 
     public function testAppendixLettersStartAfterTheSummaryAndFollowAutomaticPageBreaks(): void

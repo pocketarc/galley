@@ -41,6 +41,8 @@ sources:
   - src/Css/CounterStyle.php
   - src/Css/CounterReference.php
   - src/Css/ElementCounters.php
+  - src/Css/ReversedCounter.php
+  - src/Css/CounterSum.php
   - src/Css/CounterValue.php
   - src/Css/CounterSymbols.php
   - src/Css/CounterExtension.php
@@ -170,6 +172,7 @@ sources:
   - tests/MarginBackgroundTest.php
   - tests/MarginBoxBorderTest.php
   - tests/ElementCounterTest.php
+  - tests/ReversedCounterTest.php
   - tests/NamedCounterStyleTest.php
   - tests/PaddedCounterStyleTest.php
   - tests/CounterStyleRangeTest.php
@@ -935,7 +938,7 @@ You can set these properties on `html`, `body`, [content blocks](#content-blocks
 
 | Property | Effect | Default amount |
 | --- | --- | ---: |
-| `counter-reset` | Starts a nested counter or replaces one that a previous sibling started | 0 |
+| `counter-reset` | Starts a nested counter or replaces one that a previous sibling started | 0 or [automatic for `reversed()`](#reversed-counters) |
 | `counter-increment` | Adds to the innermost value | 1 |
 | `counter-set` | Replaces the innermost value | 0 |
 
@@ -944,6 +947,36 @@ Each property takes `none` or a list of [case-sensitive names](#custom-page-coun
 Galley processes each element, its prefix, its children and its suffix in order. It skips hidden subtrees and suppressed prefixes and suffixes. An empty string still creates a box and can change a counter.
 
 Element counters are separate from [page counters](#page-counters). Galley reserves the lowercase names `page` and `pages` for pagination. To reuse a printed number in a [running title](#running-headers-and-footers) or bookmark, use `content(before)` or `content(after)`.
+
+#### Reversed counters
+
+Use `counter-reset: reversed(step)` for an automatic starting value. For a countdown, use `counter-increment: step -1`. Writing `counter-increment: step` still adds 1.
+
+```html
+<style>
+  body { counter-reset: reversed(step) }
+  h2 { counter-increment: step -1 }
+  h2::before { content: counter(step) ". " }
+</style>
+<h2>Pack</h2>
+<h2 hidden>Review</h2>
+<h2>Seal</h2>
+<h2>Send</h2>
+```
+
+The counter starts at 4. Each visible heading subtracts 1 before its prefix prints, so the headings read `3. Pack`, `2. Seal` and `1. Send`. With an explicit start of `counter-reset: reversed(step) 11`, the numbers are 10, 9 and 8.
+
+Only the declarations that win the [cascade](#css-rules) contribute to an automatic start. Galley adds up the increments for that counter on each box to get its step. For example, `counter-increment: step -3 step 1` gives a step of `-2`. An element, its `::before` and its `::after` count as separate boxes.
+
+A nested reset of the same name starts a separate count. Galley skips hidden subtrees and suppressed prefixes and suffixes. An empty prefix with `content: ""` still counts.
+
+Galley calculates the [automatic start](https://drafts.csswg.org/css-lists-3/#instantiating-counters) in document order.
+
+1. Start at zero and subtract each box's step. Keep track of the last nonzero step.
+2. If a box sets this counter with `counter-set`, add its last assigned value instead of subtracting that box's step. Its step can still be the last nonzero step. Ignore later boxes for this calculation.
+3. Subtract the last nonzero step, if any. Only then limit the result to the range `-2147483648` through `2147483647`.
+
+For steps of `-1`, `-2` and `0`, the starting value is 5 and the printed values are 4, 2 and 2. Galley accepts `reversed()` only in `counter-reset` on elements and their generated prefixes and suffixes.
 
 #### Numbers in titles and bookmarks
 
@@ -2763,7 +2796,7 @@ Use a separate counter for a sequence such as appendix letters. Each custom coun
 
 If one ordinary sheet precedes a two-sheet appendix, the headers read `Sheet 01`, `Sheet 02` and `Sheet 03`. The two appendix footers read `A / 2` and `B / 3`. Omitting `sheet` from the appendix rule would leave both appendix headers at `Sheet 01`. Only `page` has an automatic increment.
 
-Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. Galley rejects escaped names, `reversed()` and `calc()` in these declarations.
+Names can contain ASCII letters, digits, underscores and hyphens. Start with a letter, an underscore, two hyphens or one hyphen followed by a letter or underscore. Galley reserves `none`, `default`, `inherit`, `initial`, `unset`, `revert` and `revert-layer` in any case. The names `Page` and `PAGES` refer to custom counters. In `@page` rules, Galley rejects escaped names, [`reversed()`](#reversed-counters) and `calc()` in these declarations.
 
 When you omit an amount, `counter-reset` and `counter-set` use zero and `counter-increment` adds one. To subtract two from `part`, write `counter-increment: part -2`. Without the space, `part-2` is a counter name.
 

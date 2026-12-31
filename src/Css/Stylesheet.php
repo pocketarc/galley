@@ -84,7 +84,13 @@ final class Stylesheet
         $root = $document->documentElement;
         // Galley can reprocess an element during pagination. Counter values and quotation depth must follow document order.
         if ($root !== null && ($this->needsDocumentOrder || $document->querySelector('q') !== null)) {
-            $this->resolveGeneratedValues($root, new ElementCounters(), 0, QuoteMark::DEFAULT_PAIRS);
+            $counters = new ElementCounters($this->hasAutomaticStart());
+            // Both passes must visit the same boxes in the same order because the starting value depends on later boxes.
+            if ($counters->counting) {
+                $this->resolveGeneratedValues($root, $counters, 0, QuoteMark::DEFAULT_PAIRS);
+                $counters->finishCounting();
+            }
+            $this->resolveGeneratedValues($root, $counters, 0, QuoteMark::DEFAULT_PAIRS);
         }
         $style = $root === null ? [] : ($this->styles[$root] ?? []);
         // Galley resolves lengths in media queries and in the root element's font-size against the initial font.
@@ -884,10 +890,31 @@ final class Stylesheet
         }
     }
 
+    private function hasAutomaticStart(): bool
+    {
+        $automatic = static fn (array $style) => array_any(ElementCounters::effectiveResets($style),
+            static fn (array $reset) => $reset[1] === null);
+        foreach ($this->styles as $element) {
+            if ($automatic($this->styles[$element])) {
+                return true;
+            }
+        }
+        foreach ($this->pseudo as $element) {
+            if (array_any($this->pseudo[$element], $automatic)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function resolveGeneratedValues(Element $element, ElementCounters $counters, int $depth, array $quotes): void
     {
         // Galley can read running titles from <title> and <meta> even when <head> is hidden.
         if ($element->localName === 'head') {
+            if ($counters->counting) {
+                return;
+            }
             for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
                 $this->captureLabelCounters($child, $counters);
             }
@@ -898,7 +925,9 @@ final class Stylesheet
             $counters->apply($this->styles[$element] ?? [], $depth);
         }
         // Processing a prefix or child can change the counter before Galley lays out the heading.
-        $this->captureLabelCounters($element, $counters);
+        if (!$counters->counting) {
+            $this->captureLabelCounters($element, $counters);
+        }
         if ($hidden) {
             return;
         }
@@ -919,7 +948,7 @@ final class Stylesheet
             $this->resolvePseudoValues($element, $sides['after'], $counters, $depth + 1, $quotes);
         }
         $counters->leave($depth + 1);
-        if ($sides !== []) {
+        if (!$counters->counting && $sides !== []) {
             $this->pseudo[$element] = $sides;
         }
     }
@@ -952,6 +981,9 @@ final class Stylesheet
             return;
         }
         $counters->apply($style, $depth);
+        if ($counters->counting) {
+            return;
+        }
         if ($content->counterNames !== []) {
             $style['content'][1] = $content->withCounters($counters->snapshot($content->counterNames, $depth));
         }

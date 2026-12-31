@@ -212,7 +212,7 @@ final class ElementCounterTest extends TestCase
     #[TestWith(['p:after {content:counters(pages,".")}'])]
     #[TestWith(['p:after {content:counter(thing, Unknown)}'])]
     #[TestWith(['p:before {counter-set:x 2147483648}'])]
-    #[TestWith(['p:after {counter-reset:reversed(x)}'])]
+    #[TestWith(['p:after {counter-set:reversed(x)}'])]
     #[TestWith(['p {counter-increment:X none}'])]
     #[TestWith(['p {counter-increment:name+1+2}'])]
     #[TestWith(['p {counter-set:initial}'])]
