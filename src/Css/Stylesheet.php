@@ -892,7 +892,7 @@ final class Stylesheet
 
     private function hasAutomaticStart(): bool
     {
-        $automatic = static fn (array $style) => array_any($style['counter-reset'][1] ?? [],
+        $automatic = static fn (array $style) => array_any(ElementCounters::effectiveResets($style),
             static fn (array $reset) => $reset[1] === null);
         foreach ($this->styles as $element) {
             if ($automatic($this->styles[$element])) {

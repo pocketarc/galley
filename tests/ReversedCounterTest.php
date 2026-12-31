@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
+use Dom\HTMLElement;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -129,6 +132,27 @@ final class ReversedCounterTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['body {counter-reset:reversed(n)} body {counter-reset:n 10}', 1, 'A9'])]
+    #[TestWith(['body::before {content:""; counter-reset:reversed(n)} body::before {counter-reset:n 10}', 1, 'A9'])]
+    #[TestWith(['body {counter-reset:reversed(n) n 10}', 1, 'A9'])]
+    #[TestWith(['body::before {content:""; counter-reset:reversed(n) n 10}', 1, 'A9'])]
+    #[TestWith(['body {counter-reset:n 10 reversed(n)}', 2, 'A1'])]
+    #[TestWith(['body {counter-reset:reversed(n) !important} body {counter-reset:n 10}', 2, 'A1'])]
+    #[TestWith(['body {counter-reset:reversed(n) reversed(m) m 10}', 2, 'A1'])]
+    public function testOnlyWinningAutomaticResetsNeedACountingPass(string $css, int $visits, string $expected): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$css
+            .'p::before {content:attr(data-label raw-string) counter(n); counter-increment:n -1}</style><p data-label="A"></p>');
+        $document->registerNodeClass(HTMLElement::class, CountedCounterElement::class);
+        $paragraph = $document->querySelector('p');
+        self::assertInstanceOf(CountedCounterElement::class, $paragraph);
+
+        $sheet = new Stylesheet($document, new Paper());
+
+        self::assertSame($visits, $paragraph->visits);
+        self::assertSame($expected, $sheet->pseudoElements($paragraph)['before']['content'][1]->expand($paragraph));
+    }
+
     public function testOnlyThePrefixHasAnAutomaticStartAfterTheCascade(): void
     {
         $html = <<<'HTML'
@@ -175,5 +199,21 @@ final class ReversedCounterTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         Pdf::html('<style media="screen">p {'.$css.'}</style><p>Heading</p>');
+    }
+}
+
+final class CountedCounterElement extends HTMLElement
+{
+    public int $visits = 0;
+
+    public function hasAttribute(string $qualifiedName): bool
+    {
+        // Galley checks a required attribute once per pass.
+        // Counting these checks reveals repeat visits even when the output is identical.
+        if ($qualifiedName === 'data-label') {
+            ++$this->visits;
+        }
+
+        return parent::hasAttribute($qualifiedName);
     }
 }

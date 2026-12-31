@@ -19,10 +19,18 @@ final class ElementCounters
         $this->counting = false;
     }
 
+    public static function effectiveResets(array $rules): array
+    {
+        // In both passes, only the last reset for each name determines whether to calculate a starting value.
+        $resets = $rules['counter-reset'][1] ?? [];
+
+        return count($resets) > 1 ? array_column($resets, null, 0) : $resets;
+    }
+
     public function apply(array $rules, int $depth): void
     {
         // CSS applies counter-reset, counter-increment, then counter-set regardless of declaration order.
-        foreach ($rules['counter-reset'][1] ?? [] as [$name, $value]) {
+        foreach (self::effectiveResets($rules) as [$name, $value]) {
             if ($value === null) {
                 if ($this->counting) {
                     $value = new ReversedCounter();
