@@ -1,0 +1,19 @@
+<!doctype html>
+<link rel="match" href="ordered-list-ref.html">
+<style>
+  @page { size: 220px 92px; margin: 10px; }
+  body { font-size: 20px; line-height: 24px; }
+  ol ol { color: navy; }
+  ol ol li:last-child { counter-increment: list-item 2; }
+</style>
+<ol reversed>
+  <li>Box</li>
+  <li hidden>Hold</li>
+  <li>Send
+    <ol type="A">
+      <li>Air</li>
+      <li>Sea</li>
+    </ol>
+  </li>
+  <li>Done</li>
+</ol>

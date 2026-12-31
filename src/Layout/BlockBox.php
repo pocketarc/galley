@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Generator;
+use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Html\Block;
@@ -33,6 +34,7 @@ final class BlockBox
         ?self $parent,
         private readonly int $top,
         public readonly LineBreaker $breaker,
+        private readonly ?string $defaultLanguage = null,
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
@@ -47,6 +49,25 @@ final class BlockBox
         $this->width = $this->constraint->outerWidth;
 
         return $error;
+    }
+
+    public function marker(Paper $paper, int|float $baseline): TextLine
+    {
+        $this->measure($paper);
+        $marker = $this->block->marker;
+        $text = $marker->display('', $this->language->tag ?? $this->defaultLanguage);
+        $advance = $this->breaker->advanceIfFits($text.' ', $paper->widthPx * 1000);
+        if ($advance === null || $advance > $this->left * 1000) {
+            throw new InvalidArgumentException('Increase the list indentation so the marker fits on the sheet.');
+        }
+        $font = $this->breaker->base;
+
+        // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
+        return new TextLine($text, $this->left - $advance / 1000, $baseline, $font->sizePx,
+            paragraph: -$this->group->id, spaceAfter: true, color: $this->color,
+            wordSpacingPx: $this->breaker->wordSpacingPx, letterSpacingPx: $this->breaker->letterSpacingPx,
+            original: $text === $marker->text ? null : $marker->text, language: $this->language,
+            font: $font->face, group: $this->group->parent);
     }
 
     public function items(int $pageTop, int $pageBottom, int $printableTop): Generator

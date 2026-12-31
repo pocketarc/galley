@@ -37,6 +37,7 @@ final class TextLayout
     private int $sourceLine = 0;
     private ?Row $previousRow = null;
     private array $pendingStrings = [];
+    private array $pendingMarkers = [];
     private array $pendingHidden = [];
     private array $pendingInline = [];
     private ?InlineContent $inlineContent = null;
@@ -811,7 +812,9 @@ final class TextLayout
             if ($part === BreakType::GeneratedLine) {
                 $inline->continueLabel($next);
             }
-            yield from $this->lines($inline, $parent, $part instanceof BreakType, $name, $firstInBlock);
+            // The marker must precede the item's first block even if the block contains no text.
+            $markerLine = $this->pendingMarkers !== [] && $part instanceof Block && $part->isRule;
+            yield from $this->lines($inline, $parent, $part instanceof BreakType, $name, $firstInBlock, $markerLine);
             $firstInBlock = false;
             $inline = $next;
 
@@ -834,7 +837,9 @@ final class TextLayout
             }
         }
 
-        yield from $this->lines($inline, $parent, false, $name, $firstInBlock);
+        // A list item with a marker still occupies a line when all its content is hidden.
+        $markerLine = $this->pendingMarkers !== [] && $parent !== null && isset($this->pendingMarkers[spl_object_id($parent)]);
+        yield from $this->lines($inline, $parent, false, $name, $firstInBlock, $markerLine);
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
@@ -855,7 +860,11 @@ final class TextLayout
         $afterBreak = $this->pendingBefore === PageBreak::Forced || $this->pendingAfter === PageBreak::Forced;
         $start = $this->cursor;
         $breaker = ($parent->breaker ?? $this->breaker)->withAlignment($block->alignment);
-        $box = new BlockBox($block, $parent, $start, $breaker);
+        $box = new BlockBox($block, $parent, $start, $breaker, $this->flow->language);
+        // A nested item and its parent can share their first line.
+        if ($block->marker !== null) {
+            $this->pendingMarkers[spl_object_id($box)] = $box;
+        }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && $block->height === null
             && $block->breakInside === PageBreak::Auto) {
@@ -985,11 +994,12 @@ final class TextLayout
         bool $keepEmpty,
         string $name,
         bool $firstInBlock,
+        bool $markerLine = false,
     ): Generator {
         if ($inline->start === 0) {
             $inline->trimEnd();
         }
-        if ($inline->text === '' && !$keepEmpty) {
+        if ($inline->text === '' && !$keepEmpty && !$markerLine) {
             return;
         }
         yield from $this->selectPage($name, $this->pendingBefore->combine($this->pendingAfter));
@@ -1113,11 +1123,17 @@ final class TextLayout
         $top = $this->cursor;
         $breaker = $parent->breaker ?? $this->breaker;
         $styles ??= LineStyle::plain($parent->color ?? Color::BLACK, $breaker->base);
-        $this->cursor += $styles->above + $styles->below;
-        $line = new TextLine($text, $left, $top + $styles->above, $styles->font->sizePx,
+        $above = $styles->above;
+        $below = $styles->below;
+        foreach ($this->pendingMarkers as $item) {
+            $above = max($above, $item->breaker->base->above);
+            $below = max($below, $item->breaker->base->below);
+        }
+        $this->cursor += $above + $below;
+        $line = new TextLine($text, $left, $top + $above, $styles->font->sizePx,
             $this->paragraph, $spaceAfter, $styles->color, $spacing->wordPx ?? 0, $spacing->letterPx ?? 0, $original,
             $parent->role ?? TextRole::P, $parent?->bookmark, $parent?->language,
-            $styles->font->face, $styles->above, colorChanges: $styles->colorChanges,
+            $styles->font->face, $above, colorChanges: $styles->colorChanges,
             languageChanges: $styles->languageChanges, fontChanges: $styles->fontChanges,
             decorationChanges: $styles->decorationChanges, sizeChanges: $styles->sizeChanges,
             blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group,
@@ -1125,7 +1141,11 @@ final class TextLayout
             letterSpacingChanges: $spacing->letterChanges ?? [],
             stringText: $stringText, firstInBlock: $firstInBlock, label: $label, sourceLine: $this->sourceLine);
 
-        return $this->advance(new Row($top, $this->cursor, $this->paper, $this->pageName,
-            $this->takeBreak(), $this->boxes, $line, $error, $constraint));
+        $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
+            $this->takeBreak(), $this->boxes, $line, $error, $constraint);
+        $row->markers = $this->pendingMarkers;
+        $this->pendingMarkers = [];
+
+        return $this->advance($row);
     }
 }

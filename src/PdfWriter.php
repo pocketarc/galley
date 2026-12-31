@@ -139,6 +139,10 @@ final class PdfWriter
                 } else {
                     $strings->append($item);
                     $firstLine = false;
+                    // Each marker needs a separate PDF label even when the item's first line is part of a heading.
+                    foreach ($item->markers as $marker) {
+                        $content[] = [$marker];
+                    }
                     if ($item->text === '') {
                         continue;
                     }

@@ -76,6 +76,20 @@ final class TextExtractionTest extends TestCase
         self::assertSame($expected, $this->extractPages(Pdf::html($html)->output()));
     }
 
+    public function testCopyingNestedListItemsPreservesTheirLabelsAcrossSheets(): void
+    {
+        $html = file_get_contents(__DIR__.'/fixtures/ordered-list-print.html');
+        self::assertIsString($html);
+        self::assertSame(["3. Box\n2. Send\nA. Air", "C. Sea\n1. Done"], $this->extractPages(Pdf::html($html)->output()));
+    }
+
+    public function testCopyingTransformedMarkersPreservesTheirOriginalCase(): void
+    {
+        $html = '<ol type="a" style="text-transform:uppercase;letter-spacing:1px;word-spacing:2px">'
+            .'<li><h2 style="text-transform:none;letter-spacing:normal">First</h2></ol>';
+        self::assertSame(['a. First'], $this->extractPages(Pdf::html($html)->output()));
+    }
+
     public function testPopplerInfersSpacesBetweenWidelySeparatedFooterCharacters(): void
     {
         $html = file_get_contents(__DIR__.'/fixtures/page-text-alignment-print.html');

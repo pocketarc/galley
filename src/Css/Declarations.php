@@ -76,6 +76,9 @@ final class Declarations
             } elseif ($context !== DeclarationContext::MarginBox
                 && in_array($name, ['counter-reset', 'counter-increment', 'counter-set'], true)) {
                 $properties = [$name => self::counters($value, $name, $context)];
+            } elseif ($context === DeclarationContext::Element && $name === 'list-style-type') {
+                $style = $value === 'none' ? 'none' : CounterStyle::parse($value, $counterStyles);
+                $properties = $style === null ? [] : [$name => $style];
             } elseif ($context->isElement() && $name === 'quotes') {
                 $properties = match ($value) {
                     'match-parent' => [$name => null],
@@ -93,6 +96,9 @@ final class Declarations
                     'none' => [$name => 'none'],
                     'block', 'flow', 'block flow', 'flow block' => [$name => 'block'],
                     'inline', 'inline flow', 'flow inline' => [$name => 'inline'],
+                    'list-item', 'flow list-item', 'list-item flow', 'block list-item', 'list-item block',
+                    'flow block list-item', 'block flow list-item', 'list-item flow block', 'list-item block flow',
+                    'block list-item flow', 'flow list-item block' => [$name => 'list-item'],
                     default => [],
                 };
                 if ($context === DeclarationContext::Page && $properties !== []) {
@@ -284,6 +290,7 @@ final class Declarations
             }
             $offset += strlen($token[0]);
             $name = $token[1];
+            $reversedList = $amount === null && $name === 'list-item';
             if (!self::isCounterName($name)) {
                 throw new InvalidArgumentException($error);
             }
@@ -295,7 +302,7 @@ final class Declarations
                 $amount = self::signedInteger($token[1]) ?? throw new InvalidArgumentException($error);
             }
             if ($name !== 'pages') {
-                $counters[] = [$name, $amount];
+                $counters[] = $reversedList ? [$name, $amount, true] : [$name, $amount];
                 $hasPage = $hasPage || $name === 'page';
             }
         }

@@ -65,6 +65,7 @@ sources:
   - src/Html/DescriptionList.php
   - src/Html/ElementStrings.php
   - src/Html/Language.php
+  - src/Html/ListHints.php
   - src/Html/Markup.php
   - src/Html/Flow.php
   - src/Html/HiddenStrings.php
@@ -213,6 +214,7 @@ sources:
   - tests/PagePaddingTest.php
   - tests/PageSizeLimitTest.php
   - tests/PageTextAlignmentTest.php
+  - tests/PaginationTestCase.php
   - tests/PdfOutlineTest.php
   - tests/BookmarkLabelTest.php
   - tests/GeneratedContentTest.php
@@ -225,6 +227,7 @@ sources:
   - tests/RgbColorTest.php
   - tests/RootLineHeightTest.php
   - tests/DescriptionListTest.php
+  - tests/OrderedListTest.php
   - tests/SectionBlockTest.php
   - tests/StructuralSelectorTest.php
   - tests/TextAlignTest.php
@@ -258,7 +261,7 @@ By default, Galley collapses spaces, tabs, line feeds, carriage returns and form
 
 A line of page text can exceed 65,535 bytes. Galley splits longer lines across multiple PDF strings without adding a line break.
 
-Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. A [description list](/reference/html/#description-lists) term with just text and inline elements gets a label tag (`Lbl`). Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. Empty blocks produce no text tags.
+Galley groups consecutive lines between block boundaries under one PDF tag. [Headings](/reference/html/#headings) keep their level. Each [ordered list](#ordered-lists) marker gets a label tag (`Lbl`). So does a [description list](#description-lists) term with just text and inline elements. Other text gets a paragraph tag (`P`). Wrapping, preserved line breaks, [inline text elements](/reference/html/#inline-fonts), `<br>` and `<wbr>` keep the same tag, even across pages. For example, `<h2>Order<br>1042</h2><p>Paid</p>` produces one `H2` and one `P`. An empty block produces no text tag unless it has a list marker.
 
 A document can have up to 8,191 pages. Each page can contain up to 8,191 tags for paragraphs, headings, list labels and [horizontal rules](/reference/html/#horizontal-rules) combined. A paragraph that spans several pages counts once on each of those pages. Grouping tags and [margin boxes](/reference/html/#margin-boxes) don't count toward this limit.
 
@@ -533,7 +536,7 @@ An [attribute selector](/reference/html/#attribute-selectors) can match a suppor
 | `<style>` | `media`, [`type`](/reference/html/#css-rules) | Supplies CSS rules for the document when the [media queries](/reference/html/#media-queries) match. |
 | `<meta>` | `charset`, `name`, `content` | Sets [document properties](/reference/html/#document-metadata) in the head. Use `attr(content)` to read a value for [page margins](/reference/html/#document-metadata-in-page-margins). The input encoding remains UTF-8. |
 | `<link>` | `rel`, `href` | Accepts `author`, `help`, `match` or `mismatch` as `rel`. Proof uses the last two. The renderer follows no links. |
-| [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` and, on `<blockquote>`, `cite` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
+| [Content blocks](/reference/html/#content-blocks) | [`lang`](/reference/html/#block-languages), `style` plus `cite` on `<blockquote>`, `start`, `reversed` and `type` on `<ol>`, and `value` and `type` on `<li>` | Start and end a block. Each block can set its own [font family](/reference/html/#block-fonts). An empty block can reserve space without adding a line. |
 | [Inline text elements](/reference/html/#inline-fonts) | [`lang`](/reference/html/#inline-languages), `style` and [element-specific attributes](/reference/html/#dates-values-and-edits) | Continue the surrounding text without inserting a space. Accept the same properties as `<br>`, plus `font`, its [five properties](/reference/html/#inline-fonts), [`vertical-align`](/reference/html/#inline-vertical-alignment), [background colors](/reference/html/#inline-backgrounds) and [`string-set`](/reference/html/#inline-values-in-page-margins). |
 | `<br>` | `style` | Ends the current line. Accepts [`color`](/reference/html/#color), [element counters](#element-counters), [`quotes`](#inline-quotations), [`display`](/reference/html/#display), [`direction` and `writing-mode`](/reference/html/#writing-mode-and-direction), [`text-transform`](/reference/html/#letter-case), [text decorations](/reference/html/#text-decorations) and the [white space properties](/reference/html/#white-space). Galley also accepts [`word-break`](#breaks-within-words) and [`overflow-wrap`](#long-words) on `<br>`, but neither has any effect. |
 | `<wbr>` | `style` | Marks an [optional line break](/reference/html/#optional-line-breaks). Accepts the same properties as `<br>`. Neither `word-break` nor `overflow-wrap` has any effect here. |
@@ -606,7 +609,7 @@ Galley accepts up to 4,095 distinct inline language overrides per PDF. An inline
 
 ### Content blocks
 
-Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
+Galley supports `<p>`, `<div>`, [`<pre>`](/reference/html/#preformatted-text), [`<hr>`](/reference/html/#horizontal-rules), [`<h1>` through `<h6>`](/reference/html/#headings), `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`, `<header>`, `<footer>`, `<hgroup>`, `<search>`, `<address>`, `<blockquote>`, `<figure>`, `<figcaption>`, [`<dl>`, `<dt>` and `<dd>`](/reference/html/#description-lists) and [`<ol>` and `<li>`](/reference/html/#ordered-lists) as content blocks. They all accept the same [layout properties](/reference/html/#block-layout) as `<div>`. Galley adds no section or landmark tags to the PDF.
 
 Starting a content block closes an open paragraph. In `<p>Orders<search>Find</search>`, the paragraph ends after `Orders`. With [`bookmark-level: 1`](/reference/html/#bookmark-properties) on the paragraph, the default bookmark label is `Orders`. Adding `</p>` after `</search>` throws an `InvalidArgumentException` because the paragraph has already ended.
 
@@ -648,6 +651,60 @@ The example clears all four borders and adds a single top border. The automatic 
 Galley puts one `Figure` tag between the two paragraphs in the PDF reading order. Its alternative text is "Thematic break", marked as English. The rule adds no printed text or bookmark. For a decorative line, use a [border](/reference/html/#block-borders) on a paragraph or `<div>`. Galley marks those borders as PDF artifacts.
 
 A rule uses [block layout](/reference/html/#block-layout). Setting `border-color: transparent` keeps the space and the tag. Setting `display: none` removes both. A rule whose total height is zero also has no tag.
+
+### Ordered lists
+
+An [ordered list](https://html.spec.whatwg.org/multipage/grouping-content.html#the-ol-element) starts at 1 by default. Each `<li>` must be a direct child of an `<ol>`. To nest a list, put another `<ol>` inside an item.
+
+```html
+<ol start="4" type="I">
+  <li>Pack</li>
+  <li value="8">Seal</li>
+  <li>Send</li>
+</ol>
+```
+
+The markers read `IV.`, `VIII.` and `IX.`. The `start` attribute sets the first number. The second item's `value` changes its number to 8, so the third item gets 9.
+
+For both attributes, Galley skips leading ASCII whitespace, reads an optional sign and takes the first run of digits. It reads `10xyz` as 10 and ignores a value with no digits after the optional sign. A number outside the range `-2147483648` through `2147483647` raises `InvalidArgumentException`.
+
+The `reversed` attribute makes the list count down, even with `reversed="false"`. With three visible items, `<ol reversed>` gives 3, 2 and 1. Hidden items take no number. With `<ol reversed start="10">`, the same items get 10, 9 and 8. Without a valid `start`, Galley uses the [reversed counter calculation](#reversed-counters). For example, with `<ol reversed>` and `value="6"` on the second item, the numbers are 7, 6 and 5.
+
+#### The list-item counter
+
+An `<ol>` resets the [element counter](#element-counters) named `list-item`. Each nested list starts its own count. A CSS `counter-reset` on the list replaces the HTML reset, including `start` and `reversed`. The first item applies its step to the CSS reset value. For example, `counter-reset: reversed(list-item) 9` gives 8 and 7 for the first two items. A CSS `counter-set` on an item overrides `value`, even with `counter-set: none`.
+
+Each item adds 1, or subtracts 1 for a reversed counter, unless `counter-increment` names `list-item`. Use `counter-increment: list-item 0` to repeat a number. With `counter-increment: none`, the automatic step still applies.
+
+Galley takes the marker's number before processing `li::before`. In [generated text](#generated-text), `counter(list-item)` prints the current number and `counters(list-item, ".")` joins the numbers from the outermost list to the innermost, as in `2.3`.
+
+#### Marker styles
+
+| `type` on the list or item | CSS `list-style-type` | First three markers |
+| --- | --- | --- |
+| `1` | `decimal` | `1.`, `2.`, `3.` |
+| `a` | `lower-alpha` or `lower-latin` | `a.`, `b.`, `c.` |
+| `A` | `upper-alpha` or `upper-latin` | `A.`, `B.`, `C.` |
+| `i` | `lower-roman` | `i.`, `ii.`, `iii.` |
+| `I` | `upper-roman` | `I.`, `II.`, `III.` |
+
+Each list defaults to decimal. An item inherits its list's style unless it has its own recognized `type` or CSS rule. On either element, `list-style-type` overrides `type`. Letters continue from `Z` to `AA` and use decimal below 1. Roman numerals use decimal outside 1 through 3999. CSS also accepts `decimal-leading-zero`, which pads 0 through 9 to two digits.
+
+Both `list-style-type: none` and `<li type="none">` hide the marker and keep the automatic counter step. With [`display: block`](#display) on the item, Galley skips both the marker and the automatic step. Galley rejects `disc`, `circle` and `square` on `<li>`.
+
+A visible marker must use a built-in style. Galley rejects a marker that uses an [`@counter-style` definition](#named-counter-styles), even through an HTML attribute or a CSS alias. For example, redefining `lower-alpha` rules out markers selected by `type="a"`, `lower-alpha` or `lower-latin`. Generated text can still use `counter(list-item, lower-alpha)` with that definition.
+
+#### Marker placement and PDF tags
+
+The list has 40 pixels of left padding and no vertical margins by default. The marker and a trailing space sit outside the item's left border, level with the first line. Wrapped lines keep the full content width. The marker appears only once, even when the item spans pages.
+
+The marker uses the item's font and color. Galley applies the item's [letter and word spacing](#letter-and-word-spacing) and [text case](#letter-case) when measuring and printing the marker, including values inherited from the list. A child paragraph or heading can override those settings for its own text. With `type="a"` and `text-transform: uppercase`, the first marker prints as `A.` and copies as `a.`.
+
+Galley raises `InvalidArgumentException` if a marker extends past the left edge of the sheet, overlaps another marker on the same line or reaches into the first line of text. A negative `text-indent` on the item or a child block can move text into the marker. Reduce the negative indent or increase the item's left padding. For a wide nested marker, increase `padding-inline-start` on the nested list.
+
+In the PDF structure tree, the list (`L`) contains one item (`LI`) for each visible entry. The marker forms a label (`Lbl`). The item body (`LBody`) contains paragraphs, headings and nested lists. A child heading keeps its own tag and the marker stays out of its bookmark. A page break preserves the list and item. After 8,191 items, Galley continues the list in another `L` tag.
+
+An empty item with a marker occupies one line and has just a label. An item with text and no marker has just a body. Galley omits an item with neither a label nor tagged content.
 
 ### Description lists
 
@@ -1724,11 +1781,12 @@ Galley rejects `hidden="until-found"` in any combination of uppercase and lowerc
 
 | Elements | Default without `hidden` | Other accepted values |
 | --- | --- | --- |
-| `html`, `body` and [content blocks](/reference/html/#content-blocks) | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `html`, `body` and [content blocks](/reference/html/#content-blocks) except `li` | `block` | `none`, `flow`, `block flow`, `flow block` |
+| `li` | `list-item` | `none`, the block values above, or `list-item` with `block`, `flow` or both in any order |
 | [Inline text elements](/reference/html/#inline-fonts), `br`, `wbr` | `inline` | `none`, `inline flow`, `flow inline` |
 | `head`, `title`, `style`, `meta`, `link` | `none` | None |
 
-The values containing `flow` have the same effect as the normal display in their row. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
+On `li`, a block value without `list-item` removes the marker and the automatic counter step. Adding `flow` to a display value leaves its behavior unchanged. Any winning `display` declaration overrides the HTML default. Even `p { display: block }` makes a paragraph with `hidden` visible if all its ancestors are visible.
 
 Stylesheet rules that match `head`, `title`, `style`, `meta` or `link` can set `display: none`, `color`, `text-transform`, `white-space`, `white-space-collapse`, `tab-size`, `text-wrap`, `text-wrap-mode`, `overflow-wrap`, `word-wrap`, `word-break`, `direction`, `writing-mode` and [text decorations](/reference/html/#text-decorations). These elements take up no space in the body and cannot have a `style` attribute. Galley still reads the stylesheets and document metadata. Rules for `head > title` and `head > meta` can also set [`string-set`](/reference/html/#document-metadata-in-page-margins).
 
@@ -2659,7 +2717,7 @@ The left headers read `Front`, `Back`, `Front` and `Back` on sheets 1 through 4.
 | [`negative`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-negative) | One or two symbols | The first goes before a negative number and the second goes after it. The default is a single `"-"`. Applies to `numeric` and negative values admitted by an explicit range on `alphabetic`, `symbolic` or `additive`. Extended styles follow their base system. |
 | [`range`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-range) | `auto` (default) or one or more pairs of bounds separated by commas | Each pair includes both endpoints. Use `infinite` for an open end. |
 | [`fallback`](https://www.w3.org/TR/css-counter-styles-3/#counter-style-fallback) | One counter style name | Selects the next style to try. Defaults to `decimal`. |
-| `prefix`, `suffix` | A single string or identifier each | These apply to list markers. Both counter functions omit them. Put surrounding text directly in `content`. |
+| `prefix`, `suffix` | A single string or identifier each | Both counter functions omit them. Put surrounding text directly in `content`. Galley rejects [ordered list markers](#marker-styles) that use a named definition. |
 
 Use a quoted string or an identifier for each symbol. The following style prints `001` for 1 and `(2)` for −2.
 
@@ -2678,7 +2736,7 @@ With repeated descriptors, the last value wins. With repeated definitions of the
 
 Custom names follow the [counter name rules](#custom-page-counters) and keep their case. For example, `Side` and `side` are different styles. The [predefined names](https://www.w3.org/TR/css-counter-styles-3/#predefined-counters) ignore case. You can redefine a predefined name except `decimal`, `disc`, `square`, `circle`, `disclosure-open` and `disclosure-closed`. To use a style outside the [built-in table](#counter-styles) in `counter()` or `counters()`, define it in the document.
 
-The built-in `upper-latin` style uses the current definition of `upper-alpha`. For example, `@counter-style upper-alpha { symbols: X }` makes both styles print `X` for 1. Defining `upper-latin` separately changes only `upper-latin`. The same rule applies to `lower-latin` and `lower-alpha`.
+In `counter()` and `counters()`, the built-in `upper-latin` style uses the current definition of `upper-alpha`. For example, `@counter-style upper-alpha { symbols: X }` makes both styles print `X` for 1. Defining `upper-latin` separately changes only `upper-latin`. The same rule applies to `lower-latin` and `lower-alpha`.
 
 ### Extending a counter style
 
@@ -2894,7 +2952,7 @@ The logical and physical names for each dimension or side share a [cascade](/ref
 
 ### Block margins and padding
 
-Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with two exceptions. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
+Each side [cascades](/reference/html/#css-rules) independently. Margins and padding default to zero with three exceptions. [Ordered lists](/reference/html/#ordered-lists) have 40 pixels of left padding. [Descriptions](/reference/html/#description-lists) have a 40-pixel left margin. [Horizontal rules](/reference/html/#horizontal-rules) have automatic left and right margins. Children inherit neither margins nor padding. The `margin` and `padding` shorthands use the same order as [page margins](/reference/html/#page-size-and-margins). One value sets all sides. Two set top and bottom, then left and right. Three set top, both sides and bottom. Four set top, right, bottom and left.
 
 For example, `padding: 0 10% 0 5%` puts 10% on the right and 5% on the left. Both percentages use the parent's content width on the current sheet, even if the block itself is narrower. For `body`, use the sheet's printable width. Each percentage must give a whole number of pixels. Galley rejects negative spacing and `auto` padding.
 

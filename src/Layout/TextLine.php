@@ -46,6 +46,7 @@ final readonly class TextLine
         private bool $firstInBlock = true,
         public ?LabelText $label = null,
         public int $sourceLine = 0,
+        public array $markers = [],
     ) {}
 
     public function at(
@@ -53,6 +54,7 @@ final readonly class TextLine
         int|float $baseline,
         float $extraWordSpacing = 0,
         float $extraLetterSpacing = 0,
+        array $markers = [],
     ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
             $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
@@ -61,7 +63,7 @@ final readonly class TextLine
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
             $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
-            $this->firstInBlock, $this->label, $this->sourceLine);
+            $this->firstInBlock, $this->label, $this->sourceLine, $markers);
     }
 
     public function letterSpacingChanges(): array

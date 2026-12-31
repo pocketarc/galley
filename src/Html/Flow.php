@@ -305,6 +305,7 @@ final readonly class Flow implements IteratorAggregate
         ?DescriptionList $list = null,
     ): Generator {
         $empty = true;
+        $orderedList = null;
         foreach (self::nodes($parent, $this->styles) as $node) {
             $generated = is_string($node);
             if ($generated || $node instanceof Text) {
@@ -322,8 +323,11 @@ final readonly class Flow implements IteratorAggregate
                     if ($end > $start) {
                         $empty = false;
                         $part = substr($text, $start, $end - $start);
-                        if ($list !== null && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $part))) {
-                            $list->interrupt();
+                        if (($list !== null || $orderedList !== null)
+                            && ($spaces !== SpaceMode::Collapse || preg_match('/\S/', $part))) {
+                            // Text between items must remain outside the list in reading order.
+                            $orderedList = null;
+                            $list?->interrupt();
                         }
                         yield !$generated && $inline === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
@@ -375,6 +379,13 @@ final readonly class Flow implements IteratorAggregate
                     yield new HiddenStrings($node, $this->styles, $this->styles->whiteSpaceCollapse($node, $collapse));
                 }
                 continue;
+            }
+            if ($tag === 'li') {
+                $orderedList ??= new StructureGroup(++$nextGroup, 'L', $group);
+                $item = new StructureGroup(++$nextGroup, 'LI', $orderedList);
+                $childGroup = new StructureGroup(++$nextGroup, 'LBody', $item);
+            } elseif ($orderedList !== null && !Markup::isMetadata($tag)) {
+                $orderedList = null;
             }
             $inlineChild = Markup::isInlineText($tag);
             if ($inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
@@ -438,7 +449,9 @@ final readonly class Flow implements IteratorAggregate
                 $bookmark = Bookmark::forBlock($role, $style, $node, $this->styles->pseudoElements($node));
                 yield new Block($style, $children, $pageName, $childAlignment, $role,
                     $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
-                    isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node);
+                    isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,
+                    marker: isset($style['marker'])
+                        ? new TextRun($style['marker'], $style['text-transform'] ?? $transform, $style['color']) : null);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

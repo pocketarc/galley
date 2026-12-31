@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Html;
+
+use Dom\Element;
+use InvalidArgumentException;
+use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\CounterSymbols;
+
+final class ListHints
+{
+    public static function forElement(
+        Element $element, CounterStyle|CounterSymbols|string $parent, array $styles,
+    ): array {
+        $item = $element->localName === 'li';
+        if ($item && $element->parentElement?->localName !== 'ol') {
+            throw new InvalidArgumentException('Put each <li> directly inside an <ol>.');
+        }
+
+        $type = $element->getAttribute('type') ?? '';
+        $style = match ($type) {
+            '1' => CounterStyle::Decimal,
+            'a' => CounterStyle::parse('lower-alpha', $styles),
+            'A' => CounterStyle::parse('upper-alpha', $styles),
+            'i' => CounterStyle::parse('lower-roman', $styles),
+            'I' => CounterStyle::parse('upper-roman', $styles),
+            default => $item ? self::itemStyle($type, $parent) : CounterStyle::Decimal,
+        };
+        $hints = ['list-style-type' => [[], $style]];
+        $value = self::integer($element->getAttribute($item ? 'value' : 'start'));
+        if ($item) {
+            if ($value !== null) {
+                $hints['counter-set'] = [[], [['list-item', $value]]];
+            }
+        } elseif ($element->hasAttribute('reversed')) {
+            $hints['counter-reset'] = [[], [['list-item', $value === null ? null : $value + 1, true]]];
+        } else {
+            $hints['counter-reset'] = [[], [['list-item', ($value ?? 1) - 1]]];
+        }
+
+        return $hints;
+    }
+
+    private static function itemStyle(
+        string $type, CounterStyle|CounterSymbols|string $parent,
+    ): CounterStyle|CounterSymbols|string {
+        return match (strtolower($type)) {
+            'none' => 'none',
+            'disc', 'circle', 'square' => throw new InvalidArgumentException('Galley does not support this list marker type.'),
+            default => $parent,
+        };
+    }
+
+    private static function integer(?string $value): ?int
+    {
+        if ($value === null || !preg_match('/\A[\x09\x0a\x0c\x0d ]*([+-]?)0*([0-9]++)/', $value, $parts)) {
+            return null;
+        }
+        $number = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => -2147483647 - 1, 'max_range' => 2147483647],
+        ]);
+        if ($number === false) {
+            throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');
+        }
+
+        return $number;
+    }
+}

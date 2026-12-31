@@ -364,7 +364,21 @@ final class Paginator
             if ($line !== null) {
                 // Different margins or padding on facing pages can shift text without changing line breaks.
                 $left = $line->leftPx + $paper->printableLeftPx - $row->paper->printableLeftPx;
-                $page[] = $line->at($left, $printableTop + $line->baselinePx - $top);
+                $baseline = $printableTop + $line->baselinePx - $top;
+                $markers = [];
+                $previousRight = 0;
+                foreach ($row->markers as $box) {
+                    // The marker must fit beside the item's first line after pagination and alignment.
+                    $marker = $box->marker($paper, $baseline);
+                    $right = $marker->textRightPx();
+                    if (round($marker->leftPx - $previousRight, 3) < 0
+                        || ($line->text !== '' && round($right - $left, 3) > 0)) {
+                        throw new InvalidArgumentException('Increase the list indentation or adjust the text indent to keep markers clear of the text.');
+                    }
+                    $previousRight = $right;
+                    $markers[] = $marker;
+                }
+                $page[] = $line->at($left, $baseline, markers: $markers);
             }
             foreach ($row->stringsAfter as $strings) {
                 $page[] = $strings;

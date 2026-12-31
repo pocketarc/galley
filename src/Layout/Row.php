@@ -9,6 +9,7 @@ use PocketArc\Galley\Paper;
 
 final class Row
 {
+    public array $markers = [];
     public array $stringsBefore = [];
     public array $stringsAfter = [];
     public int $minimumBottom = 0;

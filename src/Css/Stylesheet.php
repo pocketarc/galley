@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\Markup;
 use PocketArc\Galley\Html\TextRole;
 use PocketArc\Galley\PageOrientation;
@@ -630,6 +631,7 @@ final class Stylesheet
             ] + array_fill_keys(Declarations::BORDER_STYLES, [[], 'solid'])
                 + array_fill_keys(Declarations::BORDER_WIDTHS, [[], Length::parse('1px')]),
             'dd' => ['margin-left' => [[], 40]],
+            'ol' => ['padding-left' => [[], 40]],
             'pre' => ['font-family' => [[], Font::Courier], 'text-wrap-mode' => [[], true]],
             'strong', 'b' => ['font-weight' => [[], 'bolder']],
             'em', 'i', 'cite', 'dfn', 'var', 'address' => ['font-style' => [[], 'italic']],
@@ -651,6 +653,9 @@ final class Stylesheet
     public function reservesSpace(Element $element): bool
     {
         $style = $this->elementStyle($element);
+        if (isset($style['marker'])) {
+            return true;
+        }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
             if (isset($style[$name][1]) && !$style[$name][1]->isZero()) {
                 return true;
@@ -860,6 +865,13 @@ final class Stylesheet
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, counterStyles: $activeStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
+        foreach ($this->document->querySelectorAll('ol, li') as $element) {
+            $properties = $this->styles[$element] ?? [];
+            $parent = $this->styles[$element->parentElement]['list-style-type'][1] ?? CounterStyle::Decimal;
+            $properties += ListHints::forElement($element, $parent, $activeStyles);
+            $this->styles[$element] = $properties;
+            $this->needsDocumentOrder = true;
+        }
         foreach ($this->pageRules as $variants) {
             foreach ($variants as $rules) {
                 foreach ($rules as [, $value]) {
@@ -922,7 +934,17 @@ final class Stylesheet
         }
         $hidden = $this->hidesSubtree($element) || Markup::isMetadata($element->localName);
         if (!$hidden) {
-            $counters->apply($this->styles[$element] ?? [], $depth);
+            $properties = $this->styles[$element] ?? [];
+            $item = $element->localName === 'li' && ($properties['display'][1] ?? 'list-item') === 'list-item';
+            $counters->apply($properties, $depth, $item);
+            if ($item && !$counters->counting && $properties['list-style-type'][1] !== 'none') {
+                $style = $properties['list-style-type'][1];
+                if (!$style instanceof CounterStyle) {
+                    throw new InvalidArgumentException('Galley does not support author-defined counter styles for list markers.');
+                }
+                $properties['marker'] = [[], $style->format($counters->listNumber()).'.'];
+                $this->styles[$element] = $properties;
+            }
         }
         // Processing a prefix or child can change the counter before Galley lays out the heading.
         if (!$counters->counting) {
@@ -1071,7 +1093,9 @@ final class Stylesheet
             $supported = match ($property) {
                 'content' => $element === null,
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
-                'display' => $display !== null && ($value === 'none' || $value === $display),
+                'list-style-type' => $tag === 'ol' || $tag === 'li',
+                'display' => $display !== null && ($value === 'none' || $value === $display
+                    || ($tag === 'li' && $value === 'list-item')),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',

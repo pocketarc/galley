@@ -9,6 +9,8 @@ final class ElementCounters
     private array $values = [];
     private array $created = [];
     private array $reversed = [];
+    private array $listDirections = [];
+    private array $listOffsets = [];
     private int $next = 0;
 
     public function __construct(public private(set) bool $counting = false) {}
@@ -27,10 +29,21 @@ final class ElementCounters
         return count($resets) > 1 ? array_column($resets, null, 0) : $resets;
     }
 
-    public function apply(array $rules, int $depth): void
+    public function apply(array $rules, int $depth, bool $listItem = false): void
     {
         // CSS applies counter-reset, counter-increment, then counter-set regardless of declaration order.
-        foreach (self::effectiveResets($rules) as [$name, $value]) {
+        foreach (self::effectiveResets($rules) as $reset) {
+            [$name, $value] = $reset;
+            if ($name === 'list-item') {
+                $this->listDirections[$depth] = ($reset[2] ?? false) ? -1 : 1;
+                unset($this->listOffsets[$depth]);
+                // The HTML start value includes the first increment.
+                // At either integer limit, retain the extra unit until that increment is applied.
+                if ($value !== null && ($value < -2147483647 - 1 || $value > 2147483647)) {
+                    $this->listOffsets[$depth] = $value < 0 ? -1 : 1;
+                    $value = $value < 0 ? -2147483647 - 1 : 2147483647;
+                }
+            }
             if ($value === null) {
                 if ($this->counting) {
                     $value = new ReversedCounter();
@@ -41,6 +54,11 @@ final class ElementCounters
             }
             $this->create($name, $depth, $value);
         }
+        // Only an explicit increment for list-item overrides its automatic increment.
+        if ($listItem && !in_array('list-item', array_column($rules['counter-increment'][1] ?? [], 0), true)) {
+            $step = $this->listDirections[array_key_last($this->listDirections)] ?? 1;
+            $rules['counter-increment'][1][] = ['list-item', $step];
+        }
         if ($this->counting) {
             $this->countSteps($rules);
             return;
@@ -48,11 +66,18 @@ final class ElementCounters
         foreach ($rules['counter-increment'][1] ?? [] as [$name, $step]) {
             $level = $this->innermost($name, $depth);
             $value = $this->values[$name][$level] + $step;
+            if ($name === 'list-item' && isset($this->listOffsets[$level])) {
+                $value += $this->listOffsets[$level];
+                unset($this->listOffsets[$level]);
+            }
             $this->values[$name][$level] = min(2147483647, max(-2147483647 - 1, $value));
         }
         foreach ($rules['counter-set'][1] ?? [] as [$name, $value]) {
             $level = $this->innermost($name, $depth);
             $this->values[$name][$level] = $value;
+            if ($name === 'list-item') {
+                unset($this->listOffsets[$level]);
+            }
         }
     }
 
@@ -102,7 +127,14 @@ final class ElementCounters
                 unset($this->values[$name]);
             }
         }
-        unset($this->created[$depth]);
+        unset($this->created[$depth], $this->listDirections[$depth], $this->listOffsets[$depth]);
+    }
+
+    public function listNumber(): int
+    {
+        $levels = $this->values['list-item'];
+
+        return $levels[array_key_last($levels)];
     }
 
     public function snapshot(array $names, ?int $depth = null): array
