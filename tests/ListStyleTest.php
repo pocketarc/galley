@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\Declarations;
+use PocketArc\Galley\Css\GeneratedText;
 use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Css\Tokenizer;
 use PocketArc\Galley\Layout\Bullet;
@@ -32,10 +33,9 @@ final class ListStyleTest extends PaginationTestCase
         self::assertCount($count, $cases[1]);
         foreach ($cases[1] as $value) {
             $css = $name.':'.$value;
-            $styles = '@counter-style outside {symbols:X}';
             $supported = $kind === 'valid' && !preg_match('/url\(|gradient\(/', $value);
             try {
-                $this->rows($styles.'ol {'.$css.'}');
+                $this->rows('ol {'.$css.'}');
                 self::assertTrue($supported, $css);
             } catch (InvalidArgumentException $error) {
                 self::assertFalse($supported, $css.' '.$error->getMessage());
@@ -57,7 +57,7 @@ final class ListStyleTest extends PaginationTestCase
         $items = Declarations::parse($css, strings: $strings);
         self::assertSame([true, true, true], array_column($items, 2));
         $values = array_column($items, 1, 0);
-        self::assertSame($type, $values['list-style-type']);
+        self::assertEquals(is_string($type) ? GeneratedText::literal($type) : $type, $values['list-style-type']);
         self::assertSame($position, $values['list-style-position']);
         self::assertSame('none', $values['list-style-image']);
     }
@@ -75,6 +75,9 @@ final class ListStyleTest extends PaginationTestCase
         self::assertSame(10, $pages[0][0]->markers[0]->leftPx);
         self::assertSame(22, $pages[1][0]->markers[0]->leftPx);
         self::assertSame(10, $pages[1][1]->markers[0]->leftPx);
+
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $item, $item, $item]], $this->structure(Pdf::html($html)->output(), [2, 4]));
     }
 
     public function testFirstLineReservesSpaceForInsideBulletShape(): void
@@ -120,6 +123,27 @@ final class ListStyleTest extends PaginationTestCase
         self::assertSame(88, $c->markers[0]->leftPx);
     }
 
+    #[TestWith(['outside outside', 59.2, 88])]
+    #[TestWith(['inside inside', 88, 116.8])]
+    #[TestWith(['InSiDe none OUTSIDE', 88, 116.8])]
+    #[TestWith(['outside inside none', 59.2, 88])]
+    public function testUndefinedPositionNamesUseDecimal(string $value, float $left, float $text): void
+    {
+        [$line] = $this->rows('ul {list-style:'.$value.'}', '<ul><li>AB</ul>');
+        self::assertSame('1.', $line->markers[0]->text);
+        self::assertEquals($left, $line->markers[0]->leftPx);
+        self::assertEquals($text, $line->leftPx);
+    }
+
+    public function testPositionKeywordsPreserveCaseWhenUsedAsStyleNames(): void
+    {
+        $css = '@counter-style Inside {system:cyclic;symbols:Y} @counter-style inside {system:cyclic;symbols:X}'
+            .'ul {list-style:outside Inside} li+li {list-style:inside inside}';
+        [$a, $b] = $this->rows($css, '<ul><li>A<li>B</ul>');
+        self::assertSame(['Y.', 59.2, 'X.', 88],
+            [$a->markers[0]->text, $a->markers[0]->leftPx, $b->markers[0]->text, $b->markers[0]->leftPx]);
+    }
+
     public function testCustomNamesAndPositionKeywords(): void
     {
         $css = '@counter-style outside {symbols:Z} @counter-style Step {system:cyclic;symbols:X}'
@@ -161,6 +185,50 @@ final class ListStyleTest extends PaginationTestCase
         $this->assertPdfPages($css, '<ol><li><p>Pack</p><li><br>Check<li></ol>', ['1.Pack2.Check3.']);
     }
 
+    public function testMarkerOnlyLinePreservesSpacingAndStructureAcrossSheets(): void
+    {
+        $css = '@page {size:60px 20px;margin:0} ol {list-style:decimal inside;padding:0;letter-spacing:1px;word-spacing:2px}';
+        $html = '<html lang="en"><style>'.$css.'</style><ol><li lang="fr"><span lang="en">Pack</span></li></ol>';
+        $pages = $this->pages($html, '', '');
+        self::assertSame([[['', 32.8, 14]], [['Pack', 0, 14]]], $this->lines($pages));
+        self::assertSame('1.', $pages[0][0]->markers[0]->text);
+        self::assertSame([], $pages[1][0]->markers);
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody', 'P']]]], $this->structure($pdf, [1, 1]));
+    }
+
+    public function testEmptyInsideMarkerUsesNoLineBeforeANamedChildPage(): void
+    {
+        $css = 'ol {list-style:inside ""} p {page:next} @page next {size:216px 100px;margin:8px}';
+        $this->assertPdfPages($css, '<ol><li><p>Pack</p></ol>', ['Pack']);
+    }
+
+    public function testAnEmptyInsideMarkerDoesNotChooseTheFirstPageSize(): void
+    {
+        $css = 'ol {list-style:inside ""} p {page:next} @page next {size:216px 100px;margin:8px}';
+        $pdf = Pdf::html('<style>'.$css.'</style><ol><li></li></ol><p>Pack</p>')->output();
+        self::assertStringContainsString('/MediaBox [0 0 162.00 75.00]', $pdf);
+        self::assertSame(['Document', 'P'], $this->structure($pdf, [1]));
+    }
+
+    public function testInsideMarkerUsesTheTransformedGlyphWidth(): void
+    {
+        $css = 'li {font:20px Helvetica;list-style:"i" inside;text-transform:uppercase;letter-spacing:1px}';
+        [$line] = $this->rows($css);
+        self::assertSame('I', $line->markers[0]->text);
+        self::assertSame('i', $line->markers[0]->original);
+        self::assertEqualsWithDelta(93.56, $line->leftPx, 0.001);
+        self::assertEqualsWithDelta($line->leftPx, $line->markers[0]->textRightPx(), 0.001);
+    }
+
+    public function testInsideBulletWidthIgnoresLetterSpacing(): void
+    {
+        $css = 'ul {list-style:inside square;letter-spacing:-3px} li::marker {font-size:4px}';
+        [$bullet, $text] = $this->rows($css, '<ul><li>AB</ul>');
+        self::assertInstanceOf(Bullet::class, $bullet);
+        self::assertSame(92, $text->leftPx);
+    }
+
     public function testMarkerPrecedesNamedChildPage(): void
     {
         $css = 'ol {list-style:inside decimal} p {page:next} @page next {size:216px 100px;margin:8px}';
@@ -180,7 +248,7 @@ final class ListStyleTest extends PaginationTestCase
         $css = 'ol {list-style:inside decimal}li::marker {font:20px/24px Courier}'
             .'li {font:10px/12px Courier;white-space:pre-wrap;tab-size:4}';
         [$a] = $this->rows($css, "<ol><li>\tAB</ol>");
-        self::assertSame([0 => 6], $a->tabAdjustments);
+        self::assertSame([0 => 6.0], $a->tabAdjustments);
     }
 
     public function testHiddenAndSuppressedMarkersUseNoWidth(): void
@@ -192,7 +260,8 @@ final class ListStyleTest extends PaginationTestCase
 
     #[TestWith(['list-style:none none none'])]
     #[TestWith(['list-style:none square none'])]
-    #[TestWith(['list-style:inside inside'])]
+    #[TestWith(['list-style:inside inside outside'])]
+    #[TestWith(['list-style:outside outside square'])]
     #[TestWith(['list-style:inside initial'])]
     #[TestWith(['list-style:inside symbols("X") extra'])]
     #[TestWith(['list-style-image:url("item.png")'])]

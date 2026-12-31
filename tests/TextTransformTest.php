@@ -83,12 +83,20 @@ final class TextTransformTest extends TestCase
             self::assertStringStartsWith("%PDF-1.4\n", $bytes);
             self::assertSame(3, substr_count($bytes, '/S /P '));
             self::assertSame(2, substr_count($bytes, '/BaseFont /'.$font->value.' '));
-            self::assertSame(1, preg_match('~/F2 (\d+) 0 R~', $bytes, $fontId));
-            self::assertSame(1, preg_match('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /ToUnicode (\d+) 0 R >>~', $bytes, $map));
-            self::assertStringContainsString("\n".$map[1]." 0 obj\n<< /Length ", $bytes);
-            self::assertStringContainsString("2 beginbfrange\n<41> <5A> <0061>\n<61> <7A> <0041>\nendbfrange", $bytes);
-            self::assertSame(['ORDER idBookshop Saletotal', 'order idbookshop saleTOTAL'], $this->pdfText($bytes));
+            self::assertSame(['ORDER idBookshop Saletotal', 'order idbookshop saleTOTAL'], $this->pdfText($bytes, $font));
         }
+    }
+
+    public function testGeneratedHeadingNumberCopiesInItsOriginalCase(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/generated-text-styles-print.html');
+        self::assertIsString($html);
+        $bytes = Pdf::html($html)->output();
+        self::assertSame(1, preg_match('~/H2 << /MCID \d+ >> BDC\n(.*?)\nEMC~s', $bytes, $heading));
+        $runs = $this->textRuns($heading[1], $this->fontMappings($bytes));
+        self::assertSame(['A', 'a', Font::CourierBold->value], $runs[0]);
+        self::assertSame('A3. Returns', implode('', array_column($runs, 0)));
+        self::assertSame('a3. Returns', implode('', array_column($runs, 1)));
     }
 
     public function testTheCascadeAndHiddenSpansDoNotIntroduceWordBoundaries(): void
@@ -175,12 +183,10 @@ final class TextTransformTest extends TestCase
         $bytes = $pdf->output();
         self::assertSame(6, substr_count($bytes, '/Type /Pagination'));
         self::assertStringContainsString('/PageLabels << /Nums [0 << /S /r >>] >>', $bytes);
-        self::assertSame(1, preg_match('~/F4 (\d+) 0 R~', $bytes, $fontId));
-        self::assertMatchesRegularExpression('~\n'.$fontId[1].' 0 obj\n<< [^\n]+ /BaseFont /Helvetica [^\n]+ /ToUnicode \d+ 0 R >>~', $bytes);
         self::assertSame([
             'Order 17ORDERSPaidPAGE I OF IIPaidordersPaidpage ii of ii',
             'Order 17ordersPaidpage i of iiPaidordersPaidpage ii of ii',
-        ], $this->pdfText($bytes));
+        ], $this->pdfText($bytes, Font::Helvetica));
         self::assertStringContainsString('94.968000 4.50 Tm', $bytes);
         self::assertStringContainsString('107.64 4.50 Tm', $bytes);
     }
@@ -225,23 +231,61 @@ final class TextTransformTest extends TestCase
         return array_column(array_merge(...$pages), 'text');
     }
 
-    private function pdfText(string $bytes): array
+    private function fontMappings(string $bytes): array
     {
-        preg_match_all('~/F(\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $bytes, $matches, PREG_SET_ORDER);
-        $mapped = false;
-        $display = $original = '';
+        preg_match_all('~^(\d+) 0 obj\n(.+?)\nendobj~ms', $bytes, $matches);
+        $objects = array_combine($matches[1], $matches[2]);
+        self::assertSame(1, preg_match('~/Resources << /Font << ([^>]+) >>~', $bytes, $dictionary));
+        preg_match_all('~/(F\d+) (\d+) 0 R~', $dictionary[1], $resources, PREG_SET_ORDER);
+        $fonts = [];
+        foreach ($resources as [, $name, $id]) {
+            self::assertArrayHasKey($id, $objects);
+            $font = $objects[$id];
+            self::assertSame(1, preg_match('~/Type /Font /Subtype /Type1 /BaseFont /(\S+)~', $font, $face));
+            $fonts[$name] = null;
+            if (!str_contains($font, '/ToUnicode')) {
+                continue;
+            }
+            self::assertSame(1, preg_match('~/ToUnicode (\d+) 0 R~', $font, $map));
+            self::assertArrayHasKey($map[1], $objects);
+            self::assertSame(1, preg_match('~\A<< /Length (\d+) >>\nstream\n(.*)endstream\z~s', $objects[$map[1]], $stream));
+            self::assertSame(sprintf('%d', strlen($stream[2])), $stream[1]);
+            self::assertStringContainsString("2 beginbfrange\n<41> <5A> <0061>\n<61> <7A> <0041>\nendbfrange", $stream[2]);
+            $fonts[$name] = $face[1];
+        }
+
+        return $fonts;
+    }
+
+    private function pdfText(string $bytes, ?Font $mappedFace = null): array
+    {
+        $fonts = $this->fontMappings($bytes);
+        if ($mappedFace !== null) {
+            self::assertSame([$mappedFace->value], array_values(array_filter($fonts)));
+        }
+        $runs = $this->textRuns($bytes, $fonts);
+
+        return [implode('', array_column($runs, 0)), implode('', array_column($runs, 1))];
+    }
+
+    private function textRuns(string $stream, array $fonts): array
+    {
+        preg_match_all('~/(F\d+) [\d.]+ Tf|<([0-9a-f]*)> Tj~', $stream, $matches, PREG_SET_ORDER);
+        $mappedFace = null;
+        $runs = [];
         foreach ($matches as $match) {
             if (!isset($match[2])) {
-                $mapped = intval($match[1]) % 2 === 0;
+                self::assertArrayHasKey($match[1], $fonts);
+                $mappedFace = $fonts[$match[1]];
                 continue;
             }
             $text = hex2bin($match[2]);
             self::assertIsString($text);
-            $display .= $text;
-            $original .= $mapped ? strtr($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
-                'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') : $text;
+            $original = $mappedFace === null ? $text : strtr($text, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+                'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+            $runs[] = [$text, $original, $mappedFace];
         }
 
-        return [$display, $original];
+        return $runs;
     }
 }
