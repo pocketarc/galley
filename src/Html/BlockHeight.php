@@ -12,6 +12,7 @@ final readonly class BlockHeight
     public int $bottomInset;
     public ?int $height;
     public int $minimumHeight;
+    public ?int $maximumHeight;
     public int $reservedHeight;
 
     public function __construct(array $style, ?int $containingHeight)
@@ -22,8 +23,13 @@ final readonly class BlockHeight
         $insets = $this->topInset + $this->bottomInset;
         $includedHeight = $borderBox ? $insets : 0;
         $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
-        $minimum = max($height ?? 0, self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0);
+        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
+        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
+        if ($height !== null) {
+            $minimum = max($minimum, min($height, $maximum ?? $height));
+        }
         $this->minimumHeight = max(0, $minimum - $includedHeight);
+        $this->maximumHeight = $maximum === null ? null : max($this->minimumHeight, $maximum - $includedHeight);
         // A block can grow with its content beyond its minimum height, so
         // Galley cannot use that minimum alone to resolve its children's percentage heights.
         $this->height = $height === null ? null : $this->minimumHeight;

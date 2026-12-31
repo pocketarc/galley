@@ -40,6 +40,7 @@ final readonly class Block
     public int|Length|null $maximumWidth;
     public ?int $height;
     public int $minimumHeight;
+    public ?int $maximumHeight;
     public int $reservedHeight;
     public PageBreak $breakBefore;
     public PageBreak $breakAfter;
@@ -100,6 +101,7 @@ final readonly class Block
         $this->maximumWidth = $style['max-width'] ?? null;
         $this->height = $size->height;
         $this->minimumHeight = $size->minimumHeight;
+        $this->maximumHeight = $size->maximumHeight;
         $this->reservedHeight = $size->reservedHeight;
         $this->breakBefore = $style['break-before'] ?? PageBreak::Auto;
         $this->breakAfter = $style['break-after'] ?? PageBreak::Auto;

@@ -128,6 +128,7 @@ sources:
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
   - src/Layout/BreakPlan.php
+  - src/Layout/HeightLimits.php
   - src/Layout/Bullet.php
   - src/Layout/BlockStrings.php
   - src/Layout/BlockWidth.php
@@ -224,6 +225,7 @@ sources:
   - tests/MarginBoxSizeLimitTest.php
   - tests/MarginBoxStackingTest.php
   - tests/MarginBoxTest.php
+  - tests/MaximumHeightTest.php
   - tests/MediaConditionTest.php
   - tests/MediaFeatureTest.php
   - tests/MediaRangeTest.php
@@ -3204,6 +3206,7 @@ The root element (`html`) accepts the dimensions and limits in the table, `box-s
 | `margin`, `padding` | One to four values | Set all four sides. Each value must be valid for every side it sets. |
 | `height` | `auto` (default), a length or a [percentage](#percentage-heights) | `auto` grows with the contents. A fixed height reserves space on one page. |
 | `min-height` | `auto` (default), a length or a [percentage](#percentage-heights) | Reserves space even for an empty block. It can raise a smaller fixed height. `auto` removes the minimum. |
+| `max-height` | `none` (default), a length or a [percentage](#percentage-heights) | Caps the [height](#height-limits). `none` removes the maximum. |
 | `break-before`, `break-after` | `auto`, `avoid`, `avoid-page`, `page`, `always` or `all` | Allow, discourage or force a break at the start or end of the block. |
 | `break-inside` | `auto`, `avoid` or `avoid-page` | Allow or discourage breaks between lines or child blocks. |
 | `page-break-before`, `page-break-after` | `auto`, `avoid` or `always` | Legacy aliases for `break-before` and `break-after`. |
@@ -3211,9 +3214,9 @@ The root element (`html`) accepts the dimensions and limits in the table, `box-s
 
 ### Percentage heights
 
-On `html`, percentages in `height` and `min-height` use the first sheet's printable height. Galley applies any [named page rules](#named-pages) and subtracts [page margins, borders and padding](#page-size-and-margins) before calculating that height.
+On `html`, percentages in `height`, `min-height` and `max-height` use the first sheet's printable height. Galley applies any [named page rules](#named-pages) and subtracts [page margins, borders and padding](#page-size-and-margins) before calculating that height.
 
-On other blocks, a [percentage height](https://www.w3.org/TR/CSS22/visudet.html#the-height-property) uses the containing block's content height. Galley first raises the containing block's fixed height to its minimum if necessary. With [`box-sizing: border-box`](#box-sizing), it then subtracts the top and bottom padding and borders. If they take up the full height or more, the content height is zero.
+On other blocks, a [percentage height](https://www.w3.org/TR/CSS22/visudet.html#the-height-property) uses the containing block's content height. Galley applies the containing block's maximum first, then its minimum, before subtracting the top and bottom padding and borders when [`box-sizing: border-box`](#box-sizing) supplies that content height. If they take up the full height or more, the content height is zero.
 
 Each percentage that resolves to a length must give a whole number of pixels. A resolved `height` fixes the block's height on one sheet. A resolved `min-height` alone allows the block to grow and span sheets.
 
@@ -3227,9 +3230,11 @@ The printable area is 140 pixels tall. The root's padding and borders take 10 pi
 
 A [generated block](#generated-text) or list item uses the same rule. Inline elements between it and its containing block do not affect the calculation. For example, if an inline `em` sits in a paragraph with `height: 80px`, a generated `em::before` block with `height: 50%` is 40 pixels tall.
 
-If the containing block's height depends on its contents, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. This applies even to `0%`. Setting only `min-height` on the containing block leaves its height automatic.
+If the containing block's height depends on its contents, a percentage `height` behaves like `auto` and percentage `min-height` and `max-height` impose no limit. This applies even to `0%`. Setting only a minimum or maximum on a parent leaves its height dependent on its contents.
 
 With a definite height on the containing block, `height: 0%` sets a fixed height of zero before any minimum applies. If the containing block has zero content height, every percentage of that height resolves to zero.
+
+When Galley chooses the first sheet, it applies the parent's height limits before calculating the child's percentage height. A parent with `height: 80px` and `max-height: 0` has zero pixels of content height. On an empty child, `height: 100%` then resolves to `0px`. That height alone creates no row, so Galley skips the child's named page unless something else reserves space. A positive height or minimum height can give the child a row, as can padding or a border at the top or bottom. On its own, `html { max-height: none }` removes the maximum without creating a root box.
 
 ### Logical sizes, margins and padding
 
@@ -3248,7 +3253,7 @@ The shorthands `margin-inline`, `margin-block`, `padding-inline` and `padding-bl
 
 The logical and physical names for each dimension or side share a [cascade](/reference/html/#css-rules). With `padding-inline: 8px 16px; padding-left: 12px`, the left padding becomes 12 pixels and the right stays at 16.
 
-- On `html` and all other [blocks](#block-layout), Galley rejects `max-block-size`, negative margins and padding, and nonzero percentages for top and bottom margins or padding. Top and bottom margins accept `auto`, which gives zero space.
+- The logical block-size properties apply wherever the physical height properties apply, including `html`, `body`, content blocks, list items and generated block boxes. Galley rejects negative margins and padding and nonzero percentages for top and bottom margins or padding. Top and bottom margins accept `auto`, which gives zero space.
 - In [`@page`](/reference/html/#page-size-and-margins), `inline-size` and `block-size` set the width and height of the [selected page box](/reference/html/#page-box-sizing). Their `min-` and `max-` forms limit those dimensions. Page margins and padding accept nonnegative lengths and percentages. Page margins also accept [`auto`](/reference/html/#automatic-page-margins).
 - In [margin boxes](/reference/html/#margin-box-dimensions), all six size properties apply. For example, `max-block-size: 1lh` limits the height to one line. The [box sizing rules](/reference/html/#margin-box-size-limits) determine whether that height includes padding and borders. Margins accept `auto` and negative values.
 
@@ -3363,11 +3368,19 @@ For all three properties, Galley calculates percentages from the containing bloc
 
 Galley checks the final width against the available space. In a 140-pixel parent, the 144-pixel minimum makes this paragraph too wide and `Pdf::html()` throws `InvalidArgumentException`.
 
+### Height limits
+
+`height`, `min-height` and `max-height` cascade independently. The logical `block-size`, `min-block-size` and `max-block-size` names map to those same physical properties. Galley applies [`max-height`](https://www.w3.org/TR/CSS22/visudet.html#min-max-heights) first, then `min-height`. For example, a block with `height: 100px` and `max-height: 60px` is 60 pixels high. Adding `min-height: 80px` raises that to 80 pixels. A child with `height: 50%` gets 40 pixels if the parent uses `content-box`.
+
+Set `max-height: none` or `max-block-size: none` to remove a maximum. With `height: auto`, a maximum leaves shorter content at its natural height. The maximum covers [the whole block across all sheets](/explanation/pagination/#how-a-height-limit-spans-sheets) after wrapping and discarded margins. If the content exceeds the limit, `Pdf::html()` throws `InvalidArgumentException`.
+
+With `box-sizing: border-box`, the specified height and its limits include the top and bottom padding and borders. With `content-box`, those insets are added outside the content height. A nested minimum can require extra space inside the maximum after an automatic break. See [Percentage heights](#percentage-heights) for how automatic and definite containing heights resolve percentages.
+
 ### Box sizing
 
 Each block defaults to `content-box`, even inside a parent with `box-sizing: border-box`. Both keywords are case-insensitive. Margins always sit outside the box. Galley calculates automatic dimensions the same way for both keywords, then applies any limits using the chosen box.
 
-| Value | Specified width and width limits | Specified height and minimum height |
+| Value | Specified width and width limits | Specified height and height limits |
 | --- | --- | --- |
 | `content-box` | Content only | Content only |
 | `border-box` | Content, left and right padding, and side borders | Content, top and bottom padding, and top and bottom borders |

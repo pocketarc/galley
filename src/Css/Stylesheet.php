@@ -44,7 +44,7 @@ final class Stylesheet
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
     private const array HEIGHT_PROPERTIES = [
-        'height', 'min-height', 'box-sizing', 'padding-top', 'padding-bottom',
+        'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
         'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
     ];
 
@@ -748,10 +748,12 @@ final class Stylesheet
             return [null, $font];
         }
         $minimum = $style['min-height'][1] ?? null;
-        if ($height->isZero() && ($minimum === null || $minimum->isZero())) {
+        $maximum = $style['max-height'][1] ?? null;
+        $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
+        if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
             return [static fn (string $name) => 0, $font];
         }
-        if (!$height->isPercentage() && !$minimum?->isPercentage()) {
+        if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
             $parent = null;
         }
         $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
@@ -786,12 +788,16 @@ final class Stylesheet
             return true;
         }
         $percentage = false;
+        $maximum = $style['max-height'][1] ?? null;
+        if ($maximum?->isPercentage() && $parentHeight === null) {
+            $maximum = null;
+        }
         foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
             $length = $style[$name][1] ?? null;
-            if ($length === null || $length->isZero()) {
+            if ($length === null || $length->isZero() || ($name === 'height' && $maximum?->isZero())) {
                 continue;
             }
-            if (!$length->isPercentage()) {
+            if (!$length->isPercentage() && !($name === 'height' && $maximum?->isPercentage())) {
                 return true;
             }
             $percentage = true;
@@ -837,6 +843,9 @@ final class Stylesheet
             }
         }
         foreach ($style as $name => [, $value]) {
+            if ($name === 'max-height' && $value === null) {
+                continue;
+            }
             if (!$hasBorder && str_starts_with($name, 'border-')) {
                 continue;
             }
@@ -870,7 +879,7 @@ final class Stylesheet
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;
-            } elseif ($value instanceof Length && $value->isPercentage() && ($name === 'height' || $name === 'min-height')) {
+            } elseif ($value instanceof Length && $value->isPercentage() && in_array($name, ['height', 'min-height', 'max-height'], true)) {
                 // Even `0%` behaves like `auto` when the containing block's height depends on its contents.
                 $properties[$name] = $value;
                 continue;
@@ -1338,7 +1347,7 @@ final class Stylesheet
 
     public static function rootBoxProperty(string $property): bool
     {
-        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height'], true)
+        return in_array($property, ['box-sizing', 'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height'], true)
             || str_starts_with($property, 'margin-') || str_starts_with($property, 'padding-')
             || str_starts_with($property, 'border-');
     }

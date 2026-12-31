@@ -67,6 +67,7 @@ final class TextLayout
         private readonly Flow $flow,
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
+        private readonly HeightLimits $heightLimits = new HeightLimits(),
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->breaker = $breaker->withAlignment($flow->rootAlignment);
@@ -89,6 +90,7 @@ final class TextLayout
         $layout = new self($flow);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
+            $layout->heightLimits->check($rows);
             $name = $rows[0]->pageName ?? $flow->firstPageName;
             $paper = $flow->paperFor($name, $layout->sheetIndex);
             yield [$paper, $rows === [] ? $layout->takeStrings() : Paginator::place($rows, $paper), $name];
@@ -117,7 +119,7 @@ final class TextLayout
             $following = Paginator::followingHeight($this->paperFor(...), $row->pageName, $second);
             if ($this->resumeAfter === 0 && $rows->key() > 0
                 && $row->paper->printableWidthPx !== $second->printableWidthPx) {
-                yield from (new self($this->flow, $rows->key()))->sections($side);
+                yield from (new self($this->flow, $rows->key(), heightLimits: $this->heightLimits))->sections($side);
                 return;
             }
             $height = $second->printableHeightPx;
@@ -303,7 +305,7 @@ final class TextLayout
         bool $openingOnly = false,
     ): array {
         $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly))
+        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly, $this->heightLimits))
             ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(
@@ -338,7 +340,7 @@ final class TextLayout
         }
 
         $first = min($remaining);
-        $probe = new self($this->flow, $first);
+        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if ($minimum >= $bound && count($remaining) === 1) {
@@ -930,7 +932,7 @@ final class TextLayout
         }
         $children = $this->contents($block->children, $box, $block->pageName);
         if (!$reservesSpace && !$block->paints && !$block->flowRoot && $block->height === null
-            && $block->breakInside === PageBreak::Auto) {
+            && $block->maximumHeight === null && $block->breakInside === PageBreak::Auto) {
             yield from $children;
         } else {
             yield from $this->blockRows($block, $children, $box);
@@ -982,6 +984,7 @@ final class TextLayout
         $start = $block->topInset > 0 || $block->flowRoot ? $this->applyMargins() : null;
         $this->cursor += $block->topInset;
         $minimumBottom = $this->cursor + $block->minimumHeight;
+        $maximum = $block->height === null ? $block->maximumHeight : null;
         $keepBox = $block->paints || $block->isRule;
         if ($keepBox) {
             $this->boxes[] = $box;
@@ -1024,6 +1027,9 @@ final class TextLayout
                 $start ??= $row->top;
                 $box->top = $row->top = $start;
                 $minimumBottom = $start + $block->topInset + $block->minimumHeight;
+                if ($maximum !== null) {
+                    $this->heightLimits->open($row, $start + $block->topInset + $maximum);
+                }
                 if ($block->reservedHeight > 0) {
                     $row->minimumBottom = max($row->minimumBottom, $start + $block->reservedHeight);
                 }
@@ -1070,7 +1076,7 @@ final class TextLayout
         }
 
         if ($gaps > 0 && $last !== null) {
-            $last->minimumEnds[$minimum] = [max(0, $this->cursor - $minimumBottom), count($this->boxes)];
+            $last->closeMinimum($minimum, max(0, $this->cursor - $minimumBottom), count($this->boxes));
         }
         if ($spanning) {
             $this->closedMinimums[] = [$this->rowCount, $this->cursor];
@@ -1091,12 +1097,18 @@ final class TextLayout
                 $this->boxes, error: $error);
             $this->pendingBefore = $this->beforeFlowRoot = PageBreak::Auto;
             $this->advance($last);
+            if ($maximum !== null) {
+                $this->heightLimits->open($last, $start + $block->topInset + $maximum);
+            }
         }
         if ($keepBox) {
             $box->bottom = $this->cursor;
             array_pop($this->boxes);
         }
         if ($last !== null) {
+            if ($maximum !== null) {
+                $this->heightLimits->close($last, $this->cursor - $block->bottomInset);
+            }
             $last->bottom = $this->cursor;
             yield $last;
         }

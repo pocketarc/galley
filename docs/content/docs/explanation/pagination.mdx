@@ -16,6 +16,7 @@ sources:
   - src/Font.php
   - src/GlyphWidths.php
   - src/Html/Block.php
+  - src/Html/BlockHeight.php
   - src/Html/Flow.php
   - src/Layout/BreakPlan.php
   - src/Layout/LineBreaker.php
@@ -24,6 +25,7 @@ sources:
   - src/Layout/TextLayout.php
   - src/Layout/TextLine.php
   - src/Layout/Row.php
+  - src/Layout/HeightLimits.php
   - src/Layout/Paginator.php
   - src/Layout/BlockBox.php
   - src/Layout/Rectangle.php
@@ -38,6 +40,7 @@ sources:
   - tests/LineBreakTest.php
   - tests/MarginBoxCssTest.php
   - tests/MarginBoxTest.php
+  - tests/MaximumHeightTest.php
   - tests/MirroredMarginsTest.php
   - tests/NamedPageCssTest.php
   - tests/NamedPageTest.php
@@ -185,6 +188,16 @@ Galley decides which lines belong on a page before it draws that part of the blo
 The page background extends under both the body and the margins. With `@page :first { background: navy }` and `body { background: white }`, the first sheet has a navy frame around the white printable area. The frame takes up no extra space, so the same two titles still fit above the break.
 
 A [page border](/reference/html/#page-borders) takes space on every sheet it frames. For example, a two-pixel border on all four sides of a fixed sheet leaves four fewer pixels for lines on each page. The top and bottom edges repeat because each sheet has its own border. A border on `body` follows the same rule as the paragraph border. The body spans both sheets, so only the first gets the top edge and only the second gets the bottom edge.
+
+## How a height limit spans sheets
+
+The four titles use 80 pixels of content height, even with a page break after the second title. With the default `box-sizing: content-box`, [`max-height: 80px`](/reference/html/#height-limits) fits exactly. The unused space at the bottom of the first sheet adds nothing to the paragraph's height.
+
+With `box-sizing: border-box`, the two 2-pixel borders and the 7 and 11 pixels of padding count toward the limit. The same paragraph now needs 102 pixels. If the next sheet is narrower and a title wraps onto a second line, the paragraph needs another 20 pixels. Galley checks the limit after it knows where the lines fall.
+
+Galley applies a maximum to the whole block after it wraps the text and lays out its rows. An automatic break discards adjoining vertical margins, so those margins do not count toward the maximum. When a nested block's minimum needs more room, Galley adds the missing space back and includes it in the height required by each parent.
+
+`MaximumHeightTest.php` exercises this with two 20-pixel lines in a nested block with `min-height: 60px`. A 30-pixel gap separates the lines. The two lines end up on separate sheets at an automatic break on a 60-pixel sheet, so the gap disappears. The child still needs 60 pixels, which adds 20 pixels after the break. Its parent therefore needs 60 pixels. A parent `max-height: 60px` succeeds, while `max-height: 59px` throws `InvalidArgumentException`.
 
 ## Keeping the paragraph together in the PDF
 

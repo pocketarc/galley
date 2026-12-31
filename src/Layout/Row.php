@@ -16,7 +16,7 @@ final class Row
     public int $leadingMargin = 0;
     public bool $afterCover = false;
     public array $marginGaps = [];
-    public array $minimumEnds = [];
+    public private(set) array $minimumEnds = [];
     public array $extensions = [];
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
@@ -50,6 +50,7 @@ final class Row
     public function extend(array $discarded, int $added): int
     {
         $this->extensions = [];
+        $previous = $added;
         foreach ($this->minimumEnds as $id => [$surplus, $depth]) {
             // Extra height in a nested block also counts toward its parent's minimum height.
             $extra = ($discarded[$id] ?? 0) - $surplus - $added;
@@ -57,9 +58,20 @@ final class Row
                 $this->extensions[$depth] = ($this->extensions[$depth] ?? 0) + $extra;
                 $added += $extra;
             }
+            $this->minimumEnds[$id] = [$surplus, $depth, $added - $previous];
         }
 
         return $added;
+    }
+
+    public function closeMinimum(int $id, int $surplus, int $depth): void
+    {
+        $this->minimumEnds[$id] = [$surplus, $depth, 0];
+    }
+
+    public function restoredHeight(?int $minimum): int
+    {
+        return $minimum === null ? 0 : $this->minimumEnds[$minimum][2];
     }
 
     public function progress(): int
