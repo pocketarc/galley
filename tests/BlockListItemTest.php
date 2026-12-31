@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\ListSymbol;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\Bullet;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class BlockListItemTest extends PaginationTestCase
@@ -27,9 +28,73 @@ final class BlockListItemTest extends PaginationTestCase
         self::assertSame(['000080', '000080', '000080'], array_column($markers, 'color'));
 
         $pdf = Pdf::html($html)->output();
-        self::assertSame(1, substr_count($pdf, '/S /H2 '));
-        self::assertSame(2, substr_count($pdf, '/S /P '));
+        $paragraph = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L',
+            ['LI', 'Lbl', ['LBody', 'H2']], $paragraph, $paragraph,
+        ]], $this->structure($pdf, [4, 3]));
+        self::assertSame(1, substr_count($pdf, '/Title <'));
         self::assertStringContainsString('/Title <'.bin2hex('Start').'>', $pdf);
+    }
+
+    public function testHeadingWithNestedListItemsKeepsOneBookmarkAcrossSheets(): void
+    {
+        $html = '<style>@page {size:160px 40px;margin:0} span {display:list-item;list-style:decimal inside}</style>'
+            .'<h2>One<em><span>Two</span><span>Three</span></em>Four</h2>';
+        $pdf = Pdf::html($html)->output();
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['H2', 'P', ['L', $item, $item], 'P']], $this->structure($pdf, [3, 3]));
+        self::assertSame(1, substr_count($pdf, '/Title <'));
+        self::assertSame(1, preg_match('~(\d+) 0 obj\n<< /Type /StructElem /S /H2 ~', $pdf, $heading));
+        self::assertMatchesRegularExpression('~/Title <'.bin2hex('One Two Three Four').'> /Parent \d+ 0 R /SE '
+            .$heading[1].' 0 R~', $pdf);
+    }
+
+    public function testNumberedSpansCanSupplyTheEntireHeading(): void
+    {
+        $html = '<style>span {display:list-item;list-style:decimal inside}</style><h1><span>A</span><span>B</span></h1>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(1, substr_count($pdf, '/S /H1 '));
+        self::assertSame(1, substr_count($pdf, '/Title <'));
+        self::assertStringContainsString('/Title <'.bin2hex('A B').'>', $pdf);
+    }
+
+    public function testLabelsPrecedeGroupedContentAndRules(): void
+    {
+        $html = '<style>blockquote,hr,figure {display:list-item;list-style:decimal inside}</style>'
+            .'<blockquote>Quote</blockquote><hr><figure>Image<figcaption>Caption</figcaption></figure>';
+        self::assertSame(['Document', ['L',
+            ['LI', 'Lbl', ['LBody', ['BlockQuote', 'P']]],
+            ['LI', 'Lbl', ['LBody', 'Figure']],
+            ['LI', 'Lbl', ['LBody', ['Div', 'P', ['Caption', 'P']]]],
+        ]], $this->structure(Pdf::html($html)->output(), [7]));
+    }
+
+    public function testListItemInsideATermStaysWithItsDescription(): void
+    {
+        $html = '<dl><dt><em><span style="display:list-item;list-style:decimal inside">Tag</span></em>'
+            .'<dd>Value</dl>';
+        $term = ['Lbl', ['L', ['LI', 'Lbl', ['LBody', 'P']]]];
+        self::assertSame(['Document', ['L', ['LI', $term, ['LBody', 'P']]]],
+            $this->structure(Pdf::html($html)->output(), [3]));
+    }
+
+    public function testHtmlAndCssItemsShareTheCounterAndKeepTheirLanguages(): void
+    {
+        $css = 'ol {list-style:decimal inside} span {display:list-item}';
+        $body = '<ol><li>One<span lang=fr>Deux</span><li>Three</ol>';
+        $this->assertPdfPages($css, $body, ['1.One2.Deux3.Three']);
+        $pdf = Pdf::html('<html lang=en><style>'.$css.'</style>'.$body)->output();
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody', 'P', ['L', $item]]], $item]],
+            $this->structure($pdf, [6]));
+        self::assertMatchesRegularExpression('~/S /Lbl /P \d+ 0 R /Lang \(fr\) /K \[.* /MCID 2 ~', $pdf);
+    }
+
+    public function testTheFirstItemCanSetThePageSizeBeforeItsTextWraps(): void
+    {
+        $html = '<style>span {page:Cover;display:list-item;list-style:decimal inside}'
+            .'@page Cover {size:216px 100px;margin:8px}</style><span>Start</span>';
+        self::assertEquals([new Paper(216, 100, 8)], Pdf::html($html)->papers);
     }
 
     public function testDefaultMarkerWithoutListOrGeneratedContent(): void
@@ -59,11 +124,14 @@ final class BlockListItemTest extends PaginationTestCase
         self::assertSame(Font::CourierOblique, $pages[0][0]->font);
     }
 
-    public function testRunningTitleSeparatesBlockListItems(): void
+    #[TestWith(['div', ''])]
+    #[TestWith(['div', 'display:none'])]
+    #[TestWith(['em', ''])]
+    public function testRunningTitleSeparatesBlockListItems(string $parent, string $rule): void
     {
-        $css = '@page {@top-center {content:string(label)}} div {string-set:label content()}'
+        $css = '@page {@top-center {content:string(label)}} '.$parent.' {string-set:label content();'.$rule.'}'
             .'span {display:list-item;list-style:decimal inside}';
-        $pdf = Pdf::html('<style>'.$css.'</style><div>One<span>Two</span>Three</div>')->output();
+        $pdf = Pdf::html('<style>'.$css.'</style><'.$parent.'>One<span>Two</span>Three</'.$parent.'><p>Body</p>')->output();
         self::assertStringContainsString('<'.bin2hex('One Two Three').'> Tj', $pdf);
     }
 

@@ -79,14 +79,46 @@ final class OverflowWrapTest extends PaginationTestCase
         self::assertSame(['BOX-', '123456', 'OK', 'ID ABC', 'DEFG'], array_column($pages[0], 'text'));
     }
 
-    public function testAWordCanFitOnTheWiderSheetAfterTheCover(): void
+    #[TestWith([4, 'break-word', 'normal', ['ABC', 'DEF']])]
+    #[TestWith([3, 'normal', 'anywhere', ['AB', 'CDE', 'F']])]
+    public function testTheParentControlsBreaksBetweenSiblingSpans(
+        int $width,
+        string $parent,
+        string $child,
+        array $expected,
+    ): void {
+        $css = 'html {font-size:20px} p {width:'.$width.'ch;overflow-wrap:'.$parent.'} span {overflow-wrap:'.$child.'}';
+        $pages = $this->pages('<p><span>ABC</span><span>DEF</span></p>', $css, '@page {margin:0}');
+        self::assertSame($expected, array_column($pages[0], 'text'));
+    }
+
+    #[TestWith([25])]
+    #[TestWith([50])]
+    public function testAWordCanFitOnTheWiderSheetAfterTheCover(int $height): void
     {
-        $paper = '@page {size:96px 75px;margin:0} @page:first {size:60px 25px}';
+        $paper = '@page {size:96px 75px;margin:0} @page:first {size:60px '.$height.'px}';
         $css = 'html {font-size:20px;word-wrap:normal} p {text-indent:1ch}';
         $body = '<p>Next ABCDEFGH Box 2</p>';
         $pages = $this->pages($body, $css, $paper);
         self::assertSame([[['Next', 12, 18]], [['ABCDEFGH', 0, 18], ['Box 2', 0, 43]]], $this->lines($pages));
         $this->assertPdfPages($paper.$css, $body, ['Next', 'ABCDEFGHBox 2']);
+    }
+
+    public function testTheNextSectionStartsOnTheRightAfterMovingAWordOffTheCover(): void
+    {
+        $paper = '@page {size:96px 75px;margin:0} @page:first {size:60px 50px} @page Notes:left {height:25px}';
+        $css = 'html {font-size:20px;overflow-wrap:normal} div {page:Notes;height:50px}';
+        $this->assertPdfPages($paper.$css, '<p>Next ABCDEFGH</p><div>Notes</div>', ['Next', 'ABCDEFGH', 'Notes']);
+    }
+
+    #[TestWith([60])]
+    #[TestWith([84])]
+    public function testTheWordStillHasToFitOnTheSecondSheet(int $width): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The word is too wide to fit on one line.');
+        Pdf::html('<style>@page {size:'.$width.'px 75px;margin:0} @page:first {size:60px 50px}'
+            .'html {font-size:20px;overflow-wrap:normal}</style><p>Next ABCDEFGH</p>');
     }
 
     public function testProportionalTextUsesItsActualAdvance(): void

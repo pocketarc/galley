@@ -15,16 +15,30 @@ final readonly class BorderSide
         array $colors, array $widths, int|float $x, int|float $y, int|float $width, int|float $height, array $styles = [],
     ): Generator {
         $solid = $colors;
+        $doubleSides = [];
         foreach ($styles as $index => $style) {
-            if ($style === 'double' && $widths[$index] > 0) {
+            if ($style === 'double' && $widths[$index] > 0 && $colors[$index] !== Color::TRANSPARENT) {
+                $doubleSides[] = $index;
                 $solid[$index] = Color::TRANSPARENT;
             }
         }
         foreach (self::frame($solid, $widths, $x, $y, $width, $height) as $shape) {
             yield $shape;
         }
-        if ($solid === $colors) {
+        if ($doubleSides === []) {
             return;
+        }
+        if (count($doubleSides) === 1) {
+            // The diagonal joins at both ends of the skipped side still depend on its width.
+            $opposite = ($doubleSides[0] + 2) % 4;
+            $trim = [0, 0, 0, 0];
+            $trim[$opposite] = $widths[$opposite];
+            $widths[$opposite] = 0;
+            [$top, $right, $bottom, $left] = $trim;
+            $x += $left;
+            $y += $top;
+            $width -= $left + $right;
+            $height -= $top + $bottom;
         }
 
         // Both lines must meet the adjacent border along the same diagonal, even when that border is solid.
