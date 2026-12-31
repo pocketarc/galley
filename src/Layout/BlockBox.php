@@ -13,6 +13,7 @@ use PocketArc\Galley\Html\Block;
 use PocketArc\Galley\Html\Bookmark;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRole;
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
 final class BlockBox
@@ -20,7 +21,6 @@ final class BlockBox
     public ?int $bottom = null;
     public readonly BlockWidth $constraint;
     public readonly ?Language $language;
-    public readonly ?LineBreaker $markerBreaker;
     public ?StructureGroup $group { get => $this->block->group; }
     public string $color { get => $this->block->color; }
     public TextAlignment $alignment { get => $this->block->alignment; }
@@ -30,6 +30,7 @@ final class BlockBox
     public private(set) int $contentWidth;
     private int|float $left;
     private int $width;
+    private readonly ?LineBreaker $markerBreaker;
 
     public function __construct(
         private readonly Block $block,
@@ -40,8 +41,8 @@ final class BlockBox
     ) {
         $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
-        $this->markerBreaker = $block->marker === null ? null
-            : $breaker->withAlignment($block->alignment->forChild(['font' => $block->marker->font]));
+        $this->markerBreaker = $block->marker?->content instanceof TextRun
+            ? $breaker->withAlignment($block->alignment->forChild(['font' => $block->marker->font])) : null;
     }
 
     public function measure(Paper $paper): ?string
@@ -53,6 +54,16 @@ final class BlockBox
         $this->width = $this->constraint->outerWidth;
 
         return $error;
+    }
+
+    public function markerMetrics(): InlineBox
+    {
+        $font = $this->block->marker->font;
+        if ($font === $this->alignment->font) {
+            return $this->breaker->base;
+        }
+
+        return $this->markerBreaker->base ?? new InlineBox($font->face, $font->sizePx, $font->lineHeightPx);
     }
 
     public function marker(Paper $paper, int|float $baseline): TextLine|Bullet
@@ -74,7 +85,8 @@ final class BlockBox
         // Paragraph numbers start at zero. Negative group IDs keep marker labels separate from paragraphs across layout passes.
         return new TextLine($text, $left, $baseline, $font->sizePx,
             paragraph: -$this->group->id, spaceAfter: $marker->spaceAfter, color: $marker->color,
-            wordSpacingPx: $this->breaker->wordSpacingPx, letterSpacingPx: $this->breaker->letterSpacingPx,
+            wordSpacingPx: $this->markerBreaker->wordSpacingPx,
+            letterSpacingPx: strlen($text) > 1 ? $this->markerBreaker->letterSpacingPx : 0,
             original: $text === $content->text ? null : $content->text, language: $this->language,
             font: $font->face, group: $this->group->parent);
     }

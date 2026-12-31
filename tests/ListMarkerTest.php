@@ -67,6 +67,7 @@ final class ListMarkerTest extends PaginationTestCase
     #[TestWith(['ol > li::marker {content:"MARKER "}', '<ul><li><ol><li>A</ol></ul>'])]
     #[TestWith(['ol > li::marker {content:"X"} ul {padding-left:10px}', '<ol><li><ul><li>A</ul></ol>'])]
     #[TestWith(['li::marker {content:"Wide "} li {text-indent:-12px}', '<ol><li>A</ol>'])]
+    #[TestWith(['li::marker {content:"X"} li {letter-spacing:-1px;text-indent:-1px}', '<ol><li>A</ol>'])]
     public function testRejectsCustomLabelsThatOverlapAnotherMarkerOrText(string $css, string $html): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -147,6 +148,29 @@ final class ListMarkerTest extends PaginationTestCase
         self::assertSame(16, $page[1]->fontSizePx);
     }
 
+    #[TestWith(['letter-spacing', -3.0, 0.0])]
+    #[TestWith(['word-spacing', 0.0, -3.0])]
+    public function testSmallBulletsUseTheirOwnLineHeightWithoutTextSpacing(string $property, float $letter, float $word): void
+    {
+        $css = 'ul {'.$property.':-3px} li::marker {font-size:4px;line-height:40px}';
+        $html = '<ul><li>A B<li>C D</ul>';
+        [$bullet, $first, , $second] = $this->pages($html, $css, '')[0];
+        self::assertInstanceOf(Bullet::class, $bullet);
+        self::assertSame(1.5, $bullet->bounds->widthPx);
+        self::assertSame(40, $second->baselinePx - $first->baselinePx);
+        self::assertSame($letter, $first->letterSpacingPx);
+        self::assertSame($word, $first->wordSpacingPx);
+        $pdf = Pdf::html('<style>'.$css.'</style>'.$html)->output();
+        self::assertSame(2, substr_count($pdf, '0.562500 0 0 0.562500 '));
+    }
+
+    public function testSmallTextLabelsStillRequirePositiveCharacterAdvances(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('positive advance');
+        Pdf::html('<style>ul {letter-spacing:-3px} li::marker {font-size:4px;content:"XY"}</style><ul><li>A</ul>');
+    }
+
     public function testOnlyWinningVisibleContentExpands(): void
     {
         $css = '::marker {content:attr(title)} li:first-child::marker {content:"0"}';
@@ -170,6 +194,23 @@ final class ListMarkerTest extends PaginationTestCase
         [$a, $b] = $this->linesFor($css, '<ol><li>A<li title="X ">B</ol>');
         self::assertSame('1.', $a->markers[0]->text);
         self::assertSame('X', $b->markers[0]->text);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([-1])]
+    public function testSingleCharacterLabelEndsAtTheItemEvenWithLetterSpacing(int $spacing): void
+    {
+        $css = 'li {letter-spacing:'.$spacing.'px} li::marker {content:"X"} li+li::marker {content:"X "}';
+        [$first, $second] = $this->linesFor($css);
+        $label = $first->markers[0];
+        self::assertFalse($label->spaceAfter);
+        self::assertSame(78.4, $label->leftPx);
+        self::assertEqualsWithDelta($first->leftPx, $label->textRightPx(), 0.001);
+        $spaced = $second->markers[0];
+        self::assertTrue($spaced->spaceAfter);
+        self::assertEqualsWithDelta(19.2 + $spacing, $second->leftPx - $spaced->leftPx, 0.001);
+        self::assertEqualsWithDelta(9.6, $spaced->textRightPx() - $spaced->leftPx, 0.001);
+        $this->assertPdfPages($css, '<ol><li>A<li>B</ol>', ['XAXB']);
     }
 
     public function testQuotedSpacesAreLiteralAndNoSeparatorIsAdded(): void

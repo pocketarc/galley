@@ -1126,8 +1126,9 @@ final class TextLayout
         $above = $styles->above;
         $below = $styles->below;
         foreach ($this->pendingMarkers as $item) {
-            $above = max($above, $item->markerBreaker->base->above);
-            $below = max($below, $item->markerBreaker->base->below);
+            $metrics = $item->markerMetrics();
+            $above = max($above, $metrics->above);
+            $below = max($below, $metrics->below);
         }
         $this->cursor += $above + $below;
         $line = new TextLine($text, $left, $top + $above, $styles->font->sizePx,
