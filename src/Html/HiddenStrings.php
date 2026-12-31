@@ -94,7 +94,7 @@ final readonly class HiddenStrings
                     }
                     $text .= "\n";
                 } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                    $block = Markup::isContentBlock($node->localName) || $this->styles->isListItem($node);
+                    $block = $this->styles->isBlock($node);
                     if ($block) {
                         $text .= "\r";
                     }

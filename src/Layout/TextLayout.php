@@ -28,6 +28,7 @@ final class TextLayout
 
     private int $cursor = 0;
     private int $paragraph = 0;
+    private int $structure = 0;
     private PageBreak $pendingBefore = PageBreak::Auto;
     private PageBreak $pendingAfter = PageBreak::Auto;
     private array $boxes = [];
@@ -639,6 +640,12 @@ final class TextLayout
 
     private function selectPage(string $name, PageBreak $before): Generator
     {
+        // At a forced page break, the PDF writer may receive the previous line before Galley creates the next.
+        $previous = $this->previousRow?->line;
+        if ($previous !== null && $previous->text !== '' && $previous->structure === $this->structure
+            && $previous->paragraph !== $this->paragraph) {
+            $this->previousRow->spaceAfterBlock = true;
+        }
         if ($this->rowCount > 0 && ($name !== $this->pageName || $before === PageBreak::Forced)) {
             // A preceding block can span several sheets and change which side the next section starts on.
             yield PageBreak::Forced;
@@ -820,16 +827,14 @@ final class TextLayout
             $inline = $next;
 
             if ($part instanceof Block) {
-                ++$this->paragraph;
-                $this->inlineContent?->blockBoundary();
+                $this->blockBoundary($part);
                 yield from $this->block($part, $parent);
-                $this->inlineContent?->blockBoundary();
                 // An empty child has no row of its own, so its width depends on the sheet its parent places it on.
                 if ($this->rowCount > $start && $this->empty !== []) {
                     $this->previousRow->error ??= $this->measureEmpty($this->empty, $this->previousRow->paper);
                     $this->empty = [];
                 }
-                ++$this->paragraph;
+                $this->blockBoundary($part);
             } else {
                 if ($part === BreakType::Line) {
                     ++$this->sourceLine;
@@ -844,6 +849,16 @@ final class TextLayout
         if ($this->rowCount > $start && $this->afterBreak !== []) {
             $this->previousRow->error ??= $this->measureEmpty($this->afterBreak, $this->previousRow->paper);
             $this->afterBreak = [];
+        }
+    }
+
+    private function blockBoundary(Block $block): void
+    {
+        $this->inlineContent?->blockBoundary();
+        ++$this->paragraph;
+        // A block span can start a new line without starting a new PDF paragraph or heading.
+        if (!$block->continuesParagraph) {
+            $this->structure = $this->paragraph;
         }
     }
 
@@ -1158,7 +1173,8 @@ final class TextLayout
             blockFontSizePx: $breaker->base->sizePx, riseChanges: $styles->riseChanges, group: $parent?->group,
             tabAdjustments: $spacing->tabAdjustments ?? [], wordSpacingChanges: $spacing->wordChanges ?? [],
             letterSpacingChanges: $spacing->letterChanges ?? [],
-            stringText: $stringText, firstInBlock: $firstInBlock, label: $label, sourceLine: $this->sourceLine);
+            stringText: $stringText, firstInBlock: $firstInBlock, label: $label, sourceLine: $this->sourceLine,
+            structure: $this->structure);
 
         $row = new Row($top, $this->cursor, $this->paper, $this->pageName,
             $this->takeBreak(), $this->boxes, $line, $error, $constraint);

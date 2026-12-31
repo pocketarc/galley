@@ -151,7 +151,7 @@ final class PdfWriter
                     if ($item->text === '') {
                         continue;
                     }
-                    $mcid = $paragraphMcids[$item->paragraph] ??= count($content);
+                    $mcid = $paragraphMcids[$item->structure] ??= count($content);
                     $content[$mcid][] = $item;
                 }
             }
@@ -177,7 +177,7 @@ final class PdfWriter
                     $parents[] = "{$id} 0 R";
                     continue;
                 }
-                $paragraph = $lines[0]->paragraph;
+                $paragraph = $lines[0]->structure;
                 $role = $lines[0]->group?->role === 'LI' ? 'Lbl' : $lines[0]->role->name;
                 $bookmark = $lines[0]->bookmark;
                 if (!isset($paragraphIds[$paragraph])) {

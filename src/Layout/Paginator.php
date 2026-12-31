@@ -393,7 +393,7 @@ final class Paginator
                     }
                     $previousRight = $right;
                 }
-                $page[] = $line->at($textLeft, $baseline, markers: $markers);
+                $page[] = $line->at($textLeft, $baseline, markers: $markers, spaceAfterBlock: $row->spaceAfterBlock);
             }
             if ($rule !== null) {
                 $page[] = $rule;

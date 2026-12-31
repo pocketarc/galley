@@ -146,7 +146,7 @@ final class DisplayTest extends TestCase
         self::assertSame(Pdf::html('<p style="color:green">Keep</p>')->output(), Pdf::html($html)->output());
     }
 
-    #[TestWith(['<span style="display:block">A</span>'])]
+    #[TestWith(['<span style="display:inline-block">A</span>'])]
     #[TestWith(['<br style="display:flow">'])]
     #[TestWith(['<div style="display:inline">A</div>'])]
     #[TestWith(['<style>@media screen {p {display:inline}}</style><p>A</p>'])]

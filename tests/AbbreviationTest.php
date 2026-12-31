@@ -73,7 +73,7 @@ final class AbbreviationTest extends PaginationTestCase
 
     #[TestWith(['<abbr title="Arrival" TITLE="ETA">ETA</abbr>'])]
     #[TestWith(['<abbr hidden value="Arrival">ETA</abbr>'])]
-    #[TestWith(['<abbr style="display:block">ETA</abbr>'])]
+    #[TestWith(['<abbr style="display:inline-block">ETA</abbr>'])]
     #[TestWith(['<abbr/>'])]
     public function testUnsupportedMarkupIsRejected(string $html): void
     {

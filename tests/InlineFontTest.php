@@ -223,7 +223,7 @@ final class InlineFontTest extends PaginationTestCase
     #[TestWith(['<p style="width:10px"><span style="font-family:Times">W</span></p>'])]
     #[TestWith(['<p style="letter-spacing:-4px"><i style="font-family:Times">X</i></p>'])]
     #[TestWith(['<p style="word-spacing:-5px"><span style="font-family:Times">A B</span></p>'])]
-    #[TestWith(['<kbd style="display:block">X</kbd>'])]
+    #[TestWith(['<kbd style="display:inline-block">X</kbd>'])]
     #[TestWith(['<br style="font-family:Courier">'])]
     #[TestWith(['<wbr style="font-weight:bold">'])]
     #[TestWith(['<br style="font-style:italic">'])]

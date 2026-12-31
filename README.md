@@ -587,6 +587,8 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
+Use `h2 span { display: block }` to put part of a heading on its own line. Galley keeps the entire heading under one PDF tag and one bookmark, even across page breaks. Use `display: inline` to restore the span's inline layout.
+
 Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the counter. An element stays hidden if any of its ancestors is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
@@ -656,7 +658,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 108 of its 248 visual comparisons.
+Proof uses unmodified test and reference files from Web Platform Tests (WPT) for 108 of its 249 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |

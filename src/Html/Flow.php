@@ -307,6 +307,7 @@ final readonly class Flow implements IteratorAggregate
         ?StructureGroup $group = null,
         ?DescriptionList $list = null,
         ?Bookmark $parentBookmark = null,
+        bool $inParagraph = false,
     ): Generator {
         $empty = true;
         $listGroup = null;
@@ -333,7 +334,7 @@ final readonly class Flow implements IteratorAggregate
                             $listGroup = null;
                             $list?->interrupt();
                         }
-                        yield !$generated && $inline === null && $transform === TextTransform::None
+                        yield !$generated && $inline === null && $inlineLanguage === null && $transform === TextTransform::None
                             && $decoration?->active === null && $decoration?->background === null && $wrapping === null
                             && $spaces === SpaceMode::Collapse
                             ? $part : new TextRun($part, $transform, $color, $inlineLanguage,
@@ -394,8 +395,9 @@ final readonly class Flow implements IteratorAggregate
             } elseif ($listGroup !== null && !Markup::isMetadata($tag)) {
                 $listGroup = null;
             }
-            $inlineChild = $item === null && Markup::isInlineText($tag);
-            if ($item !== null || $inlineChild || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
+            $textElement = Markup::isInlineText($tag);
+            if ($item !== null || $textElement || $tag === 'html' || $tag === 'body' || Markup::isContentBlock($tag)) {
+                $inlineChild = $textElement && ($node instanceof PseudoElement || !$this->styles->isBlock($node));
                 $style = $this->styles->properties($node, $this->paper, $color, $alignment);
                 $childWrapping = WrapContext::child($wrapping, $style);
                 $childTabSize = $style['tab-size'] ?? $tabSize;
@@ -412,6 +414,7 @@ final readonly class Flow implements IteratorAggregate
                     $style['vertical-align'] ?? 'baseline') : null;
                 $childDecoration = TextDecoration::forElement($tag, $style, $childAlignment, $decoration, $box);
                 $empty = false;
+                $language = $this->languages[$node] ?? $inlineLanguage;
                 if ($inlineChild) {
                     $source = null;
                     if (!empty($style['string-set'])) {
@@ -421,8 +424,8 @@ final readonly class Flow implements IteratorAggregate
                     }
                     yield from $this->children($node, $name, $style['color'], $childAlignment, $nextGroup,
                         $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                        $this->languages[$node] ?? $inlineLanguage, $childDecoration, $box, $childWrapping,
-                        $childTabSize, $childGroup, $childList, $parentBookmark);
+                        $language, $childDecoration, $box, $childWrapping, $childTabSize, $childGroup,
+                        $childList, $parentBookmark, $inParagraph);
                     if ($source !== null) {
                         yield ElementStrings::end();
                         unset($this->inlineStrings[$node]);
@@ -449,9 +452,12 @@ final readonly class Flow implements IteratorAggregate
                     $childList?->interrupt();
                     $childList = new DescriptionList($childGroup, $this->styles);
                 }
-                $role = TextRole::tryFrom($tag) ?? TextRole::P;
+                $continues = $textElement && $item === null && $inParagraph;
+                $textRole = TextRole::tryFrom($tag);
+                $role = $textRole ?? TextRole::P;
                 $bookmarkGroup = null;
-                if (($role !== TextRole::P || isset($style['bookmark-level'])) && $this->styles->hasBlockDescendant($node)) {
+                if (($role !== TextRole::P || isset($style['bookmark-level']))
+                    && $this->styles->hasBlockDescendant($node, includeBlockSpans: false)) {
                     $bookmarkGroup = ++$nextGroup;
                     $childGroup = new StructureGroup($bookmarkGroup, $role->name, $childGroup);
                 }
@@ -459,15 +465,16 @@ final readonly class Flow implements IteratorAggregate
                     $this->styles->pseudoElements($node), $bookmarkGroup);
                 $children = $this->children($node, $pageName, $style['color'], $childAlignment, $nextGroup,
                     $this->styles->whiteSpaceCollapse($node, $collapse), $style['text-transform'] ?? $transform,
-                    decoration: $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
-                    group: $childGroup, list: $childList, parentBookmark: $bookmark?->groupId === null ? null : $bookmark);
+                    $continues ? $language : null, $childDecoration, wrapping: $childWrapping, tabSize: $childTabSize,
+                    group: $childGroup, list: $childList, parentBookmark: $bookmark?->groupId === null ? null : $bookmark,
+                    inParagraph: $continues || $textRole !== null);
                 // The marker belongs to the list item even when it contains a nested structure group such as a block quote.
                 $marker = $item !== null && isset($style['marker'])
                     ? $this->styles->listMarker($node, $style, $font, $style['text-transform'] ?? $transform, $item) : null;
                 yield new Block($style, $children, $pageName, $childAlignment, $bookmarkGroup === null ? $role : TextRole::P,
-                    $bookmark, $this->languages[$node] ?? $inlineLanguage, $childGroup,
+                    $bookmark, $continues ? null : $language, $childGroup,
                     isRule: $tag === 'hr', stringSource: empty($style['string-set']) ? null : $node,
-                    marker: $marker, wrapping: $childWrapping->mode ?? WrapMode::AllowSplits);
+                    marker: $marker, wrapping: $childWrapping->mode ?? WrapMode::AllowSplits, continuesParagraph: $continues);
             } elseif ($tag === 'br') {
                 $empty = false;
                 if ($inline !== null) {

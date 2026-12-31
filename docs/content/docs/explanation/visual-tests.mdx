@@ -19,6 +19,8 @@ sources:
   - proof/fixtures/attribute-selectors-ref.html
   - proof/fixtures/block-background-clip-print.html
   - proof/fixtures/block-background-clip-ref.html
+  - proof/fixtures/block-display-print.html
+  - proof/fixtures/block-display-ref.html
   - proof/fixtures/block-fonts-print.html
   - proof/fixtures/block-fonts-ref.html
   - proof/fixtures/block-font-size-print.html
@@ -772,6 +774,7 @@ sources:
   - tests/AttributeSelectorTest.php
   - tests/AutomaticPageMarginTest.php
   - tests/BlockBackgroundClipTest.php
+  - tests/BlockDisplayTest.php
   - tests/BlockFontTest.php
   - tests/BlockFontSizeTest.php
   - tests/BlockLanguageTest.php
@@ -1706,6 +1709,16 @@ A hidden rule still counts for the `hr + hr` selector. The next visible rule get
 
 The rule and its reference look identical on paper. Only the rule marks a change of topic. The test follows the PDF tags to check that the first sheet has a single `Figure` labeled "Thematic break" between `One` and `Two`. On the second sheet the next `Figure` comes before `Three`. A separate check draws the same borders on a `<div>` and verifies that they stay out of the reading order.
 
+## Why one heading can look like four blocks
+
+In `block-display-print.html`, one heading reads `Box<span>Pack it well</span>Send`. The [span with `display: block`](/reference/html/#display) has 84 pixels for text and 12 pixels of left padding. At 12 pixels per character in Courier, `Pack it` fills the line. Each sheet holds two lines, so `well` starts the second sheet with the same padding and pale blue background.
+
+The reference uses separate headings for `Box` and `Send` and two 96-pixel-wide paragraphs for the words between them. Each paragraph preserves one leading space to stand in for the padding. That gives the same picture even though the reference has two bookmarks and four text tags.
+
+`BlockDisplayTest.php` checks that the original heading has one `H2` tag across both sheets and a single bookmark, `Box Pack it well Send`. `TextExtractionTest.php` checks that Poppler reads `Box` and `Pack it` on the first sheet, then `well` and `Send` on the second.
+
+A page break can hide a missing space in the PDF text. In a separate example, `BlockDisplayTest.php` puts `Two` in a block span between `One` and `Three`, with no spaces in the HTML. It checks the PDF text directly for spaces after `One` and `Two`, even when a page ends just before or after the span.
+
 ## Why three different elements share one count
 
 In `block-list-items-print.html`, a heading, a span and a paragraph each use [`display: list-item`](/reference/html/#css-list-items). All three inherit `list-style: upper-alpha inside` from the body. The span's `::marker` prints the same counter as a decimal number in parentheses. Restarting the count for each element type would give `A.`, `(1)` and `A.`. The reference spells out `A.`, `(2)` and `C.` in navy.
@@ -1912,7 +1925,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 248 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+Proof runs 249 comparisons. In 108 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The same WPT revision supplies 40 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs, 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
 Eleven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other six check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors), [facing pages](/explanation/visual-tests/#why-facing-pages-use-a-local-reference), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding) and [viewport units](/explanation/visual-tests/#why-the-border-fits-on-one-page). The remaining comparisons use [local fixtures](/how-to/visual-test/) and local references.
 

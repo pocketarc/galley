@@ -15,6 +15,8 @@ use PocketArc\Galley\Html\TextRole;
 
 final readonly class TextLine
 {
+    public int $structure;
+
     public function __construct(
         public string $text,
         public int|float $leftPx,
@@ -47,7 +49,10 @@ final readonly class TextLine
         public ?LabelText $label = null,
         public int $sourceLine = 0,
         public array $markers = [],
-    ) {}
+        ?int $structure = null,
+    ) {
+        $this->structure = $structure ?? $paragraph;
+    }
 
     public function at(
         int|float $left,
@@ -55,15 +60,16 @@ final readonly class TextLine
         float $extraWordSpacing = 0,
         float $extraLetterSpacing = 0,
         array $markers = [],
+        bool $spaceAfterBlock = false,
     ): self {
         return new self($this->text, $left, $baseline, $this->fontSizePx, $this->paragraph,
-            $this->spaceAfter, $this->color, $this->wordSpacingPx + $extraWordSpacing,
+            $this->spaceAfter || $spaceAfterBlock, $this->color, $this->wordSpacingPx + $extraWordSpacing,
             $this->letterSpacingPx + $extraLetterSpacing, $this->original,
             $this->role, $this->bookmark, $this->language, $this->font, $this->baselineOffsetPx,
             $this->colorChanges, $this->languageChanges, $this->fontChanges, $this->decorationChanges,
             $this->sizeChanges, $this->blockFontSizePx, $this->riseChanges, $this->group, $this->tabAdjustments,
             $this->wordSpacingChanges, $this->letterSpacingChanges, $this->stringText,
-            $this->firstInBlock, $this->label, $this->sourceLine, $markers);
+            $this->firstInBlock, $this->label, $this->sourceLine, $markers, $this->structure);
     }
 
     public function letterSpacingChanges(): array

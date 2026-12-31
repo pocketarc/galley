@@ -15,6 +15,7 @@ final class Row
     public int $minimumBottom = 0;
     public bool $canBreakBefore = true;
     public bool $softWrapAfter = false;
+    public bool $spaceAfterBlock = false;
     public bool $retryOnNextPage = false;
     public bool $canMeasureSuffix = true;
     public int $markerAdvance = 0;

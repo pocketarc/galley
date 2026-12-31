@@ -189,11 +189,19 @@ final class Stylesheet
         return $display === null ? $element->localName === 'li' : $display === 'list-item';
     }
 
-    public function hasBlockDescendant(Element $element): bool
+    public function isBlock(Element $element): bool
+    {
+        $display = $this->display($element) ?? Markup::defaultDisplay($element->localName);
+
+        return $display === 'block' || $display === 'list-item';
+    }
+
+    public function hasBlockDescendant(Element $element, bool $includeBlockSpans = true): bool
     {
         for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
             if (!$this->hidesSubtree($child) && (Markup::isContentBlock($child->localName)
-                || $this->isListItem($child) || $this->hasBlockDescendant($child))) {
+                || $this->isListItem($child) || ($includeBlockSpans && $this->display($child) === 'block')
+                || $this->hasBlockDescendant($child, $includeBlockSpans))) {
                 return true;
             }
         }
@@ -894,9 +902,9 @@ final class Stylesheet
             $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, counterStyles: $activeStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
-        // Block properties depend on the cascaded value of display because a later CSS rule can turn an inline element into a list item.
+        // Block properties depend on the final display value because a later CSS rule can turn an inline element into a block or list item.
         foreach ($this->blockProperties as [$element, $property]) {
-            if (!$this->isListItem($element)) {
+            if (!$this->isBlock($element)) {
                 throw new InvalidArgumentException("Unsupported CSS property on <{$element->localName}>: {$property}.");
             }
         }
@@ -1203,7 +1211,7 @@ final class Stylesheet
                 'quotes', 'counter-reset', 'counter-increment', 'counter-set' => $display === 'block' || $display === 'inline',
                 'list-style-type', 'list-style-position', 'list-style-image' => $element !== null && ($display === 'block' || $inline),
                 'display' => $display !== null && ($value === 'none' || $value === $display
-                    || ($value === 'list-item' && $element !== null && $content)),
+                    || ($element !== null && $content && ($value === 'block' || $value === 'list-item'))),
                 'writing-mode', 'direction', 'white-space-collapse', 'text-wrap-mode',
                 'overflow-wrap', 'word-break', 'text-transform', 'tab-size', 'color' => $display !== null,
                 'text-decoration-line', 'text-decoration-color', 'text-decoration-style',
