@@ -58,6 +58,13 @@ final class Tokenizer
         return trim(str_replace("\f", " ", $clean));
     }
 
+    public static function restore(string $source, array $strings): string
+    {
+        return preg_replace_callback('/\x1f(\d+)\x1f/',
+            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            str_replace("\v", '/**/', $source)) ?? throw new InvalidArgumentException('Invalid CSS rule.');
+    }
+
     private static function stringValue(string $raw): string
     {
         $value = preg_replace_callback('~\\\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|\r\n|[\r\n\f]|(.))|[\r\n\f]~is',
