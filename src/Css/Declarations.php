@@ -57,6 +57,7 @@ final class Declarations
             if (!in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'line-height', 'font', 'vertical-align',
+                'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -264,7 +265,7 @@ final class Declarations
         $offset = match ($value) {
             'initial', 'auto' => 'auto',
             'inherit', 'unset' => 'inherit',
-            default => SignedLength::parse($value, $viewport, percentage: true),
+            default => LengthSum::parse($value, $viewport),
         };
 
         return $offset === null ? [] : ['text-underline-offset' => $offset];

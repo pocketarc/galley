@@ -56,7 +56,7 @@ final class Stylesheet
     public private(set) array $stringNames = [];
     private readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
-    private readonly SignedLength|string $rootUnderlineOffset;
+    private readonly LengthSum|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
     private array $pendingRules = [];
     private array $pendingCounterStyles = [];
@@ -538,7 +538,8 @@ final class Stylesheet
         $style = ['color' => $color, 'text-decoration-line' => $lines];
         foreach (['text-decoration-color', 'text-decoration-style', 'text-decoration-thickness'] as $property) {
             $value = $rules[$prefix.$property][1] ?? null;
-            $style[$property] = $value instanceof Length ? $this->boxLength($font, $value) : $value;
+            $style[$property] = $value instanceof LengthSum
+                ? $value->computed($font, $this->rootFont, $viewport) : $value;
         }
         if (in_array('underline', $lines, true)) {
             $offset = $rules[$prefix.'text-underline-offset'][1] ?? 'inherit';
@@ -551,8 +552,8 @@ final class Stylesheet
                 $offset = $this->rootUnderlineOffset;
                 $source = $this->rootFont;
             }
-            $style['text-underline-offset'] = $offset instanceof SignedLength && !$offset->isPercentage()
-                ? $offset->resolveForFont($source, $this->rootFont, $viewport) : $offset;
+            $style['text-underline-offset'] = $offset instanceof LengthSum
+                ? $offset->computed($source, $this->rootFont, $viewport) : $offset;
         }
 
         return TextDecoration::forElement($prefix, $style, new TextAlignment($font), null);
@@ -876,9 +877,6 @@ final class Stylesheet
             } elseif ($name === 'text-align-last' && $value === 'match-parent') {
                 // For text-align-last on the root element, match-parent computes to start and inherit to auto.
                 $value = $element === $this->document->documentElement ? TextAlign::Left : null;
-            } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
-                // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
-                $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent || $value instanceof LengthSum) {
                 $value = $value->computed($font, $this->rootFont, $paper);
                 if ($name === 'vertical-align' && $value instanceof LengthSum) {

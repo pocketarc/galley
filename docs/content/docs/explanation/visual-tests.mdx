@@ -51,6 +51,8 @@ sources:
   - proof/fixtures/wavy-overline-ref.html
   - proof/fixtures/decoration-metrics-print.html
   - proof/fixtures/decoration-metrics-ref.html
+  - proof/fixtures/calculated-decorations-print.html
+  - proof/fixtures/calculated-decorations-ref.html
   - proof/fixtures/description-list-print.html
   - proof/fixtures/description-list-ref.html
   - proof/fixtures/ordered-list-print.html
@@ -588,6 +590,18 @@ sources:
   - proof/wpt/css/css-text-decor/parsing/text-decoration-line-valid.html
   - proof/wpt/css/css-text-decor/parsing/text-decoration-style-values.json
   - proof/wpt/css/css-text-decor/parsing/text-decoration-valid.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-calc-ref.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-calc.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-computed.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-invalid.html
+  - proof/wpt/css/css-text-decor/text-decoration-thickness-valid.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-calc-ref.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-calc.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-computed.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-decorating-element-ref.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-invalid.html
+  - proof/wpt/css/css-text-decor/text-underline-offset-valid.html
   - proof/wpt/css/css-position/parsing/z-index-invalid.html
   - proof/wpt/css/css-position/parsing/z-index-valid.html
   - proof/wpt/css/css-text/line-break/line-break-anywhere-003.html
@@ -1659,6 +1673,20 @@ In `decoration-metrics-print.html`, two paragraphs inherit a [20% underline offs
 
 The reference sets the paragraph widths to 48 and 72 pixels and uses bottom borders. The two baselines sit 21 and 57 pixels from the top of the sheet. The borders start at 25 and 63 pixels. If Galley resolved either percentage against the body's font size, the borders and underlines would land on different pixels.
 
+In the Web Platform Test `text-underline-offset-decorating-element.html`, a single underline runs under `foo bar`. The element that starts the line sets `font-size: 20px` and `text-underline-offset: 100%`. A span doubles the font size for `bar`. Since the span continues the same line, the offset stays at 20 pixels across both words. The reference sets the offset to `20px` directly.
+
+## How a parent and child share an underline calculation
+
+In `calculated-decorations-print.html`, the body sets `text-decoration-thickness: calc(10% + .05em)` and `text-underline-offset: calc(10% + .1em)`. Both paragraphs inherit the offset by default. Each sets `text-decoration-thickness: inherit` after the `text-decoration` shorthand resets the thickness to `auto`.
+
+The body's 20-pixel font contributes one pixel to the thickness and two to the offset. Each paragraph adds 10% of its own font size to both measurements. The 20-pixel word `FARE` gets a three-pixel line four pixels below its baseline. The 30-pixel word `PASS` gets a four-pixel line five pixels below its baseline.
+
+The baselines sit 21 and 57 pixels from the top of the sheet. The reference uses bottom borders starting at 25 and 62 pixels. If Galley used the body's font size for both percentages, the second line would start one pixel too high and be one pixel too thin.
+
+`TextDecorationTest.php` also reads 24 valid values, 15 invalid values and 31 computed value cases from [Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor). The parsing tests check which declarations Galley accepts. For each computed value, PHPUnit compares two PDFs. In one, a child with a 20-pixel font inherits the value from a parent with a 16-pixel font. In the other, the child uses the expected value from WPT directly.
+
+Two more WPT pages use Flexbox, and the thickness page also uses the Ahem font. Proof skips those page comparisons. PHPUnit takes five calculations from each page and checks the painted lines in Courier. All five thicknesses must equal 8 pixels and all five offsets must equal 22 pixels.
+
 ## Where the color changes inside a heading
 
 In `inline-color-print.html`, the heading prints `INV-` in navy, `2026-012345-` in maroon and `PAID` in green. The two [color changes](/reference/html/#color) come from nested spans. All 20 characters fit on a single 240-pixel line in 20-pixel Courier.
@@ -2133,7 +2161,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 270 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 272 visual comparisons. In 115 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2141,13 +2169,14 @@ Proof runs 270 visual comparisons. In 114 of them, both the test and its referen
 | [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) | 45 |
 | [CSS Values and Units](#why-the-border-fits-on-one-page) | 1 |
 | [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) | 1 |
+| [CSS Text Decoration](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor) | 1 |
 | [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) | 1 |
 | [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) | 1 |
 | [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) | 7 |
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 149 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 150 comparisons pair [local fixtures](/how-to/visual-test/) with local references.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

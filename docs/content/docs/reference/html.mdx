@@ -589,9 +589,11 @@ Galley tags the paragraph as a whole. The PDF tags do not identify insertions or
 | `text-decoration-line` | `none` or any combination of `underline`, `overline`, `line-through` and `blink`, each at most once. `blink` has no effect in print. | `none` |
 | `text-decoration-color` | One [color](/reference/html/#color), including `transparent` | `currentColor` |
 | `text-decoration-style` | `solid`, `double`, `dashed`, `dotted` or `wavy` | `solid` |
-| `text-decoration-thickness` | `auto`, `from-font`, a nonnegative length or a nonnegative percentage of the font size | `auto` |
+| `text-decoration-thickness` | `auto`, `from-font`, a signed length, a signed percentage of the font size or a [calculation](#calculations-for-text) | `auto` |
 
 The shorthand accepts these four components in any order. Keep the line names together, as in `text-decoration: navy underline overline`. Omitted components return to their initial values. For example, `text-decoration: red` removes the element's own lines. Use `text-decoration-color: red` to change their color alone.
+
+In the shorthand, a percentage sign or a closing parenthesis separates adjacent components. Galley accepts `10%underline` and `calc(10% + 1px)underline`. Leave a space between a length and a keyword, as in `2px underline`. Galley rejects `2pxunderline`.
 
 These properties do not inherit by default. `initial` and `unset` restore the initial values. `inherit` copies the parent's computed values. Setting `text-decoration: none` on a child removes only that child's own lines.
 
@@ -603,16 +605,22 @@ Galley paints underlines and overlines behind the letters and strikethroughs in 
 
 ### Line thickness and underline offset
 
-With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the font size in all twelve built-in faces. A line that starts on an inline element uses that element's size. A line that comes from a block uses the size of the block that contains the text. Changing the size of a word leaves the surrounding underline intact. An explicit thickness sets the same width for all lines that start on the element. Galley draws an explicit zero thickness as one CSS pixel.
+With `auto` or `from-font`, the [thickness](https://www.w3.org/TR/css-text-decor-4/#propdef-text-decoration-thickness) is one twentieth of the font size in all twelve built-in faces. A line that starts on an inline element uses that element's size. A line that comes from a block uses the size of the block that contains the text. Changing the size of a word leaves the surrounding underline intact.
 
-[`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a length or a percentage of the font size. The initial value `auto` puts the top edge of the underline one tenth of the font size below the baseline. Zero places it at the baseline. Negative values move it above the baseline. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
+An explicit thickness applies to all lines that start on the element. The minimum explicit thickness is one CSS pixel. If a length, percentage or calculation gives zero or a negative value, Galley draws a one-pixel stroke.
+
+[`text-underline-offset`](https://www.w3.org/TR/css-text-decor-4/#propdef-text-underline-offset) takes `auto`, a signed length, a signed percentage of the font size or a [calculation](#calculations-for-text). The initial value `auto` puts the top edge of the underline one tenth of the font size below the baseline. Zero places it at the baseline. Negative values move it above the baseline. The offset affects only underlines and stays in effect when you set the `text-decoration` shorthand.
 
 ```css
 section { font-size: 20px; text-underline-offset: 20% }
 p { font-size: 30px; text-decoration: navy underline 2px }
 ```
 
-The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset. In both properties, children inherit lengths as computed distances and percentages as relative values. Thickness requires an explicit `inherit`. Offset inherits by default, including with `unset`. Use `initial` to restore the automatic offset.
+The paragraph inherits `20%` and draws a two-pixel underline six pixels below its baseline. Changing the section's offset to `0.2em` gives the paragraph a fixed four-pixel offset.
+
+The offset inherits by default and with `unset`. Use `initial` to restore the automatic offset. To inherit thickness, set `text-decoration-thickness: inherit` after any `text-decoration` shorthand on the child.
+
+For both properties, an inherited length keeps its computed distance. A percentage uses the font size of the element that starts the line. If the section above sets `text-underline-offset: calc(10% + 0.1em)`, the `0.1em` contributes 2 pixels from the section's 20-pixel font. The `10%` contributes 3 pixels from the paragraph's 30-pixel font. The underline starts 5 pixels below the paragraph's baseline.
 
 With `dashed`, each dash and each gap measures three times the thickness. Each line of text starts a new pattern. Galley shortens the last dash if it would extend past the text.
 
@@ -626,7 +634,7 @@ With `double`, Galley draws two strokes. The thickness applies to each stroke an
 
 A double overline adds the second stroke above the usual overline. A double strikethrough centers the gap on the usual strikethrough position.
 
-Explicit lengths and percentages must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Galley paints a child's underline over its parent's. If negative [letter spacing](/reference/html/#letter-and-word-spacing) makes adjacent underlines overlap, the later underline appears on top.
+Explicit lengths, percentages and calculations must resolve to [whole CSS pixels](/reference/html/#lengths). A nested element can add another line with a different thickness, color or position. Galley paints a child's underline over its parent's. If negative [letter spacing](/reference/html/#letter-and-word-spacing) makes adjacent underlines overlap, the later underline appears on top.
 
 ## Elements and attributes
 
@@ -1625,7 +1633,7 @@ The list can contain [combinators](/reference/html/#combinators) and other filte
 
 ## Lengths
 
-Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`overflow-clip-margin`](#overflow-clip-margin), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
+Lengths take an integer or decimal followed immediately by a unit. Only zero can omit the unit. Galley accepts `0`, `0.0` and `.0`. Lengths must resolve to whole CSS pixels. The usual range is 0 through 19,200 (`200in`). [Margins on page margin boxes](/reference/html/#spacing-between-margin-boxes), [`outline-offset`](/reference/html/#page-outlines), [`overflow-clip-margin`](#overflow-clip-margin), [`vertical-align`](/reference/html/#inline-vertical-alignment), [`text-indent`](/reference/html/#text-indentation), [line thickness and underline offset](#line-thickness-and-underline-offset) and [media query](/reference/html/#media-queries) lengths accept a leading `+` or `-` and can go as low as `-19200px`. [Letter and word spacing](/reference/html/#letter-and-word-spacing) also accept signs. The lower limits depend on the font.
 
 Galley accepts all seven absolute units wherever a length is allowed. Unit names are case-insensitive. At 96 CSS pixels per inch, `1in`, `2.54cm`, `25.4mm`, `101.6Q`, `72pt` and `6pc` all equal `96px`.
 
@@ -2524,7 +2532,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-indent`](/reference/html/#margin-label-indentation) | A signed length, percentage or `calc()` expression with optional `hanging` and `each-line` | Inherited from the page |
 | [`text-justify`](/reference/html/#justification-method) | `auto`, `none`, `inter-word`, `inter-character` or `distribute` | Inherited from the page |
 | [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
-| [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length or a percentage | Inherited from the page |
+| [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 | [`z-index`](/reference/html/#margin-box-paint-order) | `auto` or a signed integer from `-2147483648` through `2147483647` | `auto` |
@@ -2792,9 +2800,11 @@ The first stroke of the double underline starts 3 pixels below the baseline. The
 
 The label gets its own line settings. A decoration on `html` or `body` stays in the document. Galley rejects `text-decoration` and its longhands directly in `@page`.
 
-[`text-underline-offset`](/reference/html/#line-thickness-and-underline-offset) inherits from `html` through `@page` to each margin box. A length uses the font where you set it. A percentage uses the label's font size. Set `text-underline-offset: initial` on one label to restore the automatic offset.
+[`text-underline-offset`](/reference/html/#line-thickness-and-underline-offset) inherits from `html` through `@page` to each margin box. Set `text-underline-offset: initial` on one label to restore the automatic offset.
 
-If you set the offset in [viewport units](/reference/html/#viewport-units) on `html`, labels that inherit it use the first sheet's printable area to calculate the distance. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
+A length in `em` uses the font size where you set the offset. A percentage uses the label's font size. For example, if `@page` sets `font-size: 20px` and `text-underline-offset: calc(20% - 0.1em)`, a 30-pixel label gets a 4-pixel offset (6 pixels minus 2). On that label, `text-decoration: underline calc(10% + 1px)` draws a line 4 pixels thick.
+
+If you set the offset on `html`, labels that inherit it resolve [viewport units](/reference/html/#viewport-units) against the first sheet's printable area. This also applies to viewport units in `calc()`, even when a later named page has a different size. Galley rejects viewport units for line thickness and offset in margin boxes and for the offset in `@page`.
 
 ### Margin box dimensions
 
@@ -3639,9 +3649,9 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `font-size`, `line-height`, inline [`vertical-align`](#inline-vertical-alignment), `text-indent`, `letter-spacing`, `word-spacing` and [`tab-size`](#tab-stops), [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
+For `font-size`, `line-height`, inline [`vertical-align`](#inline-vertical-alignment), `text-indent`, `letter-spacing`, `word-spacing`, [`tab-size`](#tab-stops), `text-decoration-thickness` and `text-underline-offset`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
 
-For `font-size`, inline `vertical-align`, indentation and spacing, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
+For `font-size`, inline `vertical-align`, indentation, spacing, line thickness and underline offset, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
 
 For `line-height`, each term must be a length or percentage unless the whole expression uses only numbers. Galley rejects mixed sums such as `calc(1.5 + 0px)`. Neither `font-size` nor `line-height` accepts [viewport units](#viewport-units).
 
@@ -3659,7 +3669,11 @@ A calculated font size or line height must resolve to a whole number of pixels f
 
 Galley stores multiplication and division factors and all operands in numeric `line-height` and `tab-size` calculations as integer fractions. After Galley removes trailing fractional zeros, each factor or numeric operand may have up to 18 decimal places on 64-bit PHP. Its digits before and after the decimal point, taken together, must fit in a PHP integer. Every intermediate numerator and denominator must also fit in a PHP integer.
 
-Only `vertical-align` requires an explicit `inherit` to pass a calculated value to a child. The child repeats the shift in pixels. The other six properties inherit independently. Children inherit the computed font size in pixels. For [`line-height`](#root-line-height), they inherit `normal`, a unitless multiplier or the computed height in pixels.
+Inline `vertical-align` and `text-decoration-thickness` require an explicit `inherit` to pass a calculated value to a child. The other seven properties inherit independently.
+
+For `vertical-align`, the child repeats the shift in pixels. For [line thickness and underline offset](#line-thickness-and-underline-offset), the child keeps the computed lengths and resolves percentages against its own font size when it starts a decoration.
+
+Children inherit the computed font size in pixels. For [`line-height`](#root-line-height), they inherit `normal`, a unitless multiplier or the computed height in pixels.
 
 For indentation and spacing, length terms keep the value computed where they were declared, while percentage terms resolve in the inheriting block or text context described above. A numeric `tab-size` stays a number of spaces. A `tab-size` length keeps its computed pixel value.
 

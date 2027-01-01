@@ -19,8 +19,8 @@ final readonly class TextDecoration
         private array $lines,
         private string $color,
         private string $lineStyle,
-        private Length|int|string $thickness,
-        private SignedLength|int|string $offset,
+        private LengthSum|int|string $thickness,
+        private LengthSum|int|string $offset,
         private int $blockSizePx,
         public ?DecorationLine $active,
         public ?DecorationLine $background,
@@ -39,7 +39,7 @@ final readonly class TextDecoration
             return $shorthand ? $values : [$name => $values[$name]];
         }
 
-        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))/', $value, 8, PREG_SPLIT_NO_EMPTY);
+        $parts = preg_split('/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=[)%])/', $value, 8, PREG_SPLIT_NO_EMPTY);
         if (!$parts || count($parts) > 7) {
             return [];
         }
@@ -77,13 +77,12 @@ final readonly class TextDecoration
 
     private static function colorOrThickness(string $part, bool $viewport): array
     {
-        $color = Color::parsePaint($part);
+        $color = Color::parsePaint(str_replace("\v", ' ', $part));
         if ($color !== null) {
             return ['text-decoration-color', $color];
         }
-        $length = str_starts_with($part, '+') ? substr($part, 1) : $part;
 
-        return ['text-decoration-thickness', Length::parse($length, percentage: true, viewport: $viewport)];
+        return ['text-decoration-thickness', LengthSum::parse($part, $viewport)];
     }
 
     public static function forElement(
@@ -147,11 +146,11 @@ final readonly class TextDecoration
                 continue;
             }
             $lineColor = Color::resolve($color, $style['color']);
-            $width = $thickness instanceof Length ? $thickness->resolve(percentOf: $size) : $thickness;
+            $width = $thickness instanceof LengthSum ? $thickness->resolvePercentage($size) : $thickness;
             $thicknessPx = is_int($width) ? max(1, $width) : null;
             $offsetPx = null;
             if ($line === 'underline' && $offset !== 'auto') {
-                $offsetPx = $offset instanceof SignedLength ? $offset->resolvePercentage($size) : $offset;
+                $offsetPx = $offset instanceof LengthSum ? $offset->resolvePercentage($size) : $offset;
             }
             if ($lineColor === Color::TRANSPARENT) {
                 continue;

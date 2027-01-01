@@ -107,6 +107,8 @@ ins {
 
 A child element inherits the `4px` offset regardless of its font size. To scale the offset with the font size, use a percentage. For example, `text-underline-offset: 20%` gives a `4px` offset at a font size of `20px`. A child with a font size of `30px` inherits `20%`, so its own underline sits `6px` below the baseline.
 
+Set `text-underline-offset: calc(10% + 0.1em)` on a parent with a font size of `20px`. A child with a font size of `30px` draws its own underline `5px` below the baseline. The child inherits `0.1em` as a fixed length of `2px` and resolves `10%` against its own font size to get `3px`.
+
 Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
 For example, with `h1 { font: italic bold 24px/1.5 serif }`, Galley prints headings in 24-pixel Times Bold Italic with a 36-pixel line height.
@@ -701,7 +703,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Galley uses unmodified test and reference files from the Web Platform Tests (WPT) for 114 of its 270 visual comparisons.
+Galley uses unmodified test and reference files from the Web Platform Tests (WPT) for 115 of its 272 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -709,6 +711,7 @@ Galley uses unmodified test and reference files from the Web Platform Tests (WPT
 | CSS Color | 45 |
 | CSS Values and Units | 1 |
 | CSS Text | 1 |
+| CSS Text Decoration | 1 |
 | CSS Logical Properties | 1 |
 | CSS Generated Content | 1 |
 | CSS Lists and Counters | 7 |
@@ -781,7 +784,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-Of the 270 comparisons, 114 use WPT pairs, seven use WPT inputs with local references, and 149 use local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof's 272 comparisons use 115 WPT pairs, seven WPT inputs with local references, and 150 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

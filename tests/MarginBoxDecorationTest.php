@@ -74,6 +74,21 @@ final class MarginBoxDecorationTest extends PaginationTestCase
             .'.*15.00 74.25 9.00 0.75 re f~s', $pdf);
     }
 
+    #[TestWith(['calc(10% + 1px)', 4])]
+    #[TestWith(['calc(10% - .1em)', 1])]
+    #[TestWith(['-1px', 1])]
+    public function testCalculatedDecorationMetricsOnPageLabels(string $thickness, int $height): void
+    {
+        $html = '<style>@page {margin:50px; font-size:20px; text-underline-offset:calc(10% + .1em);'
+            .'@top-left {content:"X"; font:30px/40px Courier; text-decoration:underline navy '.$thickness.'}}</style>X';
+        [$line] = $this->marginLines($html);
+        self::assertEquals([new Rectangle('000080', 50, $line->baselinePx + 5, 18, $height)],
+            $line->decorations()['underline']);
+    }
+
+    #[TestWith(['', '', 'calc(10% + .25em)', 7])]
+    #[TestWith(['calc(20% - .1em)', 'inherit', '10%', 4])]
+    #[TestWith(['calc(20% - .1em)', 'calc(1em / 3 - 10%)', '10%', 7])]
     #[TestWith(['', '', '0.25em', 4])]
     #[TestWith(['0.25em', '', '0.5em', 5])]
     #[TestWith(['20%', 'inherit', '0.5em', 6])]
@@ -95,9 +110,11 @@ final class MarginBoxDecorationTest extends PaginationTestCase
             $line->decorations()['underline']);
     }
 
-    public function testInheritedViewportOffsetsUseTheFirstSheetForEveryPageName(): void
+    #[TestWith(['2vw'])]
+    #[TestWith(['calc(3vw - 10%)'])]
+    public function testInheritedViewportOffsetsUseTheFirstSheetForEveryPageName(string $offset): void
     {
-        $html = '<style>html {text-underline-offset:2vw} @page {size:440px 160px; margin:30px 20px;'
+        $html = '<style>html {text-underline-offset:'.$offset.'} @page {size:440px 160px; margin:30px 20px;'
             .'@top-left {content:"A"; font:20px/24px Courier; text-decoration:underline 1px}}'
             .'@page Cover {size:240px 160px} h1 {page:Cover} p {page:Report}</style><h1>Title</h1><p>Body</p>';
         $flow = Flow::read($html, new Paper());
@@ -168,7 +185,9 @@ final class MarginBoxDecorationTest extends PaginationTestCase
     }
 
     #[TestWith(['text-decoration:underline 1vw'])]
-    #[TestWith(['text-decoration-thickness:-1px'])]
+    #[TestWith(['text-decoration-thickness:calc(1vh + 1px)'])]
+    #[TestWith(['text-decoration:underline calc(5vw - 2px)'])]
+    #[TestWith(['text-underline-offset:calc(20% + 5vi)'])]
     #[TestWith(['text-decoration-style:striped'])]
     #[TestWith(['text-underline-offset:1vh'])]
     public function testInvalidDecorationsFailInInactiveRules(string $css): void
