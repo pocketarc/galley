@@ -215,6 +215,72 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><div></div>');
     }
 
+    #[TestWith(['0vw'])]
+    #[TestWith(['-0vh'])]
+    #[TestWith(['+0vmin'])]
+    #[TestWith(['-0.0vmax'])]
+    public function testZeroViewportBordersLeaveTheFullHeightForAPercentageChild(string $width): void
+    {
+        $css = self::SHEET.'@page Cover {size:101px 81px}'
+            .'div {height:20px;box-sizing:border-box;border-top:solid '.$width.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(101, 81, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['height:100%;padding-top:10vh', 0])]
+    #[TestWith(['height:50%;padding-bottom:5vh', 3])]
+    #[TestWith(['height:200%;max-height:10px;padding-top:10vh', 1])]
+    #[TestWith(['height:100%;max-height:50%;padding-block-end:5vh', 2])]
+    #[TestWith(['height:50%;min-height:100%;padding-top:10vh', 2])]
+    #[TestWith(['height:100%;padding-top:5vh;border-bottom:solid 5px', 3])]
+    public function testDescendantInsetsCanExhaustTheHeightBeforeAnUnresolvedBorder(
+        string $size, int $depth,
+    ): void {
+        $css = '@page {size:120px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'section {height:10px;box-sizing:border-box;border-top:solid calc(10vw - 12px)}'
+            .'main {height:100%} div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $body = '<section>'.str_repeat('<main>', $depth).'<div></div>'.str_repeat('</main>', $depth).'</section>';
+        self::assertEquals([new Paper(120, 80, 0)], Pdf::html('<style>'.$css.'</style>'.$body)->papers);
+    }
+
+    #[TestWith(['100%', '50%', '11px', '10vw - 11px', true])]
+    #[TestWith(['50%', '100%', '11px', '10vw - 11px', true])]
+    #[TestWith(['50%', '80%', '11px', '10vw - 11px', true])]
+    #[TestWith(['100%', '50%', '12px', '10vw - 10px', true])]
+    #[TestWith(['100%', '50%', '13px', '10vw - 9px', false])]
+    public function testPaddingCanExhaustAFractionalUpperBound(
+        string $outer, string $inner, string $height, string $border, bool $empty,
+    ): void {
+        $css = '@page {size:120px 50px;margin:0} @page Cover {size:101px 100px}'
+            .'section {height:'.$height.';box-sizing:border-box;border-top:solid calc('.$border.')}'
+            .'main {height:'.$outer.'} div {height:'.$inner.';box-sizing:border-box;padding-top:6vh}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><main><div></div></main></section>';
+        if (!$empty) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('whole number of pixels');
+        }
+        self::assertEquals([new Paper(120, 50, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['10vw - 12px', 101, 120, '10vh'])]
+    #[TestWith(['10vw - 12px', 120, 101, '5vh'])]
+    #[TestWith(['-10vw', 101, 120, '10vh'])]
+    #[TestWith(['-19200px - 100vh', 120, 120, '10vh'])]
+    public function testARequiredAncestorBorderStillNeedsValidTerms(
+        string $width, int $base, int $cover, string $padding,
+    ): void {
+        $css = '@page {size:'.$base.'px 80px;margin:0} @page Cover {size:'.$cover.'px 100px}'
+            .'section {height:10px;box-sizing:border-box;border-bottom:solid calc('.$width.')}'
+            .'div {height:100%;box-sizing:border-box;padding-top:'.$padding.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(str_contains($width, '19200') ? 'between -19200 and 19200' : 'whole number of pixels');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
     public function testAPositiveChildHeightRequiresAValidParentBorderOnTheCover(): void
     {
         $css = self::SHEET.'@page Cover:first {size:101px 60px}'

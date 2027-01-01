@@ -185,8 +185,8 @@ final class FirstPageResolver
             }
             $property = 'border-'.$side.'-width';
             $width = $style[$property][1] ?? null;
-            // Layout must still validate each term on the selected sheet, even when the terms cancel out.
-            $width = $width instanceof LengthSum ? $width->withoutCancellingViewportTerms() : $width;
+            // The selected sheet requires validation even for terms that cannot make the border width positive.
+            $width = $width instanceof LengthSum ? $width->forBorderSelection($font, $root) : $width;
             $borders[$property] = $width;
             $borderAxes |= $width?->viewportAxes() ?? 0;
         }
@@ -220,10 +220,8 @@ final class FirstPageResolver
                             $borderError ??= $error;
                         }
                     }
-                    $block = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
-                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0);
-                    // Content height is zero even if the unresolved border has zero width.
-                    $content[$key] = $borderError !== null && $block->height > 0 ? $borderError : $block;
+                    $content[$key] = FirstPageHeight::forBlock($values, $parent?->upperBound($name),
+                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0, $borderError);
                 } catch (InvalidArgumentException $error) {
                     $content[$key] = $error;
                 }

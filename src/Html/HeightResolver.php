@@ -13,6 +13,16 @@ final readonly class HeightResolver
 
     public function __invoke(string $name): FirstPageHeight
     {
+        $block = $this->upperBound($name);
+        if ($block->borderError !== null) {
+            throw $block->borderError;
+        }
+
+        return $block;
+    }
+
+    public function upperBound(string $name): FirstPageHeight
+    {
         return ($this->resolve)($name);
     }
 }

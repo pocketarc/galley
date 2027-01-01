@@ -177,15 +177,23 @@ final readonly class LengthSum
         return $axes;
     }
 
-    public function withoutCancellingViewportTerms(): self
+    public function forBorderSelection(ComputedFont $font, ComputedFont $root): self
     {
-        if (count($this->terms) < 2) {
+        if (!$this->usesViewport()) {
             return $this;
         }
-        $totals = $units = [];
+        $totals = $units = $bases = [];
+        $fixed = $this->fixedPx;
         foreach ($this->terms as $index => [$sign, $term]) {
             $viewport = $term->viewportTerm();
             if ($viewport === null) {
+                if (!$term->isZero()) {
+                    try {
+                        $fixed += $sign * $font->pixels($term, $root);
+                    } catch (InvalidArgumentException) {
+                        return $this;
+                    }
+                }
                 continue;
             }
             [$unit, $scale] = $viewport;
@@ -194,6 +202,10 @@ final readonly class LengthSum
                 return $this;
             }
             $units[$index] = $unit;
+            $bases[$unit] = $term;
+        }
+        if (self::alwaysNonpositive($fixed, $totals, $bases)) {
+            return self::zero();
         }
 
         $terms = $this->terms;
@@ -204,6 +216,27 @@ final readonly class LengthSum
         }
 
         return count($terms) === count($this->terms) ? $this : new self(array_values($terms), $this->fixedPx);
+    }
+
+    private static function alwaysNonpositive(int $fixed, array $totals, array $bases): bool
+    {
+        // The sum peaks at a corner because it's linear on either side of the diagonal where width equals height.
+        $limit = Paper::MAX_DIMENSION_PX;
+        foreach ([[1, 1], [1, $limit], [$limit, 1], [$limit, $limit]] as [$width, $height]) {
+            $sum = new LengthScale(abs($fixed), 1, $fixed < 0 ? -1 : 1);
+            foreach ($totals as $unit => $coefficient) {
+                $basis = $bases[$unit]->viewportBasis($width, $height);
+                $pixels = $coefficient->multiply($basis, 100);
+                if ($pixels === null || ($sum = $sum->plus($pixels, 1)) === null) {
+                    return false;
+                }
+            }
+            if ($sum->sign > 0 && $sum->numerator !== 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int

@@ -303,7 +303,7 @@ final class NamedPageCssTest extends TestCase
             $parent = new HeightResolver($height->axes, static function (string $name) use ($height, &$calls): FirstPageHeight {
                 ++$calls[$name];
 
-                return $height($name);
+                return $height->upperBound($name);
             });
             [$height] = $resolver->firstPageContext($block, $parent);
             $heights[] = $height;
@@ -349,6 +349,12 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([128, 'height:16px', 4, '50vh + 50svh - 100vh'])]
     #[TestWith([128, 'height:16px', 4, '100vh / 2 + -50dvh'])]
     #[TestWith([128, 'height:16px', 4, '12.5vmin * 2 - 25lvmin + 100vmax - 100vmax'])]
+    #[TestWith([128, 'height:16px', 4, '-100vh'])]
+    #[TestWith([128, 'height:16px', 4, '0px - 100vb - 1em'])]
+    #[TestWith([128, 'height:16px', 4, '100vh - 200dvh'])]
+    #[TestWith([128, 'height:16px', 4, '100vmin - 100vh'])]
+    #[TestWith([128, 'height:16px', 4, '1px - 100vh'])]
+    #[TestWith([128, 'height:16px', 4, '100vh - 100vmax + 1em - 16px'])]
     public function testSingleUsePageNamesResolveEachAncestorOncePerSize(
         int $sizes, string $heightRule = 'height:16px', int $defaultHeight = 4,
         string $border = '5vw - 10px',
@@ -416,6 +422,9 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['height:150px;border-bottom:solid calc(5vw + 10vh - 10vb)', [144, 142, 144, 146, 144], 3])]
     #[TestWith(['height:150px;border-top:solid calc(10vmax - 10vmin)', [150, 146, 146, 146, 146], 5])]
     #[TestWith(['height:150px;border-top:solid calc(25vh / 2 - 12.5vh + 1em)', [134, 134, 134, 134, 134], 1])]
+    #[TestWith(['height:150px;border-top:solid calc(16px - 10vh)', [146, 146, 150, 146, 142], 3])]
+    #[TestWith(['height:150px;border-bottom:solid calc(0px - -10vh)', [138, 138, 134, 138, 142], 3])]
+    #[TestWith(['height:150px;border-bottom:solid calc(10vmin - 10vh)', [150, 150, 150, 150, 150], 1])]
     public function testPercentageDescendantsReuseOnlyTheDimensionsTheirAncestorsNeed(
         string $style, array $expected, int $distinct,
     ): void {

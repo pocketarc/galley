@@ -62,7 +62,7 @@ final readonly class BlockHeight
             return ['min-height' => $heights['min-height']];
         }
 
-        return array_filter($heights, static fn (?int $value) => $value === $heights[$property]);
+        return array_filter($heights, static fn (int|float|null $value) => $value !== null && $value == $heights[$property]);
     }
 
     private static function resolveHeight(int|Length|null $value, ?int $basis): ?int

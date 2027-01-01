@@ -569,6 +569,7 @@ final class Stylesheet
     {
         return match (true) {
             $width instanceof LengthSum => max(0, $width->computed($font, $this->rootFont, $viewport)),
+            $width instanceof Length && $width->isZero() => 0,
             $width instanceof Length => $font->pixels($width, $this->rootFont, viewport: $viewport),
             default => Declarations::MEDIUM_LINE_WIDTH_PX,
         };

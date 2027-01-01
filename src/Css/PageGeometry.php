@@ -89,7 +89,7 @@ final readonly class PageGeometry
         return $numerator % $before === 0 ? intdiv($numerator, $before) : new LengthScale($numerator, $before);
     }
 
-    public static function limitProjection(int $before, int|float $projected, array $binding): int|float
+    public static function limitProjection(int|float $before, int|float $projected, array $binding): int|float
     {
         // A value that binds on neither sheet can only reduce the size change caused by swapping borders.
         $binding[] = $before;

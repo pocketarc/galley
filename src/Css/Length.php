@@ -143,9 +143,19 @@ final class Length
             return null;
         }
 
+        return [$this->unit, $this->coefficient()];
+    }
+
+    private function coefficient(): ?LengthScale
+    {
         $scale = new LengthScale(1, $this->denominator, $this->sign);
 
-        return [$this->unit, $scale->by($this->whole.'.'.$this->fraction, false, false)];
+        return $scale->by($this->whole.'.'.$this->fraction, false, false);
+    }
+
+    public function percentageScale(): LengthScale
+    {
+        return $this->coefficient()?->multiply(1, 100) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
     }
 
     public function viewportAxes(): int
