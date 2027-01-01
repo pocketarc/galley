@@ -132,6 +132,19 @@ final readonly class CounterSymbols
         return GeneratedText::literal($this->affixes['prefix'] ?? '', $this->format($number), $this->affixes['suffix'] ?? '. ');
     }
 
+    public function decimalFrom(): ?int
+    {
+        if ($this->fallback !== 'decimal' || $this->styles !== []) {
+            return null;
+        }
+
+        return match (true) {
+            $this->system === 'fixed' => $this->first + count($this->symbols),
+            $this->system === 'symbolic' && !in_array('', $this->symbols, true) => self::LIMIT * count($this->symbols) + 1,
+            default => null,
+        };
+    }
+
     public function period(): ?int
     {
         if ($this->system !== 'cyclic' || $this->ranges !== []) {

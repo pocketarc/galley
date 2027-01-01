@@ -297,16 +297,14 @@ final class PdfWriter
         return [self::serialize($objects, $infoId), $papers];
     }
 
-    public static function checkOpeningMargins(
+    public static function measureOpeningMargins(
         Paper $paper, array $rules, ?string $language, ?OpeningPagination $pagination = null,
-    ): void {
+    ): array {
         $counters = ['pages' => $pagination->completedPages ?? 0];
         self::applyPageCounters($counters, $rules);
-        if ($rules['boxes'] !== []) {
-            $strings = $pagination?->titles?->openingValues($rules['boxes'], $counters, $pagination->complete);
-            $layout = new MarginLayout($language, $strings);
-            iterator_count($layout->layers($paper, $rules['boxes'], $counters, beforePagination: !$pagination?->complete));
-        }
+        $strings = $pagination?->titles?->openingValues($rules['boxes'], $counters, $pagination->complete);
+
+        return new MarginLayout($language, $strings)->openingLabels($paper, $rules['boxes'], $counters, $pagination->complete ?? false);
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

@@ -18,6 +18,7 @@ use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Layout\LineBreaker;
+use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Paginator;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
@@ -33,6 +34,7 @@ final class FirstPageResolver
     private readonly WeakMap $percentageRows;
     private array $openingErrors = [];
     private array $deferredMargins = [];
+    private array $labelMeasurements = [];
     private array $pagination = [];
     private array $pendingChecks = [];
     private array $queuedChecks = [];
@@ -71,6 +73,7 @@ final class FirstPageResolver
             return $name;
         } finally {
             $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = $this->deferredMargins = [];
+            $this->labelMeasurements = [];
             $this->pendingChecks = $this->queuedChecks = $this->checkProgress = $this->pendingMargins = $this->pagination = [];
             $this->needsViewportCheck = false;
         }
@@ -650,17 +653,10 @@ final class FirstPageResolver
             $this->styles->pageOutlineFor($name, 0);
             if ($this->styles->needsPageNumbers) {
                 $rules = $this->styles->marginsFor($name, 0, viewport: $paper);
-                if (!array_any($rules['boxes'], static fn (array $box) => $box['content']->needsPagination())) {
-                    PdfWriter::checkOpeningMargins($paper, $rules, $this->language);
-                    return;
+                $this->checkMargins($name, $paper, $rules);
+                if (array_any($rules['boxes'], static fn (array $box) => $box['content']->needsPagination())) {
+                    $this->deferredMargins[$name] = $rules;
                 }
-                // Rejected sheets can share margin rules even after their layouts leave the cache.
-                $key = hash('sha256', serialize([$paper, $rules]));
-                $error = $this->checkOnce('initial:'.$key, fn () => PdfWriter::checkOpeningMargins($paper, $rules, $this->language));
-                if ($error !== null) {
-                    throw new InvalidArgumentException($error);
-                }
-                $this->deferredMargins[$name] = [$key, $rules];
             }
         });
         // The second pass reports a separate error for any earlier block that needs this sheet.
@@ -697,9 +693,29 @@ final class FirstPageResolver
         $geometry = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
         $error = $this->checkOnce($geometry, fn () => ($this->checkOpening)($name, $paper));
         if ($error === null && $this->measurePagination !== null && isset($this->deferredMargins[$name])) {
-            [$key, $rules] = $this->deferredMargins[$name];
-            return $this->checkOnce('labels:'.$key, function () use ($name, $paper, $geometry, $rules): void {
-                // Pages with different names can share a layout but use different counters for running titles.
+            return $this->checkOnce('labels:'.$name,
+                fn () => $this->checkMargins($name, $paper, $this->deferredMargins[$name], $geometry));
+        }
+
+        return $error;
+    }
+
+    private function checkMargins(string $name, Paper $paper, array $rules, ?string $geometry = null): void
+    {
+        // Pages with different names can share a layout but use different counters for running titles.
+        $inputs = [$geometry, $paper->widthPx, $rules['reset'], $rules['increment'], $rules['set']];
+        $dimensions = array_flip([...Declarations::PAGE_DIMENSIONS, 'margin', 'padding', 'border-width',
+            'box-sizing', 'line-height', 'text-align']);
+        $bounds = [];
+        foreach ($rules['boxes'] as $position => $box) {
+            $inputs[$position] = [$box['content'], $box['font'], $box['font-size'],
+                $box['word-spacing'], $box['letter-spacing'], $box['text-transform']];
+            $bounds[$position] = array_intersect_key($box, $dimensions);
+        }
+        $key = hash('sha256', serialize($inputs));
+        $error = $this->checkOnce('measure:'.$key, function () use ($key, $name, $paper, $geometry, $rules): void {
+            $pagination = null;
+            if ($geometry !== null) {
                 $pagination = $this->pagination[$geometry] ?? ($this->measurePagination)($name, $paper);
                 if ($pagination->titles === null) {
                     $this->pagination[$geometry] = $pagination;
@@ -707,11 +723,19 @@ final class FirstPageResolver
                     // Each cached layout can retain the full running title and trial document.
                     self::rememberGeometry($this->pagination, $geometry, $pagination);
                 }
-                PdfWriter::checkOpeningMargins($paper, $rules, $this->language, $pagination);
+            }
+            $this->labelMeasurements[$key] = PdfWriter::measureOpeningMargins($paper, $rules, $this->language, $pagination);
+        });
+        if ($error === null) {
+            // Rejected sheets can share margin rules even after their layouts leave the cache.
+            $layoutKey = hash('sha256', serialize([$key, $paper, $bounds]));
+            $error = $this->checkOnce('margins:'.$layoutKey, function () use ($paper, $rules, $key): void {
+                new MarginLayout($this->language)->checkOpening($paper, $rules['boxes'], ...$this->labelMeasurements[$key]);
             });
         }
-
-        return $error;
+        if ($error !== null) {
+            throw new InvalidArgumentException($error);
+        }
     }
 
     private function openingRowFits(string $name, Paper $paper, ?string $firstPage, int $minimum): bool

@@ -90,8 +90,54 @@ final class MarginBoxBorderTest extends PaginationTestCase
     public function testTheDecimalFallbackCanFitWhenTheLastRomanNumeralDoesNot(): void
     {
         $content = MarginContent::parse('counter(pages, upper-roman)', []);
-        $label = new DeferredLabel(new LineBreaker(Font::Helvetica, 16), TextTransform::None, null);
-        self::assertSame('4000', $label->narrowest($content->fragments([], null, true), 3999, 4));
+        $breaker = new LineBreaker(Font::Helvetica, 16);
+        $label = new DeferredLabel($breaker, TextTransform::None, null, 36, $content->fragments([], null, true));
+        self::assertSame([3999, 4000], iterator_to_array(DeferredLabel::counts([$label], 3999), false));
+        self::assertSame($breaker->advanceIfFits('4000', 36000), $label->measure(4000)[0]);
+        $this->expectException(InvalidArgumentException::class);
+        $label->measure(3999);
+    }
+
+    #[TestWith([20])]
+    #[TestWith([5000])]
+    public function testAnOversizedLiteralStopsMeasurementBeforeTheSymbolicCounter(int $length): void
+    {
+        $parts = static function () use ($length): iterable {
+            $content = MarginContent::parse("\x1f0\x1f counter(pages, symbols(\x1f1\x1f))", [str_repeat('W', $length), 'X']);
+            foreach ($content->fragments([], null, true) as $fragment) {
+                self::assertIsString($fragment);
+                yield $fragment;
+            }
+        };
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The text in the page margin must fit on one line');
+        new DeferredLabel(new LineBreaker(Font::Helvetica, 16), TextTransform::None, null, 110, $parts());
+    }
+
+    public function testALongLiteralIsMeasuredOnceForAllSymbolicCounts(): void
+    {
+        $text = str_repeat('W', 1000);
+        $content = MarginContent::parse("\x1f0\x1f counter(pages, symbols(\x1f1\x1f))", [$text, 'X']);
+        $breaker = new LineBreaker(Font::Helvetica, 16);
+        $label = new DeferredLabel($breaker, TextTransform::None, null, 18000, $content->fragments([], null, true));
+        $counts = iterator_to_array(DeferredLabel::counts([$label], 0), false);
+        self::assertSame([...range(1, 61), 100, 1000], $counts);
+        self::assertStringNotContainsString($text, serialize($label));
+        foreach ($counts as $count) {
+            $suffix = $count <= 60 ? str_repeat('X', $count) : strval($count);
+            self::assertSame($breaker->advanceIfFits($text.$suffix, 18000000), $label->measure($count)[0]);
+        }
+    }
+
+    public function testCyclicCountersRepeatTogetherAtTheirLeastCommonMultiple(): void
+    {
+        $labels = [];
+        foreach (["\x1f0\x1f \x1f1\x1f", "\x1f0\x1f \x1f1\x1f \x1f2\x1f"] as $symbols) {
+            $content = MarginContent::parse('counter(pages, symbols(cyclic '.$symbols.'))', ['W', 'i', 'M']);
+            $labels[] = new DeferredLabel(new LineBreaker(Font::Helvetica, 16), TextTransform::None,
+                null, 110, $content->fragments([], null, true));
+        }
+        self::assertSame(range(9, 14), iterator_to_array(DeferredLabel::counts($labels, 9), false));
     }
 
     public function testAnOversizedCyclicSymbolFallsBackToDecimal(): void
@@ -152,6 +198,43 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('whole number of pixels');
         Pdf::html($html);
+    }
+
+    #[TestWith(['counter(pages, symbols(cyclic "W" "i"))', 'counter(pages, symbols(cyclic "i" "W"))', ''])]
+    #[TestWith(['counter(pages, symbols(cyclic "W" "i"))', 'counter(pages, symbols(cyclic "W" "i"))', 'Cover'])]
+    #[TestWith(['string(title)', 'counter(pages, symbols(cyclic "i" "W"))', ''])]
+    #[TestWith(['string(title)', 'counter(pages, symbols(cyclic "W" "i"))', 'Cover'])]
+    public function testAllMarginBoxesNeedACommonPageCount(string $left, string $right, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-left {font:16px Helvetica;content:'.$left.';width:9px}'
+            .'@top-right {font:16px Helvetica;content:'.$right.';width:9px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title counter(pages, symbols(cyclic "W" "i"))}'
+            .'p {break-before:page} p:last-child {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div>'.str_repeat('<p>A</p>', 9);
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith(['counter(pages)', 'text-align:left', ''])]
+    #[TestWith(['counter(pages)', 'text-align:right', 'Cover'])]
+    #[TestWith(['counter(pages)', 'text-align:center', 'Cover'])]
+    #[TestWith(['counter(pages)', 'text-align:right;text-align-last:left', ''])]
+    #[TestWith(['counter(pages)', 'text-align:left;padding-left:1px', 'Cover'])]
+    #[TestWith(['counter(pages, symbols(cyclic "" "W"))', 'text-align:left', 'Cover'])]
+    #[TestWith(['"W " counter(pages)', 'text-align-last:justify', ''])]
+    public function testADeferredLabelMustStartInsideTheSheet(string $content, string $style, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-left {font:16px Helvetica;content:'.$content.';width:40px;text-indent:-1px;'.$style.'}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} p {break-before:page} p:last-child {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div>'.str_repeat('<p>A</p>', 9);
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
     }
 
     #[TestWith(['first', '', ''])]
@@ -245,6 +328,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
     {
         $css = '@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title);font:16px Helvetica;width:9px}}'
             .'@page First {counter-set:page 10} @page Second {counter-set:page 2} @page Third {counter-set:page 11}'
+            .'@page Wide {counter-set:page 10;@top-center {width:40px}}'
             .'@page Tall {size:110px 150px} @page Narrow {size:100px 140px}'
             .'div {border-top:solid calc(12px - 10vw);string-set:title counter(page)}';
         $html = '<!doctype html><style>'.$css.'</style><div></div>A';
@@ -259,6 +343,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
             });
         $block = $document->querySelector('div');
         self::assertFalse($resolver->reservesSpace($block, pageName: 'First'));
+        self::assertTrue($resolver->reservesSpace($block, pageName: 'Wide'));
         self::assertTrue($resolver->reservesSpace($block, pageName: 'Second'));
         self::assertFalse($resolver->reservesSpace($block, pageName: 'Third'));
         self::assertTrue($resolver->reservesSpace($block, pageName: 'Tall'));
@@ -288,19 +373,21 @@ final class MarginBoxBorderTest extends PaginationTestCase
         }
     }
 
-    #[TestWith([1])]
-    #[TestWith([9])]
-    #[TestWith([32])]
-    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(int $sizes): void
+    #[TestWith([1, 128, false])]
+    #[TestWith([9, 128, false])]
+    #[TestWith([9, 2, true])]
+    #[TestWith([32, 128, false])]
+    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(int $sizes, int $words, bool $varyWidth): void
     {
         $pages = $blocks = '';
         for ($i = 0; $i < 32; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;@top-center {content:string(title);width:9px}}';
+            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;@top-center {content:string(title);'
+                .'color:'.sprintf('#%06x', $i).';width:'.($varyWidth ? 9 + $i : 9).'px}}';
             $blocks .= '<p style="page:Cover'.$i.'"></p>';
         }
         $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
             .'section {string-set:title content()} p {border-top:solid calc(12px - 10vw)}</style>'
-            .'<section>'.$blocks.str_repeat('WW ', 128).'</section>';
+            .'<section>'.$blocks.str_repeat('WW ', $words).'</section>';
         $document = HTMLDocument::createFromString($html);
         $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
         $titles = new WeakMap();

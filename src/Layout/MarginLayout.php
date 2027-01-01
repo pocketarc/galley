@@ -13,8 +13,8 @@ use PocketArc\Galley\Paper;
 
 final class MarginLayout
 {
-    private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
-    private const string LABEL_LENGTH_ERROR = 'The text in the page margin must fit on one line. The complete label exceeds the %d-character limit.';
+    public const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
+    public const string LABEL_LENGTH_ERROR = 'The text in the page margin must fit on one line. The complete label exceeds the %d-character limit.';
     private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
         .' Any label must fit within the height of the box\'s content area.';
 
@@ -43,7 +43,60 @@ final class MarginLayout
         }
     }
 
-    public function layers(Paper $paper, array $boxes, array $counters, bool $beforePagination = false): Generator
+    private function breaker(array $box): LineBreaker
+    {
+        $key = implode(':', [$box['font']->value, $box['font-size'], $box['line-height'], $box['word-spacing'], $box['letter-spacing']]);
+
+        return $this->breakers[$key] ??= new LineBreaker($box['font'], $box['font-size'], $box['line-height'],
+            $box['word-spacing'], $box['letter-spacing']);
+    }
+
+    public function openingLabels(Paper $paper, array $boxes, array $counters, bool $complete): array
+    {
+        $labels = [];
+        foreach ($boxes as $name => $box) {
+            $fragments = $box['content']->fragments($counters, $this->strings, !$complete);
+            $labels[$name] = new DeferredLabel($this->breaker($box), $box['text-transform'], $this->language,
+                $paper->widthPx, $fragments);
+        }
+
+        return [$counters['pages'], $labels];
+    }
+
+    public function checkOpening(Paper $paper, array $boxes, int $completedPages, array $labels): void
+    {
+        // All margin boxes on a sheet must fit at the same page count.
+        $checked = [];
+        $error = null;
+        foreach (DeferredLabel::counts($labels, $completedPages) as $count) {
+            try {
+                $measurements = [];
+                foreach ($labels as $name => $label) {
+                    $measurements[$name] = $label->measure($count);
+                }
+                // Page counts with identical label measurements produce identical box positions.
+                $key = serialize($measurements);
+                if (isset($checked[$key])) {
+                    continue;
+                }
+                $checked[$key] = true;
+                iterator_count($this->layout($paper, $boxes, [], $measurements));
+
+                return;
+            } catch (InvalidArgumentException $exception) {
+                $error ??= $exception;
+            }
+        }
+
+        throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
+    }
+
+    public function layers(Paper $paper, array $boxes, array $counters): Generator
+    {
+        yield from $this->layout($paper, $boxes, $counters, null);
+    }
+
+    private function layout(Paper $paper, array $boxes, array $counters, ?array $measurements): Generator
     {
         $rows = [
             'top' => [0, $paper->marginTopPx],
@@ -58,25 +111,29 @@ final class MarginLayout
         $lines = $advances = $insets = $lineHeights = [];
         $widths = $heights = $horizontal = $vertical = [];
         foreach ($boxes as $name => $box) {
-            $font = $box['font'];
-            $size = $box['font-size'];
-            $word = $box['word-spacing'];
-            $letter = $box['letter-spacing'];
-            $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
-            $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
-            // A word can span several strings and counter values.
-            $content = $box['content'];
-            $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
-            $deferred = $beforePagination && $content->needsPagination($this->strings);
-            if ($deferred) {
-                $label = new DeferredLabel($breaker, $box['text-transform'], $this->language);
-                $text = $label->narrowest($content->fragments($counters, $this->strings, true), $counters['pages'], $limit)
-                    ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
+            $deferred = false;
+            if ($measurements !== null) {
+                [$advance, $length, , $deferred] = $measurements[$name];
             } else {
+                $breaker = $this->breaker($box);
+                // A word can span several strings and counter values.
+                $content = $box['content'];
+                $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
                 $original = $content->text($counters, $this->strings, $limit)
                     ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
                 $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
                 $text = $run->display('', $this->language);
+                $length = strlen($text);
+                // With negative margins, a label's advance can reach the full sheet width.
+                $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
+                    ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+                if ($length > 0) {
+                    $lines[$name] = new TextLine($text, 0, $breaker->baseline, $box['font-size'],
+                        color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $box['word-spacing'] : 0,
+                        letterSpacingPx: $length > 1 ? $box['letter-spacing'] : 0, original: $text === $original ? null : $original,
+                        font: $box['font'], baselineOffsetPx: $breaker->baseline,
+                        decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
+                }
             }
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;
@@ -86,16 +143,13 @@ final class MarginLayout
             foreach ($box['padding'] as $i => $padding) {
                 $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
             }
-            // With negative margins, a label's advance can reach the full sheet width.
-            $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
-                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
-            $lineHeight = $text === '' ? ($deferred ? null : 0) : $box['line-height'];
+            $lineHeight = $length === 0 ? ($deferred ? null : 0) : $box['line-height'];
             $advances[$name] = max(0, $advance);
             // Percentage indents count as zero during intrinsic sizing because the final box width is still unknown.
             $indent = $box['text-align']->indent;
             $measured = !$lineHeight ? 0 : max(0, $advances[$name] + ($indent?->labelOffset() ?? 0) * 1000);
             $lineHeights[$name] = $lineHeight;
-            $minimum = $beforePagination && $indent !== null
+            $minimum = $measurements !== null && $indent !== null
                 ? $indent->minimumLabelWidth($measured) ?? throw new InvalidArgumentException(self::WIDTH_ERROR)
                 : $measured;
             $x = self::dimension($box, 'width', $width, $insets[$name], $deferred ? null : $measured, $minimum);
@@ -112,13 +166,6 @@ final class MarginLayout
             } else {
                 $heights[$name] = $y;
             }
-            if (!$deferred && $text !== '') {
-                $lines[$name] = new TextLine($text, 0, $breaker->baseline, $size,
-                    color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
-                    letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
-                    font: $font, baselineOffsetPx: $breaker->baseline,
-                    decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
-            }
         }
 
         foreach (['top', 'bottom'] as $edge) {
@@ -130,12 +177,14 @@ final class MarginLayout
                 $paper->marginTopPx, $columnHeight, self::HEIGHT_ERROR, $paper->heightPx);
         }
 
-        uasort($boxes, static fn (array $a, array $b) => $a['z-index'] <=> $b['z-index']);
+        if ($measurements === null) {
+            uasort($boxes, static fn (array $a, array $b) => $a['z-index'] <=> $b['z-index']);
+        }
         foreach ($boxes as $name => $box) {
             $items = [];
             $label = self::placeLabel($paper, $box, $insets[$name], $horizontal[$name] ?? null, $vertical[$name] ?? null,
-                $lines[$name] ?? null, $advances[$name], $lineHeights[$name]);
-            if ($beforePagination) {
+                $lines[$name] ?? null, $advances[$name], $lineHeights[$name], $measurements[$name] ?? null);
+            if ($measurements !== null) {
                 continue;
             }
             [$left, $width] = $horizontal[$name];
@@ -169,7 +218,7 @@ final class MarginLayout
 
     private static function placeLabel(
         Paper $paper, array $box, array $insets, ?array $horizontal, ?array $vertical,
-        ?TextLine $line, int $advance, ?int $lineHeight,
+        ?TextLine $line, int $advance, ?int $lineHeight, ?array $measurement,
     ): ?TextLine {
         MarginDimension::checkSheet($horizontal, $paper->widthPx);
         MarginDimension::checkSheet($vertical, $paper->heightPx);
@@ -188,17 +237,18 @@ final class MarginLayout
         if ($remaining < 0) {
             throw new InvalidArgumentException(self::WIDTH_ERROR);
         }
-        if ($line === null) {
-            return null;
-        }
         $space = $remaining / ($scale * 1000);
         // Margin labels occupy one line, so text-align-last always applies.
-        [$shift, $word, $letter] = $box['text-align']->offsets($line->text, $space, wraps: false);
+        if ($line === null) {
+            $shift = $box['text-align']->labelShift($measurement[1], $measurement[2], $space);
+        } else {
+            [$shift, $word, $letter] = $box['text-align']->offsets($line->text, $space, wraps: false);
+        }
         $x = $left + $insetLeft + $indent + $shift;
         if (round($x, 9) < 0) {
             throw new InvalidArgumentException(self::WIDTH_ERROR);
         }
-        if ($vertical === null) {
+        if ($vertical === null || $line === null) {
             return null;
         }
         $y = $vertical[0] + $insetTop + $line->baselinePx + match ($box['vertical-align']) {

@@ -52,13 +52,24 @@ final readonly class TextAlignment
             return [$align->offset($free), 0, 0];
         }
 
+        return $this->justifiedOffsets(strlen($line), substr_count($line, ' '), $free, $last);
+    }
+
+    public function labelShift(int $length, int $spaces, int|float $free): int|float
+    {
+        $last = $this->all->lastLine($this->last);
+
+        return $last === TextAlign::Justify ? $this->justifiedOffsets($length, $spaces, $free, $last)[0] : $last->offset($free);
+    }
+
+    private function justifiedOffsets(int $length, int $spaces, int|float $free, TextAlign $last): array
+    {
         if ($this->method === 'inter-character') {
-            $gaps = strlen($line) - 1;
+            $gaps = $length - 1;
             if ($gaps > 0) {
                 return [0, 0, $free / $gaps];
             }
         } elseif ($this->method !== 'none') {
-            $spaces = substr_count($line, ' ');
             if ($spaces > 0) {
                 return [0, $free / $spaces, 0];
             }

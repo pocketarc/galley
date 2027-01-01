@@ -15,141 +15,200 @@ use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\PdfWriter;
 
-final readonly class DeferredLabel
+final class DeferredLabel
 {
-    public function __construct(
-        private LineBreaker $breaker,
-        private TextTransform $transform,
-        private ?string $language,
-    ) {}
+    private array $parts = [];
+    private array $styles = [];
+    private ?array $fixed = null;
+    private readonly int $limit;
+    private readonly int $spaceWidth;
+    private readonly bool $dutch;
+    private bool $incomplete = false;
 
-    public function narrowest(iterable $fragments, int $completedPages, int $limit): ?string
-    {
-        $parts = $styles = [];
-        $remaining = $limit;
+    public function __construct(
+        private readonly LineBreaker $breaker,
+        private readonly TextTransform $transform,
+        private readonly ?string $language,
+        private readonly int $widthPx,
+        iterable $fragments,
+    ) {
+        $this->limit = $breaker->maxMarginCharacters($widthPx);
+        $this->spaceWidth = $breaker->advanceIfFits(' ', PHP_INT_MAX >> 2);
+        $this->dutch = $transform === TextTransform::Capitalize && Language::isDutch($language);
+        $remaining = $this->limit;
+        $minimum = 0;
+        $hasText = false;
         foreach ($fragments as $part) {
             if ($part instanceof CounterReference) {
-                $styles[] = $part->style;
-            } elseif (is_string($part)) {
-                if ($part === '') {
+                $this->styles[] = $part->style;
+            } elseif ($part === null) {
+                $this->incomplete = true;
+            } elseif ($part === '') {
+                continue;
+            } else {
+                $part = $this->fragment($part, $remaining, null);
+                $remaining -= $part['length'];
+                if ($part['length'] > 0) {
+                    $minimum += min($part['widths']) + ($hasText ? 1000 * $breaker->letterSpacingPx : 0);
+                    $hasText = true;
+                    if ($minimum > $widthPx * 1000) {
+                        throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
+                    }
+                }
+            }
+            $this->parts[] = $part;
+        }
+        if ($this->styles === []) {
+            $this->fixed = $this->measure(1);
+            $this->parts = [];
+        }
+    }
+
+    public static function counts(array $labels, int $completedPages): iterable
+    {
+        $start = max(1, $completedPages);
+        $period = 1;
+        $decimal = false;
+        $variableUntil = 1;
+        foreach ($labels as $label) {
+            foreach ($label->styles as $style) {
+                if ($style === CounterStyle::Decimal || $style === CounterStyle::LeadingZero) {
+                    $decimal = true;
+                } elseif ($style === CounterStyle::LowerRoman || $style === CounterStyle::UpperRoman) {
+                    $variableUntil = max($variableUntil, 4000);
+                    $decimal = true;
+                } elseif ($style instanceof CounterSymbols && ($from = $style->decimalFrom()) !== null) {
+                    // Once all custom counters fall back to decimal, only the digit count affects their widths.
+                    $variableUntil = max($variableUntil, $from);
+                    $decimal = true;
+                } elseif ($style instanceof CounterSymbols && ($cycle = $style->period()) !== null) {
+                    $divisor = $period;
+                    $remainder = $cycle;
+                    while ($remainder !== 0) {
+                        [$divisor, $remainder] = [$remainder, $divisor % $remainder];
+                    }
+                    $period = min(PdfWriter::MAX_PAGES, intdiv($period, $divisor) * $cycle);
+                } else {
+                    $variableUntil = PdfWriter::MAX_PAGES + 1;
+                }
+            }
+        }
+        while ($start < $variableUntil && $start <= PdfWriter::MAX_PAGES) {
+            yield $start++;
+        }
+        // All decimal digits have equal width in each built-in font.
+        while ($start <= PdfWriter::MAX_PAGES) {
+            $next = $decimal ? 10 ** strlen(strval($start)) : PdfWriter::MAX_PAGES + 1;
+            $end = min($start + $period, $next, PdfWriter::MAX_PAGES + 1);
+            for ($count = $start; $count < $end; ++$count) {
+                yield $count;
+            }
+            $start = $next;
+        }
+    }
+
+    public function measure(int $pages): array
+    {
+        if ($this->fixed !== null) {
+            return $this->fixed;
+        }
+        $width = $length = $spaces = 0;
+        $space = false;
+        $before = '';
+        $letter = 1000 * $this->breaker->letterSpacingPx;
+        foreach ($this->parts as $part) {
+            if ($part === null) {
+                $before = null;
+                continue;
+            }
+            if ($part instanceof CounterReference) {
+                $value = $part->format(['pages' => $pages]);
+                if ($value === '') {
                     continue;
                 }
-                $remaining -= MarginContent::minimumCharacters($part);
-                if ($remaining < 0) {
-                    return null;
-                }
+                $part = $this->fragment($value, $this->limit - $length, $space && $before !== null ? '' : $before);
             }
-            $parts[] = $part;
-        }
-
-        $best = $error = null;
-        $width = PHP_INT_MAX >> 2;
-        foreach ($this->counts($styles, max(1, $completedPages)) as $count) {
-            $label = MarginContent::join($parts, $limit, $count);
-            if ($label === null) {
+            $join = $space || $part['leading'];
+            $space = $part['trailing'];
+            if ($part['leading'] || ($join && $before !== null)) {
+                $before = '';
+            }
+            if ($part['length'] === 0) {
                 continue;
             }
+            if ($length > 0) {
+                // Letter spacing applies across fragment boundaries within a label.
+                $width += $letter;
+                if ($join) {
+                    ++$length;
+                    ++$spaces;
+                    $width += $this->spaceWidth + $letter;
+                }
+            }
+            $context = $this->transform === TextTransform::Capitalize ? $before : '';
+            $width += $context === null ? min($part['widths'])
+                : ($part['widths'][$context] ?? throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR));
+            $length += $part['length'];
+            $spaces += $part['spaces'];
+            if ($width > $this->widthPx * 1000 || $length > $this->limit) {
+                throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
+            }
+            if ($this->transform === TextTransform::Capitalize) {
+                $before = $this->context($before, $part['suffix']);
+            }
+        }
+
+        return [max(0, $width), $length, $spaces, $this->incomplete];
+    }
+
+    private function fragment(string $value, int $remaining, ?string $before): array
+    {
+        [$leading, $text, $trailing] = MarginContent::split($value, $remaining)
+            ?? throw new InvalidArgumentException(sprintf(MarginLayout::LABEL_LENGTH_ERROR, $this->limit));
+        // Only a word boundary before a fixed fragment can change its capitalization.
+        $contexts = match (true) {
+            $this->transform !== TextTransform::Capitalize || $leading => [''],
+            $before !== null => [$before],
+            $this->dutch => ['', 'a', "a'", 'i'],
+            default => ['', 'a', "a'"],
+        };
+        $run = new TextRun($text, $this->transform, Color::BLACK);
+        $widths = [];
+        $error = null;
+        foreach ($contexts as $context) {
             try {
-                $display = $this->display(...$label);
+                $display = $run->display($context, $this->language, $this->language);
+                $width = $this->breaker->advanceIfFits($display, $this->widthPx * 1000);
+                if ($width !== null) {
+                    $widths[$context] = $width;
+                }
             } catch (InvalidArgumentException $exception) {
                 $error = $exception;
-                continue;
-            }
-            if ($display === '') {
-                return '';
-            }
-            $advance = $this->breaker->advanceIfFits($display, $width);
-            if ($advance !== null) {
-                $best = $display;
-                $width = $advance;
             }
         }
-        if ($best === null && $error !== null) {
-            throw $error;
+        if ($widths === []) {
+            throw $error ?? new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
         }
 
-        return $best;
+        return [
+            'leading' => $leading, 'trailing' => $trailing, 'length' => strlen($text),
+            'spaces' => substr_count($text, ' '), 'suffix' => substr($text, -3), 'widths' => $widths,
+        ];
     }
 
-    private function counts(array $styles, int $minimum): iterable
+    private function context(?string $before, string $suffix): ?string
     {
-        $roman = $alpha = false;
-        $period = null;
-        $last = PdfWriter::MAX_PAGES;
-        foreach ($styles as $style) {
-            if ($style instanceof CounterSymbols) {
-                $cycle = $style->period();
-                if ($cycle === null || ($period !== null && $period !== $cycle)) {
-                    yield from self::range($minimum, $last);
-                    return;
-                }
-                $period = $cycle;
-            } elseif ($style === CounterStyle::UpperRoman || $style === CounterStyle::LowerRoman) {
-                $roman = true;
-            } elseif ($style === CounterStyle::UpperAlpha || $style === CounterStyle::LowerAlpha) {
-                $alpha = true;
-            }
+        if ($before === null && ($suffix === "'" || ($this->dutch && strtolower($suffix) === 'i'))) {
+            return null;
+        }
+        $end = $before.$suffix;
+        if ($this->dutch && preg_match("/(?<![a-z0-9_])(?<![a-z0-9_]')i$/i", $end)) {
+            return 'i';
+        }
+        if (preg_match("/[a-z0-9_]'$/i", $end)) {
+            return "a'";
         }
 
-        if (!$roman && !$alpha) {
-            yield from self::range($minimum, min($last, $minimum + ($period ?? 1) - 1));
-            return;
-        }
-        $dutch = $this->transform === TextTransform::Capitalize && Language::isDutch($this->language);
-        if ($period !== null || $alpha || $dutch) {
-            if ($period === null && !$roman && !$dutch && $minimum === 1) {
-                $last = 26;
-            }
-            yield from self::range($minimum, $last);
-            return;
-        }
-
-        // Larger page counts can have narrower Roman numerals. Counts above 3999 use decimal digits.
-        yield $minimum;
-        if ($minimum < 4000) {
-            // After the first differing decimal digit, each remaining nonzero digit adds to the Roman numeral.
-            for ($place = 1; $place <= 1000; $place *= 10) {
-                $next = (intdiv($minimum, $place) + 1) * $place;
-                $end = min(4000, (intdiv($minimum, 10 * $place) + 1) * 10 * $place);
-                for ($number = $next; $number < $end; $number += $place) {
-                    yield $number;
-                }
-            }
-            yield 4000;
-        }
-    }
-
-    private static function range(int $first, int $last): iterable
-    {
-        for ($number = $first; $number <= $last; ++$number) {
-            yield $number;
-        }
-    }
-
-    private function display(string $text, array $gaps): string
-    {
-        if ($gaps === [] || $this->transform !== TextTransform::Capitalize) {
-            return new TextRun($text, $this->transform, Color::BLACK)->display('', $this->language);
-        }
-
-        // The missing string may determine whether the next letter starts a word.
-        $offset = array_shift($gaps);
-        $display = new TextRun(substr($text, 0, $offset), $this->transform, Color::BLACK)->display('', $this->language);
-        $gaps[] = strlen($text);
-        foreach ($gaps as $end) {
-            $run = new TextRun(substr($text, $offset, $end - $offset), $this->transform, Color::BLACK);
-            $offset = $end;
-            $part = $run->display('a', $this->language);
-            try {
-                $initial = $run->display('', $this->language);
-            } catch (InvalidArgumentException) {
-                $display .= $part;
-                continue;
-            }
-            $width = $this->breaker->advanceIfFits($part, PHP_INT_MAX >> 2);
-            $display .= $this->breaker->advanceIfFits($initial, $width) === null ? $part : $initial;
-        }
-
-        return $display;
+        return preg_match('/[a-z0-9_]$/i', $end) ? 'a' : '';
     }
 }
