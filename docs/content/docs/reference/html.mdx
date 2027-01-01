@@ -1839,7 +1839,7 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 
 ### Inline vertical alignment
 
-`vertical-align` sets the position of inline text relative to its parent's baseline. It leaves the font size unchanged. A shift can increase the line height and move a line to the next sheet.
+`vertical-align` sets the position of inline text relative to its parent's baseline. It leaves the font size unchanged. A shift can make a line tall enough to push the next line onto a new sheet.
 
 | Value | Position |
 | --- | --- |
@@ -1847,9 +1847,14 @@ Here the line with the price takes 36 pixels. A line with only ordinary text tak
 | `super` | Up by one third of the parent's font size, rounded to the nearest pixel. |
 | `sub` | Down by one fifth of the parent's font size, rounded to the nearest pixel. |
 | Signed length | Up for positive values and down for negative values. Zero leaves the baseline unchanged. |
-| Signed percentage | As for lengths, measured against the element's own `line-height`. |
+| Signed percentage | As for lengths, measured against the inline element's own `line-height`. |
+| [Calculation](#calculations-for-text) | With `line-height: 32px`, `calc(25% - 2px)` raises the text by 6 pixels. With `line-height: 16px`, it raises the text by 2 pixels. |
 
-Lengths and percentages must resolve to whole pixels. For example, `vertical-align: 25%` raises text with a 32-pixel line height by 8 pixels.
+Lengths and percentages must resolve to whole pixels. A taller neighbor on the same line leaves the percentage shift unchanged.
+
+The [shorthand](https://drafts.csswg.org/css-inline-3/#propdef-vertical-align) accepts up to one value from each of three groups, in any order. You can combine `first` or `last`, `baseline` or `alphabetic`, and one shift (`sub`, `super`, a length, a percentage or a calculation). Galley uses a single alphabetic baseline for inline text, so `last alphabetic 4px` and `4px` both raise the text by four pixels.
+
+The closing `)` or `%` ends the shift, so the next keyword can follow immediately. Galley accepts both `vertical-align: calc(25% - 2px)last` and `vertical-align: 25%baseline`. A length needs a separator before a keyword because `2pxlast` has the unknown unit `pxlast`. Inside `calc()`, binary `+` and `-` require whitespace on both sides.
 
 ```html
 <p style="font: 30px monospace">H<sub>2</sub>O</p>
@@ -1860,7 +1865,7 @@ Both digits use a [smaller font](/reference/html/#font-size-keywords) of 25 pixe
 
 The PDF contains both digits as ordinary text. Copying the second example gives `Area in m2`. The paragraph tag contains no separate tag for the exponent.
 
-Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length or percentage and recalculates `sub` or `super` from its parent's font size.
+Nested shifts add up. A child with `vertical-align: baseline` stays level with its parent, even if the parent is a superscript. The property does not inherit by default. Both `initial` and `unset` select `baseline`. With `inherit`, the child applies the parent's computed shift again. It uses the same pixel distance for a length, percentage or calculation and recalculates `sub` or `super` from its parent's font size.
 
 A [text decoration](/reference/html/#text-decorations) follows the baseline of the element that starts it. For example, an underline on a paragraph stays level under a superscript. An underline on the superscript itself moves up with the text.
 
@@ -3634,9 +3639,9 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `font-size`, `line-height`, `text-indent`, `letter-spacing`, `word-spacing` and [`tab-size`](#tab-stops), [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
+For `font-size`, `line-height`, inline [`vertical-align`](#inline-vertical-alignment), `text-indent`, `letter-spacing`, `word-spacing` and [`tab-size`](#tab-stops), [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
 
-For `font-size`, indentation and spacing, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
+For `font-size`, inline `vertical-align`, indentation and spacing, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
 
 For `line-height`, each term must be a length or percentage unless the whole expression uses only numbers. Galley rejects mixed sums such as `calc(1.5 + 0px)`. Neither `font-size` nor `line-height` accepts [viewport units](#viewport-units).
 
@@ -3654,7 +3659,7 @@ A calculated font size or line height must resolve to a whole number of pixels f
 
 Galley stores multiplication and division factors and all operands in numeric `line-height` and `tab-size` calculations as integer fractions. After Galley removes trailing fractional zeros, each factor or numeric operand may have up to 18 decimal places on 64-bit PHP. Its digits before and after the decimal point, taken together, must fit in a PHP integer. Every intermediate numerator and denominator must also fit in a PHP integer.
 
-The six properties inherit independently. Children inherit the computed font size in pixels. For [`line-height`](#root-line-height), they inherit `normal`, a unitless multiplier or the computed height in pixels.
+Only `vertical-align` requires an explicit `inherit` to pass a calculated value to a child. The child repeats the shift in pixels. The other six properties inherit independently. Children inherit the computed font size in pixels. For [`line-height`](#root-line-height), they inherit `normal`, a unitless multiplier or the computed height in pixels.
 
 For indentation and spacing, length terms keep the value computed where they were declared, while percentage terms resolve in the inheriting block or text context described above. A numeric `tab-size` stays a number of spaces. A `tab-size` length keeps its computed pixel value.
 

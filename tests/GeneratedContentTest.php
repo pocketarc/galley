@@ -171,6 +171,7 @@ final class GeneratedContentTest extends TestCase
 
     #[TestWith(['color:currentColor; background-color:#ffc; text-decoration:underline dotted'])]
     #[TestWith(['font-size:150%;line-height:1.5; font-weight:normal; vertical-align:super'])]
+    #[TestWith(['line-height:24px; vertical-align:calc(25% - 2px) baseline first'])]
     #[TestWith(['font-family:Helvetica; font-style:italic; text-transform:uppercase'])]
     #[TestWith(['font:inherit; text-transform:initial; color:unset; vertical-align:inherit'])]
     #[TestWith(['white-space:pre-wrap; tab-size:2; word-break:break-all'])]

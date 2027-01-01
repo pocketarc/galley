@@ -56,7 +56,7 @@ final class Declarations
             $value = trim($parts[2]);
             if (!in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
-                'font-size', 'line-height', 'font',
+                'font-size', 'line-height', 'font', 'vertical-align',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -596,7 +596,7 @@ final class Declarations
         return $property === null ? [] : [$name => $property];
     }
 
-    private static function fontToken(string $value, int &$offset): ?string
+    private static function shorthandToken(string $value, int &$offset): ?string
     {
         $pattern = <<<'REGEX'
             ~\G\s*(
@@ -621,7 +621,7 @@ final class Declarations
         // Before the font size, each `normal` can fill one unset slot for
         // style, variant, weight or width.
         for ($i = 0; $i <= 4; ++$i) {
-            $part = self::fontToken($value, $offset);
+            $part = self::shorthandToken($value, $offset);
             if ($part === null) {
                 break;
             }
@@ -643,7 +643,7 @@ final class Declarations
             $height = 'normal';
             if (($value[$offset] ?? '') === '/') {
                 ++$offset;
-                $part = self::fontToken($value, $offset);
+                $part = self::shorthandToken($value, $offset);
                 if ($part === null) {
                     break;
                 }
@@ -755,14 +755,44 @@ final class Declarations
             && !in_array(strtolower($value), ['initial', 'inherit', 'unset', 'revert', 'revert-layer', 'default'], true);
     }
 
+    private static function verticalAlign(string $value): LengthSum|string|null
+    {
+        if ($value === 'initial' || $value === 'unset' || $value === 'inherit') {
+            return $value === 'inherit' ? 'inherit' : 'baseline';
+        }
+        // Galley uses a single alphabetic baseline for inline text.
+        $source = $baseline = false;
+        $shift = null;
+        $offset = 0;
+        do {
+            $part = self::shorthandToken($value, $offset);
+            if ($part === null) {
+                return null;
+            }
+            if (!$source && ($part === 'first' || $part === 'last')) {
+                $source = true;
+            } elseif (!$baseline && ($part === 'baseline' || $part === 'alphabetic')) {
+                $baseline = true;
+            } elseif ($shift === null) {
+                $shift = match ($part) {
+                    'sub', 'super' => $part,
+                    default => LengthSum::parse($part, viewport: true),
+                };
+                if ($shift === null) {
+                    return null;
+                }
+            } else {
+                return null;
+            }
+        } while ($offset < strlen($value));
+
+        return $shift ?? 'baseline';
+    }
+
     private static function element(string $name, string $value): array
     {
         if ($name === 'vertical-align') {
-            $alignment = match ($value) {
-                'initial', 'unset', 'baseline' => 'baseline',
-                'sub', 'super', 'inherit' => $value,
-                default => SignedLength::parse($value, viewport: true, percentage: true),
-            };
+            $alignment = self::verticalAlign($value);
 
             return $alignment === null ? [] : [$name => $alignment];
         }

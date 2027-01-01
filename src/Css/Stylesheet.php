@@ -873,9 +873,6 @@ final class Stylesheet
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
                 $value = [$edge, $length?->computed($font, $this->rootFont, $paper) ?? 0];
-            } elseif ($name === 'vertical-align' && $value instanceof SignedLength) {
-                $value = $value->isPercentage() ? $value->resolvePercentage($font->lineHeightPx)
-                    : $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($name === 'text-align-last' && $value === 'match-parent') {
                 // For text-align-last on the root element, match-parent computes to start and inherit to auto.
                 $value = $element === $this->document->documentElement ? TextAlign::Left : null;
@@ -884,6 +881,9 @@ final class Stylesheet
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent || $value instanceof LengthSum) {
                 $value = $value->computed($font, $this->rootFont, $paper);
+                if ($name === 'vertical-align' && $value instanceof LengthSum) {
+                    $value = $value->resolvePercentage($font->lineHeightPx);
+                }
                 // CSS clamps negative calculations to zero and rejects negative literals.
                 if ($name === 'tab-size' && is_int($value)) {
                     $value = max(0, $value);

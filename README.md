@@ -74,6 +74,8 @@ Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<s
 
 Set `vertical-align: baseline` to align a subscript or superscript with its parent's baseline. A positive length raises inline text. A negative length lowers it.
 
+With `line-height: 32px` and `vertical-align: calc(25% - 2px)`, Galley raises inline text by 6 pixels. A child with `vertical-align: inherit` inherits that 6-pixel shift and sits another 6 pixels higher, even if its line height differs.
+
 For `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
 Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. CSS selectors can still match `datetime` and `value`. For example, `time[datetime="09:00"] { color: navy }` prints `9 am` in navy.
@@ -699,7 +701,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 114 of its 269 visual comparisons, Galley uses unmodified test and reference files from the Web Platform Tests (WPT).
+Galley uses unmodified test and reference files from the Web Platform Tests (WPT) for 114 of its 270 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -779,7 +781,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-The 269 comparisons include 114 WPT pairs, seven WPT inputs with local references, and 148 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Of the 270 comparisons, 114 use WPT pairs, seven use WPT inputs with local references, and 149 use local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
