@@ -767,15 +767,20 @@ final class Stylesheet
         $maximum = $style['max-height'][1] ?? null;
         $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
         if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            return [static fn (string $name) => 0, $font];
+            return [static fn (string $name) => [0, false], $font];
         }
         if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
             $parent = null;
         }
         $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
+        $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
+        $viewportBorder = false;
         foreach (['top', 'bottom'] as $side) {
-            if (!self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                unset($style['border-'.$side.'-width']);
+            $width = 'border-'.$side.'-width';
+            if (!$borderBox || !self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                unset($style[$width], $style['border-'.$side.'-style']);
+            } elseif (isset($style[$width]) && $style[$width][1]->usesViewport()) {
+                $viewportBorder = true;
             }
         }
         $viewport = array_any($style, static fn (array $pair) =>
@@ -783,13 +788,13 @@ final class Stylesheet
 
         // An empty block can name the first page only if it generates a row.
         // Its height may depend on the candidate page's dimensions.
-        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewport): int {
-            static $page = null, $content = 0;
+        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewport, $viewportBorder): array {
+            static $page = null, $content = [];
             if ($page !== $name) {
                 $paper = $viewport ? $this->paperFor($name, 0) : $this->defaults;
                 $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                $basis = $parent === null ? null : $parent($name);
-                $content = new BlockHeight($values, $basis)->height ?? 0;
+                [$basis, $parentBorder] = $parent === null ? [null, false] : $parent($name);
+                $content = [new BlockHeight($values, $basis)->height ?? 0, $viewportBorder || $parentBorder];
                 $page = $name;
             }
 
@@ -857,18 +862,25 @@ final class Stylesheet
             return false;
         }
         try {
-            return $parentHeight($pageName) > 0;
+            [$height, $viewportBorder] = $parentHeight($pageName);
         } catch (InvalidArgumentException $error) {
             if ($firstPage === null) {
                 $this->needsViewportCheck = true;
                 return false;
             }
-            if ($firstPage === $pageName || $parentHeight($firstPage) > 0) {
+            if ($firstPage === $pageName || $parentHeight($firstPage)[0] > 0) {
                 throw $error;
             }
 
             return false;
         }
+        if ($height === 0 && $viewportBorder) {
+            // A thinner border on the replacement page can give a child with a percentage height room for a row.
+            $this->needsViewportCheck = true;
+            return $firstPage !== null && $parentHeight($firstPage)[0] > 0;
+        }
+
+        return $height > 0;
     }
 
     public function properties(

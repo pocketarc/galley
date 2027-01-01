@@ -159,7 +159,7 @@ final class RootSizingTest extends PaginationTestCase
 
     #[TestWith(['height:8px;padding:4px;box-sizing:border-box', 120])]
     #[TestWith(['height:8px;border-block:4px solid;box-sizing:border-box', 120])]
-    #[TestWith(['height:16px;border-block:calc(5vw) solid;box-sizing:border-box', 120])]
+    #[TestWith(['height:12px;border-block:calc(5vw) solid;box-sizing:border-box', 120])]
     #[TestWith(['height:20px;border-block:calc(5vw) solid;box-sizing:border-box', 160])]
     #[TestWith(['height:10vh;padding-block:5px;box-sizing:border-box', 120])]
     #[TestWith(['height:10vw;padding-block:6px;box-sizing:border-box', 160])]
@@ -172,6 +172,27 @@ final class RootSizingTest extends PaginationTestCase
             .'em::before {content:"";display:block;page:Label;min-height:100%}';
         $pdf = Pdf::html('<style>'.$css.'</style><div><em></em></div>');
         self::assertEquals([new Paper($width, 100, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['border-block:calc(5vw) solid', 'min-height:100%'])]
+    #[TestWith(['border-bottom:double calc(10vi)', 'height:50%'])]
+    #[TestWith(['border-top:solid 10vw', 'height:100%'])]
+    public function testAParentBorderCanMakeTheFirstPageDependOnTheChildsHeight(string $border, string $height): void
+    {
+        $css = self::SHEET.'@page Label {size:160px 100px} div {height:16px;box-sizing:border-box;'.$border.'}'
+            .'em::before {content:"";display:block;page:Label;'.$height.'}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div><em></em></div>');
+    }
+
+    public function testAFirstPageCycleCanPassThroughMultiplePercentageHeights(): void
+    {
+        $css = self::SHEET.'@page Label {size:160px 100px} html {height:16px;box-sizing:border-box;'
+            .'border-block:solid calc(5vw)} body, section {height:100%} div {height:50%;page:Label}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
     }
 
     public function testAnEmptyGeneratedBlockUsesTheNamedSheetsPrintableHeight(): void
