@@ -259,6 +259,7 @@ final class DeferredLabel
                 $spaces = $case['spaces'] ?? [];
                 // Matching gaps between unfinished passages give both labels the same number of extra spaces.
                 $continuation['gaps'] = [$case['head'] ?? null, $spaces, $case['gap']];
+                $continuation['pieces'] = $case['pieces'] ?? [];
                 if (trim($case['head'] ?? '') !== '' || trim($case['gap']) !== '') {
                     $spaces[] = 1;
                 }
@@ -311,9 +312,11 @@ final class DeferredLabel
         if ($this->sources === []) {
             return null;
         }
-        $pattern = ['sources' => $this->sources];
+        $pattern = ['sources' => $this->sources, 'language' => Language::primary($this->language), 'start' => $case['start']];
         if (isset($case['gaps']) && !isset($case['changes']) && !isset($case['suffix'])) {
             $pattern['gaps'] = [$case['start'], self::boundaries(...$case['gaps'])];
+            $pattern['boundaries'] = $case['gaps'];
+            $pattern['pieces'] = $case['pieces'];
         }
         if (!isset($case['joins']) || isset($case['changes'])) {
             return $pattern + ['changes' => $case['changes'] ?? []];
@@ -324,13 +327,56 @@ final class DeferredLabel
 
         return $pattern + [
             'glyphs' => [array_key_first($this->sources), $case['start']],
-            'language' => Language::primary($this->language),
             'suffix' => $suffix,
             'joins' => $case['joins'],
             'copies' => $case['copies'],
             'endings' => $case['suffix'] ?? [0],
-            'start' => $case['start'],
         ];
+    }
+
+    public static function additionalSpaces(array $pattern, array $kinds): int
+    {
+        [$head, $inside, $tail] = $pattern['boundaries'];
+        $cache = [];
+        foreach ($pattern['pieces'] as $key => [$left, $right]) {
+            $cache[$key] = self::join(self::gapJoins($left, $kinds, $cache), self::gapJoins($right, $kinds, $cache));
+        }
+        $fixed = [self::CONTINUATIONS['text'], self::CONTINUATIONS['text']];
+        $spaces = static function (string $gap, bool $left, bool $right) use (&$cache, $fixed, $kinds): int {
+            $joins = self::gapJoins($gap, $kinds, $cache);
+            if ($left) {
+                $joins = self::join($fixed, $joins);
+            }
+            if ($right) {
+                $joins = self::join($joins, $fixed);
+            }
+
+            return $joins[1][3] - $joins[0][3];
+        };
+        $total = $head === null ? 0 : $spaces($head, false, true);
+        foreach ($inside as $gap => $count) {
+            $total += $count * $spaces($gap, true, true);
+        }
+
+        return $total + $spaces($tail, $head !== null, false);
+    }
+
+    private static function gapJoins(string $gap, array $kinds, array &$cache): array
+    {
+        if (isset($cache[$gap])) {
+            return $cache[$gap];
+        }
+        // Adjacent spaces can collapse into one where two unfinished passages meet.
+        $joins = [self::CONTINUATIONS['empty'], self::CONTINUATIONS['empty']];
+        foreach (explode('|', $gap) as $i => $part) {
+            if ($i % 2 === 1) {
+                $joins = self::join($joins, [self::CONTINUATIONS['empty'], self::CONTINUATIONS[$kinds[rawurldecode($part)]]]);
+            } elseif ($part !== '') {
+                $joins = self::join($joins, [self::CONTINUATIONS['space'], self::CONTINUATIONS['space']]);
+            }
+        }
+
+        return $cache[$gap] = $joins;
     }
 
     private static function boundaries(?string $head, array $inside, string $tail): array
@@ -502,6 +548,10 @@ final class DeferredLabel
                 $case['joins'] = self::join($case['joins'] ?? [], $runCase['joins']);
             }
             if (isset($runCase['gap'])) {
+                if (isset($runCase['pieces'])) {
+                    $case['pieces'] ??= [];
+                    $case['pieces'] += $runCase['pieces'];
+                }
                 self::mergeGaps($case, $runCase['head'] ?? null, $runCase['gap']);
                 foreach ($runCase['spaces'] ?? [] as $key => $count) {
                     $case['spaces'][$key] = ($case['spaces'][$key] ?? 0) + $count;
@@ -521,6 +571,9 @@ final class DeferredLabel
         $gap = ($case['gap'] ?? '').($head ?? $tail);
         if (strlen($gap) > 64) {
             $gap = trim($gap) === '' ? ' ' : hash('sha256', $gap);
+            if ($gap !== ' ') {
+                $case['pieces'][$gap] = [$case['gap'] ?? '', $head ?? $tail];
+            }
         }
         if ($head === null) {
             $case['gap'] = $gap;

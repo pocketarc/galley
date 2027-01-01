@@ -31,14 +31,15 @@ final readonly class MarginWeight
         $advances = $box['advances'] ?? new MarginAdvances($box, [1]);
         $pattern = $box['title-pattern'] ?? null;
         if ($pattern !== null) {
+            $pattern['transform'] = $table === null ? null : $box['text-transform'];
             if (isset($pattern['gaps'])) {
-                $pattern['gaps'][] = $table === null ? null : $box['text-transform'];
+                $pattern['gaps'][] = $pattern['transform'];
             }
             if (isset($pattern['glyphs'])) {
-                $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
-                $pattern['empty'] = $length === 0;
-                $pattern['occupied'] = isset($box['minimum-advance']);
+                $pattern['glyphs'][] = $pattern['transform'];
             }
+            $pattern['empty'] = $length === 0;
+            $pattern['occupied'] = isset($box['minimum-advance']);
             $pattern['widths'] = $table;
             $pattern['spacing'] = [$box['font-size'], $letter, $box['word-spacing'] * 1000];
             $pattern['space'] = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
@@ -57,25 +58,28 @@ final readonly class MarginWeight
             $this->base + $edges, $this->step, $this->pattern, $this->indent, intdiv($edges, 1000), $this->advances);
     }
 
-    public static function sharedTitles(array $weights): array
+    public static function sharedTitles(array $weights): ?MarginTitle
     {
-        $groups = [];
+        $patterns = $counts = [];
         foreach ($weights as $weight) {
-            if (isset($weight->pattern['glyphs'])) {
-                $source = $weight->pattern['glyphs'][0];
-                $groups[$source][spl_object_id($weight)] = $weight->pattern + [
-                    'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
-                ];
+            if (!isset($weight->pattern['glyphs']) && !isset($weight->pattern['gaps'])) {
+                continue;
+            }
+            $patterns[spl_object_id($weight)] = $weight->pattern + [
+                'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
+                'endings' => [0],
+            ];
+            foreach ($weight->pattern['sources'] as $source => $_) {
+                $counts[$source] = ($counts[$source] ?? 0) + 1;
             }
         }
-        $titles = [];
-        foreach ($groups as $patterns) {
-            if (count($patterns) > 1) {
-                $titles[] = new MarginTitle($patterns);
-            }
+        $shared = array_filter($counts, static fn (int $count) => $count > 1);
+        if ($shared === []) {
+            return null;
         }
 
-        return $titles;
+        return new MarginTitle(array_filter($patterns,
+            static fn (array $pattern) => array_intersect_key($pattern['sources'], $shared) !== []));
     }
 
     private function sharesGlyphs(self $other): bool
@@ -403,35 +407,40 @@ final readonly class MarginWeight
             return $least;
         }
 
+        $numerator = null;
+        $denominator = 1;
+        foreach ($from['sources'] as $id => $count) {
+            $copies = $to['sources'][$id];
+            if ($numerator === null || $copies * $denominator < $numerator * $count) {
+                $numerator = $copies;
+                $denominator = $count;
+            }
+        }
         // Only leading and trailing spaces can disappear when the surrounding text changes.
-        $spaces = $this->lostSpaces($other) ?? (isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']));
+        $spaces = $this->lostSpaces($other, $numerator, $denominator)
+            ?? (isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']));
         $extra -= $spaces * $from['space'] + max($from['endings'] ?? [0]);
         if ($extra <= 0) {
             return 0;
         }
-        $least = PHP_INT_MAX;
-        foreach ($from['sources'] as $id => $count) {
-            $least = min($least, intdiv($extra * $to['sources'][$id], $count));
-        }
-
-        return $this->scaledAdvance($other, $least);
+        return $this->scaledAdvance($other, intdiv($extra * $numerator, $denominator));
     }
 
-    private function lostSpaces(self $other): ?int
+    private function lostSpaces(self $other, int $numerator, int $denominator): ?int
     {
-        if (!isset($this->pattern['gaps'], $other->pattern['gaps']) || $this->pattern['sources'] !== $other->pattern['sources']) {
+        if (!isset($this->pattern['gaps'], $other->pattern['gaps'])) {
             return null;
         }
         // A suffix can make a trailing space count toward the passage width.
         $lost = 0;
         foreach ($this->pattern['gaps'][1] as $gap => $from) {
-            $to = $other->pattern['gaps'][1][$gap] ?? null;
-            if ($to === null || $from[0] !== $to[0]) {
+            $to = $other->pattern['gaps'][1][$gap] ?? [0, 0, 0, 0, 0, 0];
+            if (substr_count($gap, '|') !== 2 && $from[0] * $numerator !== $to[0] * $denominator) {
                 return null;
             }
             $most = 0;
-            foreach ($from as $i => $spaces) {
-                $most = max($most, $spaces - $to[$i]);
+            for ($i = 1; $i < count($from); ++$i) {
+                $most = max($most, $from[$i] - intdiv($to[$i] * $denominator, $numerator));
             }
             $lost += $most;
         }

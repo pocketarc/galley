@@ -133,7 +133,7 @@ final readonly class MarginDimension
         // Even without a percentage indent, neighboring labels limit the title's width.
         $titles = MarginWeight::sharedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions));
         $fits = static fn (array $split, bool $complete = true) => self::fits($dimensions, $limits, $split, $available,
-            $complete ? $titles : []);
+            $complete ? $titles : null);
         if (MarginSplitIndex::compatible($first, $second, $fits)) {
             return $bounds;
         }
@@ -141,14 +141,14 @@ final readonly class MarginDimension
         throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
     }
 
-    private static function fits(array $dimensions, array $limits, array $constraints, int $available, array $titles): bool
+    private static function fits(array $dimensions, array $limits, array $constraints, int $available, ?MarginTitle $titles): bool
     {
-        $needed = $ranges = [];
+        $ranges = [];
         $constraints = self::constrainRatios([...$constraints, ...$limits]);
         if ($constraints === null) {
             return false;
         }
-        foreach ($dimensions as $name => $box) {
+        foreach ($dimensions as $box) {
             $weight = $box->weightBounds;
             if ($weight !== null) {
                 $range = $weight->feasibleRange($constraints);
@@ -156,15 +156,26 @@ final readonly class MarginDimension
                     return false;
                 }
                 $ranges[spl_object_id($weight)] = $range;
-                $minimum = $range[0];
             }
+        }
+        $fits = static fn (array $widths) => self::hasSpace($dimensions, $available, $ranges, $widths);
+
+        return $fits([]) && ($titles === null || $titles->fits($ranges, $constraints, $fits));
+    }
+
+    private static function hasSpace(array $dimensions, int $available, array $ranges, array $widths): bool
+    {
+        $needed = [];
+        foreach ($dimensions as $name => $box) {
             if ($box->outerPx !== null) {
                 $needed[$name] = $box->outerPx * 1000;
                 continue;
             }
             $width = $box->minimumOuterSize();
-            if ($weight !== null && $minimum > $weight->minimum) {
-                $required = $weight->requiredOuterWidth($minimum);
+            $weight = $box->weightBounds;
+            if ($weight !== null) {
+                $id = spl_object_id($weight);
+                $required = $weight->requiredOuterWidth($widths[$id] ?? $ranges[$id][0]);
                 if ($required === null) {
                     return false;
                 }
@@ -182,7 +193,7 @@ final readonly class MarginDimension
             }
         }
 
-        return array_all($titles, static fn (MarginTitle $title) => $title->fits($ranges, $constraints));
+        return true;
     }
 
     private static function constrainRatios(array $constraints): ?array

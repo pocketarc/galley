@@ -96,7 +96,7 @@ final class MarginGlyphPairs
         if ($code === 32) {
             return $pattern['space'];
         }
-        $code = match ($pattern['glyphs'][2]) {
+        $code = match ($pattern['transform']) {
             TextTransform::Uppercase => ord(strtoupper(chr($code))),
             TextTransform::Lowercase => ord(strtolower(chr($code))),
             default => $code,

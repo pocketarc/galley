@@ -6,6 +6,8 @@ namespace PocketArc\Galley\Tests;
 
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\DeferredLabel;
+use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -773,5 +775,96 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
             .'@'.$second.'-right {content:string(title);font:bold 11px Helvetica;width:'.$bold.'px}';
         $this->assertOpeningMargins($rules, $page);
         $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith([16, ''])]
+    #[TestWith([15, ''])]
+    #[TestWith([14, 'Cover'])]
+    #[TestWith([16, '', 'right', 'bottom', 'top'])]
+    #[TestWith([14, 'Cover', 'right', 'bottom', 'top'])]
+    #[TestWith([10, '', 'center'])]
+    #[TestWith([9, 'Cover', 'center'])]
+    #[TestWith([10, '', 'center', 'bottom', 'top'])]
+    #[TestWith([9, 'Cover', 'center', 'bottom', 'top'])]
+    public function testTheSharedSpellingMustLeaveRoomForBothBoxes(
+        int $size, string $page, string $neighbor = 'right', string $first = 'top', string $second = 'bottom',
+    ): void {
+        $rules = '@'.$first.'-left {content:"i i\'\'\'";font:10px Helvetica;text-indent:2%}'
+            .'@'.$first.'-right {content:string(title);font:12px Helvetica;text-indent:5%}'
+            .'@'.$second.'-left {content:string(title);font:'.$size.'px Courier}'
+            .'@'.$second.'-'.$neighbor.' {content:"X" string(title);font:'.$size.'px Courier}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith([6, ''])]
+    #[TestWith([5, ''])]
+    #[TestWith([4, 'Cover'])]
+    #[TestWith([3, ''])]
+    #[TestWith([6, '', 'bottom', 'top'])]
+    #[TestWith([5, '', 'bottom', 'top'])]
+    #[TestWith([4, 'Cover', 'bottom', 'top'])]
+    #[TestWith([3, '', 'bottom', 'top'])]
+    public function testRepeatedPassagesHaveTheSameLengthsOnBothEdges(
+        int $size, string $page, string $first = 'top', string $second = 'bottom',
+    ): void {
+        $pair = 'string(title, first) string(title, last)';
+        $left = '-left {content:"XXXXX";font:10px Courier;text-indent:2%}';
+        $rules = '@'.$first.$left.'@'.$first.'-right {content:'.$pair.';font:6px Courier;text-indent:5%}'
+            .'@'.$second.$left.'@'.$second.'-right {content:'.$pair.' string(title, last);font:'.$size.'px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['', 'Cover'])]
+    #[TestWith(['" "', ''])]
+    public function testOnlyOneEdgeAddsASpaceBetweenThePassages(string $separator, string $page): void
+    {
+        $left = '-left {content:"XXXXX";font:10px Courier;text-indent:2%}';
+        $rules = '@top'.$left.'@top-right {content:string(title, first) " " string(title, last);font:6px Courier;text-indent:5%}'
+            .'@bottom'.$left.'@bottom-right {content:string(title, first) string(title, last) '.$separator.' string(title, last);'
+            .'font:5px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    public function testTheCompletedPassagesCanFillBothEdges(): void
+    {
+        $pair = 'string(title, first) string(title, last)';
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.$pair.';font:5px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:'.$pair.' string(title, last) "X";font:4px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, 'Cover', section: $section);
+        $this->assertOpeningMargins($rules, 'Cover', complete: true, section: $section);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([32])]
+    public function testAdjacentPassagesCollapseTheSameSpacesAsTheCompletedLabel(int $copies): void
+    {
+        $content = str_repeat('string(first) string(second) ', $copies);
+        $html = '<style>@page {@top-left {content:"X " '.$content.'" Y";font:6px Courier}} </style>A';
+        $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout(null);
+        $label = $layout->openingLabel($box);
+        $pending = $layout->openingLabel($box, [null]);
+        $partial = $label->withTitles(['first first' => $pending, 'second first' => $pending]);
+        [, , $known, , $case] = $partial->measure(1);
+        $pattern = $partial->titlePattern($case);
+        $values = ['empty' => '', 'space' => ' ', 'text' => 'i', 'leading' => ' i', 'trailing' => 'i ', 'both' => ' i '];
+        foreach ($values as $first => $left) {
+            foreach ($values as $second => $right) {
+                $complete = $label->withTitles([
+                    'first first' => $layout->openingLabel($box, [$left]),
+                    'second first' => $layout->openingLabel($box, [$right]),
+                ]);
+                $extra = DeferredLabel::additionalSpaces($pattern, ['first first' => $first, 'second first' => $second]);
+                self::assertSame($complete->measure(1)[2], $known + $extra);
+            }
+        }
     }
 }
