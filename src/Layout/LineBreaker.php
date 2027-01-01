@@ -315,8 +315,13 @@ final readonly class LineBreaker
                 if ($end > $start && $previous !== SpaceMode::Collapse && ($mode !== WrapMode::NoWrap || $afterSpace)) {
                     $extra = 0;
                     if (($candidate = $breaks[$end] ?? null) instanceof TextRun) {
-                        $extra = $this->advance('-', $candidate->box ?? $this->base);
-                        if ($used + $extra > $limit) {
+                        $suffix = $candidate->hyphen();
+                        for ($i = 0; $i < strlen($suffix); ++$i) {
+                            $extra += $this->advance($suffix[$i], $candidate->box ?? $this->base);
+                        }
+                        if ($suffix === '') {
+                            $candidate = true;
+                        } elseif ($used + $extra > $limit) {
                             $candidate = null;
                             $extra = 0;
                         }
@@ -376,8 +381,8 @@ final readonly class LineBreaker
                 $hung = 0;
             }
             $line = substr($text, $start, $end - $start);
-            if (($breaks[$end] ?? null) instanceof TextRun) {
-                $line .= '-';
+            if (($hyphen = $breaks[$end] ?? null) instanceof TextRun) {
+                $line .= $hyphen->hyphen();
             }
             $spaceAfter = $skip || ($keepEmpty && $line !== '' && $end === strlen($text));
             yield new WrappedLine($line, $spaceAfter, $width / 1000, $tabs, $hung, $finalSpacing / 1000);

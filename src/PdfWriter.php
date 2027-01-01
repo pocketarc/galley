@@ -913,7 +913,7 @@ final class PdfWriter
         $fontSizePx = $line->fontSizePx;
         $text = $line->text;
         $original = $line->original;
-        $hyphenAt = $line->hyphenated ? strlen($text) - 1 : null;
+        $hyphenAt = strlen($text) - $line->hyphenLength;
         $colors = $line->colorChanges;
         $languages = $line->languageChanges;
         $fonts = $line->fontChanges;
@@ -987,8 +987,8 @@ final class PdfWriter
                 key($colors) ?? PHP_INT_MAX, key($languages) ?? PHP_INT_MAX, key($fonts) ?? PHP_INT_MAX,
                 key($sizes) ?? PHP_INT_MAX, key($rises) ?? PHP_INT_MAX,
                 $tab === null ? PHP_INT_MAX : $tab + 1);
-            if ($hyphenAt !== null && $offset < $hyphenAt) {
-                $end = min($end, $hyphenAt);
+            if ($line->hyphenLength > 0 && $offset < strlen($line->text)) {
+                $end = min($end, $offset < $hyphenAt ? $hyphenAt : strlen($line->text));
             }
             $changed = $original !== null && $offset < $end && $original[$offset] !== $text[$offset];
             if ($switch || $changed !== $mapped) {
@@ -1006,12 +1006,11 @@ final class PdfWriter
                     }
                 }
             }
-            // Copied text contains no character for the printed hyphen.
-            if ($offset === $hyphenAt) {
-                $stream .= "/Span << /ActualText () >> BDC\n<2d> Tj\nEMC\n";
-            } else {
-                $stream .= '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
-            }
+            // PDF text operations may split the printed hyphen string when letter spacing applies.
+            // Use empty replacement text for each part.
+            $show = '<'.bin2hex(substr($text, $offset, $end - $offset))."> Tj\n";
+            $stream .= $offset >= $hyphenAt && $offset < strlen($line->text)
+                ? "/Span << /ActualText () >> BDC\n".$show."EMC\n" : $show;
             if ($tab === $end - 1) {
                 $stream .= sprintf("[%.6F] TJ\n", -1000 * $tabs[$end - 1] / $fontSizePx);
                 next($tabs);

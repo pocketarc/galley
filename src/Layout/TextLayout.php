@@ -1193,28 +1193,41 @@ final class TextLayout
                 $advance = $index === 0 ? $markerAdvance : 0;
                 $lineStart = $offset;
                 $length = strlen($result->text);
-                $hyphen = ($length > 0 && $result->text[$length - 1] === '-')
-                    ? ($inline->breaks[$offset + $length - 1] ?? null) : null;
-                $hyphen = $hyphen instanceof TextRun ? $hyphen : null;
-                $sourceLength = $length - ($hyphen === null ? 0 : 1);
+                $hyphen = null;
+                $sourceLength = $length;
+                foreach ($inline->breaks as $at => $break) {
+                    if (!$break instanceof TextRun || $at < $offset || $at > $offset + $length) {
+                        continue;
+                    }
+                    $suffix = $break->hyphen();
+                    $candidateLength = $at - $offset;
+                    if ($candidateLength + strlen($suffix) === $length
+                        && substr($result->text, $candidateLength) === $suffix) {
+                        $hyphen = $break;
+                        $sourceLength = $candidateLength;
+                        break;
+                    }
+                }
                 $source = $inline->originalFor($offset, substr($result->text, 0, $sourceLength));
                 $offset += $sourceLength + ($result->spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles($lineStart, $sourceLength, $hyphen);
+                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles(
+                    $lineStart, $sourceLength, $hyphen?->hyphen() === '' ? null : $hyphen,
+                );
                 $free = $width - $indent - $advance / 1000 - $result->widthPx;
                 [$shift, $word, $letter] = $alignment->offsets($result->alignedText(), $free, $wraps);
                 $position = $left + $indent + $shift;
                 $lineError = $position < $paper->printableLeftPx
                     ? 'With this value of text-indent, the text extends beyond the printable area.' : null;
                 if ($source !== null && $hyphen !== null) {
-                    $source .= '-';
+                    $source .= $hyphen->hyphen();
                 }
                 $row = $this->line($result->printable(), $position, $result->spaceAfter,
                     $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
                     $source === null ? null : $result->printable($source), $styles,
                     $this->stringDepth > 0 && str_contains($result->text, InlineText::NO_BREAK_SPACE)
                         ? ($source ?? $result->text) : null, $firstInBlock, $inline->labelFor($wraps, $keepEmpty),
-                    hyphenLength: $hyphen === null ? 0 : 1);
+                    hyphenLength: $hyphen === null ? 0 : strlen($hyphen->hyphen()));
                 $firstInBlock = false;
                 $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;

@@ -27,6 +27,11 @@ final readonly class TextRun
         public bool $generated = false,
     ) {}
 
+    public function hyphen(): string
+    {
+        return $this->wrapping->hyphenCharacter ?? '-';
+    }
+
     public function display(string $before, ?string $language, ?string $previousLanguage = null): string
     {
         $tag = $this->language->tag ?? $language;

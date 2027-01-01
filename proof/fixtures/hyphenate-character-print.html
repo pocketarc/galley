@@ -1,0 +1,12 @@
+<!doctype html>
+<link rel="match" href="hyphenate-character-ref.html">
+<style>
+  @page { size: 120px 75px; margin: 0; }
+  @page :first { size: 72px 25px; }
+  body { font: 20px/25px Courier; overflow-wrap: normal; hyphenate-character: "==="; }
+  h2 { text-transform: uppercase; color: navy; }
+  mark { hyphenate-character: "/-/"; color: red; }
+  p { width: 48px; text-align: end; hyphenate-character: ""; }
+</style>
+<h2>air<mark>&shy;</mark>p&shy;ort</h2>
+<p>book&shy;shop</p>

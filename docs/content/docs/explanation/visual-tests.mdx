@@ -282,6 +282,8 @@ sources:
   - proof/fixtures/width-limits-ref.html
   - proof/fixtures/word-breaks-print.html
   - proof/fixtures/word-breaks-ref.html
+  - proof/fixtures/hyphenate-character-print.html
+  - proof/fixtures/hyphenate-character-ref.html
   - proof/fixtures/soft-hyphens-print.html
   - proof/fixtures/soft-hyphens-ref.html
   - proof/fixtures/zero-width-space-print.html
@@ -599,6 +601,8 @@ sources:
   - proof/wpt/css/css-text/parsing/white-space-collapse-valid.html
   - proof/wpt/css/css-text/parsing/white-space-invalid.html
   - proof/wpt/css/css-text/parsing/white-space-valid.html
+  - proof/wpt/css/css-text/parsing/hyphenate-character-valid.html
+  - proof/wpt/css/css-text/parsing/hyphenate-character-invalid.html
   - proof/wpt/css/css-text/parsing/hyphens-valid.html
   - proof/wpt/css/css-text/parsing/hyphens-invalid.html
   - proof/wpt/css/css-text/parsing/word-break-invalid.html
@@ -955,6 +959,7 @@ sources:
   - tests/TabSizeTest.php
   - tests/WhiteSpaceTest.php
   - tests/WordBreakTest.php
+  - tests/HyphenateCharacterTest.php
   - tests/SoftHyphenTest.php
   - tests/ZeroWidthSpaceTest.php
 ---
@@ -1221,7 +1226,7 @@ The reference sets the sizes and line heights in pixels and starts a new paragra
 
 In `page-font-size-print.html`, the body uses 20-pixel Courier and the [page font size](/reference/html/#font-size-and-line-height-in-page-margins) is 80% of that, or 16 pixels. The page width of `18em` comes to 288 pixels. The height of `7rem` still uses the root size, giving 140 pixels.
 
-The top margin holds three labels. “Orders” uses 24-pixel text, the number in the middle uses 10 pixels and “Paid” uses 12 pixels. The inherited line height of `1.5` gives the three labels line heights of 36, 15 and 18 pixels. All three lines sit in the middle of the 48-pixel margin. In the bottom margin, “Page 1” uses a 12-pixel line aligned to the bottom.
+The top margin holds three labels. "Orders" uses 24-pixel text, the number in the middle uses 10 pixels and "Paid" uses 12 pixels. The inherited line height of `1.5` gives the three labels line heights of 36, 15 and 18 pixels. All three lines sit in the middle of the 48-pixel margin. In the bottom margin, "Page 1" uses a 12-pixel line aligned to the bottom.
 
 The reference sets each font size, line height and sheet dimension in pixels. PHPUnit checks the text size and baseline of each label, including the two in the left margin, and verifies the size and position of the body text.
 
@@ -1229,7 +1234,7 @@ The reference sets each font size, line height and sheet dimension in pixels. PH
 
 In `page-fonts-print.html`, the [page font](/reference/html/#page-fonts) changes from Times-BoldItalic on the first sheet to Courier-BoldOblique on the second. Both sheets are `30ch` wide with `2.5ch` side margins. At 16 pixels those dimensions come to 240 and 20 pixels on the first sheet and 288 and 24 pixels on the second.
 
-The heading “Orders” uses `lighter`, which takes the weight from 900 to 700 on both sheets. “Paid” stays in upright Helvetica and the page number stays in Courier-BoldOblique. The body keeps its own 16-pixel Courier. The reference sets the sheet sizes and margins in pixels and uses literal page numbers.
+The heading "Orders" uses `lighter`, which takes the weight from 900 to 700 on both sheets. "Paid" stays in upright Helvetica and the page number stays in Courier-BoldOblique. The body keeps its own 16-pixel Courier. The reference sets the sheet sizes and margins in pixels and uses literal page numbers.
 
 ## Why two italic letters fit on one line
 
@@ -1456,6 +1461,14 @@ In `soft-hyphens-print.html`, the cover fits five Courier characters. The headin
 The paragraph on the second sheet has five columns. A break after `ABCDE` would need a sixth column for the hyphen. Galley takes the earlier break and prints `AB-` above `CDEFG`. The reference uses a left margin of 24 pixels to leave two empty columns before `AB-`.
 
 `SoftHyphenTest.php` checks that the bookmark reads `bookshop` and the printed hyphen has empty replacement text in the PDF. It also runs six [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `hyphens`. Galley accepts `manual` and `none` and rejects `auto` and all three invalid examples.
+
+## Why the hyphen fills three columns
+
+The cover in `hyphenate-character-print.html` has six columns. The heading has a soft hyphen after `air` and another after `airp`. The second inherits [`hyphenate-character: "==="`](/reference/html/#hyphen-strings) and would take the line to seven columns. The first sits inside a highlight that sets the string to `"/-/"`. The red string fills the three columns after `AIR` and the highlight covers all three characters.
+
+The reference starts `PORT` on a new sheet. It uses `<br>` between `book` and `shop` to check that an empty string allows a break when all four columns are full.
+
+`HyphenateCharacterTest.php` checks 12 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts four of the five valid examples and rejects the seven invalid ones. The remaining valid example needs U+1400, the Canadian syllabics hyphen, which the built-in fonts lack.
 
 ## Where a zero-width space lets the code wrap
 
@@ -2045,7 +2058,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 259 visual comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs include the restored upstream references for [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 260 comparisons. In 112 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The 43 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs include the restored upstream references for [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 The same WPT revision supplies 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
 
@@ -2141,11 +2154,11 @@ The two-value cases Galley accepts use the same value twice, either `10px 10px` 
 
 ## Which sheet a media query measures
 
-Proof starts `media-ranges-print.html` with a sheet 480 pixels wide and 288 pixels high. Its aspect ratio is exactly `5/3`. A query on the width and height turns the text navy and sets 12-pixel top and bottom margins and 24-pixel side margins. A second query, `(2 > aspect-ratio >= 5/3)`, aligns “Paid” with the right margin.
+Proof starts `media-ranges-print.html` with a sheet 480 pixels wide and 288 pixels high. Its aspect ratio is exactly `5/3`. A query on the width and height turns the text navy and sets 12-pixel top and bottom margins and 24-pixel side margins. A second query, `(2 > aspect-ratio >= 5/3)`, aligns "Paid" with the right margin.
 
 An unconditional `@page` rule changes the sheet to 240 by 120 pixels. The first query specifies `size: 600px !important`. Galley ignores this declaration because [the query depends on the paper dimensions](/reference/html/#page-rules-in-media-queries). If Galley evaluated the queries again on the smaller sheet, its aspect ratio of 2 would trigger a rule that hides both lines.
 
-The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, “Paid” takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
+The reference sets the final size, margins and color directly. The printable width is 192 pixels. At 20 pixels in Courier, "Paid" takes up 48 pixels, so a left margin of 144 pixels puts its last letter at the right edge.
 
 PHPUnit takes 88 width and height comparisons and 23 aspect ratio comparisons from [the WPT media query tests](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries/test_media_queries.html). It substitutes the dimensions used by the browser tests and checks each query in both `@media` and `<style media>`. Six more [aspect ratio tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/mediaqueries) use the original styles with `screen` changed to `print` on an 800-by-600-pixel sheet.
 
@@ -2153,7 +2166,7 @@ PHPUnit takes 88 width and height comparisons and 23 aspect ratio comparisons fr
 
 In `media-conditions-print.html`, the first rule uses `not print and ((width < 5in) or (orientation: portrait))`. Proof's sheet is exactly 5 inches wide and landscape. Both alternatives are false. The leading `not` reverses the result of the whole query, so the paragraphs turn navy and the page gets 24-pixel margins. If `not` applied only to `print`, the text would stay black.
 
-A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves “Paid” 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
+A second rule would hide the paragraphs on a shorter sheet or on a sheet at least 5 inches wide with an aspect ratio of 1 or less. Neither condition holds. The last rule moves "Paid" 48 pixels to the right only when the `media` attribute and the nested `@media` rule both match. The reference uses padding to put the text at the same position.
 
 The WPT media query suite supplies 18 examples of valid and invalid syntax and 12 checks of [grouped conditions](/reference/html/#combining-conditions). The browser tests use an iframe with a positive width and zero height. Paper must have two positive dimensions, so PHPUnit keeps `(width)` and substitutes `(height = 0)` for `(height)`. The first condition stays true and the second stays false.
 
@@ -2163,7 +2176,7 @@ In `media-features-print.html`, a stylesheet for paginated output checks for a r
 
 A later rule checks the paper width and color support. It matches, but the width test prevents its `size: 6in !important` declaration from taking effect. Its 36-pixel left margin still applies. The reference sets the final dimensions and margins directly.
 
-The test uses a [print capability query](/reference/html/#print-capabilities) to force a page break before “Paid”. The reference forces a break after “Order 17”. PHPUnit also checks that each sheet contains just the expected line at the correct position.
+The test uses a [print capability query](/reference/html/#print-capabilities) to force a page break before "Paid". The reference forces a break after "Order 17". PHPUnit also checks that each sheet contains just the expected line at the correct position.
 
 PHPUnit reads 50 individual syntax examples from the WPT media query suite, then substitutes feature names in 18 color and 39 resolution examples. Another 16 queries check whether a condition matches. The pinned suite treats a negative resolution as unknown. Galley tests those limits separately because [Media Queries Level 4](https://www.w3.org/TR/mediaqueries-4/#mq-range-context) requires a comparison with a negative resolution to parse. For example, `(min-resolution: -3dpi)` matches and `(max-resolution: -3dpi)` does not.
 
@@ -2250,7 +2263,7 @@ In [WPT case 012](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74
 
 The WPT [alignment test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/alignment-001-print.html) places the blue letters `A` through `P` clockwise around a sheet. The reference uses CSS Grid and Flexbox, which Galley doesn't support. `MarginBoxTest.php` reads the reference letters in row order and checks each letter against the expected PDF coordinates. A separate assertion checks that Galley paints the letters clockwise, starting in the top left corner.
 
-PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That makes the original `font-size: 0.7em` in `@page` exactly 14 pixels. The test keeps the original `font-family: monospace` too. Each letter in 14-pixel Courier advances 8.4 pixels. This check runs separately from Proof’s pixel comparisons.
+PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That makes the original `font-size: 0.7em` in `@page` exactly 14 pixels. The test keeps the original `font-family: monospace` too. Each letter in 14-pixel Courier advances 8.4 pixels. This check runs separately from Proof's pixel comparisons.
 
 ## Why the yellow squares change corners
 

@@ -79,6 +79,8 @@ final class Declarations
             } elseif ($context->isElement()
                 && ($name === 'list-style' || str_starts_with($name, 'list-style-'))) {
                 $properties = ListStyle::parse($name, $value, $strings, $counterStyles);
+            } elseif ($context->isElement() && $name === 'hyphenate-character') {
+                $properties = self::hyphenateCharacter($value, $strings);
             } elseif ($context->isElement() && $name === 'quotes') {
                 $properties = match ($value) {
                     'match-parent' => [$name => null],
@@ -167,6 +169,20 @@ final class Declarations
         return $declarations;
     }
 
+    private static function hyphenateCharacter(string $value, array $strings): array
+    {
+        if ($value === 'auto') {
+            return ['hyphenate-character' => '-'];
+        }
+        if (!preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token) || !isset($strings[$token[1]])
+            || preg_match('/[^\x20-\x7e]/', $strings[$token[1]])) {
+            return [];
+        }
+
+        // CSS permits engines to truncate a hyphen string. Galley bounds repeated soft-hyphen measurements at 32 characters.
+        return ['hyphenate-character' => substr($strings[$token[1]], 0, 32)];
+    }
+
     private static function quotes(string $value, array $strings): array
     {
         $pairs = [];
@@ -226,6 +242,7 @@ final class Declarations
             'overflow-wrap', 'word-wrap' => ['overflow-wrap' => $initial ? 'normal' : null],
             'word-break' => [$name => $initial ? 'normal' : null],
             'hyphens' => [$name => $initial ? 'manual' : null],
+            'hyphenate-character' => [$name => $initial ? '-' : null],
             'line-break' => [$name => $initial ? false : null],
             'tab-size' => [$name => $initial ? Length::parse('8', unitless: true) : null],
             'quotes' => [$name => $initial ? QuoteMark::DEFAULT_PAIRS : null],
