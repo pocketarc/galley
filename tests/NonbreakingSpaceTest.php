@@ -36,6 +36,26 @@ final class NonbreakingSpaceTest extends PaginationTestCase
         self::assertStringContainsString('2.250000 Tw <'.bin2hex(' A  B ').'> Tj', $bytes);
     }
 
+    #[TestWith(['&#12;&nbsp;X'])]
+    #[TestWith(['<span>&#12;</span>&nbsp;X'])]
+    #[TestWith(['&#12;<span>&nbsp;</span>X'])]
+    public function testAFormFeedBeforeANonbreakingSpaceDoesNotAddAPage(string $body): void
+    {
+        $pages = $this->pages('<p>'.$body.'</p>', 'p {font:20px Courier}', '@page {size:24px 25px;margin:0}');
+        self::assertSame([[[' X', 0, 18]]], $this->lines($pages));
+    }
+
+    public function testAFormFeedCollapsesAcrossAnInlineBoundaryBeforeANonbreakingSpace(): void
+    {
+        $html = '<style>@page {size:48px 25px;margin:0} h2 {font:20px Courier;text-transform:uppercase}</style>'
+            .'<h2>a <span style="color:red">&#12;&nbsp;b</span></h2>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        self::assertSame([[['A  B', 0, 18]]], $this->lines($pages));
+        self::assertSame('a  b', $pages[0][0]->original);
+        self::assertSame([2 => 'ff0000'], $pages[0][0]->colorChanges);
+        self::assertStringContainsString('/Title <'.bin2hex('a  b').'>', Pdf::html($html)->output());
+    }
+
     #[TestWith(['&nbsp;'])]
     #[TestWith(['&#160;'])]
     #[TestWith(['&#xA0;'])]
@@ -118,6 +138,18 @@ final class NonbreakingSpaceTest extends PaginationTestCase
             '@page {size:80px 25px;margin:0}');
         self::assertSame('A B C', $line->text);
         self::assertEquals(10, $line->wordSpacingPx);
+    }
+
+    public function testJustificationStretchesTheNonbreakingSpaceAndKeepsTheTabStop(): void
+    {
+        $css = 'p {font:20px Courier;white-space:pre;tab-size:24px;word-spacing:3px;'
+            .'text-align:justify-all;text-transform:uppercase}';
+        [[$line]] = $this->pages('<p>x&#9;a&nbsp;<mark>b</mark></p>', $css, '@page {size:108px 25px;margin:0}');
+        self::assertSame('X A B', $line->text);
+        self::assertSame('x a b', $line->original);
+        self::assertSame(48.0, $line->wordSpacingPx);
+        self::assertSame([1 => -48.0], $line->tabAdjustments);
+        self::assertEquals([new Rectangle('ffff00', 96, 3, 12, 20)], $line->decorations()['background']);
     }
 
     #[TestWith(['A &nbsp;B', '', ['A', ' B']])]

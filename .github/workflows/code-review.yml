@@ -19,7 +19,7 @@ jobs:
             (github.event_name == 'pull_request_target' &&
             github.event.pull_request.head.repo.full_name == github.repository &&
             !github.event.pull_request.draft)
-        uses: solmyrhq/actions/.github/workflows/codex-review.yml@f4288a77f248ee0bec27d8370bffdee1f6a60009
+        uses: solmyrhq/actions/.github/workflows/codex-review.yml@4b642938004d99dc80945b6a13450470b5368433
         permissions:
             contents: write
             pull-requests: write
