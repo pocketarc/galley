@@ -21,7 +21,7 @@ final readonly class FirstPageHeight
         private ?self $parent = null,
         private array $values = [],
         private array $viewportLengths = [],
-        public ?InvalidArgumentException $borderError = null,
+        public ?InvalidArgumentException $insetError = null,
     ) {
         $this->projections = $checkBorders ? new WeakMap() : null;
         $axes = $parent->projectionAxes ?? 0;
@@ -33,9 +33,9 @@ final readonly class FirstPageHeight
 
     public static function forBlock(
         array $values, ?self $parent, array $viewportLengths, bool $viewportBorder,
-        ?InvalidArgumentException $borderError = null,
+        ?InvalidArgumentException $insetError = null,
     ): self {
-        if ($parent?->borderError === null) {
+        if ($parent?->insetError === null) {
             $height = new BlockHeight($values, $parent?->height)->height ?? 0;
         } else {
             $heights = self::resolvedHeights($values, $parent);
@@ -44,18 +44,18 @@ final readonly class FirstPageHeight
                 + ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
             $height = self::remainingHeight($height, $insets);
         }
-        // A descendant's padding can fill all available height even with no border.
-        $borderError = $height === 0 ? null : ($borderError ?? $parent?->borderError);
+        // Known padding and borders alone can fill the block.
+        $insetError = $height === 0 ? null : ($insetError ?? $parent?->insetError);
         if (!$viewportBorder && $viewportLengths === [] && !$parent?->checkBorders) {
-            return new self($height, borderError: $borderError);
+            return new self($height, insetError: $insetError);
         }
 
-        return new self($height, true, $parent, $values, $viewportLengths, $borderError);
+        return new self($height, true, $parent, $values, $viewportLengths, $insetError);
     }
 
     private static function resolvedHeights(array $values, ?self $parent): array
     {
-        if ($parent?->borderError === null) {
+        if ($parent?->insetError === null) {
             return BlockHeight::resolvedHeights($values, $parent?->height);
         }
         $heights = ['height' => null, 'min-height' => 0, 'max-height' => null];

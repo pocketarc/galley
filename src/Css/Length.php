@@ -160,11 +160,12 @@ final class Length
 
     public function viewportAxes(): int
     {
-        if ($this->isZero()) {
-            return 0;
-        }
+        return $this->isZero() ? 0 : self::unitAxes($this->unit);
+    }
 
-        return match ($this->unit) {
+    public static function unitAxes(string $unit): int
+    {
+        return match ($unit) {
             'vw' => self::VIEWPORT_WIDTH,
             'vh' => self::VIEWPORT_HEIGHT,
             'vmin', 'vmax' => self::VIEWPORT_WIDTH | self::VIEWPORT_HEIGHT,
@@ -196,7 +197,12 @@ final class Length
 
     public function viewportBasis(int $width, int $height): int
     {
-        return match ($this->unit) {
+        return self::unitBasis($this->unit, $width, $height);
+    }
+
+    public static function unitBasis(string $unit, int $width, int $height): int
+    {
+        return match ($unit) {
             'vw' => $width,
             'vh' => $height,
             'vmin' => min($width, $height),

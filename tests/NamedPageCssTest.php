@@ -242,16 +242,28 @@ final class NamedPageCssTest extends TestCase
         int $height, string $percentage, int $padding,
     ): void {
         $error = new InvalidArgumentException();
-        $parent = new FirstPageHeight($height, borderError: $error);
+        $parent = new FirstPageHeight($height, insetError: $error);
         $style = ['height' => Length::parse($percentage, percentage: true), 'box-sizing' => 'border-box'];
         $inset = ['height' => Length::parse('100%', percentage: true), 'box-sizing' => 'border-box', 'padding-top' => $padding];
         for ($depth = 0; $depth < 84; ++$depth) {
             $parent = FirstPageHeight::forBlock($style, $parent, [], false);
-            self::assertSame($error, $parent->borderError);
+            self::assertSame($error, $parent->insetError);
             $child = FirstPageHeight::forBlock($inset, $parent, [], false);
             self::assertSame(0, $child->height);
-            self::assertNull($child->borderError);
+            self::assertNull($child->insetError);
         }
+    }
+
+    public function testCombinedViewportTermsCanExceedTheLimitForOneTerm(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>div {height:5000px;box-sizing:border-box;'
+            .'border-top:solid calc(100vmin + 100vmax - 100vh + 100vw - 19200px)}</style><div></div>');
+        $paper = new Paper(12000, 100, 0);
+        $styles = new Stylesheet($document, $paper);
+        $div = $document->querySelector('div');
+        [$height] = new FirstPageResolver($styles)->firstPageContext($div, null);
+        self::assertSame(4800, $styles->properties($div, $paper)['border-top-width']);
+        self::assertSame(200, $height('')->height);
     }
 
     public function testPercentageHeightsReuseBothSheetsForTheSameParent(): void
@@ -367,6 +379,8 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([128, 'height:16px', 4, '50vh + 50svh - 100vh'])]
     #[TestWith([128, 'height:16px', 4, '100vh / 2 + -50dvh'])]
     #[TestWith([128, 'height:16px', 4, '12.5vmin * 2 - 25lvmin + 100vmax - 100vmax'])]
+    #[TestWith([128, 'height:16px', 3, '100vmin + 100vmax - 100vh - 100vw + 1px'])]
+    #[TestWith([128, 'height:16px', 4, '100vmin + 100vmax - 100vh - 95vw - 10px'])]
     #[TestWith([128, 'height:16px', 4, '-100vh'])]
     #[TestWith([128, 'height:16px', 4, '0px - 100vb - 1em'])]
     #[TestWith([128, 'height:16px', 4, '100vh - 200dvh'])]
@@ -439,6 +453,7 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['height:150px;border-top:solid calc(0vw + 10vh)', [138, 138, 134, 138, 142], 3])]
     #[TestWith(['height:150px;border-bottom:solid calc(5vw + 10vh - 10vb)', [144, 142, 144, 146, 144], 3])]
     #[TestWith(['height:150px;border-top:solid calc(10vmax - 10vmin)', [150, 146, 146, 146, 146], 5])]
+    #[TestWith(['height:150px;border-top:solid calc(10vmin + 10vmax - 10vw)', [138, 138, 134, 138, 142], 3])]
     #[TestWith(['height:150px;border-top:solid calc(25vh / 2 - 12.5vh + 1em)', [134, 134, 134, 134, 134], 1])]
     #[TestWith(['height:150px;border-top:solid calc(16px - 10vh)', [146, 146, 150, 146, 142], 3])]
     #[TestWith(['height:150px;border-bottom:solid calc(0px - -10vh)', [138, 138, 134, 138, 142], 3])]

@@ -15,6 +15,7 @@ final readonly class LengthSum
     private function __construct(
         public array $terms,
         public int $fixedPx = 0,
+        private array $selectionTotals = [],
     ) {}
 
     public static function zero(): self
@@ -170,6 +171,13 @@ final readonly class LengthSum
     public function viewportAxes(): int
     {
         $axes = 0;
+        if ($this->selectionTotals !== []) {
+            foreach (array_keys($this->selectionTotals) as $unit) {
+                $axes |= Length::unitAxes($unit);
+            }
+
+            return $axes;
+        }
         foreach ($this->terms as [, $term]) {
             $axes |= $term->viewportAxes();
         }
@@ -182,9 +190,9 @@ final readonly class LengthSum
         if (!$this->usesViewport()) {
             return $this;
         }
-        $totals = $units = $bases = [];
+        $totals = $terms = [];
         $fixed = $this->fixedPx;
-        foreach ($this->terms as $index => [$sign, $term]) {
+        foreach ($this->terms as [$sign, $term]) {
             $viewport = $term->viewportTerm();
             if ($viewport === null) {
                 if (!$term->isZero()) {
@@ -201,37 +209,48 @@ final readonly class LengthSum
             if ($scale === null || ($totals[$unit] = $total->plus($scale, $sign)) === null) {
                 return $this;
             }
-            $units[$index] = $unit;
-            $bases[$unit] = $term;
-        }
-        if (self::alwaysNonpositive($fixed, $totals, $bases)) {
-            return self::zero();
+            $terms[] = [$sign, $term];
         }
 
-        $terms = $this->terms;
-        foreach ($units as $index => $unit) {
-            if ($totals[$unit]->numerator === 0) {
-                unset($terms[$index]);
+        // 1vmin + 1vmax equals 1vw + 1vh in either orientation.
+        if (isset($totals['vmin'], $totals['vmax']) && $totals['vmin'] == $totals['vmax']) {
+            foreach (['vw', 'vh'] as $unit) {
+                $totals[$unit] = $totals['vmin']->plus($totals[$unit] ?? new LengthScale(0), 1);
+                if ($totals[$unit] === null) {
+                    return $this;
+                }
+            }
+            unset($totals['vmin'], $totals['vmax']);
+        }
+
+        $totals = array_filter($totals, static fn (LengthScale $scale) => $scale->numerator !== 0);
+        if ($totals === []) {
+            return new self([], max(0, $fixed));
+        }
+
+        return self::alwaysNonpositive($fixed, $totals) ? self::zero() : new self($terms, $fixed, $totals);
+    }
+
+    private static function viewportSum(int $fixed, array $totals, int $width, int $height): ?LengthScale
+    {
+        $sum = new LengthScale(abs($fixed), 1, $fixed < 0 ? -1 : 1);
+        foreach ($totals as $unit => $coefficient) {
+            $pixels = $coefficient->multiply(Length::unitBasis($unit, $width, $height), 100);
+            if ($pixels === null || ($sum = $sum->plus($pixels, 1)) === null) {
+                return null;
             }
         }
 
-        return count($terms) === count($this->terms) ? $this : new self(array_values($terms), $this->fixedPx);
+        return $sum;
     }
 
-    private static function alwaysNonpositive(int $fixed, array $totals, array $bases): bool
+    private static function alwaysNonpositive(int $fixed, array $totals): bool
     {
         // The sum peaks at a corner because it's linear on either side of the diagonal where width equals height.
         $limit = Paper::MAX_DIMENSION_PX;
         foreach ([[1, 1], [1, $limit], [$limit, 1], [$limit, $limit]] as [$width, $height]) {
-            $sum = new LengthScale(abs($fixed), 1, $fixed < 0 ? -1 : 1);
-            foreach ($totals as $unit => $coefficient) {
-                $basis = $bases[$unit]->viewportBasis($width, $height);
-                $pixels = $coefficient->multiply($basis, 100);
-                if ($pixels === null || ($sum = $sum->plus($pixels, 1)) === null) {
-                    return false;
-                }
-            }
-            if ($sum->sign > 0 && $sum->numerator !== 0) {
+            $sum = self::viewportSum($fixed, $totals, $width, $height);
+            if ($sum === null || ($sum->sign > 0 && $sum->numerator !== 0)) {
                 return false;
             }
         }
@@ -262,6 +281,15 @@ final readonly class LengthSum
     public function computed(ComputedFont $font, ComputedFont $root, ?Paper $viewport = null): int|self
     {
         $fixed = $this->fixedPx;
+        if ($this->selectionTotals !== [] && $viewport !== null) {
+            $sum = self::viewportSum($fixed, $this->selectionTotals,
+                $viewport->printableWidthPx, $viewport->printableHeightPx);
+            if ($sum?->denominator === 1) {
+                self::check($sum->numerator);
+
+                return $sum->sign * $sum->numerator;
+            }
+        }
         $percentages = [];
         foreach ($this->terms as $entry) {
             [$sign, $term] = $entry;

@@ -184,6 +184,8 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['height:10px;padding-bottom:10vh;border-bottom:double calc(10vw - 12px)'])]
     #[TestWith(['height:12px;padding-block:5vh;border-top:solid calc(10vw - 12px);border-bottom:2px solid'])]
     #[TestWith(['height:12px;padding-block:5vh;border-bottom:solid 10vw;border-top:2px solid'])]
+    #[TestWith(['height:11px;padding-top:10vh;border-top:solid calc(10vmin + 10vmax - 10vw - 10vh + 1px)'])]
+    #[TestWith(['height:11px;padding-bottom:10vh;border-bottom:solid calc(1px + 10vi + 10vb - 5dvmin * 2 - 10svmax)'])]
     public function testNoRoomRemainsForTheChildOnACoverWithAFractionalBorder(string $insets): void
     {
         $css = '@page {size:120px 80px;margin:0} @page Cover {size:101px 100px}'
@@ -191,6 +193,71 @@ final class RootSizingTest extends PaginationTestCase
             .'div::before {content:"";display:block;page:Cover;height:100%}';
         $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
         self::assertEquals([new Paper(120, 80, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['20vmin + 10vmax - 10vw - 10vh - 9px', 'height:10vh;padding-top:9px', '100px 120px', '101px 100px'])]
+    #[TestWith(['20vmax + 10vmin - 10vw - 10vh - 9px', 'height:11px;padding-top:10vh', '100px 80px', '99px 100px'])]
+    public function testTheBorderCanStillDependOnTheShorterOrLongerAxisAfterCancellation(
+        string $width, string $size, string $base, string $cover,
+    ): void {
+        $css = '@page {size:'.$base.';margin:0} @page Cover {size:'.$cover.'}'
+            .'div {box-sizing:border-box;'.$size.';border-top:solid calc('.$width.')}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('calc('.$width.')', '1px', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['padding-top:10vh;padding-bottom:1vw;border-top:solid calc(1px)'])]
+    #[TestWith(['padding-top:1vw;padding-bottom:10vh;border-bottom:solid 1px'])]
+    public function testKnownInsetsFillTheCoverDespiteFractionalPadding(string $insets): void
+    {
+        $css = '@page {size:100px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'div {height:11px;box-sizing:border-box;'.$insets.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(100, 80, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith([11, true])]
+    #[TestWith([13, false])]
+    public function testDescendantInsetsCanExhaustTheHeightBeforeFractionalPadding(int $height, bool $empty): void
+    {
+        $css = '@page {size:100px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'section {height:'.$height.'px;box-sizing:border-box;padding-bottom:1vw}'
+            .'div {height:100%;box-sizing:border-box;padding-top:10vh;border-bottom:solid calc(1px)}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        if (!$empty) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('whole number of pixels');
+        }
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        self::assertEquals([new Paper(100, 80, 0)], Pdf::html($html)->papers);
+    }
+
+    public function testFractionalPaddingDoesNotHideABorderDependentCycle(): void
+    {
+        $css = '@page {size:100px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'div {height:11px;box-sizing:border-box;padding-top:1vw;border-top:solid 1px;border-bottom:double 10vh}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    #[TestWith(['padding-bottom:1vw;border-top:solid 1px'])]
+    #[TestWith(['border-top:solid calc(10vmin + 10vmax - 10vw - 10vh + 1px)'])]
+    public function testTheSelectedSheetValidatesEachInsetEvenWhenTheBlockIsFull(string $insets): void
+    {
+        $css = '@page {size:101px 100px;margin:0} @page Cover {size:100px 100px}'
+            .'div {height:11px;box-sizing:border-box;padding-top:10vh;'.$insets.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
     }
 
     #[TestWith(['10vw - 10vw'])]

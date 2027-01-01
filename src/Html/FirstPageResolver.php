@@ -177,7 +177,7 @@ final class FirstPageResolver
         if (!$needsParent) {
             $parent = null;
         }
-        $borders = [];
+        $insets = [];
         $borderAxes = 0;
         foreach (['top', 'bottom'] as $side) {
             if (!$borderBox || !Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
@@ -187,7 +187,7 @@ final class FirstPageResolver
             $width = $style[$property][1] ?? null;
             // The selected sheet requires validation even for terms that cannot make the border width positive.
             $width = $width instanceof LengthSum ? $width->forBorderSelection($font, $root) : $width;
-            $borders[$property] = $width;
+            $insets[$property] = $width;
             $borderAxes |= $width?->viewportAxes() ?? 0;
         }
         $axes = $borderAxes | ($parent->axes ?? 0);
@@ -195,6 +195,10 @@ final class FirstPageResolver
         foreach ($properties as $property => [, $length]) {
             if (!$length instanceof Length) {
                 continue;
+            }
+            if ($property === 'padding-top' || $property === 'padding-bottom') {
+                $insets[$property] = $length;
+                unset($properties[$property]);
             }
             $dependencies = $length->viewportAxes();
             if ($dependencies !== 0) {
@@ -204,7 +208,7 @@ final class FirstPageResolver
         }
 
         $resolve = function (string $name) use (
-            $element, $properties, $font, $parent, $viewportLengths, $borders, $borderAxes, $axes,
+            $element, $properties, $font, $parent, $viewportLengths, $insets, $borderAxes, $axes,
         ): FirstPageHeight {
             static $content = new WeakMap();
             $key = $axes === 0 ? $this : $this->heightKey($name, $axes);
@@ -212,16 +216,16 @@ final class FirstPageResolver
                 try {
                     $paper = $borderAxes !== 0 || $viewportLengths !== [] ? $this->styles->paperFor($name, 0) : null;
                     $values = $this->styles->heightProperties($element, $properties, $font, $paper);
-                    $borderError = null;
-                    foreach ($borders as $property => $width) {
+                    $insetError = null;
+                    foreach ($insets as $property => $width) {
                         try {
                             $values[$property] = $this->styles->lineWidth($font, $width, $paper);
                         } catch (InvalidArgumentException $error) {
-                            $borderError ??= $error;
+                            $insetError ??= $error;
                         }
                     }
                     $content[$key] = FirstPageHeight::forBlock($values, $parent?->upperBound($name),
-                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0, $borderError);
+                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0, $insetError);
                 } catch (InvalidArgumentException $error) {
                     $content[$key] = $error;
                 }
