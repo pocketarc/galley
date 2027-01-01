@@ -127,6 +127,9 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith([''])]
     #[TestWith(['height:0'])]
     #[TestWith(['height:1em;box-sizing:border-box;padding-block:8px'])]
+    #[TestWith(['height:1em;box-sizing:border-box;padding-block:8px;border-top:none calc(1vw)'])]
+    #[TestWith(['height:1em;box-sizing:border-box;padding-block:8px;border-block-end:hidden calc(1vh + 2px)'])]
+    #[TestWith(['height:1em;box-sizing:border-box;padding-block:8px;border-block-width:1vw'])]
     public function testAnUnusedPageDoesNotSupplyTheViewport(string $size): void
     {
         $css = self::SHEET.'@page Blank {size:1px} @page Cover {size:128px 96px} html {height:100%;width:100vw}'

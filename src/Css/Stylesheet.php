@@ -773,6 +773,11 @@ final class Stylesheet
             $parent = null;
         }
         $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
+        foreach (['top', 'bottom'] as $side) {
+            if (!self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                unset($style['border-'.$side.'-width']);
+            }
+        }
         $viewport = array_any($style, static fn (array $pair) =>
             ($pair[1] instanceof Length || $pair[1] instanceof LengthSum) && $pair[1]->usesViewport());
 

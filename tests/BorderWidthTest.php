@@ -37,17 +37,36 @@ final class BorderWidthTest extends TestCase
         self::assertStringContainsString('font-size: 40px', $html);
         preg_match_all('/test_computed_value\("([^"]+)", "([^"]+)"(?:, (.+))?\);/', $html, $cases, PREG_SET_ORDER);
         self::assertCount(10, $cases);
+        $render = static fn (string $css) => Pdf::html(
+            '<style>@page {margin:100px; font-size:40px; border:7px solid; '.$css.';'
+            .' @top-center {content:"A"; border:7px solid; '.$css.'}}'
+            .' p {font-size:40px; border:7px solid; '.$css.'}</style><p>Line</p>'
+        )->output();
         foreach ($cases as $case) {
             [, $name, $value] = $case;
             $expected = strtr($case[3] ?? $value, [
                 'thinWidth' => '1px', 'mediumWidth' => '3px', 'thickWidth' => '5px', '"' => '', ' + ' => '',
             ]);
-            $render = static fn (string $width) => Pdf::html(
-                '<style>@page {margin:100px; font-size:40px; border:solid; '.$name.':'.$width.';'
-                .' @top-center {content:"A"; border:solid; '.$name.':'.$width.'}}'
-                .' p {font-size:40px; border:solid; '.$name.':'.$width.'}</style><p>Line</p>'
-            )->output();
-            self::assertSame($render($expected), $render($value), $name.':'.$value);
+            [$first, $second, $third, $fourth] = array_pad(explode(' ', $expected), 4, null);
+            $sides = match ($name) {
+                'border-width' => [
+                    'top' => $first, 'right' => $second ?? $first,
+                    'bottom' => $third ?? $first, 'left' => $fourth ?? $second ?? $first,
+                ],
+                'border-block-width' => ['top' => $first, 'bottom' => $second ?? $first],
+                'border-inline-width' => ['left' => $first, 'right' => $second ?? $first],
+                'border-top-width', 'border-block-start-width' => ['top' => $first],
+                'border-bottom-width', 'border-block-end-width' => ['bottom' => $first],
+                'border-left-width', 'border-inline-start-width' => ['left' => $first],
+                'border-right-width', 'border-inline-end-width' => ['right' => $first],
+                default => self::fail($name),
+            };
+            $reference = '';
+            foreach ($sides as $side => $width) {
+                $reference .= 'border-'.$side.':solid '.$width.';';
+            }
+            $css = $name.':'.$value;
+            self::assertSame($render($reference), $render($css), $css);
         }
     }
 
