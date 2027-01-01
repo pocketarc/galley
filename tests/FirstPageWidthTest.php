@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Paper;
+use PocketArc\Galley\Pdf;
+
+final class FirstPageWidthTest extends TestCase
+{
+    private const string SHEETS = '@page {size:120px 100px;margin:0} @page Cover {size:110px 100px}';
+    private const string BORDER = 'page:Cover;border-top:solid calc(12px - 10vw);';
+
+    #[TestWith(['padding-left:5%'])]
+    #[TestWith(['padding-inline-end:5%'])]
+    #[TestWith(['margin-inline-start:5%'])]
+    #[TestWith(['margin-right:5%'])]
+    #[TestWith(['width:15%'])]
+    #[TestWith(['min-inline-size:15%'])]
+    #[TestWith(['max-width:15%'])]
+    #[TestWith(['text-indent:5%'])]
+    #[TestWith(['text-indent:calc(5% + 1em)'])]
+    public function testAHorizontalPercentageCanRuleOutTheCover(string $style): void
+    {
+        foreach (['div' => '<div></div>A', 'em::before' => '<em></em>A'] as $selector => $body) {
+            $generated = $selector === 'div' ? '' : 'content:"";display:block;';
+            $html = '<style>'.self::SHEETS.$selector.' {'.$generated.self::BORDER.$style.'}</style>'.$body;
+            self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith(['section {width:50%}', 'padding-left:10%', ''])]
+    #[TestWith(['html {max-width:50%}', 'padding-inline-end:10%', ''])]
+    #[TestWith(['body {width:100%;box-sizing:border-box;padding-inline:5px}', 'padding-inline-start:5%', 'Cover'])]
+    #[TestWith(['section {width:100px;margin-inline:auto}', 'width:15%', 'Cover'])]
+    #[TestWith(['section {width:50%;min-width:100px}', 'margin-inline:5%', 'Cover'])]
+    #[TestWith(['section {border-inline:solid calc(5px)}', 'padding-inline:5%', 'Cover'])]
+    #[TestWith(['main {margin-right:5%}', '', ''])]
+    #[TestWith(['section {text-indent:10%}', 'width:50%', ''])]
+    #[TestWith(['section {text-indent:10%}', 'width:50%;text-indent:0', 'Cover'])]
+    #[TestWith(['', 'width:50%;text-indent:10%', ''])]
+    public function testPercentagesUseTheContainingBlocksContentWidth(string $parent, string $child, string $page): void
+    {
+        foreach (['div' => '<div></div>', 'em::before' => '<em></em>'] as $selector => $body) {
+            $generated = $selector === 'div' ? '' : 'content:"";display:block;';
+            $css = self::SHEETS.$parent.$selector.' {'.$generated.self::BORDER.$child.'}';
+            $html = '<style>'.$css.'</style><main><section>'.$body.'</section></main>A';
+            self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+            self::assertEquals(new Paper($page === '' ? 120 : 110, 100, 0), Pdf::html($html)->papers[0]);
+        }
+    }
+
+    #[TestWith(['main'])]
+    #[TestWith(['section'])]
+    #[TestWith(['div'])]
+    public function testAPercentageHeightAlsoChecksHorizontalPercentages(string $selector): void
+    {
+        $css = self::SHEETS.$selector.' {padding-right:5%}'
+            .'section {height:12px;box-sizing:border-box;padding-top:10vw} div {page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><main><section><div></div></section></main>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['width:115px'])]
+    #[TestWith(['padding-left:105px'])]
+    #[TestWith(['width:10%;padding-left:100px'])]
+    #[TestWith(['font-size:190px'])]
+    public function testTheBlockAndItsAncestorsMustFitOnTheCover(string $style): void
+    {
+        foreach (['main', 'div'] as $selector) {
+            $css = self::SHEETS.$selector.' {'.$style.'} div {'.self::BORDER.'}';
+            $html = '<style>'.$css.'</style><main><div></div></main>A';
+            self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    public function testARequiredPercentageRowStillReportsTheWidthError(): void
+    {
+        $css = self::SHEETS.'section {height:12px} div {page:Cover;height:100%;width:115px}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('wide enough for at least one character');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
+    #[TestWith(['padding-inline-start:5%', 'padding-left:10%'])]
+    #[TestWith(['width:50%;text-indent:10%', 'width:100px;text-indent:10%'])]
+    #[TestWith(['padding-left:5%', ''])]
+    #[TestWith(['padding-left:5%', 'padding-left:5%;padding-left:0'])]
+    #[TestWith(['padding-left:5%', 'width:20px'])]
+    public function testTheSecondSiblingCanRequireTheCover(string $first, string $second): void
+    {
+        $css = self::SHEETS.'section {height:10px} div {'.self::BORDER.'}';
+        $html = '<style>'.$css.'</style><section><div style="'.$first.'"></div><div style="'.$second.'"></div></section>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Flow::read($html, new Paper());
+    }
+}

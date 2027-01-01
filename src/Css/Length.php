@@ -132,6 +132,12 @@ final class Length
         return $this->unit === '%';
     }
 
+    public function isFullPercentage(): bool
+    {
+        return $this->isPercentage() && $this->whole === '100' && $this->fraction === ''
+            && $this->denominator === 1 && $this->sign > 0;
+    }
+
     public function usesViewport(): bool
     {
         return $this->viewportAxes() !== 0;

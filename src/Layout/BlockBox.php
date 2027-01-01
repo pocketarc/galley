@@ -43,7 +43,7 @@ final class BlockBox
         public readonly LineBreaker $breaker,
         private readonly ?string $defaultLanguage = null,
     ) {
-        $this->constraint = new BlockWidth($block, $parent?->constraint, $breaker->minimumWidthPx);
+        $this->constraint = BlockWidth::forBlock($block, $parent?->constraint, $breaker->minimumWidthPx);
         $this->language = $block->language ?? $parent?->language;
         $this->role = $block->continuesParagraph && $parent !== null ? $parent->role : $block->role;
         $this->bookmark = $block->continuesParagraph ? $parent?->bookmark : $block->bookmark;

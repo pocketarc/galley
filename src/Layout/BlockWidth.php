@@ -15,34 +15,34 @@ final class BlockWidth
     public private(set) int $outerWidth;
     public private(set) int|float $borderOffset;
     public private(set) int|float $contentOffset;
-    private readonly int|Length|null $width;
-    private readonly int|Length|null $minimumWidth;
-    private readonly int|Length|null $maximumWidth;
-    private readonly int|Length|null $marginLeft;
-    private readonly int|Length|null $marginRight;
-    private readonly int|Length $paddingLeft;
-    private readonly int|Length $paddingRight;
-    private readonly ?LengthSum $percentageIndent;
-    private readonly int $borderLeft;
-    private readonly int $borderRight;
-    private readonly bool $borderBox;
     private ?int $measuredAt = null;
     private ?string $error = null;
 
-    public function __construct(Block $block, private readonly ?self $parent, private readonly int $characterWidth)
+    public function __construct(
+        private readonly ?self $parent,
+        private readonly int $characterWidth,
+        private readonly int|Length|null $width,
+        private readonly int|Length|null $minimumWidth,
+        private readonly int|Length|null $maximumWidth,
+        private readonly int|Length|null $marginLeft,
+        private readonly int|Length|null $marginRight,
+        private readonly int|Length $paddingLeft,
+        private readonly int|Length $paddingRight,
+        private readonly ?LengthSum $percentageIndent,
+        private readonly int $borderLeft,
+        private readonly int $borderRight,
+        private readonly bool $borderBox,
+    ) {}
+
+    public static function forBlock(Block $block, ?self $parent, int $characterWidth): self
     {
-        $this->width = $block->width;
-        $this->minimumWidth = $block->minimumWidth;
-        $this->maximumWidth = $block->maximumWidth;
-        $this->marginLeft = $block->marginLeft;
-        $this->marginRight = $block->marginRight;
-        $this->paddingLeft = $block->paddingLeft;
-        $this->paddingRight = $block->paddingRight;
         $indent = $block->alignment->indent?->length;
-        $this->percentageIndent = $indent instanceof LengthSum ? $indent : null;
-        $this->borderLeft = $block->borderLeft;
-        $this->borderRight = $block->borderRight;
-        $this->borderBox = $block->borderBox;
+
+        return new self(
+            $parent, $characterWidth, $block->width, $block->minimumWidth, $block->maximumWidth,
+            $block->marginLeft, $block->marginRight, $block->paddingLeft, $block->paddingRight,
+            $indent instanceof LengthSum ? $indent : null, $block->borderLeft, $block->borderRight, $block->borderBox,
+        );
     }
 
     public function needsMeasurement(): bool

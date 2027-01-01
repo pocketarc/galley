@@ -15,6 +15,55 @@ final class FirstPageSelectionTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:120px 100px; margin:0}';
 
+    #[TestWith(['height:5vw'])]
+    #[TestWith(['height:25vw'])]
+    #[TestWith(['min-height:5vw'])]
+    #[TestWith(['height:30px;max-height:25vw'])]
+    public function testAPercentageRowChecksHeightsAboveAFixedHeightBlock(string $size): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} main {'.$size.'}'
+            .'section {height:16px;box-sizing:border-box;padding-block:7px;border-top:solid calc(10vw - 10px)}'
+            .'div {page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><main><section><div></div></section></main>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        if ($size !== 'height:5vw') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    public function testAnInvalidAncestorHeightStillFailsWhenThePercentageRowIsRequired(): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} main {height:25vw} section {height:16px}'
+            .'div {page:Cover;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<style>'.$css.'</style><main><section><div></div></section></main>');
+    }
+
+    #[TestWith(['vertical-align:5vw'])]
+    #[TestWith(['vertical-align:calc(5vi - 6px)'])]
+    #[TestWith(['text-underline-offset:5vw'])]
+    public function testAGeneratedBlockChecksItsInlineAncestors(string $style): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} em {'.$style.'}'
+            .'em::before {content:"";display:block;page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><em></em>A';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['5vw', ''])]
+    #[TestWith(['10vw', 'Cover'])]
+    public function testInlineAncestorsKeepTheContainingBlocksPercentageBasis(string $shift, string $page): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} em {vertical-align:'.$shift.'}'
+            .'section {height:12px;box-sizing:border-box;padding-top:10vw}'
+            .'span::before {display:block;content:"";page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><em><span></span></em></section>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper($page === '' ? 120 : 110, 100, 0)], Pdf::html($html)->papers);
+    }
+
     #[TestWith(['height:50%'])]
     #[TestWith(['height:50%;max-height:0'])]
     #[TestWith(['height:8px;min-height:50%'])]
@@ -335,7 +384,9 @@ final class FirstPageSelectionTest extends PaginationTestCase
         $css = self::SHEET.'@page Label {size:100px 101px} html, body {height:100%}'
             .'section {'.$size.'} div {page:Label;height:100%}';
         $html = '<style>'.$css.'</style><section><div></div></section>';
-        self::assertSame('Label', Flow::read($html, new Paper())->firstPageName);
+        $valid = str_replace('100px 101px', '200px 200px', $html);
+        self::assertSame('Label', Flow::read($valid, new Paper())->firstPageName);
+        self::assertEquals([new Paper(200, 200, 0)], Pdf::html($valid)->papers);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('whole number of pixels');
         Pdf::html($html);

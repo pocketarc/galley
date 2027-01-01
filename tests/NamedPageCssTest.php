@@ -477,7 +477,7 @@ final class NamedPageCssTest extends TestCase
             [$height, $font] = $resolver->firstPageContext($block, $height, $font);
             $bounds = $height->upperBound('Cover0');
             self::assertSame(2, $bounds->height);
-            $validators[] = $height->viewportValidators['box'][Length::VIEWPORT_HEIGHT];
+            $validators[] = $height->viewportValidators[Length::VIEWPORT_HEIGHT];
         }
         self::assertCount(1, array_unique(array_map(spl_object_id(...), $validators)));
         $child = $document->querySelector('p');
@@ -506,7 +506,7 @@ final class NamedPageCssTest extends TestCase
         [$parent, $font] = $resolver->firstPageContext($document->querySelector('section'), null, $styles->rootFont);
         [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent, $font);
         self::assertSame($expected, $parent('')->height);
-        self::assertNotSame($parent->viewportValidators['box'], $height->viewportValidators['box']);
+        self::assertNotSame($parent->viewportValidators[Length::VIEWPORT_HEIGHT], $height->viewportValidators[Length::VIEWPORT_HEIGHT]);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
         $height('');
