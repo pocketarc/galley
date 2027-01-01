@@ -10,6 +10,7 @@ final readonly class MarginDimension
 {
     private int $requiredPx;
     private ?int $weight;
+    private ?array $weightBounds;
     private ?int $borderBoxPx;
     private ?int $outerPx;
     private ?int $minimumOuterPx;
@@ -25,6 +26,7 @@ final readonly class MarginDimension
         ?int $maximumPx = null,
         private int $minimumThousandths = 0,
         private ?array $intrinsic = null,
+        ?array $measurementBounds = null,
     ) {
         $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
@@ -43,7 +45,10 @@ final readonly class MarginDimension
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
         // A negative percentage indent can make the text fit once the box reaches its final width.
         $this->requiredPx = $this->outerPx ?? max(0, $insetsPx + $margins);
-        $this->weight = $measuredThousandths === null ? null : max(0, $measuredThousandths + ($insetsPx + $margins) * 1000);
+        $extra = ($insetsPx + $margins) * 1000;
+        $this->weight = $measuredThousandths === null ? null : max(0, $measuredThousandths + $extra);
+        $this->weightBounds = $measurementBounds === null ? null
+            : [max(0, $measurementBounds[0] + $extra), max(0, $measurementBounds[1] + $extra)];
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -137,6 +142,30 @@ final readonly class MarginDimension
             && $this->insetsPx + $this->beforePx + $this->afterPx === $box->insetsPx + $box->beforePx + $box->afterPx;
     }
 
+    private function proportionalRange(self $other, int $available, int $copies): array
+    {
+        // Matching labels carry equal weight regardless of the third box's weight.
+        if ($this->intrinsic !== null && $this->sameWeight($other)) {
+            $equal = $available / (1 + $copies);
+
+            return [$equal, $equal];
+        }
+        $bounds = $this->weight === null ? $this->weightBounds : [$this->weight, $this->weight];
+        $otherBounds = $other->weight === null ? $other->weightBounds : [$other->weight, $other->weight];
+        if ($bounds === null || $otherBounds === null) {
+            return [0, $available / $copies];
+        }
+        [$low, $high] = $bounds;
+        [$otherLow, $otherHigh] = $otherBounds;
+        $lowerTotal = $copies * $low + $otherHigh;
+        $upperTotal = $copies * $high + $otherLow;
+
+        return [
+            $lowerTotal === 0 ? $available / (1 + $copies) : $available * $low / $lowerTotal,
+            $upperTotal === 0 ? $available / (1 + $copies) : $available * $high / $upperTotal,
+        ];
+    }
+
     private static function partialBounds(
         array $boxes, array $names, int $origin, int $available, int $sheet, string $error, array $indents,
     ): array {
@@ -214,55 +243,102 @@ final readonly class MarginDimension
             // Two boxes with automatic widths fill the edge unless their maximum widths add up to less than its length.
             $total = min($available, ($boxes[0]->maximumOuterPx ?? $available) + ($boxes[2]->maximumOuterPx ?? $available));
 
-            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total)]);
+            $least = max(0, $boxes[0]->minimumOuterPx ?? 0, $total - ($boxes[2]->maximumOuterPx ?? $total));
+            $most = min($total, $boxes[0]->maximumOuterPx ?? $total, $total - ($boxes[2]->minimumOuterPx ?? 0));
+            [$low, $high] = $boxes[0]->proportionalRange($boxes[2], $available, 1);
+            $share = new MarginRange(max($least, min($most, $low)), max($least, min($most, $high)));
+
+            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total), $share]);
         }
 
-        $center = $ranges[1];
-        $options = [[[$center->remaining($available, 2)], false, 0]];
-        foreach ([0, 2] as $i) {
-            if (!isset($boxes[$i])) {
-                continue;
-            }
-            $box = $boxes[$i];
-            $limits = [];
+        return self::centerFits($boxes, $ranges, $available);
+    }
+
+    private static function centerFits(
+        array $boxes, array $ranges, int $available, array $minimums = [], array $maximums = [],
+    ): bool {
+        $fixed = $minimums + $maximums;
+        foreach ($boxes as $i => $box) {
             if ($box->outerPx !== null) {
-                $limits[] = $box->outerPx;
-            } else {
-                if ($box->maximumOuterPx !== null && $ranges[$i]->allows($box->maximumOuterPx)) {
-                    $limits[] = $box->maximumOuterPx;
-                }
-                if (isset($boxes[2 - $i]->minimumOuterPx) && $box->minimumOuterPx !== null
-                    && $ranges[$i]->allows($box->minimumOuterPx)) {
-                    $limits[] = $box->minimumOuterPx;
-                }
+                $fixed[$i] = $box->outerPx;
             }
-            $next = [];
-            foreach ($options as [$constraints, $filled, $minimum]) {
-                if (isset($ranges[$i])) {
-                    $next[] = [[...$constraints, $ranges[$i]], true, $minimum];
-                }
-                foreach ($limits as $limit) {
-                    $next[] = [$constraints, $filled, max($minimum, $limit)];
-                }
-            }
-            $options = $next;
         }
-        // Unless the center label is at a width limit, only a side that fills its share can determine the center label's width.
-        foreach ($options as [$constraints, $filled, $minimum]) {
-            if ($filled) {
-                if (MarginRange::intersect([...$constraints, new MarginRange($minimum, $available)])) {
+        if (isset($fixed[1])) {
+            $low = $high = ($available - $fixed[1]) / 2;
+        } else {
+            // Keeping the middle box centered requires room on both sides for the larger share.
+            $low = $high = 0;
+            foreach ([0, 2] as $i) {
+                if (!isset($boxes[$i])) {
+                    continue;
+                }
+                [$least, $most] = isset($fixed[$i]) ? [$fixed[$i], $fixed[$i]]
+                    : $boxes[$i]->proportionalRange($boxes[1], $available, 2);
+                $low = max($low, $least);
+                $high = max($high, $most);
+            }
+        }
+        if ($low < 0 || $high * 2 > $available) {
+            return false;
+        }
+        foreach (self::limits($boxes, $fixed, $available, $low, $high, true) as [$start, $end, $caps]) {
+            if ($caps !== []) {
+                if (self::centerFits($boxes, $ranges, $available, $minimums, $maximums + $caps)) {
                     return true;
                 }
                 continue;
             }
-            $width = $available - 2 * $minimum;
-            $width = max($boxes[1]->minimumOuterPx ?? 0, min($boxes[1]->maximumOuterPx ?? $width, $width));
-            if ($width + 2 * $minimum <= $available && $center->allows($width)) {
-                return true;
+            foreach (self::limits($boxes, $fixed, $available, $start, $end, false) as [$least, $most, $floors]) {
+                if ($floors !== []) {
+                    if (self::centerFits($boxes, $ranges, $available, $minimums + $floors)) {
+                        return true;
+                    }
+                    continue;
+                }
+                $constraints = [new MarginRange(max($least, $fixed[0] ?? 0, $fixed[2] ?? 0), $most)];
+                foreach ($ranges as $i => $range) {
+                    if (isset($fixed[$i])) {
+                        if (!$range->allows($fixed[$i])) {
+                            continue 2;
+                        }
+                    } else {
+                        $constraints[] = $i === 1 ? $range->remaining($available, 2) : $range;
+                    }
+                }
+                if (MarginRange::intersect($constraints)) {
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    private static function limits(
+        array $boxes, array $fixed, int $available, int|float $low, int|float $high, bool $maximum,
+    ): array {
+        $cases = [[$low, $high, []]];
+        foreach ($boxes as $i => $box) {
+            $limit = $maximum ? $box->maximumOuterPx : $box->minimumOuterPx;
+            if (isset($fixed[$i]) || $limit === null) {
+                continue;
+            }
+            $boundary = $i === 1 ? ($available - $limit) / 2 : $limit;
+            $above = ($i !== 1) === $maximum;
+            $next = [];
+            foreach ($cases as [$start, $end, $changes]) {
+                if ($above ? $end > $boundary : $start < $boundary) {
+                    $next[] = [$above ? max($start, $boundary) : $start, $above ? $end : min($end, $boundary),
+                        $changes + [$i => $limit]];
+                }
+                if ($above ? $start <= $boundary : $end >= $boundary) {
+                    $next[] = [$above ? $start : max($start, $boundary), $above ? min($end, $boundary) : $end, $changes];
+                }
+            }
+            $cases = $next;
+        }
+
+        return $cases;
     }
 
     private static function applyMaximums(array $boxes, int $available, string $error): array

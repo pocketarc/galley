@@ -307,7 +307,8 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['min-width:24px;max-width:30px;text-indent:calc(50% - 20%)', 'Cover'])]
     #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 15px)', ''])]
     #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 32px)', 'Cover'])]
-    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 50px)', 'Cover'])]
+    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 50px)', ''])]
+    #[TestWith(['text-align:left;min-width:25px;max-width:30px;text-indent:calc(200% - 50px)', 'Cover'])]
     #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 65px)', ''])]
     #[TestWith(['text-align:left;text-indent:-1px', ''])]
     #[TestWith(['text-align:left;text-indent:-10%', ''])]
@@ -325,7 +326,8 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['text-align:left;text-indent:-56px', '', 'X', '', 'center'])]
     #[TestWith(['text-align:left;text-indent:-111px', '', 'X', '', 'right', 'left'])]
     #[TestWith(['text-align:center;max-width:20px;text-indent:-20px', ''])]
-    #[TestWith(['text-align:right;max-width:20px;text-indent:-20px', 'Cover'])]
+    #[TestWith(['text-align:right;max-width:20px;text-indent:-20px', ''])]
+    #[TestWith(['text-align:right;min-width:10px;max-width:20px;text-indent:-20px', 'Cover'])]
     #[TestWith(['text-align:left;text-indent:-10%;padding-left:12px', 'Cover'])]
     #[TestWith(['text-align:right;text-align-last:left;text-indent:-1px', ''])]
     #[TestWith(['text-align:left;text-indent:-1px;margin-left:1px', 'Cover'])]
@@ -381,15 +383,53 @@ final class OpeningMarginTest extends PaginationTestCase
             .'@top-right {content:"Y" string(title);font:10px Courier;text-indent:'.$indent.'}', $page);
     }
 
-    private function assertOpeningMargins(string $rules, string $page): void
+    #[TestWith(['left', '2%', ''])]
+    #[TestWith(['right', '2%', ''])]
+    #[TestWith(['left', '30%', 'Cover'])]
+    #[TestWith(['left', '2%', 'Cover', 'max-width:30px'])]
+    #[TestWith(['right', '2%', 'Cover', '', 'min-width:50px'])]
+    public function testTheCenterAndOneSideHaveMatchingWeights(
+        string $side, string $indent, string $page, string $sideLimit = '', string $centerLimit = '',
+    ): void {
+        $other = $side === 'left' ? 'right' : 'left';
+        $this->assertOpeningMargins('@top-'.$side.' {content:"X" string(title);'.$sideLimit.'}'
+            .'@top-center {content:"X" string(title);text-indent:'.$indent.';'.$centerLimit.'}'
+            .'@top-'.$other.' {content:"Y"}', $page);
+    }
+
+    public function testTheCenterMinimumCanReleaseASideFromItsMaximum(): void
+    {
+        $rules = '@top-left {content:"X" string(title);font:2px Courier;max-width:45px;text-indent:2.5%}'
+            .'@top-center {content:"X" string(title);font:2px Courier;min-width:30px;text-indent:10%}'
+            .'@top-right {content:"YYYY";font:10px Courier;max-width:32px}';
+        $this->assertOpeningMargins($rules, 'Cover');
+        $this->assertOpeningMargins($rules, 'Cover', complete: true);
+    }
+
+    #[TestWith(['left', 'YYYYYYY', ''])]
+    #[TestWith(['right', 'YYYYYYY', ''])]
+    #[TestWith(['left', 'Y', 'Cover'])]
+    #[TestWith(['left', 'YYYYYYY', 'Cover', 'min-width:50px'])]
+    #[TestWith(['right', 'YYYYYYY', 'Cover', '', 'max-width:60px'])]
+    public function testKnownTextLimitsTheOtherLabelsShare(
+        string $side, string $prefix, string $page, string $limit = '', string $otherLimit = '',
+    ): void {
+        $other = $side === 'left' ? 'right' : 'left';
+        $this->assertOpeningMargins('@top-'.$side.' {content:"XXXXX";font:10px Courier;text-indent:2%;'.$limit.'}'
+            .'@top-'.$other.' {content:"'.$prefix.'" string(title);font:10px Courier;text-indent:5%;'.$otherLimit.'}', $page);
+    }
+
+    private function assertOpeningMargins(string $rules, string $page, bool $complete = false): void
     {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'.$rules.'}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
-            .'p {break-before:page} .late {padding-left:5vw}';
+            .'p {break-before:page}'.($complete ? '' : ' .late {padding-left:5vw}');
         $html = '<style>'.$css.'</style><section><div></div><p>i</p><p>i</p><p class="late">A</p></section>';
         self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
         if ($page === '') {
             self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        } elseif ($complete) {
+            self::assertSame(Pdf::html(str_replace('calc(12px - 10vw)', '1px', $html))->output(), Pdf::html($html)->output());
         }
     }
 

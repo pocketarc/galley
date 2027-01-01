@@ -373,9 +373,11 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         }
     }
 
-    public function testOrdinaryCountersInAVariableLabelAreBoundOnce(): void
+    #[TestWith(['page'])]
+    #[TestWith(['pages'])]
+    public function testOrdinaryCountersInAVariableLabelAreBoundOnce(string $counter): void
     {
-        $prefix = str_repeat('counter(page, symbols(cyclic "")) " " ', 1024);
+        $prefix = str_repeat('counter('.$counter.', symbols(cyclic "")) " " ', 1024);
         $html = '<style>@page {size:110px 140px;margin:40px 0 0;'
             .'@top-left {content:'.$prefix.'counter(chapter) counter(pages, lower-alpha);width:1px}}</style>A';
         $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
@@ -396,6 +398,47 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         self::assertSame(2, $label->measure(1, ['page' => 1, 'chapter' => 1])[1]);
         self::assertSame(4, $label->measure(27, ['page' => 1, 'chapter' => 10])[1]);
         self::assertSame(3, $measure(27)[1]);
+    }
+
+    #[TestWith(['counter(pages)'])]
+    #[TestWith(['counter(page)'])]
+    public function testRepeatedTitleReferencesShareTheSameFragments(string $suffix): void
+    {
+        $prefix = str_repeat('counter(page, symbols(cyclic "")) " " ', 1024);
+        $html = '<style>@page {size:110px 140px;margin:40px 0 0;@top-left {content:'
+            .str_repeat('string(title) ', 1024).$suffix.';width:9px}}p {string-set:title '.$prefix.'}</style><p>A</p>';
+        $flow = Flow::read($html, new Paper());
+        $box = $flow->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout(null);
+        $pagination = OpeningPagination::measure($flow);
+        $strings = $pagination->titles->openingValues([], $pagination->completedPages);
+        $title = $layout->openingLabel($box, $strings->fragments('title', 'first'));
+        $label = $layout->openingLabel($box)->withTitles(['title first' => $title]);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $result = $label->measure(1, ['page' => 1]);
+        self::assertLessThan(1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([9600, 1, 0, false], $result);
+    }
+
+    public function testARepeatedTitleKeepsItsContextAndPageCount(): void
+    {
+        $html = '<style>@page {size:200px 140px;margin:40px 0 0;@top-left {content:"a" string(title) " " string(title);'
+            .'text-transform:capitalize;font:16px Helvetica}}p {string-set:title "w" counter(pages, lower-alpha)}</style><p>A</p>';
+        $flow = Flow::read($html, new Paper());
+        $box = $flow->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout(null);
+        $pagination = OpeningPagination::measure($flow);
+        $strings = $pagination->titles->openingValues([], $pagination->completedPages);
+        $title = $layout->openingLabel($box, $strings->fragments('title', 'first'));
+        $measure = $layout->openingLabel($box)->withTitles(['title first' => $title])->bindCounters([]);
+        foreach ([1, 9, 27, 5, 703, 1] as $pages) {
+            $counters = ['pages' => $pages];
+            $known = $pagination->titles->openingValues($counters, $pagination->completedPages);
+            $text = $box['content']->text($counters, $known);
+            self::assertSame($layout->openingLabel($box, [$text])->measure(1), $measure($pages));
+        }
     }
 
     public function testFixedRunsKeepTheirCapitalizationAndSpaceAcrossChangingCounts(): void

@@ -47,6 +47,11 @@ final class DeferredLabel
         $minimum = 0;
         $hasText = false;
         foreach ($fragments as $part) {
+            // A cyclic counter with one symbol can fall back to decimal if the symbol exceeds the length limit.
+            if ($part instanceof CounterReference && $part->name === 'pages'
+                && $part->style instanceof CounterSymbols && $part->style->period() === 1) {
+                $part = $part->format(['pages' => 1]);
+            }
             if ($part instanceof CounterReference) {
                 if ($part->name === 'pages') {
                     $this->styles[] = $part->style;
@@ -95,17 +100,6 @@ final class DeferredLabel
         }
 
         return $label;
-    }
-
-    private function fragments(): iterable
-    {
-        foreach ($this->parts as $part) {
-            if (is_string($part)) {
-                yield from $this->titles[$part]->parts;
-            } else {
-                yield $part;
-            }
-        }
     }
 
     private function pageStyles(): iterable
@@ -173,7 +167,8 @@ final class DeferredLabel
         if ($this->fixed !== null && $this->lastCounters === $values) {
             return $this->fixed;
         }
-        [$width, $length, $spaces] = $this->append($this->fragments(), $values, [0, 0, 0, false, '']);
+        $parts = $this->titles === [] ? $this->parts : $this->bind($values);
+        [$width, $length, $spaces] = $this->append($parts, $values, [0, 0, 0, false, '']);
         $this->lastCounters = $values;
 
         return $this->fixed = [max(0, $width), $length, $spaces, $this->unfinished()];
@@ -200,12 +195,7 @@ final class DeferredLabel
         $incomplete = $this->unfinished();
 
         return function (int $pages) use ($runs, $incomplete): array {
-            $state = [0, 0, 0, false, ''];
-            foreach ($runs as $run) {
-                $state = $run instanceof CounterReference ? $this->append([$run], ['pages' => $pages], $state)
-                    : $run($this, $state);
-            }
-            [$width, $length, $spaces] = $state;
+            [$width, $length, $spaces] = $this->append($runs, ['pages' => $pages], [0, 0, 0, false, '']);
 
             return [max(0, $width), $length, $spaces, $incomplete];
         };
@@ -214,43 +204,58 @@ final class DeferredLabel
     private function bind(array $values): array
     {
         // Ordinary counter values on this sheet are independent of the total page count.
-        $runs = $parts = [];
-        foreach ($this->fragments() as $part) {
-            if ($part instanceof CounterReference) {
-                if ($part->name === 'pages') {
-                    if ($parts !== []) {
-                        $runs[] = self::fixedRun($parts);
-                        $parts = [];
+        $runs = $parts = $titles = [];
+        foreach ($this->parts as $part) {
+            $variable = false;
+            if (is_string($part)) {
+                // Expanding the same title for each reference would duplicate its fragments.
+                $title = $this->titles[$part];
+                $variable = $title->dependsOnPageCount();
+                $part = $titles[spl_object_id($title)] ??= self::run($title->bind($values), $variable);
+            } elseif ($part instanceof CounterReference) {
+                $variable = $part->name === 'pages';
+                if (!$variable) {
+                    $text = $part->format($values);
+                    if ($text === '') {
+                        continue;
                     }
-                    $runs[] = $part;
-                    continue;
+                    $part = $this->fragment($text, $this->limit, null);
                 }
-                $text = $part->format($values);
-                if ($text === '') {
-                    continue;
-                }
-                $part = $this->fragment($text, $this->limit, null);
             }
-            $parts[] = $part;
+            if ($variable) {
+                if ($parts !== []) {
+                    $runs[] = self::run($parts);
+                    $parts = [];
+                }
+                $runs[] = $part;
+            } else {
+                $parts[] = $part;
+            }
         }
         if ($parts !== []) {
-            $runs[] = self::fixedRun($parts);
+            $runs[] = self::run($parts);
         }
 
         return $runs;
     }
 
-    private static function fixedRun(array $parts): Closure
+    private static function run(array $parts, bool $variable = false): Closure
     {
-        return static function (self $label, array $state) use ($parts): array {
+        return static function (self $label, array $state, int $pages) use ($parts, $variable): array {
             static $cache = [];
+            static $last = null;
+            // Running titles can depend on the page count, which is constant across the sheet.
+            if ($variable && $last !== $pages) {
+                $cache = [];
+                $last = $pages;
+            }
             [$width, $length, $spaces, $space, $before] = $state;
             // The page count can affect the next word's capitalization and whether the first space is needed.
             $prefix = $length > 0 ? 1 : 0;
             $key = serialize([$prefix, $space, $before]);
             if (!isset($cache[$key])) {
                 try {
-                    $cache[$key] = $label->append($parts, [], [0, $prefix, 0, $space, $before]);
+                    $cache[$key] = $label->append($parts, ['pages' => $pages], [0, $prefix, 0, $space, $before]);
                 } catch (InvalidArgumentException $error) {
                     $cache[$key] = $error->getMessage();
                 }
@@ -274,6 +279,11 @@ final class DeferredLabel
         [$width, $length, $spaces, $space, $before] = $state;
         $letter = 1000 * $this->breaker->letterSpacingPx;
         foreach ($parts as $part) {
+            if ($part instanceof Closure) {
+                [$width, $length, $spaces, $space, $before] = $part($this,
+                    [$width, $length, $spaces, $space, $before], $counters['pages'] ?? 1);
+                continue;
+            }
             if ($part === null) {
                 $before = null;
                 continue;

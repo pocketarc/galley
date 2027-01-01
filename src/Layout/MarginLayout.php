@@ -180,9 +180,11 @@ final class MarginLayout
             $minimum = $measurements !== null && $indent !== null
                 ? $indent->minimumLabelWidth($measured) ?? throw new InvalidArgumentException(self::WIDTH_ERROR)
                 : $measured;
-            $x = self::dimension($box, 'width', $width, $insets[$name], $deferred ? null : $measured, $minimum);
+            // The known text sets a minimum label width before adding fixed indents and margins, which can be negative.
+            $bounds = $deferred ? [$measured, max(0, $paper->widthPx + ($indent?->labelOffset() ?? 0)) * 1000] : null;
+            $x = self::dimension($box, 'width', $width, $insets[$name], $deferred ? null : $measured, $minimum, $bounds);
             $y = self::dimension($box, 'height', $height, $insets[$name], $lineHeight === null ? null : $lineHeight * 1000,
-                ($lineHeight ?? 0) * 1000);
+                ($lineHeight ?? 0) * 1000, $lineHeight === null ? [0, $box['line-height'] * 1000] : null);
             // The space across the margin is fixed even when the final label determines how boxes share the page edge.
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
@@ -295,6 +297,7 @@ final class MarginLayout
 
     private static function dimension(
         array $box, string $axis, int $basis, array $insets, ?int $measured, int $minimum,
+        ?array $measurementBounds = null,
     ): MarginDimension {
         [$start, $end] = $axis === 'width' ? [3, 1] : [0, 2];
         $edges = $insets[$start] + $insets[$end];
@@ -311,7 +314,7 @@ final class MarginLayout
 
         return new MarginDimension($sizes[0], $measured, $edges,
             self::pixels($box['margin'][$start], $basis), self::pixels($box['margin'][$end], $basis),
-            $sizes[1], $sizes[2], $minimum, $intrinsic);
+            $sizes[1], $sizes[2], $minimum, $intrinsic, $measurementBounds);
     }
 
     private static function pixels(Length|int|null $length, int $basis): ?int
