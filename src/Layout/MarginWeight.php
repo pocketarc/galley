@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\LengthScale;
 use PocketArc\Galley\Css\TextIndent;
@@ -55,7 +56,8 @@ final readonly class MarginWeight
 
     private function scalesWith(?self $other): bool
     {
-        if ($other === null || !$this->sharesGlyphs($other) || $this->pattern['joins'] !== $other->pattern['joins']) {
+        if ($other === null || !$this->sharesGlyphs($other) || $this->pattern['copies'] !== $other->pattern['copies']
+            || $this->pattern['joins'] !== $other->pattern['joins'] || $this->pattern['suffix'] !== $other->pattern['suffix']) {
             return false;
         }
         [$size, $letter, $word] = $this->pattern['spacing'];
@@ -104,13 +106,20 @@ final readonly class MarginWeight
             $table = $this->pattern['widths'];
             [$size, $letter] = $this->pattern['spacing'];
             [$otherSize, $otherLetter] = $other->pattern['spacing'];
-            $shares = [$share($size, $otherSize), $share($this->pattern['space'], $other->pattern['space'])];
+            // The number of times a title appears can vary by box.
+            $first = $this->pattern['copies'];
+            $second = $other->pattern['copies'];
+            $shares = [$share($first * $size, $second * $otherSize),
+                $share($first * $this->pattern['space'], $second * $other->pattern['space'])];
+            $endings = $this->endings($other);
             foreach ($this->pattern['joins'] as $i => $spaces) {
-                $shares[] = $share($this->minimum + $spaces * $this->pattern['space'],
-                    $other->minimum + $other->pattern['joins'][$i] * $other->pattern['space']);
+                foreach ($endings as [$suffix, $otherSuffix]) {
+                    $shares[] = $share($this->minimum + $spaces * $this->pattern['space'] + $suffix,
+                        $other->minimum + $other->pattern['joins'][$i] * $other->pattern['space'] + $otherSuffix);
+                }
             }
             foreach ($table === null ? [GlyphWidths::COURIER] : [min($table), max($table)] as $glyph) {
-                $shares[] = $share($glyph * $size + $letter, $glyph * $otherSize + $otherLetter);
+                $shares[] = $share($first * ($glyph * $size + $letter), $second * ($glyph * $otherSize + $otherLetter));
             }
 
             return [min($shares), max($shares)];
@@ -134,7 +143,7 @@ final readonly class MarginWeight
         return $this->at(max(1, intdiv($weight - $this->base + $this->step - 1, $this->step)));
     }
 
-    private function limit(int $numerator, int $scale): int
+    public function limit(int $numerator, int $scale): int
     {
         if ($this->minimum === $this->maximum) {
             return $this->maximum;
@@ -152,32 +161,36 @@ final readonly class MarginWeight
         return max($this->minimum, min($limit, $this->maximum));
     }
 
-    public function canShare(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): bool
+    public function splits(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): Generator
     {
         $fraction = $width->multiply(1, $available);
         if ($fraction === null) {
-            return false;
+            return;
         }
         $p = $fraction->numerator;
         if ($p > intdiv($fraction->denominator, $copies)) {
-            return false;
+            return;
         }
         $q = $fraction->denominator - $copies * $p;
         $floor = max($this->minimum, $opposite->minimum ?? 0);
         if ($p === $q && $floor === 0 && $other->minimum === 0) {
-            return true;
+            yield [[$this, 0], [$other, 0]];
         }
         if ($p === 0 || $q === 0) {
-            return $p === 0 && $floor === 0 && $other->maximum > 0
-                || $q === 0 && $other->minimum === 0 && $this->maximum >= max(1, $floor);
+            if ($p === 0 && $floor === 0 && $other->maximum > 0) {
+                yield [[$this, 0]];
+            } elseif ($q === 0 && $other->minimum === 0 && $this->maximum >= max(1, $floor)) {
+                yield [[$other, 0]];
+            }
+            return;
         }
         if ($p > $this->maximum || $q > $other->maximum) {
-            return false;
+            return;
         }
         $left = $this->limit($available * $p, $fraction->denominator);
         $right = $other->limit($available * $q, $fraction->denominator);
         if ($left < $floor) {
-            return false;
+            return;
         }
         $oppositeLimit = $opposite?->limit($available * $p, $fraction->denominator);
         if ($this->scalesWith($other)) {
@@ -188,7 +201,8 @@ final readonly class MarginWeight
                 $opposite = null;
             }
 
-            return $this->sharedSplit($other, $p, $q, $last, max(1, $floor), $opposite);
+            yield from $this->sharedSplits($other, $p, $q, $last, max(1, $floor), $opposite);
+            return;
         }
 
         $shared = $this->sharesGlyphs($other);
@@ -205,49 +219,94 @@ final readonly class MarginWeight
                 if (($opposite === null || $opposite->at($against) <= min($a, $oppositeLimit))
                     && (!$shared || $this->commonText($other, $a, $b))
                     && ($this->advances?->allows($side) ?? true) && ($other->advances?->allows($center) ?? true)) {
-                    return true;
+                    yield [[$this, $a], [$other, $b]];
                 }
                 ++$k;
                 continue;
             }
             $k = max(intdiv($a + $p - 1, $p), intdiv($b + $q - 1, $q));
         }
-
-        return false;
     }
 
-    private function commonText(self $other, int $a, int $b): bool
+    public static function compatible(array $first, array $second, bool $atMost = false): bool
+    {
+        foreach ($first as [$a, $x]) {
+            foreach ($second as [$b, $y]) {
+                if ($a->sharesGlyphs($b) && !$a->commonText($b, $x, $y, $atMost)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function endings(self $other): array
+    {
+        $left = $this->pattern['endings'];
+        $right = $other->pattern['endings'];
+        $pairs = [];
+        foreach ($left + $right as $ending => $_) {
+            if (($ending !== 0 || ($left === [0] && $right === [0]))
+                && ($left === [0] || isset($left[$ending])) && ($right === [0] || isset($right[$ending]))) {
+                $pairs[$ending] = [$left[$ending] ?? 0, $right[$ending] ?? 0];
+            }
+        }
+
+        return $pairs;
+    }
+
+    private function commonText(self $other, int $a, int $b, bool $atMost = false): bool
     {
         if (($a === $this->minimum && $a !== $this->base) || ($b === $other->minimum && $b !== $other->base)) {
             return true;
         }
         $left = $this->pattern;
         $right = $other->pattern;
-        $copies = $left['copies'];
+        $endings = $this->endings($other);
         foreach ($left['joins'] as $i => $spaces) {
             $before = match ($i) {
                 'empty' => $left['start'],
                 'space', 'trailing', 'both' => '',
                 default => null,
             };
-            foreach ($left['endings'] as $ending => $width) {
+            foreach ($endings as $ending => [$width, $otherWidth]) {
                 if ($ending !== 0 && $before !== null && $before !== $ending) {
                     continue;
                 }
                 $x = $a - $this->base - $spaces * $left['space'] - $width;
-                $y = $b - $other->base - $right['joins'][$i] * $right['space'] - $right['endings'][$ending];
-                if ($x < 0 || $y < 0 || $x % $copies !== 0 || $y % $copies !== 0) {
+                $y = $b - $other->base - $right['joins'][$i] * $right['space'] - $otherWidth;
+                if ($x < 0 || $y < 0 || $x % $left['copies'] !== 0 || (!$atMost && $y % $right['copies'] !== 0)) {
                     continue;
                 }
                 if ($i === 'empty' || $i === 'space') {
-                    if ($x === 0 && $y === 0) {
+                    if ($x === 0 && ($atMost || $y === 0)) {
                         return true;
                     }
                     continue;
                 }
-                if (self::sameCounts($left, $right, intdiv($x, $copies), intdiv($y, $copies))) {
+                $x = intdiv($x, $left['copies']);
+                $y = intdiv($y, $right['copies']);
+                if ($atMost ? self::fitsWithin($left, $right, $x, $y) : self::sameCounts($left, $right, $x, $y)) {
                     return true;
                 }
+            }
+        }
+
+        return false;
+    }
+
+    private static function fitsWithin(array $left, array $right, int $x, int $limit): bool
+    {
+        if ($left['space'] > 0 && $x * $right['space'] <= $limit * $left['space']) {
+            return true;
+        }
+        [$size, $letter] = $left['spacing'];
+        [$otherSize, $otherLetter] = $right['spacing'];
+        $table = $left['widths'];
+        foreach ($table === null ? [GlyphWidths::COURIER] : [min($table), max($table)] as $glyph) {
+            if ($x * ($glyph * $otherSize + $otherLetter) <= $limit * ($glyph * $size + $letter)) {
+                return true;
             }
         }
 
@@ -298,7 +357,7 @@ final readonly class MarginWeight
         return false;
     }
 
-    private function sharedSplit(self $other, int $p, int $q, int $last, int $floor, ?self $opposite): bool
+    private function sharedSplits(self $other, int $p, int $q, int $last, int $floor, ?self $opposite): Generator
     {
         $start = 0;
         foreach ($this->breakpoints($other, $last, $opposite) as $end) {
@@ -326,11 +385,13 @@ final readonly class MarginWeight
                 }
             }
             if ($low <= $high && ($this->advances?->allowsBetween($start + $low, $start + $high) ?? true)) {
-                return true;
+                for ($n = $start + $low; $n <= $start + $high; ++$n) {
+                    if ($this->advances?->allows($n) ?? true) {
+                        yield [[$this, $this->at($n)], [$other, $other->at($n)]];
+                    }
+                }
             }
             $start = $end;
         }
-
-        return false;
     }
 }

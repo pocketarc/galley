@@ -148,9 +148,13 @@ final class DeferredLabel
         return $this->withTitles($titles, $this->assignments);
     }
 
-    private function fixedParts(array $values): iterable
+    private function fixedParts(array $values, ?string $assignment): iterable
     {
-        foreach ($this->parts as $part) {
+        foreach ($this->parts as $index => $part) {
+            if ($part === null && $assignment !== null) {
+                yield ['pending' => $this->missing[$index] ?? $assignment];
+                continue;
+            }
             if ($part instanceof CounterReference && $part->name !== 'pages') {
                 $text = $part->format($values);
                 if ($text === '') {
@@ -250,6 +254,14 @@ final class DeferredLabel
             $start = $uniform ? array_key_first($starts) ?? 'a' : 'a';
             $copies = count($this->sources) === 1 && $uniform ? $this->sources[array_key_first($this->sources)] : 1;
             $continuation = ['start' => $start, 'copies' => $copies];
+            if ($uniform && isset($case['gap'])) {
+                $continuation['repetitions'] = array_values(array_unique($this->sources));
+                $spaces = $case['spaces'] ?? [];
+                if (trim($case['head'] ?? '') !== '' || trim($case['gap']) !== '') {
+                    $spaces[] = 1;
+                }
+                $continuation['space-repetitions'] = array_values(array_unique($spaces));
+            }
             if ($uniform && isset($case['joins'])) {
                 $known = $case['joins']['empty'][3];
                 $continuation['joins'] = array_map(static fn (array $join) => $join[3] - $known, $case['joins']);
@@ -302,7 +314,8 @@ final class DeferredLabel
         $suffix = array_map(fn (int $width) => intdiv($width, $this->breaker->base->sizePx), $case['suffix'] ?? []);
 
         return [
-            'glyphs' => [$this->sources, $case['start'], $suffix],
+            'glyphs' => [array_key_first($this->sources), $case['start']],
+            'suffix' => $suffix,
             'joins' => $case['joins'],
             'copies' => $case['copies'],
             'endings' => $case['suffix'] ?? [0],
@@ -345,17 +358,19 @@ final class DeferredLabel
         return fn (int $pages) => $this->measureParts($runs, ['pages' => $pages], $incomplete);
     }
 
-    private function bind(array $values): array
+    private function bind(array $values, ?string $assignment = null): array
     {
         // A fixed counter can be empty or separate repeated page counts.
         $titles = $styles = $groups = $fixed = [];
         $variable = null;
-        foreach ($this->fixedParts($values) as $part) {
+        foreach ($this->fixedParts($values, $assignment) as $part) {
             if (is_string($part)) {
                 // Expanding the same title for each reference would duplicate its fragments.
                 $title = $this->titles[$part];
                 $depends = $title->dependsOnPageCount();
-                $part = $titles[spl_object_id($title)] ??= self::run($title->bind($values), $depends);
+                $source = $this->assignments[$part] ?? $part;
+                $key = $title->missing === [] ? spl_object_id($title) : $source;
+                $part = $titles[$key] ??= self::run($title->bind($values, $source), $depends);
                 if (!$depends) {
                     $fixed[] = $part;
                     continue;
@@ -441,6 +456,12 @@ final class DeferredLabel
             if (isset($runCase['joins'])) {
                 $case['joins'] = self::join($case['joins'] ?? [], $runCase['joins']);
             }
+            if (isset($runCase['gap'])) {
+                self::mergeGaps($case, $runCase['head'] ?? null, $runCase['gap']);
+                foreach ($runCase['spaces'] ?? [] as $key => $count) {
+                    $case['spaces'][$key] = ($case['spaces'][$key] ?? 0) + $count;
+                }
+            }
             if (isset($runCase['changes'])) {
                 $case['changes'] = ($case['changes'] ?? []) + $runCase['changes'];
             }
@@ -449,23 +470,45 @@ final class DeferredLabel
         };
     }
 
+    private static function mergeGaps(array &$case, ?string $head, string $tail): void
+    {
+        // Each copy of a title can have different leading and trailing spaces.
+        $gap = ($case['gap'] ?? '').($head ?? $tail);
+        if (strlen($gap) > 64) {
+            $gap = trim($gap) === '' ? ' ' : hash('sha256', $gap);
+        }
+        if ($head === null) {
+            $case['gap'] = $gap;
+            return;
+        }
+        if (!isset($case['head'])) {
+            $case['head'] = $gap;
+        } elseif (trim($gap) !== '') {
+            $case['spaces'][$gap] = ($case['spaces'][$gap] ?? 0) + 1;
+        }
+        $case['gap'] = $tail;
+    }
+
     private function append(iterable $parts, array $counters, array $state, string|false|null $ending = null): array
     {
         [$width, $length, $spaces, $space, $before, $case] = $state;
         $letter = 1000 * $this->breaker->letterSpacingPx;
         $track = $ending === null && count($this->sources) === 1;
+        $multiple = $ending === null && count($this->sources) > 1;
         foreach ($parts as $part) {
             if ($part instanceof Closure) {
                 [$width, $length, $spaces, $space, $before, $case] = $part($this,
                     [$width, $length, $spaces, $space, $before, $case], $counters['pages'] ?? 1, $ending);
                 continue;
             }
-            if ($part === null) {
+            if ($part === null || (is_array($part) && isset($part['pending']))) {
                 if ($ending === false) {
                     continue;
                 }
                 if ($track) {
                     $case['joins'] = self::join($case['joins'] ?? [], self::CONTINUATIONS);
+                } elseif ($multiple) {
+                    self::mergeGaps($case, null, '|'.$part['pending'].'|');
                 }
                 if ($this->transform === TextTransform::Capitalize && GlyphWidths::table($this->breaker->base->face) !== null) {
                     $context = $before === null ? 'unknown' : ($space ? '' : $before);
@@ -485,6 +528,8 @@ final class DeferredLabel
             if ($track) {
                 $boundary = [$part['leading'], $part['length'] > 0, $part['trailing'], 0];
                 $case['joins'] = self::join($case['joins'] ?? [], array_fill_keys(array_keys(self::CONTINUATIONS), $boundary));
+            } elseif ($multiple) {
+                self::mergeGaps($case, $part['length'] === 0 ? null : ($part['leading'] ? ' ' : ''), $part['trailing'] ? ' ' : '');
             }
             $join = $space || $part['leading'];
             $space = $part['trailing'];

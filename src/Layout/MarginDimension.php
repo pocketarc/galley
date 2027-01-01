@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\LengthScale;
 
@@ -95,6 +96,58 @@ final readonly class MarginDimension
         array $dimensions, array $names, int $origin, int $available, string $error, int $sheet = PHP_INT_MAX,
         array $indents = [],
     ): array {
+        [$bounds, $choices] = self::edge($dimensions, $names, $origin, $available, $error, $sheet, $indents);
+        if ($choices !== null && !$choices()->valid()) {
+            throw new InvalidArgumentException($error);
+        }
+
+        return $bounds;
+    }
+
+    public static function rows(
+        array $dimensions, array $bounds, int $origin, int $available, int $sheet, array $indents,
+    ): array {
+        $choices = [];
+        foreach (['top', 'bottom'] as $edge) {
+            [$row, $splits] = self::edge($dimensions, [$edge.'-left', $edge.'-center', $edge.'-right'],
+                $origin, $available, MarginLayout::WIDTH_ERROR, $sheet, $indents);
+            $bounds += $row;
+            if ($splits !== null) {
+                $choices[] = $splits;
+            }
+        }
+        if ($choices === []) {
+            return $bounds;
+        }
+        $limits = [];
+        foreach ($bounds as $name => [, , $size, $scale]) {
+            $box = $dimensions[$name];
+            if ($box->weightBounds !== null) {
+                $outer = $size + (($box->beforePx ?? 0) + ($box->afterPx ?? 0)) * $scale;
+                $limits[] = [$box->weightBounds, $box->weightBounds->limit($outer, $scale)];
+            }
+        }
+        // A split can fit each edge separately even when no single title length fits both.
+        foreach ($choices[0]() as $first) {
+            if (!MarginWeight::compatible($first, $limits, atMost: true)) {
+                continue;
+            }
+            if (!isset($choices[1])) {
+                return $bounds;
+            }
+            foreach ($choices[1]() as $second) {
+                if (MarginWeight::compatible($first, $second) && MarginWeight::compatible($second, $limits, atMost: true)) {
+                    return $bounds;
+                }
+            }
+        }
+
+        throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
+    }
+
+    private static function edge(
+        array $dimensions, array $names, int $origin, int $available, string $error, int $sheet, array $indents,
+    ): array {
         $boxes = [];
         foreach ($names as $i => $name) {
             if (isset($dimensions[$name])) {
@@ -102,7 +155,7 @@ final readonly class MarginDimension
             }
         }
         if ($boxes === []) {
-            return [];
+            return [[], null];
         }
         $auto = array_filter($boxes, static fn (self $box) => $box->outerPx === null);
         if (count($auto) > 1 && !isset($boxes[1]->outerPx) && array_any($auto, static fn (self $box) => $box->weight === null)) {
@@ -133,7 +186,7 @@ final readonly class MarginDimension
             $bounds[$names[$i]] = $box->bounds($origin + $offsets[$i], $sizes[$i], $scale);
         }
 
-        return $bounds;
+        return [$bounds, null];
     }
 
     private function sameWeight(self $box): bool
@@ -164,12 +217,17 @@ final readonly class MarginDimension
         return $this->weight === null ? $this->weightBounds : new MarginWeight($this->weight, $this->weight);
     }
 
-    private function canShare(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): bool
+    private function splits(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): Generator
     {
         $a = $this->weights();
         $b = $other->weights();
 
-        return $a === null || $b === null || $a->canShare($b, $width, $available, $copies, $opposite?->weights());
+        if ($a === null || $b === null) {
+            yield [];
+            return;
+        }
+
+        yield from $a->splits($b, $width, $available, $copies, $opposite?->weights());
     }
 
     private static function partialBounds(
@@ -236,14 +294,10 @@ final readonly class MarginDimension
             }
         }
         // Neighboring boxes must fit side by side with each percentage indent at a whole number of pixels.
-        if (!self::shareEdge($boxes, $ranges, $available)) {
-            throw new InvalidArgumentException($error);
-        }
-
-        return $bounds;
+        return [$bounds, static fn () => self::shareEdge($boxes, $ranges, $available)];
     }
 
-    private static function shareEdge(array $boxes, array $ranges, int $available): bool
+    private static function shareEdge(array $boxes, array $ranges, int $available): Generator
     {
         if (!isset($boxes[1])) {
             // Two boxes with automatic widths fill the edge unless their maximum widths add up to less than its length.
@@ -255,18 +309,23 @@ final readonly class MarginDimension
             $share = new MarginRange(max($least, min($most, $low)), max($least, min($most, $high)));
 
             // A minimum or maximum width can force a split that label widths alone rule out.
-            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total), $share],
-                static fn (LengthScale $width) => ($width->denominator === 1
-                    && (($width->numerator === $least && $low <= $least) || ($width->numerator === $most && $high >= $most)))
-                    || $boxes[0]->canShare($boxes[2], $width, $available, 1));
+            foreach (MarginRange::intersections([$ranges[0], $ranges[2]->remaining($total), $share]) as $width) {
+                if ($width === null || ($width->denominator === 1
+                    && (($width->numerator === $least && $low <= $least) || ($width->numerator === $most && $high >= $most)))) {
+                    yield [];
+                    return;
+                }
+                yield from $boxes[0]->splits($boxes[2], $width, $available, 1);
+            }
+            return;
         }
 
-        return self::centerFits($boxes, $ranges, $available);
+        yield from self::centerSplits($boxes, $ranges, $available);
     }
 
-    private static function centerFits(
+    private static function centerSplits(
         array $boxes, array $ranges, int $available, array $minimums = [], array $maximums = [],
-    ): bool {
+    ): Generator {
         $fixed = $minimums + $maximums;
         foreach ($boxes as $i => $box) {
             if ($box->outerPx !== null) {
@@ -289,20 +348,16 @@ final readonly class MarginDimension
             }
         }
         if ($low < 0 || $high * 2 > $available) {
-            return false;
+            return;
         }
         foreach (self::limits($boxes, $fixed, $available, $low, $high, true) as [$start, $end, $caps]) {
             if ($caps !== []) {
-                if (self::centerFits($boxes, $ranges, $available, $minimums, $maximums + $caps)) {
-                    return true;
-                }
+                yield from self::centerSplits($boxes, $ranges, $available, $minimums, $maximums + $caps);
                 continue;
             }
             foreach (self::limits($boxes, $fixed, $available, $start, $end, false) as [$least, $most, $floors]) {
                 if ($floors !== []) {
-                    if (self::centerFits($boxes, $ranges, $available, $minimums + $floors)) {
-                        return true;
-                    }
+                    yield from self::centerSplits($boxes, $ranges, $available, $minimums + $floors);
                     continue;
                 }
                 $constraints = [new MarginRange(max($least, $fixed[0] ?? 0, $fixed[2] ?? 0), $most)];
@@ -315,36 +370,31 @@ final readonly class MarginDimension
                         $constraints[] = $i === 1 ? $range->remaining($available, 2) : $range;
                     }
                 }
-                if (MarginRange::intersect($constraints, static fn (LengthScale $width) =>
-                    self::centerShare($boxes, $fixed, $width, $available))) {
-                    return true;
+                foreach (MarginRange::intersections($constraints) as $width) {
+                    if ($width === null || isset($fixed[1])) {
+                        yield [];
+                        return;
+                    }
+                    yield from self::centerShare($boxes, $fixed, $width, $available);
                 }
             }
         }
-
-        return false;
     }
 
-    private static function centerShare(array $boxes, array $fixed, LengthScale $width, int $available): bool
+    private static function centerShare(array $boxes, array $fixed, LengthScale $width, int $available): Generator
     {
-        if (isset($fixed[1])) {
-            return true;
-        }
         foreach ([0, 2] as $side) {
             if (isset($fixed[$side])) {
                 if ($width->denominator === 1 && $width->numerator === $fixed[$side]) {
-                    return true;
+                    yield [];
+                    return;
                 }
             } elseif (isset($boxes[$side])) {
                 // The heavier side limits the center width. Either side works if the weights match.
                 $opposite = isset($fixed[2 - $side]) ? null : ($boxes[2 - $side] ?? null);
-                if ($boxes[$side]->canShare($boxes[1], $width, $available, 2, $opposite)) {
-                    return true;
-                }
+                yield from $boxes[$side]->splits($boxes[1], $width, $available, 2, $opposite);
             }
         }
-
-        return false;
     }
 
     private static function limits(

@@ -58,6 +58,12 @@ final class MarginAdvances
                 $widths[$width] = max($widths[$width] ?? self::LOWERCASE_ONLY, $state);
             }
         }
+        if ($space > 0) {
+            foreach ($case['space-repetitions'] ?? [] as $count) {
+                $width = $count * $space;
+                $widths[$width] = max($widths[$width] ?? self::BOUNDARY, self::BOUNDARY);
+            }
+        }
         $offsets = array_map(static fn (int $spaces) => $spaces * $space, $spaceOffsets);
         $step = 0;
         foreach ([...array_keys($widths), ...$offsets, ...$suffix, ...$changes] as $width) {

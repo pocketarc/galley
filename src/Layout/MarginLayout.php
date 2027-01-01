@@ -68,7 +68,7 @@ final class MarginLayout
     public function checkOpening(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
     ): void {
-        $empty = self::emptySources($paper, $boxes, $labels);
+        $empty = self::emptySources($paper, $boxes, $labels, $counters);
         $limits = $variable = $measurements = $measure = $advances = [];
         foreach ($labels as $name => $label) {
             $labels[$name] = $label = $label->withoutSources($empty);
@@ -108,7 +108,7 @@ final class MarginLayout
                     $offsets = array_unique(array_map(static fn (int $n) => $n % $copies, $joins));
                     $boxes[$name]['title-pattern'] = $labels[$name]->titlePattern($case);
                     $boxes[$name]['advances'] = $advances[$name][serialize($case)]
-                        ??= new MarginAdvances($boxes[$name], [$copies], $case, $offsets);
+                        ??= new MarginAdvances($boxes[$name], $case['repetitions'] ?? [$copies], $case, $offsets);
                 }
                 iterator_count($this->layout($paper, $boxes, [], $measurements));
 
@@ -121,10 +121,10 @@ final class MarginLayout
         throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
     }
 
-    private static function emptySources(Paper $paper, array $boxes, array $labels): array
+    private static function emptySources(Paper $paper, array $boxes, array $labels, array $counters): array
     {
         // If any box is too short for one line, every copy of that title on the sheet must be empty.
-        $empty = [];
+        $empty = $sides = [];
         foreach ($labels as $name => $label) {
             if ($label->sources === []) {
                 continue;
@@ -136,21 +136,81 @@ final class MarginLayout
                 default => null,
             };
             if ($height === null) {
+                $sides[$edge] = true;
                 continue;
             }
             $box = $boxes[$name];
-            $insets = $box['border-width'];
-            foreach ([0, 2] as $i) {
-                $insets[$i] += self::pixels($box['padding'][$i], $height);
-            }
+            $insets = self::verticalInsets($box, $height);
             $y = self::dimension($box, 'height', $height, $insets, null, 0);
             [, $size] = $y->across(0, $height, $edge === 'top', self::HEIGHT_ERROR);
             if ($size < $insets[0] + $insets[2] + $box['line-height']) {
                 $empty += $label->sources;
             }
         }
+        foreach ($sides as $edge => $_) {
+            $empty += self::emptySideSources($paper, $edge, $boxes, $labels, $counters);
+        }
 
         return $empty;
+    }
+
+    private static function verticalInsets(array $box, int $height): array
+    {
+        $insets = $box['border-width'];
+        foreach ([0, 2] as $i) {
+            $insets[$i] += self::pixels($box['padding'][$i], $height);
+        }
+
+        return $insets;
+    }
+
+    private static function emptySideSources(Paper $paper, string $edge, array $boxes, array $labels, array $counters): array
+    {
+        // All three boxes on each side must fit between the corners.
+        $names = [$edge.'-top', $edge.'-middle', $edge.'-bottom'];
+        $height = $paper->heightInsideMarginsPx;
+        $cases = [[[], [], []]];
+        foreach ($names as $name) {
+            if (!isset($labels[$name])) {
+                continue;
+            }
+            $box = $boxes[$name];
+            $label = $labels[$name];
+            $insets = self::verticalInsets($box, $height);
+            $lines = [0, $box['line-height']];
+            if (!$label->dependsOnPageCount()) {
+                [, $length, , $pending] = $label->measure(1, $counters);
+                if ($length > 0 || !$pending) {
+                    $lines = [$length > 0 ? $box['line-height'] : 0];
+                }
+            }
+            $next = [];
+            foreach ($lines as $line) {
+                $dimension = self::dimension($box, 'height', $height, $insets, $line * 1000, $line * 1000);
+                foreach ($cases as [$dimensions, $required, $empty]) {
+                    $next[] = [$dimensions + [$name => $dimension], $required + [$name => $line + $insets[0] + $insets[2]],
+                        $line === 0 ? $empty + $label->sources : $empty];
+                }
+            }
+            $cases = $next;
+        }
+        $forced = null;
+        foreach ($cases as [$dimensions, $required, $empty]) {
+            try {
+                $bounds = MarginDimension::along($dimensions, $names, $paper->marginTopPx, $height, self::HEIGHT_ERROR);
+                foreach ($bounds as $name => $size) {
+                    MarginDimension::checkSheet($size, $paper->heightPx);
+                    if ($size[1] < $required[$name]) {
+                        continue 2;
+                    }
+                }
+                $forced = $forced === null ? $empty : array_intersect_key($forced, $empty);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        return $forced ?? throw new InvalidArgumentException(self::HEIGHT_ERROR);
     }
 
     private static function checkedMeasurement(array $measurement, int $limit, int $width): array
@@ -213,9 +273,9 @@ final class MarginLayout
             $column = str_ends_with($name, '-corner') ? $position : $edge;
             $width = $columns[$column][1] ?? $rowWidth;
             $height = $rows[$edge][1] ?? $columnHeight;
-            $insets[$name] = $box['border-width'];
-            foreach ($box['padding'] as $i => $padding) {
-                $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
+            $insets[$name] = self::verticalInsets($box, $height);
+            foreach ([1, 3] as $i) {
+                $insets[$name][$i] += self::pixels($box['padding'][$i], $width);
             }
             $lineHeight = $length === 0 ? ($deferred ? null : 0) : $box['line-height'];
             $y = self::dimension($box, 'height', $height, $insets[$name], $lineHeight === null ? null : $lineHeight * 1000,
@@ -236,11 +296,11 @@ final class MarginLayout
             // The known text sets a minimum label width before adding fixed indents and margins, which can be negative.
             $x = self::dimension($box, 'width', $width, $insets[$name], $deferred ? null : $measured, $minimum,
                 $deferred ? MarginWeight::label($box, $advance, $length, $paper->widthPx) : null);
+            $widths[$name] = $x;
             // The space across the margin is fixed even when the final label determines how boxes share the page edge.
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
             } else {
-                $widths[$name] = $x;
                 if ($measurements !== null && $lineHeight && $indent !== null) {
                     $shift = $box['text-align']->labelShift($length, $measurements[$name][2], 1);
                     $indents[$name] = [$indent, $insets[$name][3], $advances[$name], $shift];
@@ -248,10 +308,7 @@ final class MarginLayout
             }
         }
 
-        foreach (['top', 'bottom'] as $edge) {
-            $horizontal += MarginDimension::along($widths, [$edge.'-left', $edge.'-center', $edge.'-right'],
-                $paper->marginLeftPx, $rowWidth, self::WIDTH_ERROR, $paper->widthPx, $indents);
-        }
+        $horizontal = MarginDimension::rows($widths, $horizontal, $paper->marginLeftPx, $rowWidth, $paper->widthPx, $indents);
         foreach (['left', 'right'] as $edge) {
             $vertical += MarginDimension::along($heights, [$edge.'-top', $edge.'-middle', $edge.'-bottom'],
                 $paper->marginTopPx, $columnHeight, self::HEIGHT_ERROR, $paper->heightPx);

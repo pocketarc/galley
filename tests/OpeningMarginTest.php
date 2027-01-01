@@ -269,6 +269,29 @@ final class OpeningMarginTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['left-top', 'height:1px', ''])]
+    #[TestWith(['right-middle', 'max-height:1px', ''])]
+    #[TestWith(['right-bottom', 'height:16px;padding-top:6px;box-sizing:border-box', ''])]
+    #[TestWith(['left-middle', 'max-height:16px;border-bottom:6px solid;box-sizing:border-box', ''])]
+    #[TestWith(['left-top', 'padding-top:93px', ''])]
+    #[TestWith(['right-top', 'height:1px;min-height:12px', 'Cover'])]
+    #[TestWith(['left-top', 'height:12px', 'Cover'])]
+    public function testSideBoxesCanForceTheTitleToBeEmpty(string $side, string $style, string $page): void
+    {
+        $margin = str_starts_with($side, 'left') ? '40px 0 40px 20px' : '40px 20px 40px 0';
+        $css = '@page {size:140px 180px;margin:'.$margin.'} @page Cover {size:130px 180px;'
+            .'@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@'.$side.' {content:string(title);font:5px/12px Courier;'.$style.'}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title "iiiiii"} p {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div><p>A</p>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertSame($page, Flow::read(str_replace('5vw', '6px', $html), new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
     #[TestWith(['first', '', ''])]
     #[TestWith(['start', '', ''])]
     #[TestWith(['last', '', ''])]
@@ -621,6 +644,79 @@ final class OpeningMarginTest extends PaginationTestCase
         $this->assertOpeningMargins($rules, '', complete: true);
     }
 
+    #[TestWith([10, ''])]
+    #[TestWith([6, 'Cover'])]
+    public function testLabelsCanUseDifferentNumbersOfCopies(int $size, string $page): void
+    {
+        $rules = '@top-left {content:string(title);font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title) string(title);font:'.$size.'px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['string(title)', 5, ''])]
+    #[TestWith(['string(title)', 10, 'Cover'])]
+    #[TestWith(['string(title) string(title)', 5, 'Cover'])]
+    #[TestWith(['"X" string(title)', 10, ''])]
+    public function testBothEdgesNeedTheSameTitle(string $bottom, int $size, string $page): void
+    {
+        $left = ' {content:"XXXXX";font:10px Courier;text-indent:2%}';
+        $rules = '@top-left'.$left.'@bottom-left'.$left
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-right {content:'.$bottom.';font:'.$size.'px Courier;text-indent:5%}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['width:20px', ''])]
+    #[TestWith(['max-width:35px', ''])]
+    #[TestWith(['width:36px', 'Cover'])]
+    public function testTheSameTitleMustFitAFixedBoxOnAnotherEdge(string $width, string $page): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-left {content:string(title);font:10px Courier;'.$width.'}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith([12, 'Cover'])]
+    #[TestWith([5, ''])]
+    public function testOnlyTheSecondSplitCanFitBothEdges(int $size, string $page): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:20%}'
+            .'@top-right {content:string(title);font:10px Courier}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(title);font:'.$size.'px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    public function testSeparateEdgesCanUseDifferentAssignments(): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title, first);font:10px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(title, last);font:5px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, 'Cover', section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['X', ''])]
+    #[TestWith(['XX', 'Cover'])]
+    public function testEachAssignmentCanRepeatWithinOneLabel(string $suffix, string $page): void
+    {
+        $pair = '"X" string(title, first) "X" string(title, last) ';
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.$pair.$pair.'"'.$suffix.'";font:2px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
     public function testDifferentAssignmentsCanStartWithTheSameText(): void
     {
         $rules = '@top-left {content:"XXXXX" string(title, last);font:5px Courier;text-indent:2%}'
@@ -701,7 +797,7 @@ final class OpeningMarginTest extends PaginationTestCase
         string $section = '<section><div></div><p>i</p><p>i</p><p class="late">A</p></section>',
         string $title = 'content()',
     ): void {
-        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'.$rules.'}'
+        $css = '@page {size:120px 180px;margin:40px 0} @page Cover {size:110px 180px;'.$rules.'}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title '.$title.'}'
             .'p {break-before:page}'.($complete ? '' : ' .late {padding-left:5vw}');
         $html = '<style>'.$css.'</style>'.$section;
