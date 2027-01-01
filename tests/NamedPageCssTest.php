@@ -7,12 +7,14 @@ namespace PocketArc\Galley\Tests;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\FirstPageHeight;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
+use WeakReference;
 
 final class NamedPageCssTest extends TestCase
 {
@@ -270,14 +272,26 @@ final class NamedPageCssTest extends TestCase
         self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
     }
 
-    public function testNestedBlocksReuseAFailedHeightForAnUnusedPage(): void
+    #[TestWith([['101px'], true])]
+    #[TestWith([['101px', '101px'], true])]
+    #[TestWith([['101px', '103px', '107px'], true])]
+    #[TestWith([['160px', '160px'], false])]
+    #[TestWith([['160px', '180px', '200px'], false])]
+    public function testNestedBlocksReuseEachCandidateHeightAndTheReplacement(array $widths, bool $fractional): void
     {
-        $document = HTMLDocument::createFromString('<!doctype html><style>@page Cover {size:101px 60px}'
-            .'section {height:16px;box-sizing:border-box;padding-block:8px;border-top:solid calc(10vw - 20px)}'
+        $pages = '';
+        $calls = ['' => 0];
+        foreach ($widths as $index => $width) {
+            $pages .= '@page Cover'.$index.' {size:'.$width.' 100px}';
+            $calls['Cover'.$index] = 0;
+        }
+        $insets = $fractional ? 'padding-block:8px;border-top:solid calc(10vw - 20px)'
+            : 'padding-block:5vw;border-top:solid calc(5vw - 10px)';
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
+            .'section {height:16px;box-sizing:border-box;'.$insets.'}'
             .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32).'<p></p>'.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
         [$height] = $styles->firstPageContext($document->querySelector('section'), null);
-        $calls = ['Cover' => 0, '' => 0];
         $heights = [];
         foreach ($document->querySelectorAll('div') as $block) {
             $parent = static function (string $name) use ($height, &$calls): FirstPageHeight {
@@ -290,15 +304,47 @@ final class NamedPageCssTest extends TestCase
         }
         $child = $document->querySelector('p');
         foreach ([null, ''] as $first) {
-            foreach (array_reverse($heights) as $parentHeight) {
+            foreach (array_reverse($heights) as $index => $parentHeight) {
                 self::assertFalse($styles->reservesSpace($child, parentHeight: $parentHeight,
-                    pageName: 'Cover', firstPage: $first));
+                    pageName: 'Cover'.($index % count($widths)), firstPage: $first));
             }
         }
-        self::assertSame(['Cover' => 32, '' => 32], $calls);
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('whole number of pixels');
-        $height('Cover');
+        self::assertSame(32, $calls['']);
+        foreach (array_keys($widths) as $index) {
+            self::assertSame(32 - $index, $calls['Cover'.$index]);
+        }
+        if ($fractional) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('whole number of pixels');
+            $height('Cover0');
+        } else {
+            self::assertSame(0, $height('Cover0')->height);
+        }
+    }
+
+    #[TestWith([null])]
+    #[TestWith([''])]
+    #[TestWith(['B'])]
+    public function testTheLastBlockUsingAPageReleasesItsHeight(?string $firstPage): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>@page A {size:100px} @page B {size:120px}'
+            .'div {height:10vw} section {page:A} p {page:B} div::after {display:block;content:"";page:A}</style>'
+            .'<div><section></section><p></p><section hidden></section></div>');
+        $styles = new Stylesheet($document, new Paper(140, 100, 0));
+        [$height] = $styles->firstPageContext($document->querySelector('div'), null);
+        $first = WeakReference::create($height('A'));
+        $second = WeakReference::create($height('B'));
+        $styles->finishPageCandidate('A', $firstPage);
+        self::assertSame($first->get(), $height('A'));
+        $styles->finishPageCandidate('B', $firstPage);
+        if ($firstPage === 'B') {
+            self::assertSame($second->get(), $height('B'));
+        } else {
+            self::assertNull($second->get());
+        }
+        self::assertSame(10, $first->get()?->height);
+        $styles->finishPageCandidate('A', $firstPage);
+        self::assertNull($first->get());
     }
 
     public function testNestedBlocksProjectEachHeightOnceInEachDirection(): void

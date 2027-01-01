@@ -81,15 +81,23 @@ final readonly class FirstPageHeight
 
         $height = $heights[BlockHeight::heightProperty($heights)];
         $height = PageGeometry::limitProjection($before, $height, array_intersect_key($heights, $binding));
+        $insets = 0;
         foreach (['top', 'bottom'] as $side) {
             $padding = 'padding-'.$side;
             $inset = $this->values[$padding] ?? 0;
             if (isset($this->viewportLengths[$padding])) {
                 $inset = $page->withBordersFrom($this->viewportLengths[$padding], $inset, $replacement);
             }
-            $height -= $inset + ($other->values['border-'.$side.'-width'] ?? 0);
+            $insets += $inset + ($other->values['border-'.$side.'-width'] ?? 0);
         }
 
-        return max(0, $height);
+        $content = $height - $insets;
+        // After subtracting insets, a child's entire positive height can come
+        // from rounding errors accumulated across its ancestors.
+        if (is_float($content)) {
+            $content -= 8 * PHP_FLOAT_EPSILON * $height;
+        }
+
+        return max(0, $content);
     }
 }

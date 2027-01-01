@@ -17,6 +17,7 @@ use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
+use stdClass;
 use WeakMap;
 
 final class Stylesheet
@@ -65,6 +66,8 @@ final class Stylesheet
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
+    private array $heightKeys = [];
+    private array $remainingPages = [];
     private readonly WeakMap $percentageRows;
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
@@ -775,6 +778,26 @@ final class Stylesheet
         return new FirstPageHeight($this->paperFor($name, 0)->printableHeightPx, $this->mayHavePageBorder);
     }
 
+    public function finishPageCandidate(string $name, ?string $firstPage): void
+    {
+        if ($name === '' || $name === $firstPage || !isset($this->pageRules[$name])) {
+            return;
+        }
+        $pass = $firstPage === null ? 0 : 1;
+        if (!isset($this->remainingPages[$pass])) {
+            $this->remainingPages[$pass] = [];
+            foreach ($this->layoutStyles() as $style) {
+                $page = $style['page'][1] ?? null;
+                if ($page !== null && isset($this->pageRules[$page])) {
+                    $this->remainingPages[$pass][$page] = ($this->remainingPages[$pass][$page] ?? 0) + 1;
+                }
+            }
+        }
+        if (--$this->remainingPages[$pass][$name] === 0) {
+            unset($this->remainingPages[$pass][$name], $this->heightKeys[$name]);
+        }
+    }
+
     public function firstPageContext(
         Element|PseudoElement $element, ?Closure $parent, ?ComputedFont $inherited = null,
     ): array {
@@ -822,26 +845,24 @@ final class Stylesheet
         $resolve = function (string $name) use (
             $element, $style, $font, $parent, $viewportLengths, $viewportBorder,
         ): FirstPageHeight {
-            static $content = [];
-            if (!isset($content[$name])) {
-                // The second pass compares the candidate page with its replacement.
-                if (count($content) === 2) {
-                    unset($content[array_key_first($content)]);
-                }
+            // Nested blocks can cycle through two candidate pages and a replacement.
+            static $content = new WeakMap();
+            $key = $this->heightKeys[isset($this->pageRules[$name]) ? $name : ''] ??= new stdClass();
+            if (!isset($content[$key])) {
                 try {
                     $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
                     $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                    $content[$name] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
+                    $content[$key] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
                         $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
                 } catch (InvalidArgumentException $error) {
-                    $content[$name] = $error;
+                    $content[$key] = $error;
                 }
             }
-            if ($content[$name] instanceof InvalidArgumentException) {
-                throw $content[$name];
+            if ($content[$key] instanceof InvalidArgumentException) {
+                throw $content[$key];
             }
 
-            return $content[$name];
+            return $content[$key];
         };
 
         return [$resolve, $font];

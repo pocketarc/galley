@@ -162,10 +162,14 @@ final readonly class Flow implements IteratorAggregate
                 }
             }
             if ($node instanceof Element || $node instanceof PseudoElement) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name,
+                $candidate = $styles->pageName($node);
+                $first = self::firstPageName($node, $styles, $candidate ?? $name,
                     $height, $font, $collapse, $childMargins, $firstPage);
                 if ($first !== null) {
                     return $first;
+                }
+                if ($candidate !== null) {
+                    $styles->finishPageCandidate($candidate, $firstPage);
                 }
             }
         }

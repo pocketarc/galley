@@ -413,6 +413,47 @@ final class RootSizingTest extends PaginationTestCase
             borderBottomPx: 15, borderLeftPx: 10)], $pdf->papers);
     }
 
+    #[TestWith(['2vw 1vw'])]
+    #[TestWith(['1vw 2vw'])]
+    public function testProjectedPaddingThatFillsTheBlockDoesNotCreateARow(string $padding): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:120px 50px;border-inline:solid calc(10px)}'
+            .'div {height:3vw;min-height:4vh;box-sizing:border-box;padding-block:'.$padding.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(100, 100, 0)], $pdf->papers);
+    }
+
+    public function testRoundingInAParentCannotGiveItsPercentageChildARow(): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:101px 50px;border-left:solid calc(1px)}'
+            .'section {height:34vw;min-height:36vh;box-sizing:border-box;padding-top:33vw}'
+            .'div {height:100%;box-sizing:border-box;padding-top:1vw}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+        self::assertEquals([new Paper(100, 100, 0)], $pdf->papers);
+    }
+
+    public function testProjectedPaddingCanRemoveTheLastFractionOfAReplacementRow(): void
+    {
+        $css = '@page {size:144px 100px;margin:0;border-inline:solid calc(22px)} @page Label {size:100px 25px;border:none}'
+            .'div {height:3vw;min-height:4vh;box-sizing:border-box;padding-block:2vw 1vw}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    public function testAHundredthOfAPixelCanChangeTheFirstRow(): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:101px 50px;border-left:solid calc(1px)}'
+            .'div {height:3vw;min-height:4vh;box-sizing:border-box;padding-block:2vw 1px}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
     public function testPageBordersCanCauseACycleThroughViewportPadding(): void
     {
         $css = self::SHEET.'@page {border-inline:solid calc(10px)} @page Label {border:none}'
