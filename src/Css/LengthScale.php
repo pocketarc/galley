@@ -26,12 +26,12 @@ final readonly class LengthScale
         return $divide ? $this->multiply($base, $value, $negative) : $this->multiply($value, $base, $negative);
     }
 
-    public function multiply(int $top, int $bottom, bool $negative = false): ?self
+    private function multiply(int $top, int $bottom, bool $negative): ?self
     {
         if ($this->numerator === 0 || $top === 0) {
             return new self(0);
         }
-        // Cancel common factors before multiplication to prevent intermediate overflow when the final result fits in an integer.
+        // Cancel common factors before multiplying to avoid intermediate overflow when the reduced fraction fits in an integer.
         $common = self::gcd($top, $bottom);
         $top = intdiv($top, $common);
         $bottom = intdiv($bottom, $common);

@@ -51,6 +51,47 @@ final class ElementCounterTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
+    public function testReadingTheSamePrefixForHeadersAndBookmarksIncrementsOnlyOnce(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:280px 120px; margin:32px; @top-center {content:string(chapter)}}
+              body {counter-reset:n}
+              h2 {string-set:chapter content(before) " " content()}
+              h2[data-label] {bookmark-label:content(before) " " content()}
+              h2::before {counter-increment:n; content:attr(data-label raw-string) counter(n) " "}
+              h2 + h2 {break-before:page}
+            </style>
+            <h2 data-label="A">Orders</h2><h2>Index</h2><h2 data-label="B">Returns</h2>
+            HTML;
+        $reference = <<<'HTML'
+            <style>
+              @page {size:280px 120px; margin:32px; @top-center {content:string(chapter)}}
+              h2 {string-set:chapter content()}
+              h2 + h2 {break-before:page}
+            </style>
+            <h2>A1 Orders</h2><h2>Index</h2><h2>B2 Returns</h2>
+            HTML;
+        $pdf = Pdf::html($html);
+        self::assertCount(3, $pdf->papers);
+        self::assertSame(Pdf::html($reference)->output(), $pdf->output());
+    }
+
+    public function testNestedNumbersUseTheNamedFallbackForEachLevel(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              body {counter-reset:n 1}
+              p {counter-reset:n 4}
+              p::before {content:counter(n, Code) "/" counters(n, ".", Code)}
+              @counter-style Code {system:fixed; symbols:X; fallback:Letters}
+              @counter-style Letters {system:extends upper-alpha}
+            </style>
+            <p></p>
+            HTML;
+        self::assertSame(Pdf::html('<p>D/X.D</p>')->output(), Pdf::html($html)->output());
+    }
+
     public function testResetIncrementAndSetUseTheWinningDeclarationsInOrder(): void
     {
         $html = <<<'HTML'
@@ -175,6 +216,7 @@ final class ElementCounterTest extends TestCase
     #[TestWith(['p {counter-increment:X none}'])]
     #[TestWith(['p {counter-increment:name+1+2}'])]
     #[TestWith(['p {counter-set:initial}'])]
+    #[TestWith(['@page { @top-left {counter-increment:n} }'])]
     public function testUnsupportedDeclarationsFailEvenInInactiveRules(string $css): void
     {
         $this->expectException(InvalidArgumentException::class);

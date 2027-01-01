@@ -28,11 +28,59 @@ final class BlockDisplayTest extends PaginationTestCase
             }
         }
         $pdf = Pdf::html($html)->output();
-        self::assertSame(1, substr_count($pdf, '/S /H2 '));
-        self::assertSame(0, substr_count($pdf, '/S /P '));
-        self::assertSame(2, substr_count($pdf, '/Type /MCR '));
+        self::assertSame(['Document', 'H2'], $this->structure($pdf, [1, 1]));
         self::assertSame(1, substr_count($pdf, '/Title <'));
         self::assertStringContainsString('/Title <'.bin2hex('Box Pack it well Send').'>', $pdf);
+    }
+
+    #[TestWith(['break-before:page', 40])]
+    #[TestWith(['break-after:page', 40])]
+    #[TestWith(['', 20])]
+    public function testCopiedHeadingKeepsBothSpacesAcrossPageBreaks(string $rule, int $height): void
+    {
+        $html = '<style>@page {size:128px '.$height.'px;margin:0} span {display:block;'.$rule.'}</style>'
+            .'<h2>One<span>Two</span>Three</h2>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Document', 'H2'], $this->structure($pdf, $height === 20 ? [1, 1, 1] : [1, 1]));
+        preg_match_all('/<([0-9a-f]+)> Tj/', $pdf, $matches);
+        self::assertSame(['One ', 'Two ', 'Three'], array_map('hex2bin', $matches[1]));
+        self::assertStringContainsString('/Title <'.bin2hex('One Two Three').'>', $pdf);
+    }
+
+    public function testNestedBlocksKeepSpacesAroundAWrappedWordWhenThePageWidthChanges(): void
+    {
+        $html = '<style>@page {size:128px 20px;margin:0} @page:first {width:64px}'
+            .'span {display:block} span span {width:32px}</style><p>One<span><span>Tripod</span></span>Three</p>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(['Document', 'P'], $this->structure($pdf, [1, 1, 1, 1]));
+        preg_match_all('/<([0-9a-f]+)> Tj/', $pdf, $matches);
+        self::assertSame(['One ', 'Tri', 'pod ', 'Three'], array_map('hex2bin', $matches[1]));
+    }
+
+    public function testListInsideABlockSpanKeepsItsPlaceInTheHeading(): void
+    {
+        $html = '<style>span {display:block} b {display:list-item;list-style:decimal inside}</style>'
+            .'<h2>A<span>B<b>C</b>D</span>E</h2>';
+        $pdf = Pdf::html($html)->output();
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['H2', 'P', ['L', $item], 'P']], $this->structure($pdf, [4]));
+        self::assertSame(1, substr_count($pdf, '/Title <'));
+        self::assertStringContainsString('/Title <'.bin2hex('A B C D E').'>', $pdf);
+    }
+
+    public function testTermWithABlockSpanKeepsOneLabel(): void
+    {
+        $pdf = Pdf::html('<dl><dt>A<span style="display:block">B</span>C<dd>D</dl>')->output();
+        self::assertSame(['Document', ['L', ['LI', ['Lbl', 'P', 'P', 'P'], ['LBody', 'P']]]],
+            $this->structure($pdf, [4]));
+    }
+
+    public function testBlockSpansSeparateWordsInHiddenRunningTitles(): void
+    {
+        $css = '@page {@top-center {content:string(title)}} h2 {display:none;string-set:title content()} span {display:block}';
+        $pdf = Pdf::html('<style>'.$css.'</style><h2>Book<span>My order</span>Now</h2><p>Text</p>')->output();
+        self::assertStringContainsString('<'.bin2hex('Book My order Now').'> Tj', $pdf);
+        self::assertStringNotContainsString('/Title <', $pdf);
     }
 
     #[TestWith(['span'])]
@@ -103,7 +151,8 @@ final class BlockDisplayTest extends PaginationTestCase
         self::assertSame(['A', 'IJs', 'C'], array_column($lines, 'text'));
         self::assertSame(Font::CourierBold, $lines[1]->font);
         $pdf = Pdf::html('<html lang=en>'.$body)->output();
-        self::assertStringContainsString('/Span << /Lang (nl) >> BDC', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (nl) >>', $pdf);
+        self::assertStringContainsString('/Span /L1 BDC', $pdf);
         self::assertStringContainsString('/S /H1 /P 5 0 R /Lang (fr)', $pdf);
         self::assertStringContainsString('/Title <'.bin2hex('A ijs C').'>', $pdf);
     }
