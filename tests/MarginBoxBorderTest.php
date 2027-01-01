@@ -7,16 +7,22 @@ namespace PocketArc\Galley\Tests;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Css\TextTransform;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
+use PocketArc\Galley\Layout\DeferredLabel;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use ReflectionProperty;
 use WeakMap;
 
 final class MarginBoxBorderTest extends PaginationTestCase
@@ -81,9 +87,33 @@ final class MarginBoxBorderTest extends PaginationTestCase
             'content:counter(pages, lower-roman);font-family:Helvetica;font-size:16px;width:4px', 'Cover', '');
     }
 
+    public function testTheDecimalFallbackCanFitWhenTheLastRomanNumeralDoesNot(): void
+    {
+        $content = MarginContent::parse('counter(pages, upper-roman)', []);
+        $label = new DeferredLabel(new LineBreaker(Font::Helvetica, 16), TextTransform::None, null);
+        self::assertSame('4000', $label->narrowest($content->fragments([], null, true), 3999, 4));
+    }
+
+    public function testAnOversizedCyclicSymbolFallsBackToDecimal(): void
+    {
+        $this->assertOptionalCover('@top-center',
+            'content:counter(pages, symbols(cyclic "'.str_repeat('W', 61).'"));font:16px Helvetica;width:9px', 'Cover');
+    }
+
     #[TestWith(['counter(pages)', 9, '', '', ''])]
     #[TestWith(['counter(pages)', 18, '', '', 'Cover'])]
     #[TestWith(['counter(pages)', 9, '', '', '', 'p:last-child {padding-left:5vw}', 15])]
+    #[TestWith(['counter(pages, upper-roman)', 5, '', '', '', 'p:last-child {padding-left:5vw}', 15])]
+    #[TestWith(['counter(pages, lower-roman)', 8, '', 'text-transform:uppercase', '', 'p:last-child {padding-left:5vw}', 15])]
+    #[TestWith(['string(title)', 5, 'string-set:title counter(pages, upper-roman)', '', '', 'p:last-child {padding-left:5vw}', 15])]
+    #[TestWith(['counter(pages, symbols(cyclic "W"))', 9, '', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['counter(pages, symbols(cyclic "W" "M"))', 12, '', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['counter(pages, symbols(cyclic "W" "i")) counter(pages, symbols(cyclic "i" "W"))',
+        18, '', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['string(title)', 9, 'string-set:title counter(pages, symbols(cyclic "W"))', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['"w" counter(pages)', 22, '', 'text-transform:capitalize', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['"w" string(title)', 14, 'string-set:title counter(pages, symbols(cyclic ""))', 'text-transform:capitalize', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['string(title)', 22, 'string-set:title "w" counter(pages)', 'text-transform:capitalize', '', 'p:last-child {padding-left:5vw}'])]
     #[TestWith(['counter(pages, decimal-leading-zero)', 18, '', '', '', 'p:last-child {padding-left:5vw}', 105])]
     #[TestWith(['string(title)', 9, 'string-set:title counter(pages)', '', '', 'p:last-child {padding-left:5vw}', 15])]
     #[TestWith(['string(title)', 18, 'string-set:title counter(pages, decimal-leading-zero)', '', '', 'p:last-child {padding-left:5vw}', 105])]
@@ -109,6 +139,8 @@ final class MarginBoxBorderTest extends PaginationTestCase
 
     #[TestWith(['"WW"', 31])]
     #[TestWith(['counter(pages, lower-roman)', 4])]
+    #[TestWith(['counter(pages, upper-roman)', 9])]
+    #[TestWith(['counter(pages, symbols(cyclic "W" "i"))', 4])]
     public function testALaterLayoutErrorStillSurfacesWhenTheOpeningTitleFits(string $title, int $width): void
     {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
@@ -167,6 +199,20 @@ final class MarginBoxBorderTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['w', 16, 'Cover'])]
+    #[TestWith([' w', 23, ''])]
+    #[TestWith([' w', 24, 'Cover'])]
+    #[TestWith(['w w', 35, ''])]
+    public function testCapitalizationAfterAnUnfinishedTitle(string $suffix, int $width, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:string(title) "'.$suffix.'";text-transform:capitalize;width:'.$width.'px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
+            .'p {break-before:page} .late {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><section><div></div><p>i</p><p>i</p><p class="late">A</p></section>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+    }
+
     #[TestWith([10])]
     #[TestWith([64])]
     public function testEquivalentSheetsSharePaginationForDeferredLabels(int $count): void
@@ -220,11 +266,36 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertSame(['First', 'Tall', 'Narrow'], $calls);
     }
 
-    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(): void
+    #[TestWith(['section'])]
+    #[TestWith(['span'])]
+    public function testOnlyTheTextOfARunningTitleIsSharedAcrossPageCounters(string $tag): void
+    {
+        $title = str_repeat('WW ', 128).'W';
+        $html = '<style>@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title)}}'
+            .$tag.' {string-set:title content() counter(page)}</style><'.$tag.'>'.$title.'</'.$tag.'>';
+        $pagination = OpeningPagination::measure(Flow::read($html, new Paper()));
+        self::assertTrue($pagination->complete);
+        $content = MarginContent::parse('string(title)', []);
+        $titles = $pagination->titles;
+        $cache = new ReflectionProperty($titles, 'openingText');
+        foreach ([1, 23, 456] as $page) {
+            $counters = ['page' => $page, 'pages' => $pagination->completedPages];
+            $strings = $titles->openingValues([['content' => $content]], $counters, true);
+            self::assertNull($content->text($counters, $strings, 10));
+            self::assertSame($title.$page, $content->text($counters, $strings));
+            self::assertSame($cache->getValue($titles), $cache->getValue($strings));
+            self::assertCount(1, $cache->getValue($titles));
+        }
+    }
+
+    #[TestWith([1])]
+    #[TestWith([9])]
+    #[TestWith([32])]
+    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(int $sizes): void
     {
         $pages = $blocks = '';
         for ($i = 0; $i < 32; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i).'px;@top-center {content:string(title);width:9px}}';
+            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;@top-center {content:string(title);width:9px}}';
             $blocks .= '<p style="page:Cover'.$i.'"></p>';
         }
         $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
@@ -244,7 +315,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
                 return $result;
             });
         self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
-        self::assertSame(32, $calls);
+        self::assertSame($sizes, $calls);
         self::assertCount(0, $titles);
     }
 

@@ -8,8 +8,6 @@ use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\Length;
-use PocketArc\Galley\Css\TextTransform;
-use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Paper;
 
@@ -70,18 +68,15 @@ final class MarginLayout
             $content = $box['content'];
             $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
             $deferred = $beforePagination && $content->needsPagination($this->strings);
-            $original = $content->text($counters, $this->strings, $limit, minimum: $deferred)
-                ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
-            $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
-            if ($deferred && $box['text-transform'] === TextTransform::Capitalize) {
-                $text = preg_replace_callback('/[a-z]/', static function (array $match) use ($font): string {
-                    $lower = $match[0];
-                    $upper = strtoupper($lower);
-
-                    return GlyphWidths::advance($font, $lower) <= GlyphWidths::advance($font, $upper) ? $lower : $upper;
-                }, $original);
+            if ($deferred) {
+                $label = new DeferredLabel($breaker, $box['text-transform'], $this->language);
+                $text = $label->narrowest($content->fragments($counters, $this->strings, true), $counters['pages'], $limit)
+                    ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
             } else {
-                $text = $run->display('', $deferred ? null : $this->language);
+                $original = $content->text($counters, $this->strings, $limit)
+                    ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
+                $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
+                $text = $run->display('', $this->language);
             }
             [$edge, $position] = explode('-', $name);
             $column = str_ends_with($name, '-corner') ? $position : $edge;

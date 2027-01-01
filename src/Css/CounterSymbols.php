@@ -132,6 +132,21 @@ final readonly class CounterSymbols
         return GeneratedText::literal($this->affixes['prefix'] ?? '', $this->format($number), $this->affixes['suffix'] ?? '. ');
     }
 
+    public function period(): ?int
+    {
+        if ($this->system !== 'cyclic' || $this->ranges !== []) {
+            return null;
+        }
+        $period = count($this->symbols);
+        for ($i = 1; $i <= $period; ++$i) {
+            if ($this->representation($i) === null) {
+                return null;
+            }
+        }
+
+        return $period;
+    }
+
     public function format(int $number): string
     {
         $style = $this;

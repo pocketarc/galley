@@ -80,44 +80,83 @@ final readonly class MarginContent
         }
     }
 
-    public function text(
-        array $counters, ?RunningStrings $strings = null, int $limit = PHP_INT_MAX, bool $minimum = false,
-    ): ?string {
+    public function text(array $counters, ?RunningStrings $strings = null, int $limit = PHP_INT_MAX): ?string
+    {
+        return self::join($this->fragments($counters, $strings, false), $limit)[0] ?? null;
+    }
+
+    public static function minimumCharacters(string $fragment): int
+    {
+        $start = strspn($fragment, ' ');
+        $end = strlen($fragment);
+        while ($end > $start && $fragment[$end - 1] === ' ') {
+            --$end;
+        }
+
+        return intdiv($end - $start + 1, strlen("\u{00a0}"));
+    }
+
+    public static function join(iterable $fragments, int $limit, int $pages = 0): ?array
+    {
         $text = '';
         $space = false;
-        foreach ($this->fragments($counters, $strings, $minimum) as $fragment) {
+        $unknown = false;
+        $gaps = [];
+        foreach ($fragments as $fragment) {
+            if ($fragment === null) {
+                $unknown = true;
+                continue;
+            }
+            if ($fragment instanceof CounterReference) {
+                $fragment = $fragment->format(['pages' => $pages]);
+            }
             if ($fragment === '') {
                 continue;
+            }
+            if ($fragment[0] === ' ') {
+                $unknown = false;
             }
             $join = $space || $fragment[0] === ' ';
             $space = str_ends_with($fragment, ' ');
-            $fragment = trim($fragment, ' ');
-            if ($fragment === '') {
+            $minimum = self::minimumCharacters($fragment);
+            if ($minimum === 0) {
                 continue;
             }
-            $fragment = str_replace("\u{00a0}", ' ', $fragment);
             $join = $join && $text !== '';
-            if (strlen($fragment) + ($join ? 1 : 0) > $limit - strlen($text)) {
+            $remaining = $limit - strlen($text) - ($join ? 1 : 0);
+            if ($minimum > $remaining) {
+                return null;
+            }
+            $fragment = str_replace("\u{00a0}", ' ', trim($fragment, ' '));
+            if (strlen($fragment) > $remaining) {
                 return null;
             }
             if ($join) {
                 $text .= ' ';
             }
+            if ($unknown) {
+                $gaps[] = strlen($text);
+                $unknown = false;
+            }
             $text .= $fragment;
         }
 
-        return $text;
+        return [$text, $gaps];
     }
 
-    private function fragments(array $counters, ?RunningStrings $strings, bool $minimum): iterable
+    public function fragments(array $counters, ?RunningStrings $strings, bool $deferred): iterable
     {
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 yield $part;
             } elseif (is_array($part)) {
-                yield from $strings?->fragments($part['string'], $part['position']) ?? [];
-            } elseif ($minimum && $part->name === 'pages') {
-                yield $part->minimumPageCountText($counters['pages'] ?? 0);
+                if ($strings !== null) {
+                    yield from $strings->fragments($part['string'], $part['position']);
+                } elseif ($deferred && $part['position'] !== 'first-except') {
+                    yield null;
+                }
+            } elseif ($deferred && $part->name === 'pages') {
+                yield $part;
             } else {
                 yield $part->format($counters);
             }

@@ -11,6 +11,7 @@ use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\HiddenStrings;
+use WeakMap;
 
 final class RunningStrings
 {
@@ -18,6 +19,7 @@ final class RunningStrings
     private array $current = [];
     private array $last = [];
     private array $pendingNames = [];
+    private ?WeakMap $openingText = null;
     private array $blocks = [];
     private int $textDepth = 0;
     private string $text = '';
@@ -44,6 +46,8 @@ final class RunningStrings
 
     public function openingValues(array $boxes, array $counters, bool $countKnown): self
     {
+        // The same running title can appear under different page names with different page counters.
+        $this->openingText ??= new WeakMap();
         $copy = clone $this;
         $copy->pages = [];
         foreach ($boxes as $box) {
@@ -181,26 +185,32 @@ final class RunningStrings
 
     private static function capture(array $value, array $counters, bool $countKnown): array
     {
-        [$parts, $text, $initial] = $value;
+        [$source, $text, $initial] = $value;
+        $parts = [];
         $known = true;
-        foreach ($parts as $key => $part) {
-            if ($part instanceof TextSource && (($text instanceof ElementStrings && !$text->isComplete())
-                || ($text instanceof BlockStrings && !$text->isComplete($part)))) {
-                $known = false;
+        foreach ($source as $part) {
+            if ($part instanceof CounterReference) {
+                if ($part->name === 'pages' && !$countKnown) {
+                    $known = false;
+                    $parts[] = $part;
+                } else {
+                    $parts[] = $part->format($counters);
+                }
+                continue;
             }
             if ($part === TextSource::FirstLetter) {
-                $parts[$key] = match (true) {
+                $parts[] = match (true) {
                     $text instanceof BlockStrings => $text->initial,
                     $text instanceof ElementStrings => $text->initial(),
                     default => $initial,
                 };
-            } elseif ($part instanceof CounterReference) {
-                if ($part->name === 'pages' && !$countKnown) {
-                    $known = false;
-                    $parts[$key] = $part->minimumPageCountText($counters['pages']);
-                } else {
-                    $parts[$key] = $part->format($counters);
-                }
+            } else {
+                $parts[] = $part;
+            }
+            if ($part instanceof TextSource && (($text instanceof ElementStrings && !$text->isComplete())
+                || ($text instanceof BlockStrings && !$text->isComplete($part)))) {
+                $known = false;
+                $parts[] = null;
             }
         }
 
@@ -233,7 +243,9 @@ final class RunningStrings
     public function fragments(string $name, string $position): iterable
     {
         $value = $this->current[$name][$position] ?? $this->last[$name] ?? [];
-        if ($value !== []) {
+        if ($value === [] && !$this->known($name, $position)) {
+            yield null;
+        } elseif ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
                 if ($part instanceof CounterValue) {
@@ -242,10 +254,13 @@ final class RunningStrings
                     }
                     continue;
                 }
-                if ($part === TextSource::Text && $text instanceof BlockStrings) {
-                    $text = $text->text($this->text);
-                } elseif ($part === TextSource::Text && $text instanceof ElementStrings) {
-                    $text = $text->text();
+                if ($part === TextSource::Text && !is_string($text)) {
+                    $source = $text;
+                    $text = $this->openingText[$source] ?? ($source instanceof BlockStrings
+                        ? $source->text($this->text) : $source->text());
+                    if ($this->openingText !== null) {
+                        $this->openingText[$source] = $text;
+                    }
                 }
                 yield $part === TextSource::Text ? $text : $part;
             }

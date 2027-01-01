@@ -650,10 +650,17 @@ final class FirstPageResolver
             $this->styles->pageOutlineFor($name, 0);
             if ($this->styles->needsPageNumbers) {
                 $rules = $this->styles->marginsFor($name, 0, viewport: $paper);
-                PdfWriter::checkOpeningMargins($paper, $rules, $this->language);
-                if (array_any($rules['boxes'], static fn (array $box) => $box['content']->needsPagination())) {
-                    $this->deferredMargins[$name] = $rules;
+                if (!array_any($rules['boxes'], static fn (array $box) => $box['content']->needsPagination())) {
+                    PdfWriter::checkOpeningMargins($paper, $rules, $this->language);
+                    return;
                 }
+                // Rejected sheets can share margin rules even after their layouts leave the cache.
+                $key = hash('sha256', serialize([$paper, $rules]));
+                $error = $this->checkOnce('initial:'.$key, fn () => PdfWriter::checkOpeningMargins($paper, $rules, $this->language));
+                if ($error !== null) {
+                    throw new InvalidArgumentException($error);
+                }
+                $this->deferredMargins[$name] = [$key, $rules];
             }
         });
         // The second pass reports a separate error for any earlier block that needs this sheet.
@@ -690,7 +697,8 @@ final class FirstPageResolver
         $geometry = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
         $error = $this->checkOnce($geometry, fn () => ($this->checkOpening)($name, $paper));
         if ($error === null && $this->measurePagination !== null && isset($this->deferredMargins[$name])) {
-            return $this->checkOnce('labels:'.$name, function () use ($name, $paper, $geometry): void {
+            [$key, $rules] = $this->deferredMargins[$name];
+            return $this->checkOnce('labels:'.$key, function () use ($name, $paper, $geometry, $rules): void {
                 // Pages with different names can share a layout but use different counters for running titles.
                 $pagination = $this->pagination[$geometry] ?? ($this->measurePagination)($name, $paper);
                 if ($pagination->titles === null) {
@@ -699,7 +707,7 @@ final class FirstPageResolver
                     // Each cached layout can retain the full running title and trial document.
                     self::rememberGeometry($this->pagination, $geometry, $pagination);
                 }
-                PdfWriter::checkOpeningMargins($paper, $this->deferredMargins[$name], $this->language, $pagination);
+                PdfWriter::checkOpeningMargins($paper, $rules, $this->language, $pagination);
             });
         }
 
