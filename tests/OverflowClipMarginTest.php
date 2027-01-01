@@ -88,6 +88,16 @@ final class OverflowClipMarginTest extends PaginationTestCase
         self::assertSame([[['A', 16, 30]]], $this->lines($pages));
     }
 
+    #[TestWith(['calc(1em - 1rem)', [6, 6, 154, 44]])]
+    #[TestWith(['calc(1rem - 1em)', [14, 14, 146, 36]])]
+    public function testCalculatedMarginsUseTheBlockAndRootFontSizes(string $value, array $expected): void
+    {
+        $css = 'html {font-size:20px} p {font-size:24px;overflow:clip;overflow-clip-margin:'.$value.'}';
+        $pages = $this->pages('<p>A</p>', $css, self::SHEET);
+        self::assertEquals(new Clip(...$expected), $pages[0][0]->clip);
+        self::assertSame([[['A', 10, 31]]], $this->lines($pages));
+    }
+
     public function testCalculatedInsetsMatchTheVisibleRectangles(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/calculated-clip-print.html');
