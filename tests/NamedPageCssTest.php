@@ -13,6 +13,7 @@ use PocketArc\Galley\Css\FirstPageHeight;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\BorderValidator;
 use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\HeightResolver;
 use PocketArc\Galley\Paper;
@@ -417,6 +418,82 @@ final class NamedPageCssTest extends TestCase
             self::assertSame(16, $height('')->height);
         }
         self::assertSame($errors[0], $errors[1]);
+    }
+
+    #[TestWith([1])]
+    #[TestWith([17])]
+    #[TestWith([32])]
+    public function testEachDistinctBorderIsCheckedOncePerSheetSize(int $distinct): void
+    {
+        $lookups = $checks = 0;
+        $keys = [];
+        $sheetKey = static function (string $name) use (&$lookups, &$keys): object {
+            ++$lookups;
+
+            return $keys[$name] ??= new Paper();
+        };
+        $check = static function (string $name) use (&$checks): void {
+            ++$checks;
+        };
+        $validator = null;
+        for ($i = 0; $i < 128; ++$i) {
+            $validator = BorderValidator::extend($validator, 'width'.($i % $distinct), $sheetKey, $check);
+        }
+        for ($i = 0; $i < 64; ++$i) {
+            $validator('Cover'.$i);
+            $validator('Cover'.$i);
+        }
+        self::assertSame(128, $lookups);
+        self::assertSame(64 * $distinct, $checks);
+    }
+
+    public function testRepeatedFractionalBorderTermsShareOneCheckAcrossAncestors(): void
+    {
+        $pages = '';
+        for ($i = 0; $i < 64; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:140px '.(101 + 2 * $i).'px}';
+        }
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
+            .'section {height:16px;box-sizing:border-box;padding-top:10vw}'
+            .'div {height:100%;box-sizing:border-box;border-top:solid calc(50vh - 50vh)}'
+            .'div div {font-size:12px;border-bottom:solid calc(50dvb - 50svh)} p {height:100%}'
+            .'</style><section>'.str_repeat('<div>', 64).'<p></p>'.str_repeat('</div>', 64).'</section>');
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper(160, 100, 0)));
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
+        $validators = [];
+        foreach ($document->querySelectorAll('div') as $block) {
+            [$height] = $resolver->firstPageContext($block, $height);
+            $bounds = $height->upperBound('Cover0');
+            self::assertSame(2, $bounds->height);
+            $validators[] = $bounds->borderValidators[Length::VIEWPORT_HEIGHT];
+        }
+        self::assertCount(1, array_unique(array_map(spl_object_id(...), $validators)));
+        $child = $document->querySelector('p');
+        foreach ([null, ''] as $first) {
+            for ($i = 0; $i < 64; ++$i) {
+                self::assertFalse($resolver->reservesSpace($child, parentHeight: $height,
+                    pageName: 'Cover'.$i, firstPage: $first));
+            }
+        }
+    }
+
+    #[TestWith(['font-size:10px', 'font-size:11px', '0.5em'])]
+    #[TestWith(['line-height:10px', 'line-height:11px', '0.5lh'])]
+    public function testBorderChecksDependOnTheFontMetricsUsedByTheTerms(
+        string $outer, string $inner, string $length,
+    ): void {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'section, div {box-sizing:border-box;border-top:solid calc(10vh - 10vh + '.$length.')}'
+            .'section {height:16px;'.$outer.'} div {height:100%;'.$inner.'}</style><section><div></div></section>');
+        $styles = new Stylesheet($document, new Paper(160, 100, 0));
+        $resolver = new FirstPageResolver($styles);
+        [$parent, $font] = $resolver->firstPageContext($document->querySelector('section'), null, $styles->rootFont);
+        [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent, $font);
+        self::assertSame(11, $parent('')->height);
+        self::assertNotSame($parent('')->borderValidators, $height->upperBound('')->borderValidators);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $height('');
     }
 
     #[TestWith([1])]
