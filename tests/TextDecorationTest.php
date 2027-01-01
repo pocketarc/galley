@@ -149,7 +149,10 @@ final class TextDecorationTest extends TestCase
             .'text-decoration:underline double calc(10% + .05em); text-underline-offset:calc(1lh - 1em)}</style>'
             .'<p>ABCDE FGHIJ KLMNO</p>';
         $fixed = str_replace(['calc(10% + .05em)', 'calc(1lh - 1em)'], ['3px', '5px'], $html);
-        self::assertCount(2, $this->pages($html));
+        $pages = $this->pages($html);
+        self::assertCount(2, $pages);
+        self::assertSame(['ABCDE', 'FGHIJ'], array_column($pages[0], 'text'));
+        self::assertSame(['KLMNO'], array_column($pages[1], 'text'));
         self::assertSame(Pdf::html($fixed)->output(), Pdf::html($html)->output());
     }
 

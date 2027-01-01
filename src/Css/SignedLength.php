@@ -11,21 +11,11 @@ final readonly class SignedLength
 {
     private function __construct(private Length $length) {}
 
-    public static function parse(string $value, bool $viewport, bool $percentage = false): ?self
+    public static function parse(string $value, bool $viewport): ?self
     {
-        $length = Length::parse($value, percentage: $percentage, viewport: $viewport, signed: true);
+        $length = Length::parse($value, viewport: $viewport, signed: true);
 
         return $length === null ? null : new self($length);
-    }
-
-    public function isPercentage(): bool
-    {
-        return $this->length->isPercentage();
-    }
-
-    public function resolvePercentage(int $basis): int
-    {
-        return $this->length->resolve(percentOf: $basis);
     }
 
     public function resolveForFont(ComputedFont $font, ComputedFont $root, ?Paper $viewport = null): int
