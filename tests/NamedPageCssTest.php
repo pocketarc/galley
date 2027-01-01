@@ -236,6 +236,24 @@ final class NamedPageCssTest extends TestCase
         self::assertSame($styles->paperFor('', 0), $styles->paperFor('', 2));
     }
 
+    #[TestWith([1, '1%', 100])]
+    #[TestWith([10001, '99.999999%', 10001])]
+    public function testNestedPercentagesKeepAPositiveBoundWithinTheInitialHeight(
+        int $height, string $percentage, int $padding,
+    ): void {
+        $error = new InvalidArgumentException();
+        $parent = new FirstPageHeight($height, borderError: $error);
+        $style = ['height' => Length::parse($percentage, percentage: true), 'box-sizing' => 'border-box'];
+        $inset = ['height' => Length::parse('100%', percentage: true), 'box-sizing' => 'border-box', 'padding-top' => $padding];
+        for ($depth = 0; $depth < 84; ++$depth) {
+            $parent = FirstPageHeight::forBlock($style, $parent, [], false);
+            self::assertSame($error, $parent->borderError);
+            $child = FirstPageHeight::forBlock($inset, $parent, [], false);
+            self::assertSame(0, $child->height);
+            self::assertNull($child->borderError);
+        }
+    }
+
     public function testPercentageHeightsReuseBothSheetsForTheSameParent(): void
     {
         $document = HTMLDocument::createFromString('<!doctype html><style>@page Label {size:120px 100px}'

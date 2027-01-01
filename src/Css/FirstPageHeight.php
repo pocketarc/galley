@@ -42,13 +42,7 @@ final readonly class FirstPageHeight
             $height = $heights[BlockHeight::heightProperty(array_map(self::pixels(...), $heights))];
             $insets = ($values['padding-top'] ?? 0) + ($values['padding-bottom'] ?? 0)
                 + ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
-            $height = self::subtract($height, $insets);
-            if (is_float($height)) {
-                throw $parent->borderError;
-            }
-            if ($height instanceof LengthScale && $height->denominator === 1) {
-                $height = $height->numerator;
-            }
+            $height = self::remainingHeight($height, $insets);
         }
         // A descendant's padding can fill all available height even with no border.
         $borderError = $height === 0 ? null : ($borderError ?? $parent?->borderError);
@@ -67,16 +61,51 @@ final readonly class FirstPageHeight
         $heights = ['height' => null, 'min-height' => 0, 'max-height' => null];
         foreach ($heights as $name => $default) {
             $value = $values[$name] ?? $default;
-            if ($value instanceof Length) {
-                $value = self::percentage($parent->height, $value);
-                if (is_float($value)) {
-                    throw $parent->borderError;
-                }
-            }
-            $heights[$name] = $value;
+            $heights[$name] = $value instanceof Length ? self::percentageBound($parent->height, $value) : $value;
         }
 
         return $heights;
+    }
+
+    private static function percentageBound(int|LengthScale $height, Length $percentage): int|LengthScale
+    {
+        $scale = $percentage->percentageScale();
+        if ($scale->numerator === $scale->denominator) {
+            return $height;
+        }
+        $value = is_int($height) ? new LengthScale($height) : $height;
+        $shrinks = $scale->numerator < $scale->denominator;
+        while (($product = $value->multiply($scale->numerator, $scale->denominator)) === null) {
+            if ($value->denominator === 1 || ($scale->denominator > 1
+                && max($value->numerator, $value->denominator) < max($scale->numerator, $scale->denominator))) {
+                [$value, $scale] = [$scale, $value];
+            }
+            if ($value->denominator === 1) {
+                // No valid CSS length can exceed the pixel limit.
+                return Length::MAX_PIXELS;
+            }
+            // Rounding must never underestimate the height.
+            $whole = intdiv($value->numerator, $value->denominator);
+            $remainder = $value->numerator % $value->denominator;
+            $denominator = intdiv($value->denominator, 2);
+            $value = new LengthScale($whole * $denominator + intdiv($remainder + 1, 2), $denominator);
+        }
+
+        return $shrinks && self::pixels($product) >= self::pixels($height) ? $height : $product;
+    }
+
+    private static function remainingHeight(int|LengthScale $height, int $insets): int|LengthScale
+    {
+        if (is_int($height)) {
+            return max(0, $height - $insets);
+        }
+        if ($insets > intdiv($height->numerator, $height->denominator)) {
+            return 0;
+        }
+        $remaining = $height->numerator - $insets * $height->denominator;
+
+        return $height->denominator === 1 || $remaining === 0
+            ? $remaining : new LengthScale($remaining, $height->denominator);
     }
 
     public function rowDependsOnBorders(self $other, PageGeometry $page, PageGeometry $replacement): bool
@@ -117,12 +146,12 @@ final readonly class FirstPageHeight
         if ($inset === 0) {
             return $height;
         }
-        if (is_int($height) && is_int($inset)) {
-            return max(0, $height - $inset);
-        }
         if (!is_float($height)) {
+            if (is_int($inset)) {
+                return self::remainingHeight($height, $inset);
+            }
             $value = is_int($height) ? new LengthScale($height) : $height;
-            $content = $value->plus(is_int($inset) ? new LengthScale($inset) : $inset, -1);
+            $content = $value->plus($inset, -1);
             if ($content !== null) {
                 return $content->sign < 0 ? 0 : $content;
             }

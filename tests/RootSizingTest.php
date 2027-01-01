@@ -265,6 +265,45 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 50, 0)], Pdf::html($html)->papers);
     }
 
+    #[TestWith([10, 220])]
+    #[TestWith([9, 202])]
+    #[TestWith([10, 200])]
+    #[TestWith([32, 200])]
+    public function testNestedPercentagesCanExhaustTheAvailableHeightOnAnUnusedSheet(int $depth, int $cover): void
+    {
+        $html = self::nestedPercentageCover($depth, $cover);
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(120, 180, 0)], Pdf::html($html)->papers);
+    }
+
+    public function testAHeightJustAboveThePaddingStillRequiresTheCoverBorder(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html(self::nestedPercentageCover(9, 200));
+    }
+
+    public function testNestedPercentagesStillValidateTheSelectedSheetBorder(): void
+    {
+        $html = self::nestedPercentageCover(10, 220, '121px 220px');
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
+    private static function nestedPercentageCover(int $depth, int $cover, string $base = '120px 180px'): string
+    {
+        $css = '@page {size:'.$base.';margin:0} @page Cover {size:101px '.$cover.'px}'
+            .'section {height:110px;box-sizing:border-box;border-top:solid calc(10vw - 2px)}'
+            .'main {height:99%;min-height:100px}'
+            .'div {height:100%;box-sizing:border-box;padding-top:50vh}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+
+        return '<style>'.$css.'</style><section>'.str_repeat('<main>', $depth)
+            .'<div></div>'.str_repeat('</main>', $depth).'</section>';
+    }
+
     #[TestWith(['10vw - 12px', 101, 120, '10vh'])]
     #[TestWith(['10vw - 12px', 120, 101, '5vh'])]
     #[TestWith(['-10vw', 101, 120, '10vh'])]
