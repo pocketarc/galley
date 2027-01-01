@@ -93,7 +93,7 @@ final class NonbreakingSpaceTest extends PaginationTestCase
         self::assertIsString($reference);
         self::assertSame(1, preg_match('/div\s+{ font-family: (.*?); font-size: (\d+px); }/', $input, $font));
         self::assertSame(1, preg_match('/\.ws { margin: -1ch; }/', $reference));
-        foreach ([-12, 0, 12] as $index => $spacing) {
+        foreach ([-12, 0, 12, 24] as $index => $spacing) {
             $class = 'ws'.$index;
             self::assertSame(1, preg_match('/div\.'.$class.'\s+{ word-spacing: (.*?); }/', $input, $rule));
             $pattern = '~<div class="'.$class.'">(.*?)</div>~';

@@ -53,7 +53,11 @@ final class Declarations
             }
 
             $name = self::physicalDimension(strtolower($parts[1]));
-            yield $declaration => [$name, trim($parts[2]), isset($parts[3])];
+            $value = trim($parts[2]);
+            if ($name !== 'word-spacing' && $name !== 'letter-spacing') {
+                $value = str_replace("\v", ' ', $value);
+            }
+            yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
         }
     }
 
@@ -116,7 +120,7 @@ final class Declarations
                 $indent = TextIndent::parse($value, $viewport);
                 $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
-                $spacing = self::textSpacing($value, $viewport);
+                $spacing = TextSpacing::parse($value, $viewport);
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset($value, $viewport);
@@ -228,7 +232,7 @@ final class Declarations
             ],
             'text-align-all' => [$name => $initial ? TextAlign::Left : null],
             'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
-            'word-spacing', 'letter-spacing' => [$name => $initial ? self::textSpacing('normal', viewport: false) : null],
+            'word-spacing', 'letter-spacing' => [$name => $initial ? TextSpacing::normal() : null],
             default => null,
         };
         if (!$context->isElement() || $shared !== null) {
@@ -250,11 +254,6 @@ final class Declarations
             'direction' => [$name => $initial ? 'ltr' : null],
             default => null,
         };
-    }
-
-    private static function textSpacing(string $value, bool $viewport): ?SignedLength
-    {
-        return SignedLength::parse($value === 'normal' ? '0' : $value, $viewport, percentage: true);
     }
 
     private static function underlineOffset(string $value, bool $viewport): array

@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="match" href="calculated-spacing-ref.html">
+<style>
+  @page {
+    size: 210px 100px;
+    margin: 25px 10px;
+    @top-right { content: "A B"; font-size: 10px }
+    @bottom-left { content: "D E"; font-size: 20px }
+  }
+  html { font-size: 20px; letter-spacing: calc(10% - 2px); word-spacing: calc(1ch - 10%) }
+  p { text-align: end }
+  .small { font-size: 10px }
+</style>
+<p>A B</p>
+<p class="small">G H</p>

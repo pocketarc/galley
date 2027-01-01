@@ -493,13 +493,10 @@ final class Stylesheet
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
-                $value = $rules[$prefix.$property][1] ?? $rules[$property][1] ?? $inherited;
-                $boxes[$box][$property] = match (true) {
-                    is_int($value) => $value,
-                    $value->isPercentage() => $value->resolvePercentage($boxFont->sizePx),
-                    isset($rules[$prefix.$property][1]) => $value->resolveForFont($boxFont, $this->rootFont),
-                    default => $value->resolveForFont($font, $this->rootFont),
-                };
+                $value = ($rules[$prefix.$property][1] ?? null)?->computed($boxFont, $this->rootFont)
+                    ?? ($rules[$property][1] ?? null)?->computed($font, $this->rootFont)
+                    ?? $inherited;
+                $boxes[$box][$property] = is_int($value) ? $value : $value->resolvePercentage($boxFont->sizePx);
             }
         }
 
@@ -878,11 +875,10 @@ final class Stylesheet
             } elseif ($name === 'text-align-last' && $value === 'match-parent') {
                 // For text-align-last on the root element, match-parent computes to start and inherit to auto.
                 $value = $element === $this->document->documentElement ? TextAlign::Left : null;
-            } elseif (in_array($name, ['letter-spacing', 'word-spacing', 'text-underline-offset'], true)
-                && $value instanceof SignedLength && !$value->isPercentage()) {
+            } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
                 // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
-            } elseif ($value instanceof TextIndent) {
+            } elseif ($value instanceof TextIndent || $value instanceof TextSpacing) {
                 $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
@@ -947,7 +943,7 @@ final class Stylesheet
             }
 
             if (preg_match('/\A@page(?=\s|:|\z)/i', $prelude)) {
-                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($css, $offset), $strings, $media];
+                $this->pendingRules[] = [trim(substr($prelude, 5)), self::pageBlocks($source, $offset), $strings, $media];
                 continue;
             }
             if (!preg_match('/([^{}]*)\}\s*/A', $css, $block, 0, $offset)) {
@@ -962,7 +958,8 @@ final class Stylesheet
             }
 
             $selectors = substr($source, $start, strlen($rule[1]));
-            $this->pendingRules[] = [$selectors, $block[1], $strings, $media];
+            $body = substr($source, $start + strlen($rule[0]), strlen($block[1]));
+            $this->pendingRules[] = [$selectors, $body, $strings, $media];
         }
         if ($parents !== []) {
             throw new InvalidArgumentException('Invalid CSS rule.');
@@ -1037,7 +1034,7 @@ final class Stylesheet
         foreach ($this->document->querySelectorAll('[style]') as $element) {
             $strings = [];
             $css = Tokenizer::prepare($element->getAttribute('style') ?? '', $strings);
-            $declarations = Declarations::parse(str_replace("\v", ' ', $css), strings: $strings, counterStyles: $activeStyles);
+            $declarations = Declarations::parse($css, strings: $strings, counterStyles: $activeStyles);
             $this->apply($element, $declarations, [1, 0, 0, 0]);
         }
         // Block properties depend on the final display value because a later CSS rule can turn an inline element into a block or list item.

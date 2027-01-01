@@ -42,7 +42,7 @@ final class Tokenizer
             }
             if (($before === '.' && preg_match('/\d/', $after))
                 || ($after === '.' && preg_match('/\d/', $css[$end + 1] ?? ''))) {
-                return ' ';
+                return $strings === null ? ' ' : "\v";
             }
 
             if ($before === '.' || $before === ':' || in_array($after, ['.', '#', ':', '['], true)) {

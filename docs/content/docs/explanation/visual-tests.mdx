@@ -251,6 +251,8 @@ sources:
   - proof/fixtures/text-indent-ref.html
   - proof/fixtures/text-spacing-print.html
   - proof/fixtures/text-spacing-ref.html
+  - proof/fixtures/calculated-spacing-print.html
+  - proof/fixtures/calculated-spacing-ref.html
   - proof/fixtures/percentage-spacing-print.html
   - proof/fixtures/percentage-spacing-ref.html
   - proof/fixtures/page-text-spacing-print.html
@@ -755,6 +757,7 @@ sources:
   - src/Css/TextAlignment.php
   - src/Css/TextDecoration.php
   - src/Css/TextIndent.php
+  - src/Css/TextSpacing.php
   - src/Css/TextTransform.php
   - src/Css/Tokenizer.php
   - src/Font.php
@@ -1408,7 +1411,11 @@ In `percentage-spacing-print.html`, the outer letters of `ABC` use 20-pixel Cour
 
 The reference places the line with a 62-pixel left margin and sets both gaps to 3 pixels. It also gives the header and footer fixed spacing. In the test, the same `word-spacing: 40%` adds 4 pixels to the space in the 10-pixel header and 6 pixels to the one in the 15-pixel footer.
 
-`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts 12 of the 18 valid examples. For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, positive and negative lengths, `120%` and `-10%`. Galley rejects the six valid examples that use `calc()` and all seven invalid examples.
+In `calculated-spacing-print.html`, the first paragraph and the footer use 20-pixel Courier. The calculation `letter-spacing: calc(10% - 2px)` gives zero. The second paragraph and the header use 10-pixel Courier, so the same calculation removes one pixel between characters. The reference sets those values directly.
+
+The first line takes 46 pixels and the second takes 27. Both end 10 pixels from the right edge. The reference places them with left margins of 144 and 163 pixels inside a 190-pixel block.
+
+`TextSpacingTest.php` also checks 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). For each property it measures the start of right-aligned text in a paragraph and a margin box with `normal`, zero, positive and negative lengths, `120%`, `-10%` and three calculations. The calculations use 500-pixel Courier so that even `3ex` is a whole number of pixels (639). Galley accepts all 18 valid examples and rejects all seven invalid examples.
 
 ## Why the same word prints with different capitals
 
@@ -1452,7 +1459,7 @@ The first sheet in `nonbreaking-space-print.html` has room for one line. `BOX 12
 
 The next line starts with a nonbreaking space. Each space takes 12 pixels in Courier plus 3 pixels of word spacing. The reference uses 15 pixels of left padding and one space with 18 pixels of extra spacing to match the two spaces between `A` and `B`. The trailing space leaves no visible mark, so `NonbreakingSpaceTest.php` also checks the PDF text.
 
-The same test reads the first three rows of the [WPT word spacing example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/word-spacing/word-spacing-002.html). It checks where each word starts in Courier against the spaces and margins in the reference. The two remaining rows use `calc()`, which Galley rejects.
+The same test reads the first four rows of the [WPT word spacing example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/word-spacing/word-spacing-002.html). It checks where each word starts in Courier against the spaces and margins in the reference. In the fourth row, `calc(1ch + 1ch)` adds 24 pixels to each 12-pixel space. The fifth row uses multiplication, which Galley rejects.
 
 ## Why a word wraps on the cover
 
@@ -2068,7 +2075,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 263 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 264 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2082,7 +2089,7 @@ Proof runs 263 visual comparisons. In 114 of them, both the test and its referen
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 142 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 143 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

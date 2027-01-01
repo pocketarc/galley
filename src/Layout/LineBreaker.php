@@ -25,6 +25,7 @@ final readonly class LineBreaker
     private int $minimumAdvance;
     private int $spaceAdvance;
     private int $maximumLetterSpacing;
+    private bool $canMeasureSuffix;
 
     public function __construct(
         Font $font,
@@ -57,6 +58,8 @@ final readonly class LineBreaker
         }
         $this->minimumWidthPx = intdiv($minimum + 999, 1000);
         $this->maximumLetterSpacing = $maximumLetter;
+        $this->canMeasureSuffix = $spacingBySize === [] || ($letterSpacingPx >= 0 && $wordSpacingPx >= 0
+            && !array_any($spacingBySize, static fn (array $pair) => $pair[0] < 0 || $pair[1] < 0));
         $this->minimumAdvance = $advance;
         $this->spaceAdvance = $space;
         if ($this->minimumAdvance <= 0) {
@@ -114,7 +117,12 @@ final readonly class LineBreaker
 
     public function canMeasureSuffix(): bool
     {
-        return $this->spacingBySize === [] || ($this->letterSpacingPx >= 0 && $this->wordSpacingPx >= 0);
+        return $this->canMeasureSuffix;
+    }
+
+    public function hasSpacing(): bool
+    {
+        return $this->wordSpacingPx !== 0 || $this->letterSpacingPx !== 0 || $this->spacingBySize !== [];
     }
 
     private function gapAdjustment(?InlineBox $previous, InlineBox $current): int

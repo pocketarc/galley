@@ -58,7 +58,7 @@ final readonly class WrappedLine
 
     public function spacing(LineBreaker $breaker, float $extraWord, float $extraLetter, ?LineStyle $styles): ?LineSpacing
     {
-        if ($this->text === '' || ($this->tabs === [] && $breaker->wordSpacingPx === 0 && $breaker->letterSpacingPx === 0
+        if ($this->text === '' || ($this->tabs === [] && !$breaker->hasSpacing()
             && $extraWord === 0.0 && $extraLetter === 0.0)) {
             return null;
         }

@@ -12,8 +12,8 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public int|SignedLength $wordSpacing = 0,
-        public int|SignedLength $letterSpacing = 0,
+        public int|TextSpacing $wordSpacing = 0,
+        public int|TextSpacing $letterSpacing = 0,
         public bool $anywhere = false,
     ) {}
 
