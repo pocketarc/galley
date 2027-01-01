@@ -117,11 +117,72 @@ final class MaximumHeightTest extends PaginationTestCase
         $this->pages($input, $css.'body {max-height:44px}', self::SHEET);
     }
 
-    public function testZeroMaximumSkipsTheEmptyBlockWhenNamingTheFirstPage(): void
+    #[TestWith(['max-height:0', '<div></div>'])]
+    #[TestWith(['max-height:0', '<div><section></section></div>'])]
+    #[TestWith(['max-height:50%', '<article><div><section></section></div></article>'])]
+    #[TestWith(['max-block-size:0%', '<article><div><section></section></div></article>'])]
+    public function testZeroMaximumSkipsTheEmptyBlockWhenNamingTheFirstPage(string $limit, string $empty): void
     {
         $rules = '@page {size:200px;margin:0}@page Cover {size:120px 100px}';
-        $html = '<style>'.$rules.'div {page:Blank;height:80px;max-height:0} p {page:Cover}</style><div></div><p>X</p>';
+        $html = '<style>'.$rules.'article {height:0} div {page:Blank;height:80px;'.$limit.'}'
+            .'section {height:100%} p {page:Cover}</style>'.$empty.'<p>X</p>';
         self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['max-height:0%', ''])]
+    #[TestWith(['max-height:0;min-height:20px', ''])]
+    #[TestWith(['max-block-size:25%', 'body {height:80px}'])]
+    public function testAPositiveHeightStillSelectsTheChildsPage(string $limit, string $css): void
+    {
+        $html = '<style>'.self::SHEET.'@page Label {size:140px 100px}'.$css.'div {height:80px;'.$limit.'}'
+            .'section {page:Label;height:100%}</style><div><section></section></div>';
+        self::assertEquals([new Paper(140, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['max-height:none'])]
+    #[TestWith(['max-block-size:none'])]
+    #[TestWith(['max-height:10px;max-block-size:none'])]
+    #[TestWith(['max-block-size:0;max-height:none'])]
+    public function testResettingTheRootMaximumLeavesBodyMarginsUnchanged(string $style): void
+    {
+        $doc = static fn (string $css) => Pdf::html('<style>@page {size:100px 20px;margin:0}'
+            .'body {margin-bottom:5px}'.$css.'</style>A')->output();
+        self::assertSame($doc(''), $doc('html {'.$style.'}'));
+    }
+
+    public function testResettingTheRootMaximumPreservesOtherRootDimensions(): void
+    {
+        $css = 'html {width:80px;max-height:0;max-block-size:none} body {background:yellow} p {background:red}';
+        [$page] = $this->pages('<p>A</p>', $css, self::SHEET);
+        self::assertEquals(new Rectangle('ff0000', 0, 0, 80, 20), $page[0]);
+    }
+
+    #[TestWith(['', 40])]
+    #[TestWith(['', 59])]
+    #[TestWith(['@page :first {width:80px}', 59])]
+    #[TestWith(['@page :first {width:120px}', 59])]
+    public function testDiscardedMarginCannotReduceAChildBelowItsMinimum(string $page, int $limit): void
+    {
+        $css = '@page {size:96px 60px;margin:0}'.$page.'div {min-height:60px;background:yellow} p+p {margin-top:30px}';
+        $html = '<section><div><p>A</p><p>B</p></div></section>';
+        $this->assertPdfPages($css.'section {max-height:60px}', $html, ['A', 'B']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Content exceeds the block's maximum height.");
+        $this->pages($html, 'section {max-height:'.$limit.'px}', $css);
+    }
+
+    #[TestWith(['', 60])]
+    #[TestWith(['C', 80])]
+    #[TestWith(['<p style="break-before:page">C</p>', 80])]
+    public function testRestoredHeightCountsOnlyInsideTheExtendedBlockAndItsParents(string $after, int $height): void
+    {
+        $css = '@page {size:96px 60px;margin:0} section {min-height:60px} div {max-height:40px} p+p {margin-top:30px}';
+        $html = '<section><div><p>A</p><p>B</p></div></section>'.$after;
+        $doc = static fn (string $rule) => Pdf::html('<style>'.$css.'body {'.$rule.'}</style>'.$html)->output();
+        self::assertSame($doc(''), $doc('max-height:'.$height.'px'));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Content exceeds the block's maximum height.");
+        $doc('max-height:'.($height - 1).'px');
     }
 
     public function testGeneratedBlockHeightLimit(): void

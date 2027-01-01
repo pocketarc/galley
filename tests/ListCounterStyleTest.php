@@ -68,6 +68,10 @@ final class ListCounterStyleTest extends PaginationTestCase
         self::assertSame(['(A)', '(B)', '(03)', '+', '-', '[ ]'], array_column($markers, 'text'));
         self::assertSame([58, 58, 46, 82, 82, 58], array_column($markers, 'leftPx'));
         self::assertSame(array_fill(0, 6, 106), array_column($lines, 'leftPx'));
+
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        $list = ['L', $item, $item, $item];
+        self::assertSame(['Document', $list, $list], $this->structure(Pdf::html($html)->output(), [6, 6]));
     }
 
     public function testFallbackOnlySuppliesTheNumber(): void
@@ -105,9 +109,27 @@ final class ListCounterStyleTest extends PaginationTestCase
             $this->markers('<ol type=I><li>A<li type=i>B<li type=I>C<li>D</ol>', $css));
     }
 
+    public function testHtmlAndCssAliasesUseTheSameNamedFallback(): void
+    {
+        $css = '@counter-style lower-alpha {system:fixed;symbols:A;prefix:"[";suffix:"] ";fallback:Other}'
+            .'@counter-style Other {system:extends decimal;pad:2 "0";prefix:"(";suffix:") "}'
+            .'li::before {content:counter(list-item, lower-latin)}';
+        $html = '<ol type="a" start="2"><li>A<li style="list-style-type:lower-latin">B</ol>';
+        self::assertSame(['[02] ', '[03] '], $this->markers($html, $css));
+        $this->assertPdfPages($css, $html, ['[02]02A[03]03B']);
+    }
+
+    public function testEmptyLiteralAndNamedMarkersOmitPdfLabels(): void
+    {
+        $html = '<style>@counter-style Blank {system:cyclic;symbols:"";prefix:"";suffix:""}'
+            .'ol {list-style-type:""} li:last-child {list-style-type:Blank}</style><ol><li>A<li>B</ol>';
+        $item = ['LI', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $item, $item]], $this->structure(Pdf::html($html)->output(), [2]));
+    }
+
     #[TestWith(['"ABC"', ['ABC', 'ABC', 'ABC']])]
     #[TestWith(['"  a;!  "', ['  a;!  ', '  a;!  ', '  a;!  ']])]
-    #[TestWith(['""', ['', '', '']])]
+    #[TestWith(['""', []])]
     #[TestWith(['"0"', ['0', '0', '0']])]
     #[TestWith(['symbols("+" "-")', ['+ ', '- ', '++ ']])]
     #[TestWith(['SyMbOlS(FIXED "A" "B")', ['A ', 'B ', '3 ']])]
@@ -131,6 +153,15 @@ final class ListCounterStyleTest extends PaginationTestCase
             .'@page {@top-left {content:counter(page,Front)} @bottom-left {content:counter(page,Back)}}';
         $bytes = Pdf::html('<style>'.$css.'</style><ol style="list-style-type:Front"><li>One</ol>')->output();
         self::assertStringContainsString('/PageLabels << /Nums [0 << /P <58> >>] >>', $bytes);
+    }
+
+    public function testLiteralLimitAppliesOnlyToVisibleMarkers(): void
+    {
+        $css = 'ol {list-style-type:"'.str_repeat('a', 65536).'"} li:first-child::marker {content:"X"}';
+        self::assertSame(['X'], $this->markers('<ol><li>A<li hidden>B</ol>', $css));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('65,535');
+        Pdf::html('<style>'.$css.'</style><ol><li>A<li>B</ol>');
     }
 
     public function testExpansionLimitIncludesBothAffixes(): void
