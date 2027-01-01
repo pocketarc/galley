@@ -2,7 +2,7 @@
 
 `pocketarc/galley` is an experimental HTML-to-PDF engine written in PHP. It renders PDFs in the PHP process without a browser or external binaries.
 
-You can pass UTF-8 HTML to `Pdf::html()` with or without a leading byte order mark. You can omit the `type` attribute on `<style>`, set it to `text/css` or leave it empty.
+You can pass UTF-8 HTML to `Pdf::html()` with or without a leading byte order mark. For `<style>` elements, you can omit the `type` attribute, leave it empty or set it to `text/css`.
 
 By default, Galley uses Courier on US Letter pages and wraps text that contains printable ASCII characters and nonbreaking spaces. You can use plain text or mark it up with `<p>`, `<div>`, `<span>` and `<br>`. For proportional text, pass `font: Font::Helvetica` (sans-serif) or `font: Font::TimesRoman` (serif) to `Pdf::html()`.
 
@@ -35,7 +35,7 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<strong>`, `<b>` | Heavier font weight |
 | `<em>`, `<i>`, `<cite>`, `<dfn>`, `<var>` | Italic |
 | `<code>`, `<kbd>`, `<samp>` | Monospace |
-| `<abbr>` | Dotted underline with a `title` attribute. |
+| `<abbr>` | Dotted underline when `title` is present |
 | `<u>`, `<ins>` | Underline |
 | `<s>`, `<del>` | Strikethrough |
 | `<q>` | Straight quotation marks |
@@ -44,7 +44,7 @@ Set `font-style: italic` or `font-style: oblique` on a heading or any other bloc
 | `<sub>` | Smaller text below the baseline |
 | `<sup>` | Smaller text above the baseline |
 
-Wrap an inline quotation in `<q>`. In every language, Galley uses straight double quotes for the outermost quotation and straight single quotes for all nested quotations. To print `[one (two)]` for `<q>one <q>two</q></q>`, set `body { quotes: "[" "]" "(" ")" }`. Use `quotes: none` to hide the quotation marks. You can use the optional `cite` attribute in CSS selectors and `attr()`.
+Wrap an inline quotation in `<q>`. In every language, Galley uses straight double quotes for the outermost quotation and straight single quotes for all nested quotations. To render `<q>one <q>two</q></q>` as `[one (two)]`, use `body { quotes: "[" "]" "(" ")" }`. Use `quotes: none` to hide the quotation marks. You can use the optional `cite` attribute in CSS selectors and `attr()`.
 
 You can nest inline elements to combine styles.
 
@@ -64,25 +64,25 @@ To determine where to wrap a line, Galley measures each character in its own fon
 
 Wrap a word or phrase in `<mark>` to highlight it. In `<p>Board at <mark>Gate 4</mark>.</p>`, Galley highlights only `Gate 4`.
 
-To change the default colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each part separately.
+To change the default text and highlight colors, use `mark { color: navy; background: #fce98c }`. You can set `background` or `background-color` on any inline text element. If the text wraps, Galley highlights each line separately.
 
-Use `background-color: transparent` or `background: none` to clear an element's background. The background behind the element stays visible.
+In Galley, `background-color: transparent` and `background: none` make the element's background fully transparent, allowing the color behind it to show through.
 
-To remove the default highlight from `<mark>` and use the parent element's text color, set `mark { background: transparent; color: inherit }`.
+To remove the default highlight from `<mark>` and inherit the parent element's text color, use `mark { background: transparent; color: inherit }`.
 
-Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements use `font-size: smaller` by default.
+Use `<small>` for fine print. In `H<sub>2</sub>O`, the 2 is a subscript. In `m<sup>2</sup>`, the 2 is a superscript. All three elements default to `font-size: smaller`.
 
-To align a subscript or superscript with its parent's baseline, set `vertical-align: baseline`. To raise inline text, set `vertical-align` to a positive length. To lower it, use a negative length.
+Set `vertical-align: baseline` to align a subscript or superscript with its parent's baseline. A positive length raises inline text. A negative length lowers it.
 
-With `line-height: 32px`, `vertical-align: calc(25% - 2px)` shifts text up by 6 pixels. A child with `vertical-align: inherit` shifts up another 6 pixels even when its line height differs.
+With `line-height: 32px` and `vertical-align: calc(25% - 2px)`, Galley raises inline text by 6 pixels. A child with `vertical-align: inherit` inherits that 6-pixel shift and sits another 6 pixels higher, even if its line height differs.
 
-With `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
+For `<abbr title="Estimated time of arrival">ETA</abbr>`, Galley prints only ETA with a dotted underline. To remove the underline, omit `title` or use `abbr { text-decoration: none }`.
 
-Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. You can use `datetime` and `value` in CSS selectors. To print `9 am` in navy, use `time[datetime="09:00"] { color: navy }`.
+Galley prints `9 am` for `<time datetime="09:00">9 am</time>` and `$18` for `<data value="18">$18</data>`. CSS selectors can still match `datetime` and `value`. For example, `time[datetime="09:00"] { color: navy }` prints `9 am` in navy.
 
-To show a price change, use `<p>Price <del>$24</del> <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one.
+Label the old and new prices in the text. For example, use `<p>Was <del>$24</del>, now <ins>$18</ins></p>`. Galley strikes through the old price and underlines the new one but does not tag insertions or deletions in the PDF.
 
-On `<ins>` and `<del>`, use `datetime` to style edits by date and `cite` to style them by source. Galley omits both attribute values from the printed text.
+On `<ins>` and `<del>`, CSS selectors can match an edit's date (`datetime`) or source (`cite`). Galley omits both attribute values from the printed text.
 
 To draw a solid navy underline under a heading, use `h2 { text-decoration: underline navy }`. The underline stays navy even if you change the color of a word in the heading.
 
@@ -107,7 +107,7 @@ ins {
 
 A child element inherits the `4px` offset regardless of its font size. To scale the offset with the font size, use a percentage. For example, `text-underline-offset: 20%` gives a `4px` offset at a font size of `20px`. A child with a font size of `30px` inherits `20%`, so its own underline sits `6px` below the baseline.
 
-With `text-underline-offset: calc(10% + 0.1em)` on a 20-pixel parent, a child with a 30-pixel font has its own underline 5 pixels below the baseline. The percentage contributes 3 pixels based on the child's font size. The remaining 2 pixels come from the parent's fixed length.
+Set `text-underline-offset: calc(10% + 0.1em)` on a parent with a font size of `20px`. A child with a font size of `30px` draws its own underline `5px` below the baseline. The child inherits `0.1em` as a fixed length of `2px` and resolves `10%` against its own font size to get `3px`.
 
 Use the `font` shorthand to set several font properties in one declaration. If you omit the style, weight or line height, Galley resets each omitted property to `normal`.
 
@@ -138,19 +138,19 @@ Use `<hr>` to draw a gray line two pixels thick between sections. For a centered
 
 Use `<figure>` to group a quotation in `<blockquote>` with its attribution in `<figcaption>`. Galley adds no margins to these blocks. To indent the quotation, use `blockquote { margin-left: 24px }`. To keep the quotation and attribution on the same page when they fit, use `figure { break-inside: avoid }`.
 
-Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the first two markers are `IV.` and `V.`. Add `reversed` to `<ol>` to count down. Use `<li value="8">` to restart numbering at 8. By default, each list has 40 pixels of left padding and no vertical margins. Set `list-style-type: none` to hide the markers and keep the `list-item` counter.
+Use `<ol>` and `<li>` for numbered steps. With `<ol start="4" type="I">`, the first two markers are `IV.` and `V.`. Add `reversed` to `<ol>` to count down. Use `<li value="8">` to restart numbering at 8. By default, each list has 40 pixels of left padding and no vertical margins. Use `list-style-type: none` to hide the markers and keep the `list-item` counter.
 
-Use `<ul>` or `<menu>` for a bulleted list. Put each item in an `<li>`. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley draws bullets as shapes, so they don't appear in copied text.
+Use `<ul>` or `<menu>` for a bulleted list. Wrap each item in an `<li>` element. By default, Galley draws a solid disc at the first level, a hollow circle at the second and a square at deeper levels. Ordered lists count toward the nesting depth. For square bullets, set `list-style-type: square` on the list or an individual item. Galley preserves the list structure in the PDF for screen readers. Because Galley draws bullets as shapes, they do not appear in copied text.
 
-To number headings, use `h2 { display: list-item; list-style: decimal inside }`. The heading keeps its PDF tag, and its number is excluded from the default bookmark. You can also set `display: list-item` on paragraphs and inline text elements such as `span`. Each element becomes a block.
+To number headings, use `h2 { display: list-item; list-style: decimal inside }`. Galley preserves each heading's PDF tag and omits the number from the default bookmark text. You can also set `display: list-item` on paragraphs and inline text elements such as `span`. Each list item starts a new block.
 
-Add a first step to an ordered list with `ol::before { display: list-item; content: "Check stock" }`. Numbering for the first `<li>` starts at 2. Use `ol::before::marker { color: navy }` to color only the generated number. To add a final step, use `ol::after` and `ol::after::marker`.
+To add a step at the start of an ordered list, use `ol::before { display: list-item; content: "Check stock" }`. By default, the first `<li>` then gets the number 2. To color only the generated number, use `ol::before::marker { color: navy }`. Use `ol::after` to add a final step and `ol::after::marker` to style its marker.
 
-Use `list-style: inside` to place the marker on the first line of a list item. Wrapped lines start at the item's content edge. To specify the marker type as well, use a declaration such as `list-style: upper-roman inside`. Galley rejects marker images because it cannot load images.
+Use `list-style-position: inside` to place the marker on the first line without changing its type. Wrapped lines start at the item's content edge. To set both the marker type and position, use `list-style: upper-roman inside`. Using `list-style: inside` alone resets the marker to a solid disc. Galley does not support marker images.
 
-For list markers such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }`. Set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To repeat the same marker with a trailing space, use `list-style-type: "[ ] "`.
+For labels such as `(A)` and `(B)`, define `@counter-style Step { system: extends upper-alpha; prefix: "("; suffix: ") " }` and set `list-style-type: Step` on the list. To alternate between `+` and `-`, use `list-style-type: symbols(cyclic "+" "-")`. To give every item the same label, use a quoted string such as `list-style-type: "[ ] "`. Include any trailing space inside the quotes.
 
-Use `li::marker` to style the bullet or number separately from the list item text. For example, `li::marker { color: navy }` makes bullets and numbers navy. Use `li::marker { font-weight: bold }` to make numbers and custom text bold. For a label such as `(3)`, use `li::marker { content: "(" counter(list-item) ") " }`. The space after the closing parenthesis separates the label from the item text.
+Use `li::marker` to style a bullet or number separately from the list item's text. For a bold navy label such as `(3)`, use `li::marker { content: "(" counter(list-item) ") "; color: navy; font-weight: bold }`. The trailing space separates the label from the text. If labels overlap in a nested list, increase `padding-inline-start` on the inner list.
 
 Use `<dl>` for a description list, `<dt>` for each term and `<dd>` for each description. By default, `<dd>` has a left margin of `40px`. Set `dd { margin-inline-start: 0 }` to align descriptions with their terms. The list has no top or bottom margin by default.
 
@@ -170,15 +170,15 @@ Use `h2 { bookmark-label: attr(data-short, content()) }` to set a short bookmark
 
 Use `h2::before { content: attr(data-number) ". " }` to print `<h2 data-number="3">Returns</h2>` as `3. Returns`. To reuse the number and title in a page header, store them with `h2 { string-set: section content(before) " " content() }`. Print them with `@page { @top-center { content: string(section) } }`. Use `content(after)` to get the text from `::after`. The default PDF bookmark label is `Returns`.
 
-To number `h2` headings, reset the counter with `body { counter-reset: chapter }`. Increment it with `h2 { counter-increment: chapter }`. Print the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For nested numbers such as `2.1`, use `counters(chapter, ".")`.
+To number `h2` headings, reset the counter with `body { counter-reset: chapter }` and increment it with `h2 { counter-increment: chapter }`. Display the number before each heading with `h2::before { content: counter(chapter) ". " }`. Galley skips hidden headings and continues numbering across page breaks. For numbers such as `2.1`, reset the nested counter on an empty `section::before` pseudo-element and increment it on each `h3`. See the [nested counter example](docs/content/docs/reference/html.mdx#element-counters).
 
-To count down, reset the counter with `body { counter-reset: reversed(step) }`. Set the step with `h2 { counter-increment: step -1 }`. Display the number with `h2::before { content: counter(step) ". " }`. Galley numbers three visible headings 3, 2 and 1. To print 10 first, set `counter-reset: reversed(step) 11`. Keep `-1` because the default increment is 1.
+To count down, reset the counter with `body { counter-reset: reversed(step) }`. Subtract 1 at each heading with `h2 { counter-increment: step -1 }`. Display the number with `h2::before { content: counter(step) ". " }`. With three visible headings, Galley displays 3, 2 and 1. To display 10 first, set `counter-reset: reversed(step) 11`. Keep `-1` because the default increment is 1.
 
-To number only the bookmarks, use `h2 { counter-increment: chapter; bookmark-label: counter(chapter) ". " content() }`. You can use the same number in `string-set`. For both properties, Galley reads the counter after applying the heading's counter changes and before processing `::before`. If an element counter and a page counter share a name, Galley uses the element counter for both properties while it is in scope.
+To number only the bookmarks, use `h2 { counter-increment: chapter; bookmark-label: counter(chapter) ". " content() }`. You can use the same number in `string-set`. For both properties, Galley reads the counter after applying the heading's counter changes and before processing `::before`. An element counter in scope takes precedence over a page counter with the same name.
 
-To print a heading number in bold navy type, use `h2::before { content: attr(data-number) ". "; font-weight: bold; color: navy }`. The heading text retains its own font and color. You can apply the same inline text styles to `::after`.
+To print a heading number in bold navy type, use `h2::before { content: attr(data-number) ". "; font-weight: bold; color: navy }`. The heading text keeps its own font and color. The same inline text styles work with `::after`.
 
-Use `h2::before { display: block; content: attr(data-code) }` to print a code above a heading. A generated block can be empty. With `h2::after { display: block; content: ""; border-top: 1px solid }`, a line appears below the heading. The default bookmark contains only the heading text.
+To print the value of `data-code` above a heading, use `h2::before { display: block; content: attr(data-code) }`. To draw a line below the heading, use `h2::after { display: block; content: ""; border-top: 1px solid }`. By default, the bookmark contains only the heading text.
 
 To put a code before the heading text, use `bookmark-label: attr(data-code) " - " content()`.
 
@@ -190,7 +190,7 @@ Use `<pre>` to print code in Courier with the spaces and line breaks you typed. 
 
 To set tab stops four spaces apart, use `pre { tab-size: 4 }`. To set them 48 pixels apart regardless of the font, use `tab-size: 48px`. The default is eight spaces.
 
-Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. With a 20-pixel Courier font, the interval is 30 pixels. A child block with a 10-pixel Courier font has a 15-pixel interval. Set `tab-size: calc(2ch + 6px)` on the parent to keep the interval at 30 pixels in both blocks.
+Use `tab-size: calc(5 / 2)` to place tab stops two and a half spaces apart. In 20-pixel Courier, the stops are 30 pixels apart. A child block set in 10-pixel Courier has 15-pixel intervals. Set `tab-size: calc(2ch + 6px)` on the parent to keep the interval at 30 pixels in both blocks.
 
 Use `white-space: pre-line` to print a mailing address with the line breaks from your HTML. Galley collapses each run of spaces and tabs to a single space and wraps long lines to fit. To treat line breaks inside a nested `<span>` as spaces, set `white-space: normal` on that span.
 
@@ -200,15 +200,17 @@ Write `12&nbsp;kg` to keep the number and unit on the same line. If there is too
 
 Use `<wbr>` to mark where Galley can wrap a long code without adding a space or hyphen. If `BOX-<wbr>123456` fits on one line, Galley prints `BOX-123456`. In a column six characters wide, Galley prints `BOX-` on the first line and `123456` on the second.
 
-You can also use a zero-width space (U+200B) to mark an optional line break. In both `BOX-&#8203;123456` and `BOX-&ZeroWidthSpace;123456`, Galley can break the line after the hyphen. Galley omits the zero-width space from copied text and PDF bookmarks.
+Use a zero-width space (U+200B) to mark an optional line break. In both `BOX-&#8203;123456` and `BOX-&ZeroWidthSpace;123456`, Galley can break the line after the hyphen. Galley omits zero-width spaces from copied text and PDF bookmarks.
 
 Write `book&shy;shop` to allow the word to split across two lines. If the whole word fits, the output is `bookshop`. If only the first part and the hyphen fit, the first line ends with `book-` and the next line starts with `shop`. Use `hyphens: none` to ignore soft hyphens. The default is `hyphens: manual`.
 
 To print `book=` above `shop` when `book&shy;shop` breaks across lines, set `hyphenate-character` to `"="`. Set it to an empty string (`""`) to leave the break unmarked. With `auto`, the ordinary hyphen is used.
 
-Use `word-break: break-all` to fill the remaining space on a line with part of a word, even if the whole word fits on the next line. In a column six Courier characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With `word-break: normal`, Galley puts `ID` on the first line and `ABCDEF` on the second.
+Use `word-break: break-all` to fill the rest of a line with part of a word or number. In a column six Courier characters wide, Galley splits `ID 123456` into `ID 123` and `456`. With `word-break: normal`, Galley puts the entire number on the next line.
 
-By default, Galley splits words that are too wide for one line. To print a code in one piece, set `overflow-wrap: normal` on the block that contains it. Galley rejects the document if the code is too wide for one line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split the code if necessary.
+By default, Galley splits a word if it's too wide for a line. With `overflow-wrap: anywhere` or `overflow-wrap: break-word`, Galley can split a word when no other break fits.
+
+Set `overflow-wrap: normal` to prevent breaks inside the number. Galley can still break the line at `<wbr>` after `BOX-`. With `word-break: break-all` or `line-break: anywhere`, Galley can break the line between digits. To keep `BOX-123456` on one line, use `white-space: nowrap`.
 
 Set `line-break: anywhere` on a block to fill each line before wrapping. Galley can break a line between any two characters. In a Courier column six characters wide, Galley splits `ID ABCDEF` into `ID ABC` and `DEF`. With the default setting, `line-break: auto`, Galley prints `ID` on the first line and keeps `ABCDEF` together on the second.
 
@@ -254,19 +256,21 @@ Use `section:has(> p.refund) { break-before: page }` to start a section on a new
 
 Use `p[data-status="paid"] { color: green }` to print paid orders in green. To match `Paid` and `PAID` too, add `i` after the value, as in `p[data-status="paid" i]`.
 
-Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. Use `:lang(fr, nl)` to match French or Dutch and `:lang("")` to match text whose language is unknown.
+Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes paragraphs that inherit their language from a section with `lang="fr-CA"`. With `p[lang|=fr]`, Galley checks only the paragraph's own `lang` attribute. `p:lang(fr, nl)` matches French or Dutch paragraphs. `p:lang("")` matches paragraphs whose language is unknown.
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
-Use `text-indent: calc(10% + 1ch)` to add one digit's width to 10 percent of the block's content width. In 20-pixel Courier, the indent is 24 pixels on a 120-pixel line and 30 pixels on a 180-pixel line. Add `hanging` to apply the indent to wrapped lines instead of the first line.
+Use `text-indent: calc(10% + 1ch)` to add one digit's width to 10 percent of the block's content width. In 20-pixel Courier, the indent is 24 pixels on a 120-pixel line and 30 pixels on a 180-pixel line. Use `hanging` to apply the indent to wrapped lines instead of the first line.
 
 On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters. `word-spacing: 4px` adds another four pixels to each space between words. Galley accounts for both settings when wrapping text. To restore the font's usual letter or word spacing on a child block, set the corresponding property to `normal`.
 
-Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, the gap is 1.5 pixels. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
+Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, Galley averages the spacing on both sides to make a 1.5-pixel gap. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
 
-Use `word-spacing: calc(1ch - 10%)` to combine lengths and percentages. In 20-pixel Courier, each space is 10 pixels wider with this value. For a child with a 10-pixel font, the inherited length is 12 pixels, and the percentage term contributes -1 pixel.
+Use `calc()` in `text-indent`, `letter-spacing` and `word-spacing` to add or subtract lengths and percentages. You can also multiply by a number or divide by a nonzero number.
 
-Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, this adds 12 pixels. `text-indent`, `letter-spacing`, and `word-spacing` accept up to 32 number, length, or percentage operands in one calculation. Multiplication and division come first. Each product and the final sum must resolve to whole pixels.
+In 20-pixel Courier, `1ch` is 12 pixels and `10%` is 2 pixels. With `word-spacing: calc(1ch - 10%)`, Galley adds 10 pixels to each space between words. A child with a 10-pixel font inherits the 12-pixel length. At that size, `10%` is 1 pixel, and Galley adds 11 pixels to each space between words.
+
+Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, that's 12 pixels. You can use up to 32 values in a calculation, counting numbers, lengths and percentages together. Galley evaluates multiplication and division before addition and subtraction. Each product or quotient and the final sum must resolve to whole pixels.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
@@ -284,49 +288,53 @@ On blocks and in `@page`, use `border-top`, `border-right`, `border-bottom` or `
 
 With `border-width: 1px 2px 3px`, the top border is 1 pixel wide, the left and right borders are 2 pixels wide and the bottom border is 3 pixels wide. To set the left border width separately, add a fourth value.
 
-With `border: calc(.2em + 2px) solid navy`, a 20-pixel font size gives a 6-pixel border. The calculation uses the font on the block, page, or margin box where the border is set. A negative result produces a zero-width border.
+With `border: calc(.2em + 2px) solid navy` and a font size of 20 pixels, Galley draws a 6-pixel border. Galley uses the font size of the block, page or margin box where you set the border. If the calculated width is negative, Galley sets it to zero.
 
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
 
-Use `border: 6px double navy` to draw two 2-pixel navy lines with a 2-pixel gap. The total border width is 6 pixels. By default, the block's background shows through the gap. To show the background behind the block, use `background-clip: padding-box`. You can also use double borders in `@page`.
+For double borders, Galley divides the border width equally among the two lines and the gap between them. With `border: 6px double navy`, Galley draws two 2-pixel navy lines with a 2-pixel gap. By default, a content block's own background shows through the gap. If you set `background-clip: padding-box` on the block, the background behind the block shows through instead.
+
+Galley fills the area inside the page margins with the `body` background regardless of the `background-clip` value on `body`. That background shows through the gaps in double borders set on `body` or in `@page`.
 
 Use `border-color: initial` to match the border color to the text color. The border width and style stay the same. Use `border: initial` to remove all four borders and reset their widths and colors. Because border properties are not inherited, `unset` has the same effect as `initial`. You can use either keyword on blocks and in `@page` rules.
 
-Use `border: 4px solid transparent` to reserve space for a border without drawing a line. By default, you see the block's background through the border. Set `background-clip: padding-box` to see the background behind the block instead.
+Use `border: 4px solid transparent` to reserve space for a border without drawing a line. By default, a content block's background shows through the transparent border. With `background-clip: padding-box`, the border reveals the background behind the block.
 
 Use `padding` to set the space inside a block. In `<p style="padding: 7px 12px 11px">Order 17</p>`, Galley leaves 7 pixels above the text, 12 pixels on each side and 11 pixels below it. When a paragraph spans pages, Galley applies top padding only above the first line and bottom padding only below the last. Vertical padding takes up space even if the block is empty.
 
-Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding clear. If you set the background color separately, put `background-clip: content-box` after the color declaration. If you later use the `background` shorthand without a box value, you reset `background-clip` to `border-box`.
+Use `background: yellow content-box` to fill a paragraph's content box with yellow and leave its padding transparent. You can also set `background-color: yellow` and `background-clip: content-box` in either order. A later `background` shorthand without a box value resets `background-clip` to `border-box`.
 
-Set `box-sizing: border-box` to include padding and borders in a block's dimensions and limits.
+Set `box-sizing: border-box` to include padding and borders in a block's width and height. This also applies to the minimum and maximum sizes.
 
 For example, `<p style="box-sizing: border-box; width: 100%; padding: 0 10px; border: 2px solid">Total 42</p>` is exactly as wide as its parent's content area. On each side, 10 pixels of padding and a 2-pixel border leave 12 fewer pixels for text. With the default `content-box`, `width: 100%` applies to the paragraph's content alone. The padding and borders would require 24 extra pixels, so Galley rejects the paragraph for overflow. Margins are always outside the border box.
 
-Use `overflow: clip` on a block inside `body` to clip parts of letters, decorations, and list markers that extend past the padding edge. Use `overflow: clip visible` for horizontal-only clipping. The first value controls horizontal clipping and the second controls vertical clipping. Clipping keeps the text in the PDF and preserves page breaks. Galley rejects content that does not fit the block.
+Set `overflow: clip` on a block inside `body`. Galley clips the parts of letters, decorations, and list markers that extend past the block's padding edge. For horizontal clipping only, use `overflow: clip visible`. When you specify two values, the first controls horizontal clipping and the second controls vertical clipping. The text remains in the PDF, and page breaks are preserved. Galley rejects content that does not fit the block.
 
-Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. A negative length moves the edge inward, as described in the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin). A child cannot paint past an ancestor's clip.
+Use `overflow: clip; overflow-clip-margin: content-box 3px` to let ink extend 3 pixels beyond the content edge. The default edge is `padding-box`. You can also use `border-box`. Galley clips a child's ink at each ancestor's clip edge.
 
-Use `overflow-clip-margin: content-box calc(4px - 0.5em)` to move the clip inside the content edge by 6 pixels when the block font size is 20 pixels. The block's clip can expand or shrink on each page without changing text layout or page breaks.
+With a negative length, Galley moves the clip edge inward (see the [CSS Overflow editor's draft](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin)). If a block spans pages, Galley applies the inset at the block's top and bottom. No inset is added at page breaks.
 
-Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. A negative offset moves the line inward and can cover text. Galley draws a separate outline on each sheet occupied by the section. A block with no height has no outline.
+With a font size of 20 pixels, use `overflow-clip-margin: content-box calc(4px - 0.5em)` to clip overflow 6 pixels inside the block's content edge. Text layout and page breaks stay the same.
 
-Use `outline-offset: inset` to draw the outline just inside the border edge. With `outline: calc(0.2em + 2px) double navy` and a font size of 20 pixels, the outline width is 6 pixels. The offset tracks the final outline width when a later declaration sets a different outline width.
+Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. Set a negative offset to place the line inward, where it can cover text. Each sheet occupied by the section has a separate outline. A block with zero height has no outline.
 
-To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A percentage height on a child uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
+Use `outline-offset: inset` to set the offset to the negative of the final outline width. At a font size of 20 pixels, `outline: calc(0.2em + 2px) double navy` gives you a 6-pixel outline and a `-6px` offset. If you change the width in a later declaration, Galley recalculates the offset. Galley limits the horizontal inset to half the border box's width and the vertical inset to half its height. The outline keeps its full width. On a border box 10 pixels high, an 8-pixel outline extends 3 pixels above and below the box.
 
-Set `height: 120px; max-height: 80px` to limit a block to 80 pixels. A larger `min-height` overrides `max-height`. With `height: auto`, the block grows to the height of its contents. Content that exceeds the limit is rejected even when it spans multiple sheets. Set `max-block-size: none` to remove the limit.
+To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A child's percentage height uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
 
-`min-width` and `max-width` apply to `html`, `body` and every block inside `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide. When the parent is 360 pixels wide, the paragraph is 168 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
+Set `height: 120px` and `max-height: 80px` to limit a block to 80 pixels. If `min-height` exceeds `max-height`, Galley uses `min-height`. With `height: auto`, Galley sizes the block to fit its contents. Galley rejects content that exceeds the height limit, even across multiple sheets. Set `max-block-size: none` to remove the limit.
 
-Use `margin-block: 8px 12px` on paragraphs to leave 8 pixels above and 12 pixels below. Where two paragraphs meet, the margins collapse to 12 pixels. At an automatic page break, both adjoining margins are omitted. At a forced page break, the next paragraph's top margin remains. Top and bottom margins accept nonnegative lengths and `auto` (zero). Galley does not support nonzero percentages for vertical block margins.
+`min-width` and `max-width` apply to `html`, `body` and every block inside `body`. For example, `<p style="width: 50%; min-width: 144px; max-width: 168px">Order 1042</p>` is 144 pixels wide when its parent is 180 pixels wide and 168 pixels wide when its parent is 360 pixels wide. If the minimum exceeds the maximum, Galley uses the minimum.
+
+Use `margin-block: 8px 12px` to leave 8 pixels above each paragraph and 12 pixels below it. The margins between adjacent paragraphs collapse to 12 pixels. At an automatic page break, Galley discards both adjoining margins. At a forced page break, Galley preserves the next paragraph's top margin. For top and bottom margins, use nonnegative lengths or `auto`. Galley treats `auto` as zero and does not support nonzero percentages for vertical block margins.
 
 To center a block, set `margin: 0 auto`. Galley divides the remaining space equally between the left and right margins. In a 200-pixel parent, `<p style="max-width: 240px; margin: 0 auto">Order 17</p>` fills the available width. In a 300-pixel parent, the paragraph is 240 pixels wide with 30 pixels on each side. To align a block with its parent's right edge, set `margin-left: auto` and leave the right margin at zero. On each sheet, Galley uses the parent's content width to calculate percentage values for left and right margins and padding.
 
 Galley supports only horizontal, left-to-right layout. To declare this layout explicitly, set `writing-mode: horizontal-tb` and `direction: ltr`.
 
-Use logical properties to set sizes, margins and padding on `html`, `body` and their block descendants. You can also set the width, style and color of each border.
+Use logical properties to set sizes, margins and padding on `html`, `body` and their block descendants. You can set the width, style and color of each border separately.
 
 | Logical size property | Physical equivalent |
 | --- | --- |
@@ -374,7 +382,7 @@ Use `hwb()` to mix a hue with white and black. Separate the values with spaces. 
 
 In `color(srgb …)`, specify the red, green and blue channels in that order. For each channel, use a number from 0 to 1 or a percentage from 0% to 100%.
 
-For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. Galley rejects partial opacity for all paints and requires fully opaque text.
+For borders, backgrounds, text decorations and outlines, use `transparent`, `#0000` or a color with zero alpha, such as `rgb(0 0 0 / 0)`. Galley rejects partially transparent colors. Text must be fully opaque.
 
 Text is black by default. Set `color` on `html` to change the text color throughout the document, including headers and footers.
 
@@ -440,7 +448,7 @@ A page that starts with Apples and ends with Oranges has the header `A - O`.
 
 To leave 8 pixels between the page number and the right edge of its margin box, use `@page { @bottom-right { content: counter(page); padding-right: 8px } }`. By default, the background covers the padding. To limit the background to the content area, set `background-clip: content-box`.
 
-To draw a navy line below a running header, use `@page { @top-center { content: "Orders"; border-bottom: 2px solid navy } }`. If `@top-center` is the only box in the top row, the line spans the space between the corner boxes. For a line without header text, set `content: ""`.
+To draw a navy line below a running header, use `@page { @top-center { content: "Orders"; border-bottom: 2px solid navy } }`. For a line without text, set `content: ""`. If `@top-center` is the only box in the row, the line spans the space between the corners. If another box in the row contains text, add `padding: 0 12px` to the empty center box to give the line width.
 
 Set `margin-right: 6px` on `@top-left` and `margin-left: 6px` on `@top-right`. By default, each background extends to the outer edge of the box's border. When the boxes are adjacent, the gap between their backgrounds is 12 pixels. Use `background-clip` to change where each background ends.
 
@@ -572,7 +580,7 @@ The `appendix` counter increases only on sheets named `Appendix`. The `page` cou
 
 Use `counter(page, symbols(cyclic "Front" "Back"))` to alternate page labels between `Front` and `Back`. With `symbols(alphabetic "A" "B")`, the first four labels are `A`, `B`, `AA` and `AB`. Use quoted strings for symbols. Galley falls back to decimal numbers if the formatted value would exceed 60 Unicode code points.
 
-The separator in `counters()` appears only between nested counter values. Each page counter has one value per sheet. For example, `counters(page, ".", lower-roman)` produces the same page number as `counter(page, lower-roman)`.
+The separator in `counters()` appears only between nested counter values. Each page counter has one value per sheet. For example, `counters(page, ".", lower-roman)` and `counter(page, lower-roman)` produce the same page number.
 
 Define `@counter-style Side { system: cyclic; symbols: Front Back }` once. Use `counter(page, Side)` in both the header and the footer. The labels alternate between `Front` and `Back` on successive pages. On each page, the header and footer have the same label. The name `Side` is case-sensitive. If you define `Side` again, the last matching definition replaces the entire earlier rule.
 
@@ -610,7 +618,7 @@ Use `ex` for the current font's x-height and `cap` for the height of its capital
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
-With a parent font size of 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets a 12-pixel font size and a 16-pixel line height. Children inherit the 16-pixel line height. To scale line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
+If the parent's font size is 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets the font size to 12 pixels and the line height to 16 pixels. Children inherit the 16-pixel line height. To scale the line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
 
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
 
@@ -626,11 +634,11 @@ Use `@media print { .screen-only { display: none } }` to hide a block, span or l
 
 Use `<p hidden>Draft</p>` to hide a paragraph by default. Galley also hides elements with unrecognized `hidden` values, including `hidden="false"`. To print a hidden receipt, use `<p class="receipt" hidden>Total 42</p>` and add `@media print { .receipt { display: block } }` to your stylesheet. Galley rejects `hidden="until-found"`.
 
-A block with `display: flow-root` keeps its margins separate from its children's margins. With `display: flow-root list-item`, the item also keeps its marker and automatic numbering. Galley does not support floats.
+Use `display: flow-root` to keep a block's margins from collapsing with its children's margins. With `display: flow-root list-item`, the item also keeps its marker and automatic numbering. Galley does not support floats.
 
-Use `display: block` to put part of a heading on a separate line. For example, `h2 span { display: block }` places the span below the preceding text in the PDF. The heading remains one PDF tag and one bookmark. Use `display: inline` to restore the span's inline layout.
+Use `h2 span { display: block }` to put part of a heading on its own line. Galley keeps the entire heading under one PDF tag and one bookmark, even across page breaks. Use `display: inline` to restore the span's inline layout.
 
-Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the list counter. An element stays hidden if any ancestor is hidden.
+Use `display: block` for blocks, `inline` for inline text and line breaks, and `list-item` for list items. If you set `display: block` on an `<li>`, Galley omits the marker and does not automatically increment the counter. An element stays hidden if any of its ancestors is hidden.
 
 Galley uses one PDF tag per heading or paragraph, even when the text spans several pages. To set the document language in the PDF, add the `lang` attribute to the root element, as in `<html lang="en-GB">`.
 
@@ -699,7 +707,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of 274 visual comparisons, 115 use unmodified test and reference files from Web Platform Tests (WPT).
+Galley uses unmodified test and reference files from Web Platform Tests (WPT) for 115 of its 274 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -718,14 +726,14 @@ Proof uses its default print settings for the CSS Page tests.
 
 - 15 cover named pages.
 - 5 cover pagination.
-- The suite includes 10 tests that check page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the top margin of `body` shifts the first label down eight pixels. The next two labels start at the top of the printable area.
+- 10 cover page sizes. In [case 006](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-size-006-print.html), the first label is eight pixels below the top of the printable area because `body` has an eight-pixel top margin. The next two labels start at the top of the printable area.
 - 3 check which page rules apply after the first page.
 - 4 check how the root font size affects page margins.
 - 1 covers print media queries.
-- The [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) uses different margins on its left and right pages. Its WPT reference clips four yellow squares with `overflow: clip` and positions them with block margins.
-- In [another background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-001-print.html), the sheet stays yellow across the 100-pixel margins of `body`. The test sets the background on `@page`. The reference sets it on `body`.
-- In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. In the WPT reference, a blue `flow-root` block keeps the yellow block's top and bottom margins inside the blue background.
-- In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. In the WPT reference, the three black borders have 50-pixel margins on each block.
+- The left and right pages in the [facing pages test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html) have different margins. In the WPT reference, Galley positions the four yellow squares using block margins. With `overflow: clip`, Galley clips any text that extends beyond a square.
+- In the [page box test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-001-print.html), the sheet is yellow, including the 100-pixel margins of `body`. The test sets the background on `@page`. The reference sets the background on `body`.
+- In the [page background test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-006-print.html), the `body` background is yellow on both sheets. The margins are white on the first sheet and blue on the second. In the WPT reference, the yellow block on the second sheet sits inside a `flow-root` block. The outer block's blue background shows through the yellow block's top and bottom margins.
+- In the [background clipping test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-background-004-print.html), each of the three named pages has a different `background-clip` value. The yellow background should extend to the edge of each sheet. In the WPT reference, each block has a black border and 50-pixel margins.
 - 1 comparison checks [page padding](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-007-print.html). The test uses percentage padding to position a yellow rectangle. The reference uses four different border widths to place it in the same spot.
 - In 1 test for [page outlines](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print.html), the page has a green outline at the edge of the sheet. In the reference, a block has a green border and enough padding to put the text in the same position.
 - In one test for [page borders](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-011-print.html), the sheet remains visible even with `display: none` in `@page`. In the reference, `body` has the same black border.
@@ -742,13 +750,13 @@ The [CSS Text test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 PHPUnit checks 45 [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-align`, `text-align-all`, `text-align-last` and `text-justify`. Proof compares the positions of the letters in `A B C` and `ABC` with those of three page labels. In `A B C`, the extra space is between words. In `ABC`, it is between characters. The labels are at the left edge, center and right edge of the top margin.
 
-PHPUnit checks the same 101 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration` and `text-decoration-line` on ordinary text and in page margin boxes. In each context, Galley's parser accepts 81 of the 84 valid examples and rejects all 17 invalid examples.
+PHPUnit runs 108 [parsing tests from Web Platform Tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text-decor/parsing) for `text-decoration`, `text-decoration-line` and `text-decoration-style` on ordinary text and in page margin boxes. In both contexts, Galley accepts 86 of the 89 valid examples and rejects all 19 invalid examples.
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 
-For `text-indent`, PHPUnit runs all 14 valid and seven invalid [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) in paragraphs, page rules, and margin boxes. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
+For `text-indent`, PHPUnit runs the 14 valid and seven invalid [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) in paragraphs, page rules, and margin boxes. PHPUnit also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
-PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In Galley, all 18 valid examples are accepted, and all seven invalid examples are rejected.
+PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts all 18 valid examples and rejects all seven invalid examples.
 
 Each of the six WPT parsing examples for `hyphens` has a PHPUnit check. Galley accepts `manual` and `none`. The valid `auto` value is rejected because Galley has no hyphenation dictionaries. Galley rejects the three invalid examples.
 
@@ -758,7 +766,7 @@ PHPUnit checks how Galley parses `line-break` in ten [WPT parsing examples](http
 
 The PHPUnit suite covers 27 cases from Web Platform Tests (WPT) for `white-space` and `white-space-collapse`. Galley supports 13 of the 15 valid cases, including all six `white-space` values. It rejects `revert`, `revert-layer` and all 12 invalid cases. PHPUnit also checks how Galley lays out the [two spans in the WPT pre-line test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/white-space/pre-line-051.html). After the newline at the end of the first span, Galley starts the second span on a new line and discards its leading space.
 
-PHPUnit checks all nine WPT parsing examples for `tab-size`. All nine tests pass. Galley accepts the five valid declarations and rejects the four invalid declarations. Three more examples cover tab stops set with a number, a length and a CSS rule on a span.
+PHPUnit checks all nine WPT parsing examples for `tab-size`. Galley accepts the five valid declarations and rejects the four invalid ones. Three additional examples cover tab stops set with a number, a length, and a CSS rule on a span.
 
 PHPUnit checks all 38 WPT parsing examples for `text-transform`. Galley supports four of the 19 valid values and rejects all 19 invalid values. PHPUnit also checks the [six WPT capitalization examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-transform/text-transform-capitalize-036.html), including one where a span starts in the middle of a word.
 
@@ -778,9 +786,9 @@ PHPUnit checks that the default `<hr>` styles match the WPT reference for `displ
 
 The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/parsing/parse-heading.html). They use two more WPT files to check which elements each selector matches.
 
-The PHPUnit tests include 29 parsing examples and 25 computed values from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid examples, including 14 calculations, and rejects all six invalid declarations.
+PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-The 7 additional comparisons pair WPT test files with local references. The remaining pairs are entirely local. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof runs 274 comparisons using 115 WPT pairs, seven WPT inputs with local references and 152 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 
@@ -796,7 +804,7 @@ Proof compares five original [page counter inputs](https://github.com/web-platfo
 
 The upstream reference for the [`text-align: end` test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align/text-align-007.html) uses `direction: rtl`. Galley doesn't support right-to-left text, so Proof uses a local reference. In that reference, 314 pixels of left padding place "Filler Text" at the box's right edge.
 
-In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The WPT reference puts a one-pixel border on `html` and sets its width and height to `100%`. Both boxes should fill the printable area on one sheet.
+In the [viewport units test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-values/viewport-units-001-print.html), a box with a one-pixel border fills the printable area of one page. The WPT reference gives `html` a one-pixel border and sets both its width and height to `100%`. Both boxes should fill the same printable area on one sheet.
 
 | Tests | Initial font in Proof |
 | --- | --- |

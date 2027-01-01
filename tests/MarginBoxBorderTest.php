@@ -6,7 +6,6 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -15,7 +14,7 @@ use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxBorderTest extends TestCase
+final class MarginBoxBorderTest extends PaginationTestCase
 {
     public function testTheHeaderAndFooterRepeatWithoutMovingTheBody(): void
     {
@@ -23,7 +22,9 @@ final class MarginBoxBorderTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         self::assertCount(2, $streams[1]);
         foreach (['North', 'South'] as $i => $text) {
             $stream = $streams[1][$i];
@@ -39,6 +40,26 @@ final class MarginBoxBorderTest extends TestCase
                 '15.00 4.50 135.00 23.25', '15.00 27.75 135.00 2.25',
             ], $fills[1]);
         }
+    }
+
+    #[TestWith(['', '', [[20, 38, 180, 2]]])]
+    #[TestWith(['@top-left {content:"Title"}', '', []])]
+    #[TestWith(['@top-left {content:"Title"}', 'padding:0 12px', [[95, 38, 30, 2]]])]
+    public function testTheLineUnderAnEmptyCenterBoxUsesItsShareOfTheRow(
+        string $neighbor,
+        string $padding,
+        array $expected,
+    ): void {
+        $html = '<style>@page {size:220px 105px; margin:40px 20px; font:20px/25px Courier;'.$neighbor
+            .'@top-center {content:""; border-bottom:2px solid navy; '.$padding.'}}</style>X';
+        $lines = [];
+        foreach ($this->items($html) as $item) {
+            if ($item instanceof Rectangle) {
+                $lines[] = [$item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
+            }
+        }
+        self::assertSame($expected, $lines);
+        self::assertSame(count($expected), substr_count(Pdf::html($html)->output(), ' re f'));
     }
 
     public function testATransparentSideClipsTheAdjacentBorderDiagonally(): void
@@ -172,6 +193,6 @@ final class MarginBoxBorderTest extends TestCase
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
 
-        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1));
+        return iterator_to_array((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
     }
 }

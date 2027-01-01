@@ -14,7 +14,7 @@ final class Length
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
 
-    private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels between 0 and 19200.';
+    private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
 
     private const array PIXELS_PER_UNIT = [
         'px' => [1, 1],
@@ -31,11 +31,11 @@ final class Length
     private ?string $key = null;
 
     private function __construct(
-        private readonly int $whole,
+        private readonly string $whole,
         private readonly string $fraction,
         private readonly string $unit,
         private readonly int $sign = 1,
-        private readonly ?LengthScale $scale = null,
+        private readonly int $denominator = 1,
     ) {}
 
     public static function parse(
@@ -50,8 +50,8 @@ final class Length
             $sign = $value[0] === '-' ? -1 : 1;
             $value = substr($value, 1);
         }
-        if ($value === '0') {
-            return new self(0, '', 'px');
+        if (preg_match('/\A(?:0*+\.)?0++\z/', $value)) {
+            return new self('0', '', 'px');
         }
         if (!preg_match('/\A(\d+|\d*\.\d+)([a-z]+|%)?\z/i', $value, $parts)) {
             return null;
@@ -62,7 +62,7 @@ final class Length
             return null;
         }
         $number = explode('.', $parts[1], 2);
-        $length = new self(intval($number[0]), rtrim($number[1] ?? '', '0'), $unit, $sign);
+        $length = new self(ltrim($number[0], '0') ?: '0', rtrim($number[1] ?? '', '0'), $unit, $sign);
         if (isset(self::PIXELS_PER_UNIT[$unit])) {
             $length->resolve();
         }
@@ -70,14 +70,14 @@ final class Length
         return $length;
     }
 
-    public static function product(LengthScale $scale, string $unit, bool $viewport): ?self
+    public static function fromProduct(LengthScale $scale, string $unit, bool $viewport): ?self
     {
         $unit = self::unit($unit, true, $viewport, false);
         if ($unit === null) {
             return null;
         }
-        // Check each product before adding it to the sum because a fractional length can produce a whole number of pixels after multiplication.
-        $length = new self($scale->numerator, '', $unit, $scale->sign, $scale);
+        // Check the complete product before adding it to the sum. Multiplying a fractional length can yield a whole number of pixels.
+        $length = new self("{$scale->numerator}", '', $unit, $scale->sign, $scale->denominator);
         if (isset(self::PIXELS_PER_UNIT[$unit])) {
             $length->resolve();
         }
@@ -112,7 +112,7 @@ final class Length
 
     public function isZero(): bool
     {
-        return $this->whole === 0 && $this->fraction === '';
+        return $this->whole === '0' && $this->fraction === '';
     }
 
     public function isNumber(): bool
@@ -125,21 +125,20 @@ final class Length
         return !$this->isZero() && in_array($this->unit, ['em', 'ic', 'ch', 'ex', 'cap', 'lh'], true);
     }
 
-    public function usesViewport(): bool
-    {
-        return in_array($this->unit, ['vw', 'vh', 'vmin', 'vmax'], true);
-    }
-
     public function isPercentage(): bool
     {
         return $this->unit === '%';
     }
 
+    public function usesViewport(): bool
+    {
+        return !$this->isZero() && str_starts_with($this->unit, 'v');
+    }
+
     public function key(): string
     {
-        $ratio = $this->scale === null ? '' : '/'.$this->scale->denominator;
-
-        return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction.$this->unit.$ratio;
+        return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction
+            .$this->unit.($this->denominator === 1 ? '' : '/'.$this->denominator);
     }
 
     public static function checkFontSize(int $fontSizePx): void
@@ -204,16 +203,25 @@ final class Length
         return $this->cachedPixels = $this->sign * $pixels;
     }
 
-    public function percentageOf(int $numerator, int $denominator): int
+    public function percentageOf(int|float $numerator, int $denominator): int|float
     {
-        return $numerator === 0 ? 0 : $this->sign * $this->scaled(
-            $numerator, 100 * $denominator, self::MAX_PIXELS, self::PIXEL_ERROR,
-        );
+        if ($numerator == 0) {
+            return 0;
+        }
+        // The sheet limits keep these products below 2^53, so doubles represent them exactly.
+        $divisor = 100 * $denominator;
+        $scaled = $this->product($numerator, self::MAX_PIXELS * $divisor, self::PIXEL_ERROR);
+        if (fmod($scaled, $divisor) !== 0.0) {
+            throw new InvalidArgumentException(self::PIXEL_ERROR);
+        }
+
+        return $this->sign * ($scaled / $divisor);
     }
 
     public static function multiplier(LengthScale $scale): self
     {
-        return $scale->sign < 0 ? new self(0, '', 'number') : new self($scale->numerator, '', 'number', scale: $scale);
+        return $scale->sign < 0 ? new self('0', '', 'number')
+            : new self("{$scale->numerator}", '', 'number', denominator: $scale->denominator);
     }
 
     public function tabInterval(int $spaceAdvance): int
@@ -224,18 +232,28 @@ final class Length
 
     private function scaled(?int $basis, int $divisor, int $limit, string $error): int
     {
-        if ($basis === null || $basis <= 0) {
+        if ($basis === null || $basis > intdiv(PHP_INT_MAX, 10)) {
             throw new InvalidArgumentException($error);
         }
-        if ($this->scale !== null) {
-            $pixels = $this->scale->multiply($basis, $divisor);
-            if ($pixels === null || $pixels->denominator !== 1 || $pixels->numerator > $limit) {
+
+        $scaled = $this->product($basis, $limit * $divisor, $error);
+        if (!is_int($scaled) || $scaled % $divisor !== 0) {
+            throw new InvalidArgumentException($error);
+        }
+
+        return intdiv($scaled, $divisor);
+    }
+
+    private function product(int|float $basis, int|float $limit, string $error): int|float
+    {
+        if ($this->denominator !== 1) {
+            // A reduced fraction yields a whole number of pixels only if the basis is divisible by its denominator.
+            if (is_int($basis) ? $basis % $this->denominator !== 0 : fmod($basis, $this->denominator) !== 0.0) {
                 throw new InvalidArgumentException($error);
             }
-
-            return $pixels->numerator;
+            $basis /= $this->denominator;
         }
-        if ($basis > intdiv(PHP_INT_MAX, 10) || $this->whole > intdiv($limit * $divisor, $basis)) {
+        if ($basis <= 0 || !is_numeric($this->whole) || $this->whole > $limit / $basis) {
             throw new InvalidArgumentException($error);
         }
 
@@ -243,16 +261,17 @@ final class Length
         $scaled = 0;
         for ($index = strlen($this->fraction) - 1; $index >= 0; --$index) {
             $scaled += intval($this->fraction[$index]) * $basis;
-            if ($scaled % 10 !== 0) {
+            if (is_int($scaled) ? $scaled % 10 !== 0 : fmod($scaled, 10) !== 0.0) {
                 throw new InvalidArgumentException($error);
             }
-            $scaled = intdiv($scaled, 10);
+            $scaled /= 10;
         }
+
         $scaled += $this->whole * $basis;
-        if ($scaled % $divisor !== 0 || $scaled > $limit * $divisor) {
+        if ($scaled > $limit) {
             throw new InvalidArgumentException($error);
         }
 
-        return intdiv($scaled, $divisor);
+        return $scaled;
     }
 }

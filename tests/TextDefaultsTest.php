@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\TextLayout;
@@ -79,6 +81,21 @@ final class TextDefaultsTest extends PaginationTestCase
         self::assertSame(0.0, $line->wordSpacingPx);
     }
 
+    #[TestWith(['direction', 'ltr'])]
+    #[TestWith(['writing-mode', 'horizontal-tb'])]
+    public function testTheCascadeKeepsInheritedValuesDistinctFromInitialValues(string $property, string $initial): void
+    {
+        $paper = new Paper();
+        $html = '<style>div {'.$property.':'.$initial.'} p {'.$property.':inherit !important}</style>'
+            .'<div><p style="'.$property.':initial">A</p><span style="'.$property.':initial; '.$property.':unset">B</span>'
+            .'<span style="'.$property.':inherit; '.$property.':initial">C</span></div>';
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $styles = new Stylesheet($document, $paper);
+        self::assertNull($styles->properties($document->querySelector('p'), $paper)[$property]);
+        self::assertNull($styles->properties($document->querySelector('span'), $paper)[$property]);
+        self::assertSame($initial, $styles->properties($document->querySelector('span:last-child'), $paper)[$property]);
+    }
+
     public function testAlignmentLonghandsAndTheShorthandCompeteIndependently(): void
     {
         $css = 'body {text-align:center; text-align-last:right} p {width:60px; font-size:20px}'
@@ -86,6 +103,20 @@ final class TextDefaultsTest extends PaginationTestCase
         [$lines] = $this->pages('<p>abc def</p><p>abc def</p>', $css, '@page {margin:0}');
         self::assertSame(['abc', 'def', 'abc', 'def'], array_column($lines, 'text'));
         self::assertEquals([12, 12, 12, 24], array_column($lines, 'leftPx'));
+    }
+
+    #[TestWith(['text-align:match-parent', '0.00', '18.00'])]
+    #[TestWith(['text-align:inherit', '9.00', '18.00'])]
+    #[TestWith(['text-align-last:match-parent', '0.00', '0.00'])]
+    #[TestWith(['text-align-last:inherit', '9.00', '0.00'])]
+    public function testOneRuleAlignsTheRootAndAChildInThePdf(string $rule, string $rootLast, string $childFirst): void
+    {
+        $html = '<style>@page {size:60px 100px; margin:0} .note {text-align:left}'
+            .'html, .note {'.$rule.'} html {font:20px Courier; text-align-all:center}'
+            .'div {text-align:right; text-align-last:center}</style>'
+            .'<p>abc def</p><div><p class="note">ghi jkl</p></div>';
+        preg_match_all('/1 0 0 1 ([\d.]+) [\d.]+ Tm /', Pdf::html($html)->output(), $lines);
+        self::assertSame(['9.00', $rootLast, $childFirst, '9.00'], $lines[1]);
     }
 
     public function testInlineInheritanceAndResetsAcrossPreservedNewlines(): void
@@ -132,6 +163,22 @@ final class TextDefaultsTest extends PaginationTestCase
         self::assertCount(1, Pdf::html($html)->papers);
     }
 
+    public function testInheritedLabelSpacingUsesTheRootFontAndFirstSheetWidthOnEveryPage(): void
+    {
+        $render = static fn (string $label) => Pdf::html('<style>'
+            .'html {font:20px Times; text-align:right; word-spacing:1ch; letter-spacing:1vw}'
+            .'body {word-spacing:initial; letter-spacing:initial; text-align:left}'
+            .'@page {size:400px 90px; margin:30px 0; font:10px Courier; word-spacing:4px; letter-spacing:6px}'
+            .'@page {word-spacing:inherit; letter-spacing:unset; @top-left {content:"A B"; font:20px Courier; '.$label.'}}'
+            .'@page Cover {size:200px 90px} p:first-child {page:Cover}</style><p>X</p><p>Y</p>');
+
+        $pdf = $render('text-align:inherit; word-spacing:unset; letter-spacing:inherit');
+        self::assertSame([200, 400], array_column($pdf->papers, 'printableWidthPx'));
+        self::assertSame(2, substr_count($pdf->output(), '/Type /Pagination'));
+        $explicit = $render('text-align:right; word-spacing:10px; letter-spacing:2px');
+        self::assertSame($explicit->output(), $pdf->output());
+    }
+
     #[TestWith(['text-align:center', 42, 0, 0])]
     #[TestWith(['text-align:justify; text-align-last:end', 84, 0, 0])]
     #[TestWith(['text-align:justify-all', 0, 84, 0])]
@@ -168,7 +215,8 @@ final class TextDefaultsTest extends PaginationTestCase
     private function labels(Flow $flow): array
     {
         $boxes = $flow->marginsFor('', 0)['boxes'];
+        $counters = ['page' => 1, 'pages' => 1];
 
-        return iterator_to_array((new MarginLayout($flow->language))->lines($flow->paper, $boxes, 1, 1));
+        return iterator_to_array((new MarginLayout($flow->language))->lines($flow->paper, $boxes, $counters));
     }
 }

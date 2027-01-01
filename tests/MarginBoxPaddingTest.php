@@ -6,14 +6,13 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxPaddingTest extends TestCase
+final class MarginBoxPaddingTest extends PaginationTestCase
 {
     public function testEmptyPaddingReservesHeaderSpaceAndTheFooterClipsToContent(): void
     {
@@ -21,11 +20,15 @@ final class MarginBoxPaddingTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $matches);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $matches);
         self::assertCount(2, $matches[1]);
         foreach (['North', 'South'] as $index => $body) {
             $stream = $matches[1][$index];
             $page = 'P'.($index + 1);
+            self::assertSame(2, substr_count($stream, '/Artifact << /Type /Pagination >> BDC'));
+            self::assertSame(3, substr_count($stream, '/Artifact BMC'));
             self::assertSame(3, substr_count($stream, ' re f'));
             self::assertStringContainsString('22.50 60.00 45.00 30.00 re f', $stream);
             self::assertStringContainsString('67.50 60.00 90.00 30.00 re f', $stream);
@@ -111,7 +114,7 @@ final class MarginBoxPaddingTest extends TestCase
             .' @top-left {font:20px/20px Courier; content:"A B"; text-align:inherit; padding:0 24px 0 12px}}</style>X';
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
-        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, 1, 1));
+        [$line] = iterator_to_array((new MarginLayout(null))->lines($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
         self::assertSame(32, $line->leftPx);
         self::assertSame(48.0, $line->wordSpacingPx);
     }
@@ -157,7 +160,7 @@ final class MarginBoxPaddingTest extends TestCase
         $flow = Flow::read($html, new Paper());
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $rectangles = $lines = [];
-        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, 1, 1) as $item) {
+        foreach ((new MarginLayout(null))->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]) as $item) {
             if ($item instanceof Rectangle) {
                 $rectangles[] = [$item->leftPx, $item->topPx, $item->widthPx, $item->heightPx];
             } else {

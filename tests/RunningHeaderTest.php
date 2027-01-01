@@ -75,6 +75,47 @@ final class RunningHeaderTest extends TestCase
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 
+    #[TestWith(['  One  ', '[ One ]'])]
+    #[TestWith(['&nbsp;One&nbsp;', '[ One ]'])]
+    #[TestWith(['&nbsp;&nbsp;One&nbsp;&nbsp;', '[  One  ]'])]
+    #[TestWith(['One<br>', '[One]'])]
+    #[TestWith(['One<span> Two</span> ', '[One Two ]'])]
+    #[TestWith(['One<span><br></span>Two', '[One Two]'])]
+    public function testGeneratedTextPreservesRunningTitleBoundaries(string $body, string $expected): void
+    {
+        $html = '<style>@page {@top-center {content:"[" string(t) "]"}} div {white-space:pre;string-set:t content()}'
+            .'</style><div>'.$body.'</div>';
+        $rules = '<style>div::before {content:"#"} div::after {content:"!"} span::before {content:"\a "}</style>';
+        self::assertSame([[$expected]], $this->margins(Pdf::html($html)));
+        self::assertSame([[$expected]], $this->margins(Pdf::html($rules.$html)));
+    }
+
+    #[TestWith(['uppercase'])]
+    #[TestWith(['lowercase'])]
+    public function testGeneratedTextDoesNotEnterOriginalTitles(string $case): void
+    {
+        $html = '<style>@page {@top-center {content:"[" string(t) "]"}}'
+            .'h2 {text-transform:'.$case.'; string-set:t content()} h2::before {content:"# "}</style>'
+            .'<h2>Mixed Case</h2>';
+        self::assertSame([['[Mixed Case]']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testOnlyTheInitialIncludesGeneratedBreaksAndText(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-center { content:"[" string(i) "]" string(t) "/" string(inner) } }
+              span {white-space:pre; string-set:i content(first-letter), t content()}
+              span::before {content:"\a Intro "}
+              em {string-set:inner content(before) ":" content()}
+              em::before {content:"1. "}
+              em::after {content:"\a "}
+            </style>
+            <p><span>One<em>Two</em>Three</span></p>
+            HTML;
+        self::assertSame([['[]OneTwoThree/1.:Two']], $this->margins(Pdf::html($html)));
+    }
+
     public function testGeneratedTextIsSeparateFromElementTextAndPartOfTheInitial(): void
     {
         $html = <<<'HTML'
@@ -136,11 +177,18 @@ final class RunningHeaderTest extends TestCase
     #[TestWith(['One<wbr><span>Two</span>'])]
     #[TestWith(['One<br><span>Two</span>'])]
     #[TestWith(['One<span><wbr>Two</span>'])]
-    public function testInlineTitlesStartOnTheSheetThatContainsTheirFirstWord(string $body): void
+    #[TestWith(['One<span> Two</span>', 'pre-wrap'])]
+    #[TestWith(['One<span> Two</span>', 'break-spaces'])]
+    #[TestWith(['One<span><em> </em>Two</span>', 'pre-wrap'])]
+    #[TestWith(['One<span>    Two</span>', 'break-spaces'])]
+    #[TestWith(["One<span>\tTwo</span>", 'pre-wrap'])]
+    #[TestWith(["One<span>\nTwo</span>", 'pre-line'])]
+    #[TestWith(['One<span><br> Two</span>', 'pre-wrap'])]
+    public function testInlineTitlesStartOnTheSheetThatContainsTheirFirstWord(string $body, string $mode = 'normal'): void
     {
         $html = '<style>@page {size:50px 84px; margin:30px 0;'
             .'@top-center {font:6px/8px Courier; content:string(t,start) "/" string(t)}}'
-            .'span {string-set:t content() counter(page)}</style><p>'.$body.'</p>';
+            .'p {white-space:'.$mode.'; tab-size:2} span {string-set:t content() counter(page)}</style><p>'.$body.'</p>';
         self::assertSame([['/'], ['Two2/Two2']], $this->margins(Pdf::html($html)));
     }
 
@@ -183,6 +231,65 @@ final class RunningHeaderTest extends TestCase
             .'span {string-set:i content(first-letter), t content()}</style><p>One<span><em>'
             ."\n".'Text</em></span></p>';
         self::assertSame([[$expected]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['span {white-space:pre-line}', ''])]
+    #[TestWith(['span {white-space:pre-wrap}', ''])]
+    #[TestWith(['p {white-space:pre-line}', ''])]
+    #[TestWith(['p {white-space:break-spaces}', ''])]
+    #[TestWith(['em {white-space:pre}', ''])]
+    #[TestWith(['p {white-space:pre-line} span {white-space:normal}', 'T'])]
+    #[TestWith(['span {white-space:pre-wrap} em {white-space:normal}', 'T'])]
+    public function testHiddenInlineInitialUsesTheWhitespaceModeOfItsText(string $rules, string $initial): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(i) "]" string(t)}}'.$rules
+            .'span {display:none; string-set:i content(first-letter), t content()}</style>'
+            ."<p>One<span><em>\nTwo</em></span></p>";
+        self::assertSame([['['.$initial.']Two']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<br>'])]
+    #[TestWith(["\n"])]
+    public function testHiddenInlineInitialStopsReadingAtTheFirstBreak(string $break): void
+    {
+        $html = '<style>@page {@top-left {content:string(i)}} span {display:none; white-space:pre-line;'
+            .'string-set:i content(first-letter)}</style><p>One<span>Two<em>'.$break.'Caf&eacute;</em></span></p>';
+        self::assertSame([['T']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testInlineTitlesKeepTheirTextAcrossBreaksAndPageWidths(): void
+    {
+        $html = '<style>@page {size:320px 84px; margin:30px 0; @top-left {font:8px Courier;'
+            .'content:string(t) "/" string(i) "/" string(inner)}} @page :first {size:300px 84px}'
+            .'ins {string-set:t content() counter(page), i content(first-letter)}'
+            .'em {string-set:inner content() counter(page)}</style>'
+            .'<ins><p lang="nl">IJssel</p>Next<br><em>Last</em></ins>';
+        self::assertSame([['IJssel Next Last1/IJ/'], ['IJssel Next Last1/IJ/'], ['IJssel Next Last1/IJ/Last3']],
+            $this->margins(Pdf::html($html)));
+    }
+
+    public function testNestedInlineTitlesHaveIndependentRangesAndLanguages(): void
+    {
+        $html = '<style>@page {@top-left {content:string(a) "/" string(b) "/" string(c) "/" string(d)}}'
+            .'span {string-set:a content(), b content(first-letter)}'
+            .'em {string-set:c content(), d content(first-letter)}</style>'
+            .'<p lang="nl"><span>IJssel <em>I<b lang="en">J</b>&nbsp;&nbsp;Bay</em> End</span></p>';
+        self::assertSame([['IJssel IJ  Bay End/IJ/IJ  Bay/I']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['content()'])]
+    #[TestWith(['content(first-letter)'])]
+    public function testNestedInlineTitlesUseBoundedMemory(string $value): void
+    {
+        $html = '<style>@page :first {@top-left {content:string(t,first-except) "Start"}} span {string-set:t '.$value.'}'
+            .'</style><p>'.str_repeat('<span>', 100).'One<br>'.str_repeat(str_repeat('word ', 100).'<br>', 400)
+            .str_repeat('</span>', 100).'</p>';
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame(['Start'], $this->margins($pdf)[0]);
     }
 
     public function testInlineInitialUsesTheLanguageOfTheElement(): void
@@ -323,6 +430,52 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['[]']], $this->margins(Pdf::html($html)));
     }
 
+    #[TestWith(['', '[Title1/]'])]
+    #[TestWith(['unused attr(title)', '[Title1/]'])]
+    #[TestWith(['unused content()', '[Title1/]'])]
+    #[TestWith(['e "E" counter(page)', '[Title1/E2]'])]
+    public function testAnEmptyBlockDoesNotMoveAHiddenTitleToTheNextSheet(string $assignment, string $second): void
+    {
+        $html = '<style>@page {size:240px 84px; margin:30px 0; @top-left {content:"[" string(h) "/" string(e) "]"}}'
+            .'h2 {display:none; string-set:h content() counter(page)}'
+            .($assignment === '' ? '' : 'div {string-set:'.$assignment.'}')
+            .'</style><p>First</p><div></div><h2>Title</h2><p>Next</p>';
+        self::assertSame([['[Title1/]'], [$second]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['<p>Next</p>'])]
+    public function testEmptyAndHiddenBlocksOnTheSameSheetKeepDocumentOrder(string $after): void
+    {
+        $html = '<style>@page {@top-left {content:string(h) "/" string(h,last)}}'
+            .'div {string-set:h attr(title)} h2 {display:none; string-set:h content()}</style>'
+            .'<p>First</p><div title="Before"></div><h2>After</h2>'.$after;
+        self::assertSame([['Before/After']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<div></div>I<em>J</em>ssel', '[IJssel/IJ]'])]
+    #[TestWith(['<div>I</div>Jssel', '[I Jssel/I]'])]
+    #[TestWith(['<br>IJssel', '[IJssel/]'])]
+    #[TestWith(['<div><br></div>IJssel', '[IJssel/]'])]
+    #[TestWith(['<p>IJssel</p><div><br></div>', '[IJssel/IJ]'])]
+    public function testSectionInitialsUseTheFirstLineOfTextEvenIfItIsBlank(string $body, string $expected): void
+    {
+        foreach (['', 'display:none'] as $display) {
+            $html = '<style>@page {@top-left {content:"[" string(x) "/" string(y) "]"}}'
+                .'section {string-set:x content(), y content(first-letter);'.$display.'}</style>'
+                .'<section lang="nl">'.$body.'</section><p>Body</p>';
+            self::assertSame([[$expected]], $this->margins(Pdf::html($html)));
+        }
+    }
+
+    public function testEachTitleKeepsItsOwnNonbreakingSpaces(): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(x) "/" string(y) "]"}}'
+            .'section {string-set:x content()} div {string-set:y content()}</style>'
+            .'<section><p>First</p><div>&nbsp;X&nbsp;&nbsp;Y&nbsp;</div><p>Last</p></section>';
+        self::assertSame([['[First  X  Y  Last/ X  Y ]']], $this->margins(Pdf::html($html)));
+    }
+
     public function testACounterOnASizedEmptyBlockUsesTheSheetThatHoldsIt(): void
     {
         $html = '<style>@page {size:200px 100px; margin:30px 0; @top-left {content:string(x)}}'
@@ -387,6 +540,68 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([[], ['New 2']], $this->margins($pdf));
     }
 
+    public function testOnlyTheFirstHiddenAssignmentCanSetTheStartValueForItsName(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:"[" string(x,start) "/" string(y,start) "/" string(z,start) "]"
+                  string(x) "/" string(y) "/" string(z)} }
+              h1 {display:none; string-set:x content()}
+              h2 {display:none; string-set:y content()}
+              p {string-set:z content()}
+              section {break-before:page}
+            </style>
+            <h1>A</h1><h2>B</h2><p>C</p>
+            <section><h1>D</h1><h2>E</h2><p>F</p></section>
+            HTML;
+        self::assertSame([['[A//]A/B/C'], ['[D/B/C]D/E/F']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['x content()', '[]Body'])]
+    #[TestWith(['x attr(data-code raw-string)', '[Body]Body'])]
+    #[TestWith(['none', '[Body]Body'])]
+    public function testAnUnusedHiddenTitleCountsForStartWithoutReadingItsText(string $value, string $label): void
+    {
+        $html = '<style>@page {@top-left {content:"[" string(y,start) "]" string(y)}}'
+            .'h2 {display:none;string-set:'.$value.'} p {string-set:y content()}</style>'
+            .'<h2>Caf&eacute;</h2><p>Body</p>';
+        self::assertSame([[$label]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<section><h2>B</h2></section><p style="break-before:page">Next</p>'])]
+    #[TestWith(['<section><h2>B</h2></section><p style="page:Details">Next</p>'])]
+    #[TestWith(['<article><section><h2>B</h2></section><p style="break-before:page">Next</p></article>'])]
+    #[TestWith(['<section style="break-after:page"><div><h2>B</h2></div></section><p>Next</p>'])]
+    #[TestWith(['<section><h2>B</h2><div style="break-before:page"></div></section><p>Next</p>'])]
+    public function testEmptySectionDoesNotMoveItsTitleAcrossALaterBreak(string $body): void
+    {
+        $style = '<style>@page {@top-left {content:"[" string(t,last) "]"}}'
+            .'h2 {display:none;string-set:t content() counter(page)}</style>';
+        self::assertSame([['[B1]'], ['[B1]']], $this->margins(Pdf::html($style.'<p>Cover</p>'.$body)));
+    }
+
+    #[TestWith(['<p style="break-after:page">Cover</p><section><h2>B</h2></section>', '[]'])]
+    #[TestWith(['<p>Cover</p><section style="break-before:page"><h2>B</h2></section>', '[]'])]
+    #[TestWith(['<p>Cover</p><section><h2>A</h2><div style="break-before:page"><h2>B</h2></div></section>', '[A1]'])]
+    public function testEmptySectionPreservesBreaksBeforeItsTitle(string $body, string $cover): void
+    {
+        $style = '<style>@page {@top-left {content:"[" string(t,last) "]"}}'
+            .'h2 {display:none;string-set:t content() counter(page)}</style>';
+        self::assertSame([[$cover], ['[B2]']], $this->margins(Pdf::html($style.$body.'<p>Next</p>')));
+    }
+
+    public function testEmptyChildCannotMoveItsParentsTitleAheadOfTheFirstRow(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {size:240px 84px; margin:30px 0; @top-left {content:"[" string(t,start) "/" string(t,last) "]"}}
+              h2 {display:none;string-set:t content() counter(page)}
+            </style>
+            <p>Cover</p><section><h2>A</h2><div><h2>B</h2></div><p>Next</p></section>
+            HTML;
+        self::assertSame([['[/]'], ['[A2/B2]']], $this->margins(Pdf::html($html)));
+    }
+
     public function testVisibleAndHiddenTitlesFollowSourceOrder(): void
     {
         $html = <<<'HTML'
@@ -433,7 +648,7 @@ final class RunningHeaderTest extends TestCase
               <p>Details</p>
             </section>
             HTML;
-        self::assertSame([['IJssel and West/IJ']], $this->margins(Pdf::html($html)));
+        self::assertSame([['IJssel and  West/IJ']], $this->margins(Pdf::html($html)));
     }
 
     public function testAnAttributeCanReplaceNonAsciiTextInAHiddenParagraph(): void
@@ -571,12 +786,61 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([['Short - North & West']], $this->margins(Pdf::html($html)));
     }
 
-    public function testUnprintableTitleIsRejectedWhenUsedAsMarginText(): void
+    #[TestWith(['', []])]
+    #[TestWith(['@page { @top-left {content:"fixed"} }', ['fixed']])]
+    #[TestWith(['@page { @top-left {content:counter(page)} }', ['1']])]
+    #[TestWith(['@page { @top-left {content:string(x); content:"fixed"} }', ['fixed']])]
+    #[TestWith(['@page { @top-left {content:string(other)} }', ['Short']])]
+    public function testUnusedMetadataStringsDoNotRestrictThePdfTitle(string $page, array $expected): void
+    {
+        $html = '<title>Caf&eacute;</title><meta name="region" content="Qu&eacute;bec">'
+            .'<style>title {string-set:x content(), other "Short"} meta {string-set:place attr(content)}'
+            .$page.'</style><p>Hi</p>';
+        $pdf = Pdf::html($html);
+        self::assertStringContainsString('/Title <feff00430061006600e9>', $pdf->output());
+        self::assertSame([$expected], $this->margins($pdf));
+    }
+
+    public function testMissingRequiredAttributeCancelsAllMetadataAssignmentsBeforeValidation(): void
+    {
+        $html = '<title>Caf&eacute;</title><style>title {string-set:x content(), y attr(data-code raw-string)}'
+            .'@page { @top-left {content:"[" string(x) "]"} }</style><p>Hi</p>';
+        self::assertSame([['[]']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['nld', 'IJ'])]
+    #[TestWith(['dut-BE', 'IJ'])]
+    #[TestWith(['en', 'I'])]
+    public function testMetadataInitialsKeepNonbreakingSpacesAfterPunctuation(string $language, string $initial): void
+    {
+        $html = '<html lang="'.$language.'"><title>&nbsp;"&nbsp;&nbsp;IJssel</title>'
+            .'<style>title {string-set:x content(first-letter)}'
+            .'@page { @top-left {content:"[" string(x) "]"} }</style><p>Hi</p>';
+        self::assertSame([['["  '.$initial.']']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testMetadataSetsTheStartValueBeforeAnUnrelatedFirstParagraph(): void
+    {
+        $html = <<<'HTML'
+            <title>Report</title>
+            <style>
+              @page { @top-left { content: string(x, start) "/" string(x, first) "/" string(x, last) "/" string(x, first-except) } }
+              title, h1 { string-set: x content() }
+              p + p { break-before: page }
+            </style>
+            <p>Cover</p><h1>West</h1><p>Summary</p><p>Next</p>
+            HTML;
+        self::assertSame([['Report/Report/West/'], ['West/West/West/West']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['<title>Caf&eacute;</title>', 'title {string-set:x content()}'])]
+    #[TestWith(['<title>Caf&eacute;</title>', 'title {string-set:x content(first-letter)}'])]
+    #[TestWith(['<meta name="region" content="Qu&eacute;bec">', 'meta {string-set:x attr(content)}'])]
+    public function testUnprintableMetadataIsRejectedWhenUsedAsMarginText(string $head, string $rule): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('named strings');
-        Pdf::html('<title>Caf&eacute;</title><style>title {string-set:x content()}'
-            .'@page {@top-center {content:string(x)}}</style>X');
+        Pdf::html($head.'<style>'.$rule.'@page {@top-center {content:string(x)}}</style>X');
     }
 
     public function testEmptyBodyStillHasAMetadataHeader(): void
@@ -643,6 +907,63 @@ final class RunningHeaderTest extends TestCase
             .'title {string-set:t counter(n) " " content()} @page {@top-center {content:string(t)}}'
             .'</style><p>First</p>';
         self::assertSame([['8 Names']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testHiddenHeadKeepsRootCountersForTitleAndMeta(): void
+    {
+        $html = <<<'HTML'
+            <title>Names</title><meta name="author" content="Ada">
+            <style>
+              @page {counter-set:n 42; @top-center {content:string(t) "/" string(a) "/" string(b)}}
+              html {counter-reset:n 8}
+              head {display:none}
+              title {string-set:t counter(n) " " content()}
+              meta {string-set:a counter(n) " " attr(content)}
+              body {counter-increment:n; string-set:b counter(n)}
+            </style>
+            <p>First</p>
+            HTML;
+        self::assertSame([['8 Names/8 Ada/9']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNestedCounterSeparatorsUseTheAdjustedSpaceWidth(): void
+    {
+        $html = '<style>@page {size:84px 100px; margin:30px 0; @top-left {font:20px Courier; word-spacing:-11px;'
+            .'content:string(h)}} body, section, p {counter-reset:n 1}'
+            .'p {string-set:h counters(n,"'.str_repeat("\u{00a0}", 24).'")}</style><section><p>X</p></section>';
+        self::assertSame([['1'.str_repeat(' ', 24).'1'.str_repeat(' ', 24).'1']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([0, 30])]
+    #[TestWith([-12, 65535])]
+    public function testOversizedCounterSeparatorsUseBoundedMemory(int $spacing, int $limit): void
+    {
+        $html = '<style>@page {size:360px 160px; margin:30px; @top-left {font:20px Courier; word-spacing:'.$spacing.'px;'
+            .'content:string(h)}} div {counter-reset:n 1} p {string-set:h counters(n,"'.str_repeat("\u{00a0}", 60000).'")}'
+            .'</style>'.str_repeat('<div>', 190).'<p>X</p>'.str_repeat('</div>', 190);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            Pdf::html($html);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            self::assertStringEndsWith("The complete label exceeds the {$limit}-character limit.", $error->getMessage());
+        }
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testRepeatedCounterAssignmentsShareTheElementValues(): void
+    {
+        $html = '<style>@page { @top-left {content:string(x) "/" string(x, last)} } body {counter-reset:n 7}'
+            .'p {counter-reset:n 2; string-set:x counter(n),'.str_repeat('x counter(n),', 400).'x counters(n,".")}'
+            .'</style>'.str_repeat('<p>X</p>', 300);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame(array_fill(0, count($pdf->papers), ['2/7.2']), $this->margins($pdf));
     }
 
     public function testSuppressedTitleReadsTheCounterWithoutChangingIt(): void
@@ -737,6 +1058,47 @@ final class RunningHeaderTest extends TestCase
         self::assertSame([[$expected, $expected]], $this->margins(Pdf::html($html)));
     }
 
+    #[TestWith([-6])]
+    #[TestWith([-5])]
+    public function testNegativeWordSpacingFitsTheSameSavedAndLiveCounter(int $spacing): void
+    {
+        $symbol = str_repeat(' \a0 ', 27).'A';
+        $counter = 'counter(page, symbols(cyclic "'.$symbol.'"))';
+        $html = '<style>@page {size:60px 80px; margin:30px 0; font:10px Courier; word-spacing:'.$spacing.'px;'
+            .'@top-left {content:string(x)} @bottom-left {content:'.$counter.'}}'
+            .'h1 {string-set:x '.$counter.'}</style><h1>A</h1>';
+        $expected = str_repeat(' ', 53).'A';
+        self::assertSame([[$expected, $expected]], $this->margins(Pdf::html($html)));
+    }
+
+    public function testSavedCounterSpacesStillCountWhenTheyExceedTheSheetWidth(): void
+    {
+        $symbol = str_repeat(' \a0 ', 28).'A';
+        $html = '<style>@page {size:60px 80px; margin:30px 0; font:10px Courier; word-spacing:-5px;'
+            .'@top-left {content:string(x)}} h1 {string-set:x counter(page, symbols(cyclic "'.$symbol.'"))}</style>'
+            .'<h1>A</h1>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('must fit on one line');
+        Pdf::html($html);
+    }
+
+    public function testFirstAndLastTitlesKeepTheirOpeningPageAndCounterStyleFallback(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                @top-left { content: string(x, start) "/" string(x) "/" string(x, last) "/" counter(page, UPPER-LATIN) }
+              }
+              h2 { string-set: x content() counter(page, upper-latin) }
+              p { break-before: page }
+              @counter-style upper-alpha { system: extends decimal; pad: 2 "0"; range: 1 1; fallback: More }
+              @counter-style More { system: extends upper-roman }
+            </style>
+            <h2>A</h2><h2>B</h2><p>Next</p><h2>C</h2><h2>D</h2><p>End</p>
+            HTML;
+        self::assertSame([['A01/A01/B01/01'], ['B01/CII/DII/II'], ['DII/DII/DII/III']], $this->margins(Pdf::html($html)));
+    }
+
     public function testInlineAndStylesheetCountersUseTheSamePrintStyle(): void
     {
         $html = <<<'HTML'
@@ -828,6 +1190,159 @@ final class RunningHeaderTest extends TestCase
             .'h1 { string-set:h attr(title) "  " content() attr(data-end,"  ") }</style>'
             .'<h1 title="   ">Red   Fox</h1>';
         self::assertSame([['A Red Fox B']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['display:none'])]
+    public function testRunningTitlesRejectBlocksInsideHeadings(string $display): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Use only text and inline elements inside a heading.');
+        Pdf::html('<style>@page { @top-left {content:string(x) "/" string(x, last)} }'
+            .'h1 {string-set:x content();'.$display.'}</style><h1>A<div>B</div>C</h1>');
+    }
+
+    public function testOnlyTheFirstAndLastTitlesOnEachSheetAffectLaterSheets(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:"[" string(x, start) "/" string(x) "/" string(x, last) "/" string(x, first-except) "]"} }
+              h1 {string-set:x attr(title), x content()}
+              p {break-before:page}
+            </style>
+            <h1 title="A">B</h1><h1 title="C">D</h1><h1 title="E">F</h1>
+            <p>Next</p><h1 title="G">H</h1><h1 title="I">J</h1>
+            <p>End</p>
+            HTML;
+        self::assertSame([['[A/A/F/]'], ['[F/G/J/]'], ['[J/J/J/J]']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testUnusedAssignmentsSkipAttributeValuesButStillRequireTypedAttributes(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page { @top-left {content:string(h, last)} }
+              @media screen { @page { @top-right {content:string(unused)} } }
+              h1 {string-set:unused attr(title), h content()}
+              h2 {string-set:h attr(title), unused attr(data-code raw-string)}
+            </style>
+            <h1 title="Café">North</h1><h2 title="Café">South</h2>
+            HTML;
+        self::assertSame([['North']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testCountersAloneNeedNoRunningTitles(): void
+    {
+        $html = '<style>@page { @top-left {content:counter(page)} }'
+            .'p {string-set:x attr(title)}</style><p title="Café">Text</p>';
+        self::assertSame([['1']], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['"\A0 X\A0\A0 Y\A0"'])]
+    #[TestWith(['attr(title)'])]
+    #[TestWith(['attr(data-code, "\A0 X\A0\A0 Y\A0")'])]
+    #[TestWith(['content()'])]
+    public function testNonbreakingSpacesSurviveInEveryTitleSource(string $value): void
+    {
+        $html = '<style>@page { @top-left {content:string(h)} } h1 {string-set:h '.$value.';text-transform:uppercase}</style>'
+            .'<h1 title="&nbsp;X&nbsp;&nbsp;Y&nbsp;">&nbsp;X<span>&nbsp;&nbsp;</span>Y&nbsp;</h1>';
+        self::assertSame([[' X  Y ']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testZeroWidthCharactersAndCollapsedSpacesDoNotExhaustTheWidthLimit(): void
+    {
+        $spaces = str_repeat('string(x) "\200B" ', 150);
+        $html = '<style>@page { @top-left {content:'.$spaces.'} @bottom-left {content:"A" '.$spaces.'counter(page)} }'
+            .'h1 {string-set:x " "}</style><h1>Title</h1>';
+        self::assertSame([['A 1']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testNarrowNonbreakingSpacesCanFitMoreCharactersThanCollapsedWords(): void
+    {
+        $html = '<style>@page {size:84px 100px; margin:30px 0; @top-left {font:20px Courier; word-spacing:-11px;'
+            .'content:string(h)} } h1 {string-set:h attr(title)}</style><h1 title="'.str_repeat('&nbsp;', 80).'">X</h1>';
+        self::assertSame([[str_repeat(' ', 80)]], $this->margins(Pdf::html($html)));
+    }
+
+    #[TestWith(['counter(page)', '1'])]
+    #[TestWith(['string(s0) "/" string(s0, last)', 'X/X'])]
+    public function testSharedAssignmentsUseBoundedMemory(string $content, string $expected): void
+    {
+        $assignments = [];
+        for ($i = 0; $i < 400; ++$i) {
+            $assignments[] = 's'.$i.' content()';
+        }
+        $html = '<style>@page { @top-center {content:'.$content.'} } p {string-set:'.implode(',', $assignments).'}'
+            .'</style>'.str_repeat('<p>X</p>', 300);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([$expected], $this->margins($pdf)[0]);
+    }
+
+    #[TestWith(['@page { @top-left { content:counter(page) } }', '1'])]
+    #[TestWith(['@page { @top-left { content:string(unread) counter(page) } }', '1'])]
+    #[TestWith(['@page :first { @top-left { content:string(t,first-except) "Start" } }', 'Start'])]
+    public function testNestedTitlesShareTheSameText(string $rule, string $expected): void
+    {
+        $html = '<style>'.$rule.' div {string-set:t content()}</style>'.str_repeat('<div>', 100)
+            .str_repeat('<p>'.str_repeat('word ', 100).'</p>', 400).str_repeat('</div>', 100);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame([$expected], $this->margins($pdf)[0]);
+    }
+
+    public function testRepeatedAssignmentsToAUsedNameDoNotAccumulateAcrossElements(): void
+    {
+        $html = '<style>@page { @top-left {content:string(x) "/" string(x, last)} }'
+            .'p {string-set:x "First",'.str_repeat('x content(),', 400).'x "Last"}</style>'.str_repeat('<p>X</p>', 300);
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $pdf = Pdf::html($html);
+        self::assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame(array_fill(0, count($pdf->papers), ['First/Last']), $this->margins($pdf));
+    }
+
+    public function testAnEmptyLineBeforeAHeadingKeepsThePreviousStartValue(): void
+    {
+        $html = '<style>@page { @top-left {content:string(h, start) "/" string(h)} }'
+            .'h1 {string-set:h content()} p {break-before:page}</style>'
+            .'<h1>North</h1><p><br></p><h1>South</h1>';
+        self::assertSame([['North/North'], ['North/South']], $this->margins(Pdf::html($html)));
+    }
+
+    public function testZeroAdvanceSpacesStillHaveABoundedExpansion(): void
+    {
+        $html = '<style>@page { @top-left {font:20px Courier; word-spacing:-12px; content:string(h)} }'
+            .'h1 {string-set:h '.str_repeat('attr(title) ', 1024).'}</style>'
+            .'<h1 title="'.str_repeat('&nbsp;', 64).'">X</h1>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The complete label exceeds the 65535-character limit.');
+        Pdf::html($html);
+    }
+
+    public function testChangingSheetWidthKeepsTheAssignmentOnTheFirstSheet(): void
+    {
+        $html = <<<'HTML'
+            <style>
+              @page {
+                size: 220px 80px; margin: 30px 10px;
+                @top-left { content: string(h) }
+                @bottom-left { content: string(h, first-except) }
+              }
+              @page :first { size: 180px 80px }
+              h1 { width: 25%; string-set: h content(); text-transform: uppercase }
+            </style>
+            <h1>Ship<span>ping</span> rate</h1>
+            HTML;
+        $title = 'Shipping rate';
+        self::assertSame([[$title], [$title, $title], [$title, $title]], $this->margins(Pdf::html($html)));
     }
 
     public function testRepeatedLongValuesMustFitTheMargin(): void

@@ -106,11 +106,25 @@ final class BorderWidthTest extends TestCase
         }
     }
 
+    public function testShorthandsReuseParsedWidthsAcrossEdges(): void
+    {
+        $widths = array_column(Declarations::parse('border-width:2px'), 1);
+        self::assertSame(array_fill(0, 4, $widths[0]), $widths);
+
+        $widths = array_column(Declarations::parse('border-width:thin 2px thick'), 1);
+        self::assertSame($widths[1], $widths[3]);
+
+        $widths = array_column(Declarations::parse('border-inline-width:1em'), 1);
+        self::assertSame($widths[0], $widths[1]);
+    }
+
     private static function pages(string $html): array
     {
         return iterator_to_array(TextLayout::pages(Flow::read($html, new Paper(120, 80, 0))));
     }
 
+    #[TestWith(['border:solid+.25em red', 4, 4, 4, 4])]
+    #[TestWith(['border:calc(1em / 4)solid; border-color:rgb(255/**/0 0)', 4, 4, 4, 4])]
     #[TestWith(['border: solid calc(1em / 4 + 1px) rgb(255/**/0 0)', 5, 5, 5, 5])]
     #[TestWith(['border:solid red; border-width:calc(.5em - 4px) calc(5vw + 1px) thin calc(.5lh)', 4, 7, 1, 10])]
     #[TestWith(['border:solid red; border-block-width:calc(1rem - 9px) calc(1lh / 4); '
@@ -165,6 +179,8 @@ final class BorderWidthTest extends TestCase
         self::assertContainsEquals(new Rectangle('000080', 117, 3, 3, 20), $page);
     }
 
+    #[TestWith(['border:solid -0px'])]
+    #[TestWith(['border:solid; border-inline-width:-0em; border-block-width:-0.0px'])]
     #[TestWith(['border:calc(8px - 1em) double red'])]
     #[TestWith(['border:calc(1em - 16px) solid'])]
     #[TestWith(['border:calc(.1em + 1px) hidden'])]
@@ -284,6 +300,24 @@ final class BorderWidthTest extends TestCase
         self::assertContainsEquals(new Rectangle('000000', 0, 0, 100, 6), self::pages($visible)[0]);
     }
 
+    public function testAnEmptyGeneratedBlockUsesItsOwnFontToSelectTheFirstSheet(): void
+    {
+        $html = '<style>@page Cover:first {size:100px 60px} p::before {content:"";display:block;'
+            .'page:Cover;font-size:20px;border-top:solid calc(1em - 16px)}</style><p>A</p>';
+        [$cover, $body] = self::pages($html);
+        self::assertContainsEquals(new Rectangle('000000', 0, 0, 100, 4), $cover);
+        self::assertSame(['A'], array_column($body, 'text'));
+    }
+
+    public function testAZeroBorderDoesNotChangeThePageUsedForPercentageHeights(): void
+    {
+        $html = '<style>@page Label {size:160px 100px} div {height:16px;box-sizing:border-box;padding-block:5vw}'
+            .'em::before {content:"";display:block;page:Label;min-height:100%}</style>'
+            .'<section style="border-top:solid calc(5vw - 10px)"></section><div><em></em></div>';
+        $paper = new Paper(120, 100, 0);
+        self::assertEquals([$paper], Pdf::html($html, $paper)->papers);
+    }
+
     public function testEmptyBlockWithSheetDependentBorderCausesViewportSelectionCycle(): void
     {
         $css = '<style>@page Cover:first {size:100px 60px} html {border:solid}</style>';
@@ -300,6 +334,7 @@ final class BorderWidthTest extends TestCase
         $rule = 'border:solid calc(.1em + 1px)';
         self::assertEquals(self::pages('<p>A</p>'), self::pages('<p style="'.$rule.';border-style:none">A</p>'));
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
         self::pages('<p style="'.$rule.'">A</p>');
     }
 

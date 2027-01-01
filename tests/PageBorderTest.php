@@ -173,6 +173,7 @@ final class PageBorderTest extends TestCase
         $pdf = Pdf::html($print);
         self::assertSame([202, 198], array_column($pdf->papers, 'printableWidthPx'));
         self::assertSame([74, 70], array_column($pdf->papers, 'printableHeightPx'));
+        self::assertSame(['Paper Labels Orders', 'Cards InkOrders'], array_map(self::text(...), self::streams($pdf)));
         self::assertSame(Pdf::html($reference)->output(), $pdf->output());
     }
 

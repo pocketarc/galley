@@ -151,6 +151,26 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([4, 0, 0, 0], array_column($pages[1], 'wordSpacingPx'));
     }
 
+    #[TestWith([
+        'ABC<p style="break-inside:avoid">DEFGHIJK</p>',
+        [['AB', 'C'], ['DEFG', 'HIJK']],
+    ])]
+    #[TestWith([
+        '<p>ABCDEFGHIJKLMNOPQRSTUVW</p><div style="page:end;height:75px">X</div>',
+        [['ABCDEFG', 'HIJKLMN'], ['OPQR', 'STUV'], ['W'], ['X']],
+    ])]
+    public function testCoverBreaksUseTheChildsSpacingOnNarrowerPages(string $body, array $expected): void
+    {
+        $html = '<style>@page {size:24px 50px; margin:0} @page:first {size:36px 75px}'
+            .'@page end:left {height:75px} html {font-size:20px; letter-spacing:4px}'
+            .'p {letter-spacing:-8px}</style>'.$body;
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+        $lines = array_map(static fn (array $items) => array_column($items, 'text'), $pages);
+
+        self::assertSame($expected, $lines);
+        self::assertSame(strip_tags($body), implode('', array_merge(...$lines)));
+    }
+
     public function testNegativeSpacingCanRemoveTheEntireSpaceWithoutDroppingItsByte(): void
     {
         $html = '<html style="font-size:20px"><p style="width:24px; word-spacing:-1ch">A B C</p>';
@@ -180,10 +200,29 @@ final class TextSpacingTest extends TestCase
                     $first = array_find_key($starts, static fn (int $at) => $at <= $offset);
                     self::assertNotNull($first);
                     self::assertCount($first + 1, $lines);
-                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0][0]));
+                    self::assertLessThanOrEqual($breaker->maxCharactersPerLine($width), strlen($lines[0]->text));
                 }
             }
         }
+    }
+
+    #[TestWith(['<p style="letter-spacing:2000em"></p>'])]
+    #[TestWith(['<div style="word-spacing:0.01em"><p style="word-spacing:normal">X</p></div>'])]
+    #[TestWith(['<html style="letter-spacing:0.01em"><body style="letter-spacing:normal">X</body>'])]
+    #[TestWith(['<div style="word-spacing:-11px"><p style="letter-spacing:-2px"></p></div>'])]
+    #[TestWith(['<p style="letter-spacing:-12px"> </p>'])]
+    public function testVisibleBlocksWithoutDirectTextStillRequireValidSpacing(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>html {font-size:20px}</style>'.$html);
+    }
+
+    public function testOnlyWinningSpacingOnVisibleBlocksNeedsToResolve(): void
+    {
+        $html = '<style>div {letter-spacing:2000em} p {word-spacing:0.01em}</style>'
+            .'<div hidden><p>X</p></div><div style="letter-spacing:normal"><p style="word-spacing:0">Y</p></div>';
+        self::assertSame(['Y'], array_column($this->lines($html), 'text'));
+        self::assertCount(1, Pdf::html('<html hidden style="letter-spacing:2000em">X')->papers);
     }
 
     #[TestWith(['letter-spacing:-12px'])]
@@ -208,8 +247,8 @@ final class TextSpacingTest extends TestCase
         self::assertCount(1, $pdf->papers);
         $bytes = $pdf->output();
         self::assertSame(2, substr_count($bytes, '/Type /Pagination'));
-        self::assertStringContainsString('9.00 42.75 Tm 15.000000 Tw 3.750000 Tc /F2', $bytes);
-        self::assertStringContainsString("0 Tw\n0 Tc\n/F2 15.00 Tf <43> Tj", $bytes);
+        self::assertStringContainsString('9.00 42.75 Tm 15.000000 Tw 3.750000 Tc ', $bytes);
+        self::assertMatchesRegularExpression('~0 Tw\n0 Tc\n/F\d+ 15\.00 Tf <43> Tj~', $bytes);
         self::assertStringContainsString('9.00 5.25 Tm 36.000000 Tw <'.bin2hex('Page 1').'> Tj', $bytes);
         self::assertStringContainsString('9.00 24.00 Tm <'.bin2hex('Order 17').'> Tj', $bytes);
         $this->expectException(InvalidArgumentException::class);
@@ -323,7 +362,24 @@ final class TextSpacingTest extends TestCase
         [$line] = $this->lines($html);
         self::assertSame('A B', $line->text);
         self::assertEquals(0, $line->leftPx);
-        self::assertStringContainsString('1.500000 Tw 1.125000 Tc /F1 7.50 Tf <20> Tj', Pdf::html($html)->output());
+        self::assertStringContainsString("1.125000 Tc <41> Tj\n1.500000 Tw\n/F1 7.50 Tf <20> Tj", Pdf::html($html)->output());
+    }
+
+    #[TestWith([' '])]
+    #[TestWith(['&nbsp;'])]
+    public function testWordSpacingRemainsActiveThroughTheLastSpace(string $space): void
+    {
+        $start = '<pre style="font-size:20px;word-spacing:20%;letter-spacing:10%;width:60px;text-align:end">';
+        $end = '<span style="font-size:10px">'.$space.'</span></pre>';
+        [$line] = $this->lines($start.'A'.$end);
+        self::assertEquals(38.5, $line->leftPx);
+        self::assertEquals(60, $line->textRightPx());
+        self::assertStringContainsString("1.500000 Tw\n0 Tc\n/F1 7.50 Tf <20> Tj\n0 Tw\n", Pdf::html($start.'A'.$end)->output());
+
+        [$only] = $this->lines($start.$end);
+        self::assertEquals(52, $only->leftPx);
+        self::assertEquals(60, $only->textRightPx());
+        self::assertStringContainsString("1.500000 Tw <20> Tj\n0 Tw\n", Pdf::html($start.$end)->output());
     }
 
     public function testPercentageSpacingMatchesFixedPositions(): void
@@ -347,7 +403,19 @@ final class TextSpacingTest extends TestCase
         self::assertEquals(0.5, $lines[0]->leftPx);
         self::assertSame('A', $lines[0]->sourceText());
         self::assertSame('AB', $this->lines(str_replace('27px', '26px', $html))[0]->text);
+        [$narrow] = $this->lines(str_replace('27px', '25px', $html));
+        self::assertSame('A', $narrow->text);
+        self::assertEquals(25, $narrow->textRightPx());
         self::assertSame(2, substr_count(Pdf::html($html)->output(), '/ActualText ()'));
+    }
+
+    public function testALiteralHyphenAfterASoftHyphenKeepsItsOwnSpacingAndSourceText(): void
+    {
+        $html = '<p style="font-size:20px;letter-spacing:10%;text-align:end;width:60px">'
+            .'A<span style="font-size:10px">&shy;</span>-</p>';
+        [$line] = $this->lines($html);
+        self::assertSame('A-', $line->sourceText());
+        self::assertEquals(60, $line->textRightPx());
     }
 
     #[TestWith(['<p style="font-size:16px;word-spacing:10%">A B</p>'])]
@@ -395,6 +463,23 @@ final class TextSpacingTest extends TestCase
         self::assertEquals([36, 72, 108], array_column($line->decorations()['background'], 'leftPx'));
     }
 
+    #[TestWith(['A<span>&#9;</span>'])]
+    #[TestWith(['A<span>&#9;</span>B'])]
+    #[TestWith(['A&#9;<span>B</span>'])]
+    #[TestWith(['A<span>&#9;&#9;B&#9;</span>'])]
+    #[TestWith(['A<span>B&#9;</span>C'])]
+    public function testZeroWidthTabsDoNotChangeTheGapBetweenFontSizes(string $body): void
+    {
+        foreach (['10%', '-10%'] as $spacing) {
+            $html = '<style>span {font-size:10px}</style><pre style="width:60px;text-align:end;tab-size:0;'
+                .'font-size:20px;word-spacing:20%;letter-spacing:'.$spacing.'">'.$body.'</pre>';
+            [$line] = $this->lines($html);
+            [$plain] = $this->lines(str_replace('&#9;', '', $html));
+            self::assertEquals($plain->leftPx, $line->leftPx);
+            self::assertEquals(60, $line->textRightPx());
+        }
+    }
+
     public function testNegativeSpacingUsesEachFontsOwnMetrics(): void
     {
         $html = '<p style="font-size:20px;letter-spacing:-40%;word-spacing:-20%;text-align:end;width:50px">'
@@ -413,7 +498,7 @@ final class TextSpacingTest extends TestCase
         self::assertEquals(150, $line->decorations()['underline'][0]->widthPx);
         $pdf = Pdf::html($input)->output();
         self::assertStringContainsString('3.000000 Tw 20.062500 Tc <41> Tj', $pdf);
-        self::assertStringContainsString('1.500000 Tw 19.687500 Tc /F1 7.50 Tf', $pdf);
+        self::assertStringContainsString("1.500000 Tw\n19.687500 Tc\n/F1 7.50 Tf", $pdf);
     }
 
     public function testCalculatedSpacingUsesTheDeclaringFontAndTheCurrentSize(): void
@@ -434,7 +519,8 @@ final class TextSpacingTest extends TestCase
         self::assertSame('AB CD', $line->text);
         self::assertEquals(0, $line->leftPx);
         $pdf = Pdf::html($html)->output();
-        self::assertStringContainsString('0.750000 Tw -0.750000 Tc /F1 7.50 Tf <4220> Tj', $pdf);
+        self::assertEquals(40, $line->textRightPx());
+        self::assertStringContainsString("0.750000 Tw\n-0.750000 Tc\n/F1 7.50 Tf <4220> Tj", $pdf);
         self::assertSame(['AB', 'CD'], array_column($this->lines(str_replace('40px', '39px', $html)), 'text'));
     }
 
@@ -448,6 +534,18 @@ final class TextSpacingTest extends TestCase
         $labels = Flow::read($html, new Paper())->marginsFor('', 0)['boxes'];
         self::assertSame([23, 21, 22], array_column($labels, 'word-spacing'));
         self::assertSame([5, 3, 8], array_column($labels, 'letter-spacing'));
+    }
+
+    #[TestWith(['.1em'])]
+    #[TestWith(['calc(.1em + 2px)'])]
+    public function testMarginBoxesResolveOnlyTheWinningSpacing(string $spacing): void
+    {
+        $html = '<style>@page {font-size:15px;letter-spacing:'.$spacing.';'
+            .'@top-left {content:"A B";letter-spacing:normal}}</style>X';
+        $boxes = Flow::read($html, new Paper())->marginsFor('', 0)['boxes'];
+        self::assertSame(0, $boxes['top-left']['letter-spacing']);
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html(str_replace('letter-spacing:normal', 'letter-spacing:inherit', $html));
     }
 
     public function testCalculatedSpacingUsesTheFirstViewport(): void
@@ -470,6 +568,8 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['calc(0)'])]
     #[TestWith(['calc(1px + 0)'])]
     #[TestWith(['calc(+0 - 10%)'])]
+    #[TestWith(['calc(.0 + 1px)'])]
+    #[TestWith(['calc(1px - -0.00)'])]
     #[TestWith(['calc(1px+ 2px)'])]
     #[TestWith(['calc(1px -2px)'])]
     #[TestWith(['calc(1px + )'])]
@@ -486,6 +586,10 @@ final class TextSpacingTest extends TestCase
     }
 
     #[TestWith(['<p style="word-spacing:calc(2px/**/+ 1px)">A B</p>'])]
+    #[TestWith(['<p style="letter-spacing:calc(1px +/**/.5em)">AB</p>'])]
+    #[TestWith(['<style>p {word-spacing:calc(1px -/**/.5em)}</style><p>A B</p>'])]
+    #[TestWith(['<style>@page {letter-spacing:calc(1px +/**/.5em)}</style>X'])]
+    #[TestWith(['<style>@page {@top-left {word-spacing:calc(1px -/**/.5em)}}</style>X'])]
     #[TestWith(['<style>p {letter-spacing:calc(2px -/**/1px)}</style>X'])]
     #[TestWith(['<style>@page {word-spacing:calc(1ch/**/+/**/2px)}</style>X'])]
     #[TestWith(['<style>@page {@top-left {letter-spacing:calc(2px/**/- 1px)}}</style>X'])]
@@ -493,6 +597,8 @@ final class TextSpacingTest extends TestCase
     {
         $html = '<p style="letter-spacing:CALC(2px/**/ + /**/1px - -1px + +1px)">AB</p>';
         self::assertEquals(5, $this->lines($html)[0]->letterSpacingPx);
+        $decimal = '<p style="font-size:20px;letter-spacing:calc(1px + /**/.5em -/**/ .25em)">AB</p>';
+        self::assertEquals(6, $this->lines($decimal)[0]->letterSpacingPx);
         $this->expectException(InvalidArgumentException::class);
         Pdf::html($invalid);
     }
@@ -554,8 +660,13 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['24px/2/3', 4])]
     #[TestWith(['12px/**/ * /**/.5', 6])]
     #[TestWith(['2 /**/ * /**/ 1ch / 3', 8])]
-    #[TestWith(['0.000000000000000001*1000000000000000000px', 1])]
-    #[TestWith(['1000000000000000000 / 1000000000000000000 * 10px', 10])]
+    #[TestWith(['2px/**// .5', 4])]
+    #[TestWith(['2px / /**/.5', 4])]
+    #[TestWith(['.5/**/ * 2px', 1])]
+    #[TestWith(['1px + /**/.5 * 2px', 2])]
+    #[TestWith(['1px -/**/ .5 * 2px', 0])]
+    #[TestWith([PHP_INT_SIZE === 4 ? '0.000000001*1000000000px' : '0.000000000000000001*1000000000000000000px', 1])]
+    #[TestWith([PHP_INT_MAX.' / '.PHP_INT_MAX.' * 10px', 10])]
     public function testProductsAndQuotientsResolveToWholePixels(string $expression, int $expected): void
     {
         $input = '<p style="font-size:20px;word-spacing:calc('.$expression.')">A B</p>';
@@ -568,6 +679,16 @@ final class TextSpacingTest extends TestCase
             .'letter-spacing:calc(8px - 2*3px + 10% / 2)">A B</p>';
         [$line] = $this->lines($html);
         self::assertEquals([23, 3], [$line->wordSpacingPx, $line->letterSpacingPx]);
+    }
+
+    #[TestWith(['<p style="word-spacing:calc(1px +/**/.5 * 2px)">A B</p>'])]
+    #[TestWith(['<style>p {letter-spacing:calc(1px -/**/.5 * 2px)}</style><p>AB</p>'])]
+    #[TestWith(['<style>@page {text-indent:calc(2px +/**/.5 * 2px)}</style>X'])]
+    #[TestWith(['<style>@page {@top-left {content:"A B";word-spacing:calc(2px -/**/.5 * 2px)}}</style>X'])]
+    public function testACommentCannotSeparateAnOperatorFromADecimalFactor(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
     }
 
     public function testTheChildInheritsTheLengthAndScalesThePercentage(): void
@@ -611,6 +732,8 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['1px -/**/.5em'])]
     #[TestWith(['1px * - 1'])]
     #[TestWith(['1px / 2'])]
+    #[TestWith(['1px / 2 + 1px / 2'])]
+    #[TestWith(['1px * 2 + .0'])]
     #[TestWith(['2 * 19200px'])]
     public function testInvalidProductsAndQuotients(string $value): void
     {
@@ -622,6 +745,7 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['1px / 0.9999999999999999999'])]
     #[TestWith(['1px * 1000000000000000000 * 1000000000000000000'])]
     #[TestWith(['1px / 1000000000000000000 / 1000000000000000000'])]
+    #[TestWith([(PHP_INT_SIZE === 4 ? '2147483648' : '9223372036854775808').' / '.PHP_INT_MAX.' * 1px'])]
     #[TestWith(['9999999999999999999999999px / 2'])]
     public function testLargeFactorsDoNotRoundToWholePixels(string $value): void
     {

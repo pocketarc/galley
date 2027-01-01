@@ -39,12 +39,30 @@ final readonly class CounterReference
         return new self($token[2], $style, $plural ? $strings[$separator] : null);
     }
 
-    public function format(int $page, int $pages, array $counters): string
+    public function fragments(array $values): iterable
     {
-        return $this->style->format(match ($this->name) {
-            'page' => $page,
-            'pages' => $pages,
-            default => $counters[$this->name] ?? 0,
-        });
+        if ($this->separator === null) {
+            yield $this->style->format($values[array_key_last($values)]);
+            return;
+        }
+
+        $first = true;
+        foreach ($values as $value) {
+            if (!$first) {
+                yield $this->separator;
+            }
+            yield $this->style->format($value);
+            $first = false;
+        }
+    }
+
+    public function raw(array $counters): string
+    {
+        return $this->style->format($counters[$this->name] ?? 0);
+    }
+
+    public function format(array $counters): string
+    {
+        return MarginContent::collapseWhitespace($this->raw($counters));
     }
 }
