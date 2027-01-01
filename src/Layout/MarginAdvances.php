@@ -15,6 +15,8 @@ final class MarginAdvances
     private const int IN_WORD = 1;
 
     public readonly int $step;
+    public readonly int $narrowest;
+    public readonly int $widest;
     private readonly int $smallest;
     private readonly array $increments;
     private readonly array $endings;
@@ -42,6 +44,8 @@ final class MarginAdvances
             };
             $glyphs[$advance] = max($glyphs[$advance] ?? self::LOWERCASE_ONLY, $state);
         }
+        $this->narrowest = min(array_keys($glyphs));
+        $this->widest = max(array_keys($glyphs));
         // A space occupies one glyph position and adds word spacing to its own width.
         $space = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
         if ($space > 0) {

@@ -306,14 +306,18 @@ final class DeferredLabel
 
     public function titlePattern(array $case): ?array
     {
-        if (!isset($case['joins']) || isset($case['changes'])) {
+        if ($this->sources === []) {
             return null;
+        }
+        $pattern = ['sources' => $this->sources];
+        if (!isset($case['joins']) || isset($case['changes'])) {
+            return $pattern + ['changes' => $case['changes'] ?? []];
         }
 
         // A fixed prefix changes the known width even when the title's width stays the same.
         $suffix = array_map(fn (int $width) => intdiv($width, $this->breaker->base->sizePx), $case['suffix'] ?? []);
 
-        return [
+        return $pattern + [
             'glyphs' => [array_key_first($this->sources), $case['start']],
             'suffix' => $suffix,
             'joins' => $case['joins'],

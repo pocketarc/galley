@@ -31,7 +31,9 @@ final readonly class MarginWeight
         $advances = $box['advances'] ?? new MarginAdvances($box, [1]);
         $pattern = $box['title-pattern'] ?? null;
         if ($pattern !== null) {
-            $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
+            if (isset($pattern['glyphs'])) {
+                $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
+            }
             $pattern['widths'] = $table;
             $pattern['spacing'] = [$box['font-size'], $letter, $box['word-spacing'] * 1000];
             $pattern['space'] = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
@@ -50,7 +52,7 @@ final readonly class MarginWeight
 
     private function sharesGlyphs(self $other): bool
     {
-        return $this->pattern !== null && $other->pattern !== null
+        return isset($this->pattern['glyphs'], $other->pattern['glyphs'])
             && $this->pattern['glyphs'] === $other->pattern['glyphs'] && $this->pattern['widths'] === $other->pattern['widths'];
     }
 
@@ -228,17 +230,122 @@ final readonly class MarginWeight
         }
     }
 
-    public static function compatible(array $first, array $second, bool $atMost = false): bool
+    public function requiredWeight(array $constraints, ?int $limit = null): ?int
     {
-        foreach ($first as [$a, $x]) {
-            foreach ($second as [$b, $y]) {
-                if ($a->sharesGlyphs($b) && !$a->commonText($b, $x, $y, $atMost)) {
-                    return false;
-                }
+        $minimum = $this->minimum;
+        $maximum = $limit ?? $this->maximum;
+        $passages = [];
+        foreach ($constraints as $constraint) {
+            [$other, $low] = $constraint;
+            if ($other === $this) {
+                $minimum = max($minimum, $low);
+                $maximum = min($maximum, $constraint[2] ?? $low);
+                continue;
+            }
+            if ($low <= $other->minimum || $other->pattern === null || $this->pattern === null) {
+                continue;
+            }
+            // One box can limit the width of a shared passage in another.
+            $extra = $other->contribution($this, $low);
+            if (count($other->pattern['sources']) === 1) {
+                $id = array_key_first($other->pattern['sources']);
+                $passages[$id] = max($passages[$id] ?? 0, $extra);
+            } elseif ($extra > 0) {
+                $minimum = max($minimum, $this->base + $extra);
+            }
+        }
+        $growth = array_sum($passages);
+        if ($growth > 0) {
+            $minimum = max($minimum, $this->base + $growth);
+        }
+        foreach ($constraints as $constraint) {
+            [$other, $low] = $constraint;
+            if ($other !== $this && !isset($constraint[2]) && $other->sharesGlyphs($this)
+                && !$other->commonText($this, $low, $maximum, $minimum !== $maximum)) {
+                return null;
             }
         }
 
-        return true;
+        $weight = $this->next($minimum);
+        if ($weight > $maximum || ($weight > $this->minimum
+            && !$this->advances->allowsBetween($this->increments($weight), $this->increments($maximum)))) {
+            return null;
+        }
+
+        return $weight;
+    }
+
+    private function contribution(self $other, int $minimum): int
+    {
+        $from = $this->pattern;
+        $to = $other->pattern;
+        // A passage unique to one label can widen that label alone.
+        if (array_diff_key($from['sources'], $to['sources']) !== [] || !empty($from['changes'])) {
+            return 0;
+        }
+        $extra = $minimum - $this->base;
+        if (isset($from['joins'], $to['joins'])) {
+            $least = PHP_INT_MAX;
+            foreach ($from['joins'] as $kind => $spaces) {
+                $remaining = max(0, $extra - $spaces * $from['space'] - max($from['endings']));
+                if ($remaining > 0 && ($kind === 'empty' || $kind === 'space')) {
+                    continue;
+                }
+                $one = intdiv($remaining + $from['copies'] - 1, $from['copies']);
+                $least = min($least, $to['joins'][$kind] * $to['space'] + $to['copies'] * $this->scaledAdvance($other, $one));
+            }
+
+            return $least;
+        }
+
+        // Only leading and trailing spaces can disappear when the surrounding text changes.
+        $spaces = isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']);
+        $extra -= $spaces * $from['space'] + max($from['endings'] ?? [0]);
+        if ($extra <= 0) {
+            return 0;
+        }
+        $least = PHP_INT_MAX;
+        foreach ($from['sources'] as $id => $count) {
+            $least = min($least, intdiv($extra * $to['sources'][$id], $count));
+        }
+
+        return $this->scaledAdvance($other, $least);
+    }
+
+    private function scaledAdvance(self $other, int $width): int
+    {
+        // Each label's font determines the width of the shared passage.
+        $a = $this->advances;
+        $b = $other->advances;
+        $space = $this->pattern['space'];
+        $otherSpace = $other->pattern['space'];
+        $widest = max($a->widest, $space);
+        $characters = intdiv($width + $widest - 1, $widest);
+        $minimum = $characters * min($b->narrowest, $otherSpace);
+        $ratios = [[$a->widest, $b->narrowest]];
+        if ($this->sharesGlyphs($other)) {
+            $ratios = [[$a->narrowest, $b->narrowest], [$a->widest, $b->widest]];
+        }
+        if ($space > 0) {
+            $ratios[] = [$space, $otherSpace];
+        }
+        $scaled = PHP_INT_MAX;
+        foreach ($ratios as [$from, $to]) {
+            $scaled = min($scaled, intdiv($width * $to + $from - 1, $from));
+        }
+
+        return max($minimum, $scaled);
+    }
+
+    public function requiredOuterWidth(int $weight): ?int
+    {
+        if ($this->indent === null) {
+            return $weight;
+        }
+        $edges = $this->edges * 1000;
+        $content = $this->indent->minimumLabelWidth(max(0, $weight - $edges));
+
+        return $content === null ? null : max(0, $content + $edges);
     }
 
     private function endings(self $other): array

@@ -672,14 +672,84 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['width:20px', ''])]
     #[TestWith(['max-width:35px', ''])]
     #[TestWith(['width:36px', 'Cover'])]
-    public function testTheSameTitleMustFitAFixedBoxOnAnotherEdge(string $width, string $page): void
-    {
+    #[TestWith(['width:20px', '', '20px Helvetica'])]
+    #[TestWith(['width:40px', 'Cover', '20px Helvetica', '', '', ''])]
+    #[TestWith(['width:50px', 'Cover', '20px Helvetica'])]
+    #[TestWith(['width:20px', '', '10px Courier', 'min-width:50px'])]
+    #[TestWith(['width:35px', '', '10px Courier', 'min-width:50px'])]
+    #[TestWith(['width:36px', 'Cover', '10px Courier', 'min-width:50px'])]
+    #[TestWith(['width:20px', '', '10px Courier', '', 'max-width:60px'])]
+    #[TestWith(['width:20px', 'Cover', '10px Courier', 'max-width:50px', '', ''])]
+    #[TestWith(['width:20px', 'Cover', '10px Courier', '', 'min-width:60px', ''])]
+    public function testTheSameTitleMustFitAFixedBoxOnAnotherEdge(
+        string $width, string $page, string $font = '10px Courier', string $left = '', string $right = '', ?string $complete = null,
+    ): void {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%;'.$left.'}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%;'.$right.'}'
+            .'@bottom-left {content:string(title);font:'.$font.';'.$width.'}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $complete ?? $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['right', '"XXXXXXXXXX"', 20, ''])]
+    #[TestWith(['right', '"XXXXXXXXXX"', 14, ''])]
+    #[TestWith(['right', '"XXXXXXXXXX"', 13, 'Cover'])]
+    #[TestWith(['center', '"XXXXX"', 14, ''])]
+    #[TestWith(['center', '"XXXXX"', 13, 'Cover'])]
+    #[TestWith(['right', 'string(title)', 21, ''])]
+    #[TestWith(['right', 'string(title)', 20, 'Cover'])]
+    public function testTheTitleMustFitAlongsideAnUnindentedNeighbor(
+        string $position, string $neighbor, int $size, string $page,
+    ): void {
         $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
             .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
-            .'@bottom-left {content:string(title);font:10px Courier;'.$width.'}';
+            .'@bottom-left {content:'.$neighbor.';font:10px Courier}'
+            .'@bottom-'.$position.' {content:string(title);font:'.$size.'px Courier}';
         $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['min-width:50px', 15, ''])]
+    #[TestWith(['max-width:50px', 5, ''])]
+    #[TestWith(['min-width:50px', 5, ''])]
+    #[TestWith(['min-width:50px', 10, 'Cover'])]
+    #[TestWith(['max-width:50px', 15, 'Cover'])]
+    public function testAClampedSplitStillBoundsTheOtherEdge(string $limit, int $size, string $page): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%;'.$limit.'}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(title);font:'.$size.'px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith(['left', 'min-width:40px', '', ''])]
+    #[TestWith(['right', '', 'max-width:30px', ''])]
+    #[TestWith(['right', 'min-width:40px', '', '', '@top-left {content:"X";font:10px Courier}'])]
+    #[TestWith(['left', 'max-width:40px', '', 'Cover'])]
+    #[TestWith(['right', '', 'min-width:30px', 'Cover'])]
+    public function testAClampedSideCanLimitTheCenteredTitle(
+        string $side, string $limit, string $center, string $page, string $opposite = '',
+    ): void {
+        $rules = '@top-'.$side.' {content:"XXXXXX";font:10px Courier;text-indent:2.5%;'.$limit.'}'
+            .'@top-center {content:string(title);font:10px Courier;text-indent:10%;'.$center.'}'
+            .'@bottom-left {content:string(title);font:10px Courier;width:20px}'.$opposite;
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith(['"XXXX"', ''])]
+    #[TestWith(['""', 'Cover'])]
+    public function testAddingAnotherTitlePreservesTheSharedPassage(string $separator, string $page): void
+    {
+        $rules = '@top-left {content:string(title, first);font:5px Courier;text-indent:2%}'
+            .'@top-right {content:string(title, first) '.$separator.' string(title, last);font:5px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
     }
 
     #[TestWith([12, 'Cover'])]
