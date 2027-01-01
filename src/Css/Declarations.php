@@ -1032,9 +1032,8 @@ final class Declarations
                 return [];
             }
             $property = $parts[2];
-            $tokens = $property === 'color' ? self::paintParts($value, count($edges))
-                : LengthSum::components($value, count($edges));
-            if (!$tokens) {
+            $tokens = self::paintParts($value, count($edges));
+            if ($tokens === []) {
                 return [];
             }
             $values = [];

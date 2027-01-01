@@ -144,6 +144,9 @@ final class BorderWidthTest extends TestCase
 
     #[TestWith(['border:solid+.25em red', 4, 4, 4, 4])]
     #[TestWith(['border:calc(1em / 4)solid; border-color:rgb(255/**/0 0)', 4, 4, 4, 4])]
+    #[TestWith(['border:solid red; border-width:calc(1px)calc(2px)', 1, 2, 1, 2])]
+    #[TestWith(['border:solid red; border-inline-width:calc(1px)2px; border-block-width:calc(4px / 2)thick', 2, 2, 5, 1])]
+    #[TestWith(['border:solid red; border-width:calc(1px + 1px)calc(3px)calc(4px).5em', 2, 3, 4, 8])]
     #[TestWith(['border: solid calc(1em / 4 + 1px) rgb(255/**/0 0)', 5, 5, 5, 5])]
     #[TestWith(['border:solid red; border-width:calc(.5em - 4px) calc(5vw + 1px) thin calc(.5lh)', 4, 7, 1, 10])]
     #[TestWith(['border:solid red; border-block-width:calc(1rem - 9px) calc(1lh / 4); '
@@ -337,6 +340,30 @@ final class BorderWidthTest extends TestCase
         self::assertEquals([$paper], Pdf::html($html, $paper)->papers);
     }
 
+    #[TestWith(['border-top:solid calc(10vw - 20px)', '101px 60px'])]
+    #[TestWith(['border-block-end:double calc(10vh - 8px)', '100px 61px'])]
+    public function testAnUnusedCoverDoesNotRequireWholePixelBorders(string $border, string $size): void
+    {
+        $html = '<style>@page Cover:first {size:'.$size.'}</style><div style="page:Cover;'.$border.'"></div>A';
+        $paper = new Paper(120, 80, 0);
+        self::assertEquals([$paper], Pdf::html($html, $paper)->papers);
+        [$page] = self::pages($html);
+        self::assertCount(1, $page);
+        self::assertSame(['A', 0, 14], [$page[0]->text, $page[0]->leftPx, $page[0]->baselinePx]);
+    }
+
+    #[TestWith([100, 121, 'A'])]
+    #[TestWith([101, 121, 'A'])]
+    #[TestWith([101, 120, '<p style="page:Cover">A</p>'])]
+    public function testTheFirstSheetRequiresWholePixelBorderTerms(int $cover, int $body, string $next): void
+    {
+        $html = '<style>@page Cover:first {size:'.$cover.'px 60px}</style>'
+            .'<div style="page:Cover;border-top:solid calc(10vw - 20px)"></div>'.$next;
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Flow::read($html, new Paper($body, 80, 0));
+    }
+
     public function testEmptyBlockWithSheetDependentBorderCausesViewportSelectionCycle(): void
     {
         $css = '<style>@page Cover:first {size:100px 60px} html {border:solid}</style>';
@@ -375,6 +402,11 @@ final class BorderWidthTest extends TestCase
     #[TestWith(['p {border-width:calc(1px + 0)}'])]
     #[TestWith(['p {border-width:calc(1px / 0)}'])]
     #[TestWith(['p {border-width:thin thin thin calc(2px) thick}'])]
+    #[TestWith(['p {border-width:calc(1px)calc(2px)calc(3px)calc(4px)5px}'])]
+    #[TestWith(['p {border-inline-width:calc(1px)calc(2px)thin}'])]
+    #[TestWith(['p {border-top-width:calc(2px)1px}'])]
+    #[TestWith(['p {border-width:calc(1px)calc(2px+ 1px)}'])]
+    #[TestWith(['p {border-width:calc(1px -2px)calc(3px)}'])]
     #[TestWith(['p {border-inline-width:calc(1px) thick thin}'])]
     #[TestWith(['@page {border-block:calc(1vi + 2px) solid}'])]
     #[TestWith(['@page {@top-left {border-width:calc(2px + 1vh)}}'])]

@@ -82,12 +82,12 @@ final readonly class Flow implements IteratorAggregate
         if ($body !== null) {
             $viewport = fn (string $page) => $styles->paperFor($page, 0)->printableHeightPx;
             [$height, $font] = $styles->firstPageContext($root, $viewport);
-            $select = static fn (?Paper $borderViewport = null) => self::firstPageName(
-                $body, $styles, $name, $height, $font, borderViewport: $borderViewport,
+            $select = static fn (?string $firstPage = null) => self::firstPageName(
+                $body, $styles, $name, $height, $font, firstPage: $firstPage,
             ) ?? $name;
             $name = $select();
             // A zero-width border can reappear on the replacement page and change which page comes first.
-            if ($styles->needsViewportCheck && $select($styles->paperFor($name, 0)) !== $name) {
+            if ($styles->needsViewportCheck && $select($name) !== $name) {
                 throw new InvalidArgumentException(
                     "Which page comes first depends on the empty block's border width. Set a fixed border width for the empty block."
                 );
@@ -129,7 +129,7 @@ final readonly class Flow implements IteratorAggregate
         ComputedFont $font,
         string $collapse = 'collapse',
         bool &$hasMargins = false,
-        ?Paper $borderViewport = null,
+        ?string $firstPage = null,
     ): ?string {
         $childMargins = false;
         if ($styles->hasInsideMarker($parent)) {
@@ -163,14 +163,14 @@ final readonly class Flow implements IteratorAggregate
             }
             if ($node instanceof Element || $node instanceof PseudoElement) {
                 $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name,
-                    $height, $font, $collapse, $childMargins, $borderViewport);
+                    $height, $font, $collapse, $childMargins, $firstPage);
                 if ($first !== null) {
                     return $first;
                 }
             }
         }
 
-        if ($styles->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $borderViewport)) {
+        if ($styles->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage)) {
             return $name;
         }
         $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);

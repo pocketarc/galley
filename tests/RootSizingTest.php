@@ -138,6 +138,25 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(128, 96, 0)], $pdf->papers);
     }
 
+    public function testAnEmptyChildSkipsACoverWithAFractionalParentBorder(): void
+    {
+        $css = self::SHEET.'@page Cover:first {size:101px 60px}'
+            .'div {height:16px;box-sizing:border-box;padding-block:8px;border-top:solid calc(10vw - 20px)}'
+            .'div::before {content:"";display:block;page:Cover;height:50%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>A');
+        self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
+    }
+
+    public function testAPositiveChildHeightRequiresAValidParentBorderOnTheCover(): void
+    {
+        $css = self::SHEET.'@page Cover:first {size:101px 60px}'
+            .'div {height:16px;box-sizing:border-box;border-top:solid calc(10vw - 20px)}'
+            .'div::before {content:"";display:block;page:Cover;height:50%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<style>'.$css.'</style><div></div>A');
+    }
+
     #[TestWith(['height:8px;padding:4px;box-sizing:border-box', 120])]
     #[TestWith(['height:8px;border-block:4px solid;box-sizing:border-box', 120])]
     #[TestWith(['height:16px;border-block:calc(5vw) solid;box-sizing:border-box', 120])]

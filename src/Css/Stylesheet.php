@@ -805,7 +805,7 @@ final class Stylesheet
         ?Closure $parentHeight = null,
         string $pageName = '',
         ?ComputedFont $font = null,
-        ?Paper $borderViewport = null,
+        ?string $firstPage = null,
     ): bool {
         $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
         if ($childMargins && self::isFlowRoot($style['display'][1] ?? null)) {
@@ -836,18 +836,39 @@ final class Stylesheet
             }
             $width = $style['border-'.$side.'-width'][1] ?? null;
             if ($width instanceof LengthSum) {
-                // A top or bottom border needs a row only if its calculated width is positive on the candidate sheet.
-                $viewport = $width->usesViewport() ? ($borderViewport ?? $this->paperFor($pageName, 0)) : null;
-                if ($this->lineWidth($font ?? $this->rootFont, $width, $viewport) > 0) {
-                    return true;
+                $usesViewport = $width->usesViewport();
+                try {
+                    $viewport = $usesViewport ? $this->paperFor($firstPage ?? $pageName, 0) : null;
+                    if ($this->lineWidth($font ?? $this->rootFont, $width, $viewport) > 0) {
+                        return true;
+                    }
+                } catch (InvalidArgumentException $error) {
+                    if (!$usesViewport || $firstPage !== null) {
+                        throw $error;
+                    }
                 }
-                $this->needsViewportCheck = $this->needsViewportCheck || $viewport !== null;
+                $this->needsViewportCheck = $this->needsViewportCheck || $usesViewport;
             } elseif (!$width?->isZero()) {
                 return true;
             }
         }
 
-        return $percentage && $parentHeight !== null && $parentHeight($pageName) > 0;
+        if (!$percentage || $parentHeight === null) {
+            return false;
+        }
+        try {
+            return $parentHeight($pageName) > 0;
+        } catch (InvalidArgumentException $error) {
+            if ($firstPage === null) {
+                $this->needsViewportCheck = true;
+                return false;
+            }
+            if ($firstPage === $pageName || $parentHeight($firstPage) > 0) {
+                throw $error;
+            }
+
+            return false;
+        }
     }
 
     public function properties(
