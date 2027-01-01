@@ -135,7 +135,7 @@ final readonly class MarginContent
                 } elseif ($deferred && $part['position'] !== 'first-except') {
                     yield null;
                 }
-            } elseif ($deferred && $part->name === 'pages') {
+            } elseif ($deferred && !isset($counters[$part->name])) {
                 yield $part;
             } else {
                 yield $part->format($counters);

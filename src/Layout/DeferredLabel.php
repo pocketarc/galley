@@ -17,10 +17,10 @@ use PocketArc\Galley\PdfWriter;
 
 final class DeferredLabel
 {
+    public private(set) array $counterNames = [];
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
-    private readonly int $limit;
     private readonly int $spaceWidth;
     private readonly bool $dutch;
     private bool $incomplete = false;
@@ -31,8 +31,8 @@ final class DeferredLabel
         private readonly ?string $language,
         private readonly int $widthPx,
         iterable $fragments,
+        private readonly int $limit = PHP_INT_MAX,
     ) {
-        $this->limit = $breaker->maxMarginCharacters($widthPx);
         $this->spaceWidth = $breaker->advanceIfFits(' ', PHP_INT_MAX >> 2);
         $this->dutch = $transform === TextTransform::Capitalize && Language::isDutch($language);
         $remaining = $this->limit;
@@ -40,7 +40,11 @@ final class DeferredLabel
         $hasText = false;
         foreach ($fragments as $part) {
             if ($part instanceof CounterReference) {
-                $this->styles[] = $part->style;
+                if ($part->name === 'pages') {
+                    $this->styles[] = $part->style;
+                } else {
+                    $this->counterNames[$part->name] = true;
+                }
             } elseif ($part === null) {
                 $this->incomplete = true;
             } elseif ($part === '') {
@@ -58,7 +62,7 @@ final class DeferredLabel
             }
             $this->parts[] = $part;
         }
-        if ($this->styles === []) {
+        if ($this->styles === [] && $this->counterNames === []) {
             $this->fixed = $this->measure(1);
             $this->parts = [];
         }
@@ -107,11 +111,12 @@ final class DeferredLabel
         }
     }
 
-    public function measure(int $pages): array
+    public function measure(int $pages, array $counters = []): array
     {
         if ($this->fixed !== null) {
             return $this->fixed;
         }
+        $counters['pages'] = $pages;
         $width = $length = $spaces = 0;
         $space = false;
         $before = '';
@@ -122,7 +127,7 @@ final class DeferredLabel
                 continue;
             }
             if ($part instanceof CounterReference) {
-                $value = $part->format(['pages' => $pages]);
+                $value = $part->format($counters);
                 if ($value === '') {
                     continue;
                 }

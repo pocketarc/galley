@@ -702,8 +702,9 @@ final class FirstPageResolver
 
     private function checkMargins(string $name, Paper $paper, array $rules, ?string $geometry = null): void
     {
-        // Pages with different names can share a layout but use different counters for running titles.
-        $inputs = [$geometry, $paper->widthPx, $rules['reset'], $rules['increment'], $rules['set']];
+        $counters = PdfWriter::openingCounters($rules);
+        // Pages with different names and counter values can share a running title.
+        $inputs = [$geometry, $paper->widthPx];
         $dimensions = array_flip([...Declarations::PAGE_DIMENSIONS, 'margin', 'padding', 'border-width',
             'box-sizing', 'line-height', 'text-align']);
         $bounds = [];
@@ -727,10 +728,17 @@ final class FirstPageResolver
             $this->labelMeasurements[$key] = PdfWriter::measureOpeningMargins($paper, $rules, $this->language, $pagination);
         });
         if ($error === null) {
-            // Rejected sheets can share margin rules even after their layouts leave the cache.
-            $layoutKey = hash('sha256', serialize([$key, $paper, $bounds]));
-            $error = $this->checkOnce('margins:'.$layoutKey, function () use ($paper, $rules, $key): void {
-                new MarginLayout($this->language)->checkOpening($paper, $rules['boxes'], ...$this->labelMeasurements[$key]);
+            [$completed, $labels] = $this->labelMeasurements[$key];
+            // Only counters the label uses can affect whether it fits in its box.
+            $values = [];
+            foreach ($labels as $label) {
+                foreach ($label->counterNames as $counter => $_) {
+                    $values[$counter] = $counters[$counter] ?? 0;
+                }
+            }
+            $layoutKey = hash('sha256', serialize([$key, $paper, $bounds, $values]));
+            $error = $this->checkOnce('margins:'.$layoutKey, function () use ($paper, $rules, $completed, $labels, $values): void {
+                new MarginLayout($this->language)->checkOpening($paper, $rules['boxes'], $completed, $labels, $values);
             });
         }
         if ($error !== null) {

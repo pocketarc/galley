@@ -44,7 +44,7 @@ final class RunningStrings
         }
     }
 
-    public function openingValues(array $boxes, array $counters, bool $countKnown): self
+    public function openingValues(array $boxes, array $knownCounters, int $completedPages): self
     {
         // The same running title can appear under different page names with different page counters.
         $this->openingText ??= new WeakMap();
@@ -57,8 +57,8 @@ final class RunningStrings
                 }
             }
         }
-        $copy->advance(0, $counters, $countKnown);
-        if ($counters['pages'] === 0) {
+        $copy->advance(0, $knownCounters, deferMissing: true);
+        if ($completedPages === 0) {
             // A body assignment can override the last metadata value before the first sheet ends.
             $copy->pendingNames = $this->flow->bodyStringNames();
             $copy->last = array_diff_key($copy->last, $copy->pendingNames);
@@ -183,14 +183,14 @@ final class RunningStrings
         }
     }
 
-    private static function capture(array $value, array $counters, bool $countKnown): array
+    private static function capture(array $value, array $counters, bool $deferMissing): array
     {
         [$source, $text, $initial] = $value;
         $parts = [];
         $known = true;
         foreach ($source as $part) {
             if ($part instanceof CounterReference) {
-                if ($part->name === 'pages' && !$countKnown) {
+                if ($deferMissing && !isset($counters[$part->name])) {
                     $known = false;
                     $parts[] = $part;
                 } else {
@@ -217,18 +217,18 @@ final class RunningStrings
         return [$parts, $text, $known];
     }
 
-    public function advance(int $page, array $counters, bool $countKnown = true): void
+    public function advance(int $page, array $counters, bool $deferMissing = false): void
     {
         $this->current = [];
         foreach ($this->pages[$page] ?? [] as $name => $entry) {
             // A title takes its counter values from the sheet where its block starts.
-            $first = self::capture($entry['first'], $counters, $countKnown);
+            $first = self::capture($entry['first'], $counters, $deferMissing);
             $this->current[$name] = [
                 'first' => $first,
                 'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
                 'first-except' => [],
             ];
-            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters, $countKnown);
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters, $deferMissing);
         }
         unset($this->pages[$page]);
     }

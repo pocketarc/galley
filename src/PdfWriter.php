@@ -300,11 +300,19 @@ final class PdfWriter
     public static function measureOpeningMargins(
         Paper $paper, array $rules, ?string $language, ?OpeningPagination $pagination = null,
     ): array {
-        $counters = ['pages' => $pagination->completedPages ?? 0];
-        self::applyPageCounters($counters, $rules);
-        $strings = $pagination?->titles?->openingValues($rules['boxes'], $counters, $pagination->complete);
+        $completed = $pagination->completedPages ?? 0;
+        $known = $pagination?->complete ? ['pages' => $completed] : [];
+        $strings = $pagination?->titles?->openingValues($rules['boxes'], $known, $completed);
 
-        return new MarginLayout($language, $strings)->openingLabels($paper, $rules['boxes'], $counters, $pagination->complete ?? false);
+        return [$completed, new MarginLayout($language, $strings)->openingLabels($paper, $rules['boxes'], $known)];
+    }
+
+    public static function openingCounters(array $rules): array
+    {
+        $counters = [];
+        self::applyPageCounters($counters, $rules);
+
+        return $counters;
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

@@ -51,19 +51,25 @@ final class MarginLayout
             $box['word-spacing'], $box['letter-spacing']);
     }
 
-    public function openingLabels(Paper $paper, array $boxes, array $counters, bool $complete): array
+    private static function characterLimit(array $box, LineBreaker $breaker, int $width): int
+    {
+        return $box['content']->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($width);
+    }
+
+    public function openingLabels(Paper $paper, array $boxes, array $knownCounters): array
     {
         $labels = [];
         foreach ($boxes as $name => $box) {
-            $fragments = $box['content']->fragments($counters, $this->strings, !$complete);
-            $labels[$name] = new DeferredLabel($this->breaker($box), $box['text-transform'], $this->language,
-                $paper->widthPx, $fragments);
+            $fragments = $box['content']->fragments($knownCounters, $this->strings, true);
+            $breaker = $this->breaker($box);
+            $labels[$name] = new DeferredLabel($breaker, $box['text-transform'], $this->language,
+                $paper->widthPx, $fragments, self::characterLimit($box, $breaker, $paper->widthPx));
         }
 
-        return [$counters['pages'], $labels];
+        return $labels;
     }
 
-    public function checkOpening(Paper $paper, array $boxes, int $completedPages, array $labels): void
+    public function checkOpening(Paper $paper, array $boxes, int $completedPages, array $labels, array $counters): void
     {
         // All margin boxes on a sheet must fit at the same page count.
         $checked = [];
@@ -72,7 +78,7 @@ final class MarginLayout
             try {
                 $measurements = [];
                 foreach ($labels as $name => $label) {
-                    $measurements[$name] = $label->measure($count);
+                    $measurements[$name] = $label->measure($count, $counters);
                 }
                 // Page counts with identical label measurements produce identical box positions.
                 $key = serialize($measurements);
@@ -118,7 +124,7 @@ final class MarginLayout
                 $breaker = $this->breaker($box);
                 // A word can span several strings and counter values.
                 $content = $box['content'];
-                $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
+                $limit = self::characterLimit($box, $breaker, $paper->widthPx);
                 $original = $content->text($counters, $this->strings, $limit)
                     ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
                 $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);

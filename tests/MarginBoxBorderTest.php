@@ -81,6 +81,16 @@ final class MarginBoxBorderTest extends PaginationTestCase
             'content:'.$content.';font-family:Helvetica;font-size:16px;width:'.$width.'px;'.$extra, $page);
     }
 
+    #[TestWith(['', 'Cover'])]
+    #[TestWith(['counter(pages)', 'Cover'])]
+    #[TestWith(['string(title)', ''])]
+    public function testOnlyNamedStringsLimitTheNumberOfZeroAdvanceSpaces(string $suffix, string $page): void
+    {
+        $literal = str_repeat("\u{00a0}", 65536).'X';
+        $this->assertOptionalCover('@top-center',
+            'content:"'.$literal.'" '.$suffix.';font:20px Courier;word-spacing:-12px;width:24px', $page);
+    }
+
     public function testAOnePageCountCanUseANarrowerRomanNumeral(): void
     {
         $this->assertOptionalCover('@top-center',
@@ -282,6 +292,23 @@ final class MarginBoxBorderTest extends PaginationTestCase
         }
     }
 
+    #[TestWith([31, 31, ''])]
+    #[TestWith([31, 30, ''])]
+    #[TestWith([32, 32, 'Cover'])]
+    public function testAnUnfinishedTitleDoesNotHideAFixedIndent(int $min, int $max, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-left {content:"X";min-width:'.$min.'px;max-width:'.$max.'px;text-indent:50%}'
+            .'@top-right {content:string(title)}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
+            .'p {break-before:page} .late {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><section><div></div><p>i</p><p>i</p><p class="late">A</p></section>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
     #[TestWith(['w', 16, 'Cover'])]
     #[TestWith([' w', 23, ''])]
     #[TestWith([' w', 24, 'Cover'])]
@@ -324,13 +351,17 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 140, 0, 40)], Pdf::html($html)->papers);
     }
 
-    public function testSharedPaginationKeepsEachPagesOwnCounters(): void
+    #[TestWith(['string(title)', 'page'])]
+    #[TestWith(['string(title)', 'chapter'])]
+    #[TestWith(['counter(chapter)', 'chapter'])]
+    public function testSharedPaginationKeepsEachPagesOwnCounters(string $label, string $counter): void
     {
-        $css = '@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title);font:16px Helvetica;width:9px}}'
-            .'@page First {counter-set:page 10} @page Second {counter-set:page 2} @page Third {counter-set:page 11}'
-            .'@page Wide {counter-set:page 10;@top-center {width:40px}}'
+        $css = '@page {size:110px 140px;margin:40px 0 0;@top-center {content:'.$label.';font:16px Helvetica;width:9px}}'
+            .'@page First {counter-set:'.$counter.' 10} @page Second {counter-set:'.$counter.' 2}'
+            .'@page Third {counter-reset:'.$counter.' 10;counter-increment:'.$counter.' 1}'
+            .'@page Wide {counter-set:'.$counter.' 10;@top-center {width:40px}}'
             .'@page Tall {size:110px 150px} @page Narrow {size:100px 140px}'
-            .'div {border-top:solid calc(12px - 10vw);string-set:title counter(page)}';
+            .'div {border-top:solid calc(12px - 10vw);string-set:title counter('.$counter.')}';
         $html = '<!doctype html><style>'.$css.'</style><div></div>A';
         $document = HTMLDocument::createFromString($html);
         $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
@@ -348,7 +379,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertFalse($resolver->reservesSpace($block, pageName: 'Third'));
         self::assertTrue($resolver->reservesSpace($block, pageName: 'Tall'));
         self::assertTrue($resolver->reservesSpace($block, pageName: 'Narrow'));
-        self::assertSame(['First', 'Tall', 'Narrow'], $calls);
+        self::assertSame($label === 'counter(chapter)' ? [] : ['First', 'Tall', 'Narrow'], $calls);
     }
 
     #[TestWith(['section'])]
@@ -365,7 +396,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $cache = new ReflectionProperty($titles, 'openingText');
         foreach ([1, 23, 456] as $page) {
             $counters = ['page' => $page, 'pages' => $pagination->completedPages];
-            $strings = $titles->openingValues([['content' => $content]], $counters, true);
+            $strings = $titles->openingValues([['content' => $content]], $counters, $pagination->completedPages);
             self::assertNull($content->text($counters, $strings, 10));
             self::assertSame($title.$page, $content->text($counters, $strings));
             self::assertSame($cache->getValue($titles), $cache->getValue($strings));
@@ -381,7 +412,8 @@ final class MarginBoxBorderTest extends PaginationTestCase
     {
         $pages = $blocks = '';
         for ($i = 0; $i < 32; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;@top-center {content:string(title);'
+            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;counter-set:unused '.$i.';'
+                .'@top-center {content:string(title);'
                 .'color:'.sprintf('#%06x', $i).';width:'.($varyWidth ? 9 + $i : 9).'px}}';
             $blocks .= '<p style="page:Cover'.$i.'"></p>';
         }

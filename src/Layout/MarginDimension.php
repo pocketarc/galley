@@ -29,7 +29,7 @@ final readonly class MarginDimension
         if ($maximumPx !== null) {
             $maximumPx = max($minimumPx ?? 0, $maximumPx);
             // An automatically sized box's share of the row or column is never negative.
-            if ($maximumPx + $insetsPx + $margins < 0) {
+            if ($maximumPx === ($minimumPx ?? 0) || $maximumPx + $insetsPx + $margins < 0) {
                 $contentPx ??= $maximumPx;
             }
         }
