@@ -10,9 +10,10 @@ use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Css\TextAlignment;
 use PocketArc\Galley\Css\TextIndent;
-use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Layout\BlockWidth;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Paper;
 use WeakMap;
 
@@ -27,10 +28,13 @@ final readonly class FirstPageWidth
 
     private function __construct(
         private ?self $parent, private ComputedFont $font, private array $lengths, private array $borders,
-        private bool $borderBox, private ?TextIndent $indent, private int $characterWidth,
+        private bool $borderBox, private array $text, private bool $hasBox,
     ) {
         $axes = $parent->axes ?? Length::VIEWPORT_WIDTH;
-        foreach ([...$lengths, ...$borders, $indent?->length] as $value) {
+        foreach ($lengths + $borders + $text as $value) {
+            if ($value instanceof TextIndent) {
+                $value = $value->length;
+            }
             if ($value instanceof Length || $value instanceof LengthSum) {
                 $axes |= $value->viewportAxes();
             }
@@ -53,21 +57,28 @@ final readonly class FirstPageWidth
                 $borders[$side] = $style['border-'.$side.'-width'][1] ?? null;
             }
         }
-        $indent = $style['text-indent'][1] ?? null;
-        $characterWidth = $hasBox ? intdiv($font->sizePx * GlyphWidths::minimum($font->face) + 999, 1000) : 0;
-        if ($lengths === [] && $borders === [] && $indent === null && $characterWidth === ($parent->characterWidth ?? 0)) {
+        $text = [];
+        foreach (['text-indent', 'letter-spacing', 'word-spacing'] as $property) {
+            if (isset($style[$property][1])) {
+                $text[$property] = $style[$property][1];
+            }
+        }
+        $sameMetrics = $parent?->hasBox && $font->face === $parent->font->face && $font->sizePx === $parent->font->sizePx;
+        if ($lengths === [] && $borders === [] && $text === [] && (!$hasBox || $sameMetrics)) {
             return $parent;
         }
 
-        return new self($parent, $font, $lengths, $borders, ($style['box-sizing'][1] ?? null) === 'border-box',
-            $indent, $characterWidth);
+        return new self($parent, $font, $lengths, $borders, ($style['box-sizing'][1] ?? null) === 'border-box', $text, $hasBox);
     }
 
     public function siblingKeys(): iterable
     {
         yield $this->font->face->name.':'.$this->font->sizePx.':'.$this->font->lineHeightPx.':'.($this->borderBox ? 'b' : 'c');
-        foreach ($this->lengths + $this->borders + ['indent' => $this->indent?->length] as $name => $value) {
+        foreach ($this->lengths + $this->borders + $this->text as $name => $value) {
             yield $name;
+            if ($value instanceof TextIndent) {
+                $value = $value->length;
+            }
             if ($value instanceof LengthSum) {
                 yield 'sum:'.$value->fixedPx;
                 foreach ($value->terms as [$sign, $term]) {
@@ -80,15 +91,16 @@ final readonly class FirstPageWidth
         }
     }
 
-    public function resolve(string $name, Stylesheet $styles, Closure $sheetKey): array
+    public function resolve(string $name, Stylesheet $styles, Closure $sheetKey, LineBreaker $rootBreaker): array
     {
         $key = $sheetKey($name, $this->axes);
         if (!isset($this->results[$key])) {
             try {
                 $paper = $styles->paperFor($name, 0);
                 // The containing block's content width can differ from the sheet's printable width.
-                [$basis, $indent] = $this->parent?->resolve($name, $styles, $sheetKey) ?? [$paper->printableWidthPx, null];
-                $this->results[$key] = $this->measure($basis, $indent, $styles, $paper);
+                [$basis, $alignment] = $this->parent?->resolve($name, $styles, $sheetKey, $rootBreaker)
+                    ?? [$paper->printableWidthPx, new TextAlignment($styles->rootFont)];
+                $this->results[$key] = $this->measure($basis, $alignment, $styles, $paper, $rootBreaker);
             } catch (InvalidArgumentException $error) {
                 $this->results[$key] = $error;
             }
@@ -100,26 +112,33 @@ final readonly class FirstPageWidth
         return $this->results[$key];
     }
 
-    private function measure(int $basis, ?TextIndent $indent, Stylesheet $styles, Paper $paper): array
-    {
+    private function measure(
+        int $basis, TextAlignment $parent, Stylesheet $styles, Paper $paper, LineBreaker $rootBreaker,
+    ): array {
         $values = $this->lengths;
         foreach ($values as $property => $length) {
             if ($length instanceof Length && !$length->isPercentage()) {
                 $values[$property] = $length->isZero() ? 0 : $this->font->pixels($length, $styles->rootFont, viewport: $paper);
             }
         }
-        $indent = $this->indent?->computed($this->font, $styles->rootFont, $paper) ?? $indent;
-        if ($this->characterWidth === 0) {
-            return [$basis, $indent];
+        $text = ['font' => $this->font];
+        foreach ($this->text as $property => $value) {
+            $text[$property] = $value->computed($this->font, $styles->rootFont, $paper);
+        }
+        $alignment = $parent->forChild($text);
+        $breaker = $rootBreaker->withAlignment($alignment);
+        if (!$this->hasBox) {
+            return [$basis, $alignment];
         }
         $borders = [];
         foreach ($this->borders as $side => $border) {
             $borders[$side] = $styles->lineWidth($this->font, $border, $paper);
         }
+        $indent = $alignment->indent?->length;
         $box = new BlockWidth(
-            null, $this->characterWidth, $values['width'] ?? null, $values['min-width'] ?? null, $values['max-width'] ?? null,
+            null, $breaker->minimumWidthPx, $values['width'] ?? null, $values['min-width'] ?? null, $values['max-width'] ?? null,
             $values['margin-left'] ?? 0, $values['margin-right'] ?? 0, $values['padding-left'] ?? 0,
-            $values['padding-right'] ?? 0, $indent?->length instanceof LengthSum ? $indent->length : null,
+            $values['padding-right'] ?? 0, $indent instanceof LengthSum ? $indent : null,
             $borders['left'] ?? 0, $borders['right'] ?? 0, $this->borderBox,
         );
         $error = $box->measure($basis);
@@ -127,6 +146,6 @@ final readonly class FirstPageWidth
             throw new InvalidArgumentException($error);
         }
 
-        return [$box->content, $indent];
+        return [$box->content, $alignment];
     }
 }

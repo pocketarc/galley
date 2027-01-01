@@ -676,9 +676,7 @@ final class TextLayout
     private function paperFor(string $name, int $index): Paper
     {
         $paper = $this->flow->paperFor($name, $index);
-        if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
-            throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
-        }
+        $this->breaker->checkPaper($paper);
 
         return $paper;
     }

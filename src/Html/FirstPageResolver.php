@@ -15,6 +15,7 @@ use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Css\PseudoElement;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextIndent;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Paper;
 use stdClass;
 use WeakMap;
@@ -26,10 +27,12 @@ final class FirstPageResolver
     private bool $needsViewportCheck = false;
     private array $heightKeys = [];
     private readonly WeakMap $percentageRows;
+    private readonly LineBreaker $rootBreaker;
 
     public function __construct(private readonly Stylesheet $styles)
     {
         $this->percentageRows = new WeakMap();
+        $this->rootBreaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
     }
 
     public function resolve(Element $root, Element $body, string $name): string
@@ -490,38 +493,46 @@ final class FirstPageResolver
         return $reserves;
     }
 
+    private function hasVerticalBorder(array $borders, ComputedFont $font, Paper $paper): bool
+    {
+        $visible = false;
+        // A fractional term in either border width can allow skipping the sheet even when the opposite border has a positive width.
+        foreach ($borders as $width) {
+            if ($this->styles->lineWidth($font, $width, $paper) > 0) {
+                $visible = true;
+            }
+        }
+
+        return $visible;
+    }
+
     private function viewportReservesSpace(
         ?HeightResolver $parentHeight, string $pageName, ?string $firstPage, array $constraints, ComputedFont $font,
         array $percentages, bool $percentageRow, ?FirstPageWidth $blockWidth,
     ): bool {
         $border = false;
         $paper = null;
-        // A fractional term in either border width can allow skipping the sheet even when the opposite border has a positive width.
-        foreach (['border-top-width', 'border-bottom-width'] as $property) {
-            if (!isset($constraints[$property])) {
-                continue;
-            }
+        $borders = array_intersect_key($constraints, ['border-top-width' => true, 'border-bottom-width' => true]);
+        if ($borders !== []) {
             $this->needsViewportCheck = true;
-            try {
-                $paper ??= $this->styles->paperFor($firstPage ?? $pageName, 0);
-                if ($this->styles->lineWidth($font, $constraints[$property], $paper) > 0) {
-                    $border = true;
-                }
-            } catch (InvalidArgumentException $error) {
-                if ($firstPage !== null) {
-                    throw $error;
-                }
+            $replacing = $firstPage !== null && $firstPage !== $pageName;
+            $required = $replacing && $this->hasVerticalBorder($borders, $font, $this->styles->paperFor($firstPage, 0));
+            if (!$replacing || $required) {
+                try {
+                    $paper = $this->styles->paperFor($pageName, 0);
+                    $border = $this->hasVerticalBorder($borders, $font, $paper);
+                } catch (InvalidArgumentException $error) {
+                    if ($firstPage === $pageName) {
+                        throw $error;
+                    }
 
-                return false;
+                    return $required;
+                }
+                if ($required && !$border) {
+                    return true;
+                }
+                unset($constraints['border-top-width'], $constraints['border-bottom-width']);
             }
-        }
-        if ($firstPage !== null && $firstPage !== $pageName) {
-            if ($border) {
-                return true;
-            }
-            $paper = null;
-        } else {
-            unset($constraints['border-top-width'], $constraints['border-bottom-width']);
         }
         if (!$border && !$percentageRow) {
             return false;
@@ -530,14 +541,16 @@ final class FirstPageResolver
             // The parent's height is resolved even when the border alone creates a row.
             $candidate = $parentHeight?->__invoke($pageName, $border);
             if ($border || $candidate?->height > 0) {
+                // Sheets of the same width can have different printable heights.
+                $paper ??= $this->styles->paperFor($pageName, 0);
+                $this->rootBreaker->checkPaper($paper);
                 if ($percentages !== []) {
                     BlockHeight::resolvedHeights($percentages, $candidate->height);
                 }
                 foreach ($constraints as $property => $length) {
-                    $paper ??= $this->styles->paperFor($pageName, 0);
                     $this->validateLength($property, $length, $font, $paper);
                 }
-                $blockWidth?->resolve($pageName, $this->styles, $this->heightKey(...));
+                $blockWidth?->resolve($pageName, $this->styles, $this->heightKey(...), $this->rootBreaker);
 
                 return true;
             }
@@ -546,7 +559,7 @@ final class FirstPageResolver
                 $this->needsViewportCheck = true;
                 return false;
             }
-            if ($firstPage === $pageName || ($percentageRow && $parentHeight($firstPage)->height > 0)) {
+            if ($border || $firstPage === $pageName || $parentHeight($firstPage)->height > 0) {
                 throw $error;
             }
 

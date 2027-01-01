@@ -13,6 +13,7 @@ use PocketArc\Galley\GlyphWidths;
 use PocketArc\Galley\Html\SpaceMode;
 use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 
 final readonly class LineBreaker
@@ -170,6 +171,13 @@ final readonly class LineBreaker
     public function fitsCharacter(int $width): bool
     {
         return $width >= $this->minimumWidthPx;
+    }
+
+    public function checkPaper(Paper $paper): void
+    {
+        if (!$this->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->lineHeight) {
+            throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
+        }
     }
 
     public function maxCharactersPerLine(int $width): int
