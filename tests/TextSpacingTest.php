@@ -665,8 +665,8 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['.5/**/ * 2px', 1])]
     #[TestWith(['1px + /**/.5 * 2px', 2])]
     #[TestWith(['1px -/**/ .5 * 2px', 0])]
-    #[TestWith(['0.000000000000000001*1000000000000000000px', 1])]
-    #[TestWith(['1000000000000000000 / 1000000000000000000 * 10px', 10])]
+    #[TestWith([PHP_INT_SIZE === 4 ? '0.000000001*1000000000px' : '0.000000000000000001*1000000000000000000px', 1])]
+    #[TestWith([PHP_INT_MAX.' / '.PHP_INT_MAX.' * 10px', 10])]
     public function testProductsAndQuotientsResolveToWholePixels(string $expression, int $expected): void
     {
         $input = '<p style="font-size:20px;word-spacing:calc('.$expression.')">A B</p>';
