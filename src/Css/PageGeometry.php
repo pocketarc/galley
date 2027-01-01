@@ -65,7 +65,7 @@ final readonly class PageGeometry
         return implode(':', $key);
     }
 
-    public function withBordersFrom(Length $length, int $pixels, self $other): int|LengthScale
+    public function withBordersFrom(Length $length, int|LengthScale $pixels, self $other): int|float|LengthScale
     {
         $before = $this->basis($length);
         $after = $other->basis($length);
@@ -83,6 +83,10 @@ final readonly class PageGeometry
             $binding[] = $this->paper->printableHeightPx + $dy;
         }
         $projected = self::limitProjection($before, $this->basis($length, $dx, $dy), $binding);
+        if ($pixels instanceof LengthScale) {
+            return $pixels->multiply($projected, $before)
+                ?? $pixels->numerator / $pixels->denominator * $projected / $before;
+        }
 
         $numerator = $pixels * $projected;
 

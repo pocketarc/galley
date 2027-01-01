@@ -236,6 +236,28 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(100, 80, 0)], Pdf::html($html)->papers);
     }
 
+    #[TestWith([201, 0, false])]
+    #[TestWith([101, 0, false])]
+    #[TestWith([100, 0, false])]
+    #[TestWith([99, 0, true])]
+    #[TestWith([151, 50, false])]
+    #[TestWith([149, 50, true])]
+    public function testFractionalPaddingCanFillTheSpaceLeftAfterSwappingBorders(
+        int $cover, int $border, bool $cycle,
+    ): void {
+        $css = '@page {size:'.(100 + $border).'px 50px;margin:0;border-right:solid calc('.$border.'px)}'
+            .'@page Cover {size:'.$cover.'px 100px;border-right:none}'
+            .'div {height:12px;box-sizing:border-box;padding-top:10vh;padding-bottom:1vw;border-top:solid calc(2vh)}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        if ($cycle) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('fixed border width');
+        }
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(100 + $border, 50, 0, borderRightPx: $border)], Pdf::html($html)->papers);
+    }
+
     public function testFractionalPaddingDoesNotHideABorderDependentCycle(): void
     {
         $css = '@page {size:100px 80px;margin:0} @page Cover {size:101px 100px}'
@@ -312,6 +334,59 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 80, 0)], Pdf::html('<style>'.$css.'</style>'.$body)->papers);
     }
 
+    #[TestWith(['height:50%', ''])]
+    #[TestWith(['height:50%', 'border-top:solid calc(5vw - 6px)'])]
+    #[TestWith(['height:4px;min-height:50%', ''])]
+    #[TestWith(['height:6px;max-height:50%', ''])]
+    #[TestWith(['height:5vw', ''])]
+    #[TestWith(['height:4px;min-height:5vw', ''])]
+    #[TestWith(['height:6px;max-height:5vw', ''])]
+    public function testInsetsCanFillAFractionalHeightOnTheCover(string $size, string $border): void
+    {
+        $css = '@page {size:120px 80px;margin:0} @page Cover {size:110px 100px}'
+            .'section {height:10vw;box-sizing:border-box;'.$border.'}'
+            .'div {'.$size.';box-sizing:border-box;padding-top:5vh;border-top:solid calc(1px)}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(120, 80, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['50%', '4px', true])]
+    #[TestWith(['50%', '5vh', false])]
+    #[TestWith(['5vw', '4px', true])]
+    #[TestWith(['5vw', '5vh', false])]
+    public function testAProjectedHeightCanLeaveLessThanOnePixelOfSpace(string $height, string $padding, bool $cycle): void
+    {
+        $css = '@page {size:140px 80px;margin:0} @page Cover {size:110px 100px}'
+            .'section {height:10vw} div {height:'.$height.';box-sizing:border-box;padding-top:'.$padding.';'
+            .'border-top:solid calc(5vh - 3px)} div::before {content:"";display:block;page:Cover;height:100%}';
+        if ($cycle) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('fixed border width');
+        }
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        self::assertEquals([new Paper(140, 80, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['50%', 110, 120, 6])]
+    #[TestWith(['50%', 120, 110, 5])]
+    #[TestWith(['5vw', 110, 120, 6])]
+    #[TestWith(['5vw', 120, 110, 5])]
+    public function testARequiredFractionalHeightStillFails(string $height, int $base, int $cover, int $padding): void
+    {
+        $css = '@page {size:'.$base.'px 100px;margin:0} @page Cover {size:'.$cover.'px 100px}'
+            .'section {height:10vw} div {height:'.$height.';box-sizing:border-box;padding-top:'.$padding.'px}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        if ($base === 110) {
+            self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        }
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
     #[TestWith(['100%', '50%', '11px', '10vw - 11px', true])]
     #[TestWith(['50%', '100%', '11px', '10vw - 11px', true])]
     #[TestWith(['50%', '80%', '11px', '10vw - 11px', true])]
@@ -330,6 +405,24 @@ final class RootSizingTest extends PaginationTestCase
             $this->expectExceptionMessage('whole number of pixels');
         }
         self::assertEquals([new Paper(120, 50, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith([10501, false])]
+    #[TestWith([10502, true])]
+    #[TestWith([10503, true])]
+    public function testFractionalPaddingCanExhaustANestedPercentageHeight(int $coverHeight, bool $empty): void
+    {
+        $css = '@page {size:100px 9000px;margin:0} @page Cover {size:131px '.$coverHeight.'px}'
+            .'section {height:100vw} main {height:99%;min-height:100px}'
+            .'div {height:100%;box-sizing:border-box;padding-top:1vh}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section>'.str_repeat('<main>', 22)
+            .'<div></div>'.str_repeat('</main>', 22).'</section>';
+        if (!$empty) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('whole number of pixels');
+        }
+        self::assertEquals([new Paper(100, 9000, 0)], Pdf::html($html)->papers);
     }
 
     #[TestWith([10, 220])]

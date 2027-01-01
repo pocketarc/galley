@@ -242,15 +242,15 @@ final class NamedPageCssTest extends TestCase
         int $height, string $percentage, int $padding,
     ): void {
         $error = new InvalidArgumentException();
-        $parent = new FirstPageHeight($height, insetError: $error);
+        $parent = new FirstPageHeight($height, deferredError: $error);
         $style = ['height' => Length::parse($percentage, percentage: true), 'box-sizing' => 'border-box'];
         $inset = ['height' => Length::parse('100%', percentage: true), 'box-sizing' => 'border-box', 'padding-top' => $padding];
         for ($depth = 0; $depth < 84; ++$depth) {
             $parent = FirstPageHeight::forBlock($style, $parent, [], false);
-            self::assertSame($error, $parent->insetError);
+            self::assertSame($error, $parent->deferredError);
             $child = FirstPageHeight::forBlock($inset, $parent, [], false);
             self::assertSame(0, $child->height);
-            self::assertNull($child->insetError);
+            self::assertNull($child->deferredError);
         }
     }
 

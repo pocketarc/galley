@@ -771,12 +771,6 @@ final class Stylesheet
         return new FirstPageHeight($this->paperFor($name, 0)->printableHeightPx, $this->mayHavePageBorder);
     }
 
-    public function heightProperties(
-        Element|PseudoElement $element, array $style, ComputedFont $font, ?Paper $paper,
-    ): array {
-        return $this->computedProperties($element, $style, $paper ?? $this->defaults, Color::BLACK, new TextAlignment($font));
-    }
-
     public function properties(
         Element|PseudoElement $element,
         Paper $paper,

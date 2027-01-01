@@ -200,6 +200,13 @@ final class Length
         return self::unitBasis($this->unit, $width, $height);
     }
 
+    public function viewportFraction(Paper $paper): ?LengthScale
+    {
+        $basis = $this->viewportBasis($paper->printableWidthPx, $paper->printableHeightPx);
+
+        return $this->coefficient()?->multiply($basis, 100);
+    }
+
     public static function unitBasis(string $unit, int $width, int $height): int
     {
         return match ($unit) {

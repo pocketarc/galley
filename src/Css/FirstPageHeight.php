@@ -21,7 +21,7 @@ final readonly class FirstPageHeight
         private ?self $parent = null,
         private array $values = [],
         private array $viewportLengths = [],
-        public ?InvalidArgumentException $insetError = null,
+        public ?InvalidArgumentException $deferredError = null,
     ) {
         $this->projections = $checkBorders ? new WeakMap() : null;
         $axes = $parent->projectionAxes ?? 0;
@@ -33,30 +33,36 @@ final readonly class FirstPageHeight
 
     public static function forBlock(
         array $values, ?self $parent, array $viewportLengths, bool $viewportBorder,
-        ?InvalidArgumentException $insetError = null,
+        ?InvalidArgumentException $deferredError = null,
     ): self {
-        if ($parent?->insetError === null) {
-            $height = new BlockHeight($values, $parent?->height)->height ?? 0;
-        } else {
-            $heights = self::resolvedHeights($values, $parent);
-            $height = $heights[BlockHeight::heightProperty(array_map(self::pixels(...), $heights))];
-            $insets = ($values['padding-top'] ?? 0) + ($values['padding-bottom'] ?? 0)
-                + ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
-            $height = self::remainingHeight($height, $insets);
+        $heights = self::resolvedHeights($values, $parent, $deferredError);
+        $property = BlockHeight::heightProperty(array_map(self::pixels(...), $heights));
+        $height = $heights['height'] === null ? 0 : $heights[$property];
+        if (($values['box-sizing'] ?? null) === 'border-box') {
+            $borders = ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
+            $height = self::remainingHeight($height, $borders);
+            $height = self::remainingHeight($height, $values['padding-top'] ?? 0);
+            $height = self::remainingHeight($height, $values['padding-bottom'] ?? 0);
         }
         // Known padding and borders alone can fill the block.
-        $insetError = $height === 0 ? null : ($insetError ?? $parent?->insetError);
+        $deferredError = $height === 0 ? null : ($deferredError ?? $parent?->deferredError);
         if (!$viewportBorder && $viewportLengths === [] && !$parent?->checkBorders) {
-            return new self($height, insetError: $insetError);
+            return new self($height, deferredError: $deferredError);
         }
 
-        return new self($height, true, $parent, $values, $viewportLengths, $insetError);
+        return new self($height, true, $parent, $values, $viewportLengths, $deferredError);
     }
 
-    private static function resolvedHeights(array $values, ?self $parent): array
-    {
-        if ($parent?->insetError === null) {
-            return BlockHeight::resolvedHeights($values, $parent?->height);
+    private static function resolvedHeights(
+        array $values, ?self $parent, ?InvalidArgumentException &$deferredError = null,
+    ): array {
+        if ($parent?->deferredError === null && !array_any($values, static fn ($value) => $value instanceof LengthScale)) {
+            try {
+                return BlockHeight::resolvedHeights($values, $parent?->height);
+            } catch (InvalidArgumentException $error) {
+                // Insets can fill the block even when its percentage height resolves to fractional pixels.
+                $deferredError ??= $error;
+            }
         }
         $heights = ['height' => null, 'min-height' => 0, 'max-height' => null];
         foreach ($heights as $name => $default) {
@@ -69,6 +75,9 @@ final readonly class FirstPageHeight
 
     private static function percentageBound(int|LengthScale $height, Length $percentage): int|LengthScale
     {
+        if ($height === 0) {
+            return 0;
+        }
         $scale = $percentage->percentageScale();
         if ($scale->numerator === $scale->denominator) {
             return $height;
@@ -84,18 +93,38 @@ final readonly class FirstPageHeight
                 // No valid CSS length can exceed the pixel limit.
                 return Length::MAX_PIXELS;
             }
-            // Rounding must never underestimate the height.
-            $whole = intdiv($value->numerator, $value->denominator);
-            $remainder = $value->numerator % $value->denominator;
-            $denominator = intdiv($value->denominator, 2);
-            $value = new LengthScale($whole * $denominator + intdiv($remainder + 1, 2), $denominator);
+            $value = self::roundHeightUp($value);
         }
 
         return $shrinks && self::pixels($product) >= self::pixels($height) ? $height : $product;
     }
 
-    private static function remainingHeight(int|LengthScale $height, int $insets): int|LengthScale
+    private static function roundHeightUp(LengthScale $value): LengthScale
     {
+        // Rounding must never underestimate the height.
+        $whole = intdiv($value->numerator, $value->denominator);
+        $remainder = $value->numerator % $value->denominator;
+        $denominator = intdiv($value->denominator, 2);
+
+        return new LengthScale($whole * $denominator + intdiv($remainder + 1, 2), $denominator);
+    }
+
+    private static function remainingHeight(int|LengthScale $height, int|LengthScale $insets): int|LengthScale
+    {
+        if ($insets instanceof LengthScale) {
+            $value = is_int($height) ? new LengthScale($height) : $height;
+            while (($content = $value->plus($insets, -1)) === null) {
+                if ($value->denominator === 1) {
+                    return max(0, $value->numerator - intdiv($insets->numerator, $insets->denominator));
+                }
+                $value = self::roundHeightUp($value);
+            }
+            if ($content->sign < 0 || $content->numerator === 0) {
+                return 0;
+            }
+
+            return $content->denominator === 1 ? $content->numerator : $content;
+        }
         if (is_int($height)) {
             return max(0, $height - $insets);
         }
@@ -141,20 +170,13 @@ final readonly class FirstPageHeight
             ?? self::pixels($length) * $scale->numerator / $scale->denominator;
     }
 
-    private static function subtract(int|float|LengthScale $height, int|LengthScale $inset): int|float|LengthScale
+    private static function subtract(int|float|LengthScale $height, int|float|LengthScale $inset): int|float|LengthScale
     {
         if ($inset === 0) {
             return $height;
         }
-        if (!is_float($height)) {
-            if (is_int($inset)) {
-                return self::remainingHeight($height, $inset);
-            }
-            $value = is_int($height) ? new LengthScale($height) : $height;
-            $content = $value->plus($inset, -1);
-            if ($content !== null) {
-                return $content->sign < 0 ? 0 : $content;
-            }
+        if (!is_float($height) && !is_float($inset)) {
+            return self::remainingHeight($height, $inset);
         }
 
         return max(0, self::pixels($height) - self::pixels($inset));
