@@ -872,7 +872,7 @@ final class Stylesheet
                 $value = $font->lineHeightPx;
             } elseif ($name === 'overflow-clip-margin') {
                 [$edge, $length] = $value;
-                $value = [$edge, $length?->resolveForFont($font, $this->rootFont, $paper) ?? 0];
+                $value = [$edge, $length?->computed($font, $this->rootFont, $paper) ?? 0];
             } elseif ($name === 'vertical-align' && $value instanceof SignedLength) {
                 $value = $value->isPercentage() ? $value->resolvePercentage($font->lineHeightPx)
                     : $value->resolveForFont($font, $this->rootFont, $paper);

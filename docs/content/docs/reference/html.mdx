@@ -16,6 +16,8 @@ sources:
   - proof/fixtures/soft-hyphens-ref.html
   - proof/fixtures/clip-margin-print.html
   - proof/fixtures/clip-margin-ref.html
+  - proof/fixtures/calculated-clip-print.html
+  - proof/fixtures/calculated-clip-ref.html
   - proof/fixtures/flow-root-print.html
   - proof/fixtures/flow-root-ref.html
   - proof/fixtures/root-sizing-print.html
@@ -3503,13 +3505,21 @@ Galley accepts only `visible` and `clip` for the overflow axes. It rejects overf
 
 ### Overflow clip margin
 
-On a [block](#block-layout) other than `html` or `body`, [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) changes the clipping edge only on axes set to `clip`. It accepts one box keyword (`content-box`, `padding-box` or `border-box`), one signed [length](#lengths) or both in either order. The box defaults to `padding-box` and the length to `0px`. Children do not inherit the property. Galley rejects percentages and `calc()`.
+On a [block](#block-layout) other than `html` or `body`, [`overflow-clip-margin`](https://drafts.csswg.org/css-overflow-3/#overflow-clip-margin) changes the clipping edge only on axes set to `clip`. Children do not inherit the property.
+
+Supply a box keyword (`content-box`, `padding-box` or `border-box`), a signed [length](#lengths) or both in either order. The length can be a `calc()` expression. The box defaults to `padding-box` and the length to `0px`.
 
 | Value | Clipping edge |
 | --- | --- |
 | `content-box` | At the content edge, inside the padding |
 | `3px` | 3 pixels outside the padding edge |
 | `border-box -2px` | 2 pixels inside the outer edge of the border |
+| `content-box calc(4px - 0.5em)` | 6 pixels inside the content edge with a 20-pixel font |
+| `calc(1ch / 2 - 10vw) padding-box` | 10 pixels inside the padding edge in 20-pixel Courier with a printable width of 160 pixels |
+
+The units `em` and `ch` use the block's font. [Viewport units](#viewport-units) use the first sheet's printable area. Galley rejects percentages even when multiplied by zero, as in `calc(2px + 0 * 10%)`.
+
+The [arithmetic rules](#calculations-for-text) for lengths in `text-indent` apply here too. Binary `+` and `-` require whitespace on both sides. A CSS comment alone cannot supply it. Galley accepts `calc(2px +/**/ .5em)` and rejects `calc(2px +/**/.5em)`.
 
 When a block spans pages, a negative offset insets the top edge on the first page and the bottom edge on the last. Automatic and forced page breaks add no inset. With horizontal clipping, the left and right edges move inward on every page. A positive offset expands the clip on each page, including at page breaks.
 

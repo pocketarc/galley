@@ -21,8 +21,27 @@ final readonly class LengthSum
         return new self([]);
     }
 
-    public static function parse(string $value, bool $viewport): ?self
+    public static function components(string $value, int $limit): ?array
     {
+        $tokens = [];
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (count($tokens) === $limit
+                || !preg_match('/\G(calc\([^()]*+\)|\S++)(?:\s++|\z)/', $value, $matches, 0, $offset)) {
+                return null;
+            }
+            $offset += strlen($matches[0]);
+            $tokens[] = $matches[1];
+        }
+
+        return $tokens;
+    }
+
+    public static function parse(string $value, bool $viewport, bool $percentage = true): ?self
+    {
+        if (!$percentage && str_contains($value, '%')) {
+            return null;
+        }
         if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
             $length = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
 

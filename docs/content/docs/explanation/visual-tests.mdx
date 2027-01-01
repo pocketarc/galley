@@ -280,6 +280,8 @@ sources:
   - proof/fixtures/vertical-padding-ref.html
   - proof/fixtures/clip-margin-print.html
   - proof/fixtures/clip-margin-ref.html
+  - proof/fixtures/calculated-clip-print.html
+  - proof/fixtures/calculated-clip-ref.html
   - proof/fixtures/ink-clipping-print.html
   - proof/fixtures/ink-clipping-ref.html
   - proof/fixtures/height-limits-print.html
@@ -1316,9 +1318,15 @@ The section still hides the entire 4-pixel navy border of the `div` and 2 pixels
 
 The reference uses a 6-pixel light blue border around a 148 by 28 pixel gold rectangle. In the second sample, only horizontal clipping applies, so the navy top and bottom borders remain. Below that, a 10-pixel inset at each end hides a whole 20-pixel line without moving the gold strip that follows.
 
-The fixture fits on one sheet, so it cannot reveal whether Galley repeats an inset at a page break. `OverflowClipMarginTest.php` splits a block across three sheets with 40 pixels of printable height each. A 20-pixel vertical inset leaves 20 pixels visible on the first and last sheets. The middle sheet keeps all 40 pixels. Applying the inset at both ends of that sheet would hide both lines.
+In `calculated-clip-print.html`, the first row uses `content-box calc(4px - 0.5em)`. Half the 20-pixel font size is 10 pixels. Subtracting that from 4 pixels gives the same 6-pixel inset. The reference draws the frame with a light blue border.
 
-The same test file reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It checks the box and offset for 34 supported values and verifies that Galley rejects all six invalid values and 14 valid expressions that use `calc()`.
+The second row clips only the sides. In 20-pixel Courier, `1ch / 2` is 6 pixels. The printable width is 160 pixels, so `10vw` is 16 pixels. That makes `calc(1ch / 2 - 10vw) padding-box` a 10-pixel inset on each side. The reference uses 10-pixel side margins to leave the same 140 pixels of navy border across the top and bottom.
+
+The 8-pixel underline beneath `Order 17` starts at the paragraph's bottom edge. The clip extends outward by `calc(1ch / 2 - 2px)`, or 4 pixels. Only the top half of the underline shows. The reference draws a 4-pixel underline in the same place without clipping.
+
+Both fixtures fit on one sheet, so neither can reveal whether Galley repeats an inset at a page break. `OverflowClipMarginTest.php` splits a block across three sheets with 40 pixels of printable height each. A 20-pixel vertical inset leaves 20 pixels visible on the first and last sheets. The middle sheet keeps all 40 pixels. Applying the inset at both ends of that sheet would hide both lines.
+
+The same test file reads [29 parsing cases and 25 computed values](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing) from WPT. It checks the box and pixel offset for all 48 accepted values, including 14 calculations, and verifies that Galley rejects all six invalid values.
 
 ## Why one underline and one bullet disappear
 
@@ -2098,7 +2106,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 267 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 268 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2112,7 +2120,7 @@ Proof runs 267 visual comparisons. In 114 of them, both the test and its referen
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 146 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 147 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

@@ -1,0 +1,14 @@
+<!doctype html>
+<link rel="match" href="calculated-clip-ref.html">
+<style>
+  @page { size: 180px 160px; margin: 10px }
+  html { font-size: 20px }
+  section { overflow: clip; background: lightblue; overflow-clip-margin: content-box calc(4px - 0.5em) }
+  div { height: 32px; background: gold; border: 4px solid navy }
+  article { margin-top: 10px; overflow-inline: clip; overflow-clip-margin: calc(1ch / 2 - 10vw) padding-box }
+  p { margin-top: 10px; text-decoration: underline solid 8px navy; text-underline-offset: 7px;
+      overflow: clip; overflow-clip-margin: calc(1ch / 2 - 2px) }
+</style>
+<section><div></div></section>
+<article><div></div></article>
+<p>Order 17</p>

@@ -54,7 +54,7 @@ final class Declarations
 
             $name = self::physicalDimension(strtolower($parts[1]));
             $value = trim($parts[2]);
-            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent', 'tab-size'], true)) {
+            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin'], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
@@ -795,12 +795,16 @@ final class Declarations
             return in_array($value, ['open', 'closed'], true) ? [$name => $value] : [];
         }
         if ($name === 'overflow-clip-margin') {
+            $parts = LengthSum::components($value, 2);
+            if ($parts === null || $parts === []) {
+                return [];
+            }
             $box = $length = null;
-            foreach (preg_split('/\s+/', $value, 3) as $part) {
+            foreach ($parts as $part) {
                 if ($box === null && in_array($part, self::VISUAL_BOXES, true)) {
                     $box = $part;
                 } elseif ($length === null) {
-                    $length = SignedLength::parse($part, viewport: true);
+                    $length = LengthSum::parse($part, viewport: true, percentage: false);
                     if ($length === null) {
                         return [];
                     }
