@@ -65,4 +65,15 @@ final readonly class CounterReference
     {
         return MarginContent::collapseWhitespace($this->raw($counters));
     }
+
+    public function minimumPageCountText(): string
+    {
+        return match ($this->style) {
+            CounterStyle::Decimal => '1',
+            CounterStyle::LeadingZero => '01',
+            CounterStyle::UpperRoman, CounterStyle::UpperAlpha => 'I',
+            CounterStyle::LowerRoman, CounterStyle::LowerAlpha => 'i',
+            default => '',
+        };
+    }
 }

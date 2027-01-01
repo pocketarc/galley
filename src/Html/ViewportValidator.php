@@ -13,7 +13,7 @@ final readonly class ViewportValidator
     private WeakMap $results;
 
     private function __construct(
-        private ?self $parent, private array $groups, private Closure $sheetKey, private Closure $check,
+        private ?self $parent, private array $groups, private string $signature, private Closure $sheetKey, private Closure $check,
     ) {
         $this->results = new WeakMap();
     }
@@ -37,7 +37,14 @@ final readonly class ViewportValidator
         }
         $groups[count($group)] = $group;
 
-        return new self($parent, $groups, $sheetKey, $check);
+        return new self($parent, $groups, $signature, $sheetKey, $check);
+    }
+
+    public function additions(?self $ancestor): iterable
+    {
+        for ($node = $this; $node !== $ancestor; $node = $node->parent) {
+            yield $node->signature => $node->check;
+        }
     }
 
     public function __invoke(string $name): void

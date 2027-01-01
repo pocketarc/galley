@@ -297,39 +297,36 @@ final class PdfWriter
         return [self::serialize($objects, $infoId), $papers];
     }
 
-    public static function checkOpeningMargins(Paper $paper, array $rules, ?string $language): void
-    {
-        $counters = [];
+    public static function checkOpeningMargins(
+        Paper $paper, array $rules, ?string $language, ?int $count = null, ?RunningStrings $titles = null,
+    ): void {
+        $counters = $count === null ? [] : ['pages' => $count];
         self::applyPageCounters($counters, $rules);
         if ($rules['boxes'] !== []) {
-            iterator_count((new MarginLayout($language))->layers($paper, $rules['boxes'], $counters, beforePagination: true));
+            $strings = $titles?->openingValues($rules['boxes'], $counters);
+            $layout = new MarginLayout($language, $strings);
+            iterator_count($layout->layers($paper, $rules['boxes'], $counters, beforePagination: $count === null));
         }
     }
 
-    public static function checkDeferredMargins(Flow $flow): void
+    public static function measurePagination(Flow $flow, bool $needsStrings): array
     {
-        $rules = $flow->marginsFor($flow->firstPageName, 0);
-        $needsStrings = array_any($rules['boxes'], static fn (array $box) => $box['content']->stringNames !== []);
         $strings = $needsStrings ? new RunningStrings($flow) : null;
         $count = 0;
         try {
             foreach (TextLayout::sheets($flow) as [, $items]) {
                 if ($count >= self::MAX_PAGES) {
-                    return;
+                    return [null, $strings];
                 }
-                if ($strings !== null) {
-                    iterator_count($strings->collect($count, $items));
-                }
+                $strings?->collectOpening($count, $items);
                 ++$count;
             }
         } catch (InvalidArgumentException) {
-            // The page count stays unknown if layout fails later.
-            return;
+            // The first sheet's titles can be complete even if a later layout error leaves the page count unknown.
+            return [null, $count === 0 ? null : $strings];
         }
-        $counters = ['pages' => $count];
-        self::applyPageCounters($counters, $rules);
-        $strings?->advance(0, $counters);
-        iterator_count((new MarginLayout($flow->language, $strings))->layers($flow->paper, $rules['boxes'], $counters));
+
+        return [$count, $strings];
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

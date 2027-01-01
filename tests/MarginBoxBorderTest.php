@@ -16,6 +16,7 @@ use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use PocketArc\Galley\PdfWriter;
 
 final class MarginBoxBorderTest extends PaginationTestCase
 {
@@ -82,19 +83,111 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith(['counter(pages)', 9, '', '', ''])]
     #[TestWith(['counter(pages)', 18, '', '', 'Cover'])]
     #[TestWith(['string(title)', 30, 'string-set:title "WW"', '', ''])]
+    #[TestWith(['string(title)', 30, 'string-set:title "WW"', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['string(title)', 14, 'string-set:title "w"', 'text-transform:capitalize', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['string(title) counter(pages)', 39, 'string-set:title "WW"', '', '', 'p:last-child {padding-left:5vw}'])]
+    #[TestWith(['string(title)', 39, 'string-set:title "WW" counter(pages)', '', '', 'p:last-child {padding-left:5vw}'])]
     #[TestWith(['string(title)', 31, 'string-set:title "WW"', '', 'Cover'])]
     #[TestWith(['counter(pages, upper-alpha)', 10, '', 'text-transform:lowercase', 'Cover'])]
     #[TestWith(['counter(pages, symbols("W" "X"))', 9, '', '', ''])]
     public function testTheFinalMarginLabelMustFit(
-        string $content, int $width, string $block, string $label, string $page,
+        string $content, int $width, string $block, string $label, string $page, string $extra = '',
     ): void {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
             .'@top-center {font:16px Helvetica;content:'.$content.';width:'.$width.'px;'.$label.'}}'
-            .'div {page:Cover;border-top:solid calc(12px - 10vw);'.$block.'} p {break-before:page}';
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);'.$block.'} p {break-before:page}'.$extra;
         $html = '<html lang="tr"><style>'.$css.'</style><div></div>'.str_repeat('<p>A</p>', 9);
         self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
         $control = $page === '' ? str_replace('page:Cover;', '', $html) : str_replace('calc(12px - 10vw)', '1px', $html);
         self::assertSame(Pdf::html($control)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['"WW"', 31])]
+    #[TestWith(['counter(pages, lower-roman)', 4])]
+    public function testALaterLayoutErrorStillSurfacesWhenTheOpeningTitleFits(string $title, int $width): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:string(title);width:'.$width.'px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title '.$title.'}'
+            .'p {break-before:page} p:last-child {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div>'.str_repeat('<p>A</p>', 9);
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
+    #[TestWith(['section', 'content()', true, ''])]
+    #[TestWith(['span', 'content()', true, ''])]
+    #[TestWith(['section', 'content()', false, 'Cover'])]
+    #[TestWith(['span', 'content()', false, 'Cover'])]
+    #[TestWith(['section', '"WW" content()', false, ''])]
+    #[TestWith(['span', '"WW" content()', false, ''])]
+    public function testAnOpeningTitleCanEndOnALaterSheet(string $tag, string $title, bool $complete, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:string(title);width:30px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} '.$tag.' {string-set:title '.$title.'}'
+            .'p {break-before:page} .late {padding-left:5vw}';
+        $end = '</'.$tag.'>';
+        $html = '<style>'.$css.'</style><'.$tag.'><div></div><p>'.($complete ? 'WW' : 'i').'</p>'.($complete ? $end : '')
+            .str_repeat('<p>i</p>', 2).'<p class="late">A</p>'.($complete ? '' : $end);
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith([10])]
+    #[TestWith([64])]
+    public function testEquivalentSheetsSharePaginationForDeferredLabels(int $count): void
+    {
+        $pages = $blocks = '';
+        for ($i = 0; $i < $count; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px 140px;@top-center {content:counter(pages);font:16px Helvetica;width:9px}}';
+            $blocks .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
+            .'p {border-top:solid calc(12px - 10vw)}</style>'.$blocks;
+        $document = HTMLDocument::createFromString($html);
+        $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
+        $calls = 0;
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
+            static function () use (&$calls, $trial, $count): array {
+                ++$calls;
+                $result = PdfWriter::measurePagination($trial, false);
+                self::assertSame($count, $result[0]);
+
+                return $result;
+            });
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        self::assertSame(1, $calls);
+        self::assertEquals([new Paper(120, 140, 0, 40)], Pdf::html($html)->papers);
+    }
+
+    public function testSharedPaginationKeepsEachPagesOwnCounters(): void
+    {
+        $css = '@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title);font:16px Helvetica;width:9px}}'
+            .'@page First {counter-set:page 10} @page Second {counter-set:page 2} @page Third {counter-set:page 11}'
+            .'@page Tall {size:110px 150px} @page Narrow {size:100px 140px}'
+            .'div {border-top:solid calc(12px - 10vw);string-set:title counter(page)}';
+        $html = '<!doctype html><style>'.$css.'</style><div></div>A';
+        $document = HTMLDocument::createFromString($html);
+        $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
+        $calls = [];
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
+            static function (string $name) use (&$calls, $trial): array {
+                $calls[] = $name;
+
+                return PdfWriter::measurePagination($trial, true);
+            });
+        $block = $document->querySelector('div');
+        self::assertFalse($resolver->reservesSpace($block, pageName: 'First'));
+        self::assertTrue($resolver->reservesSpace($block, pageName: 'Second'));
+        self::assertFalse($resolver->reservesSpace($block, pageName: 'Third'));
+        self::assertTrue($resolver->reservesSpace($block, pageName: 'Tall'));
+        self::assertTrue($resolver->reservesSpace($block, pageName: 'Narrow'));
+        self::assertSame(['First', 'Tall', 'Narrow'], $calls);
     }
 
     public function testAnImpossiblePageCountFailsBeforeOpeningLayout(): void

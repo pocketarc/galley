@@ -69,7 +69,7 @@ final class MarginLayout
             // A word can span several strings and counter values.
             $content = $box['content'];
             $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
-            $deferred = $beforePagination && $content->needsPagination();
+            $deferred = $beforePagination && $content->needsPagination($this->strings);
             $original = $content->text($counters, $this->strings, $limit, minimum: $deferred)
                 ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);

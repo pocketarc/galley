@@ -43,6 +43,11 @@ final class ElementStrings
         $this->firstRun = $firstRun;
     }
 
+    public function isComplete(): bool
+    {
+        return isset($this->content);
+    }
+
     public function text(): string
     {
         return $this->content->text($this->start, $this->end);

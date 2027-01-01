@@ -30,6 +30,33 @@ final class RunningStrings
         }
     }
 
+    public function collectOpening(int $page, iterable $items): void
+    {
+        // A title that starts on the first sheet can include text from later sheets.
+        if ($page === 0 || $this->blocks !== []) {
+            iterator_count($this->collect($page, $items));
+            if ($page > 0) {
+                unset($this->pages[$page]);
+            }
+        }
+    }
+
+    public function openingValues(array $boxes, array $counters): self
+    {
+        $copy = clone $this;
+        $copy->pages = [];
+        foreach ($boxes as $box) {
+            foreach ($box['content']->stringNames as $name => $_) {
+                if (isset($this->pages[0][$name])) {
+                    $copy->pages[0][$name] = $this->pages[0][$name];
+                }
+            }
+        }
+        $copy->advance(0, $counters);
+
+        return $copy;
+    }
+
     public function collect(int $page, iterable $items): iterable
     {
         $first = true;
@@ -72,8 +99,8 @@ final class RunningStrings
     {
         if ($block->source === null) {
             $closed = array_pop($this->blocks);
+            $closed->end = strlen($this->text);
             if ($closed->needsText) {
-                $closed->end = strlen($this->text);
                 --$this->textDepth;
             }
             return;
@@ -149,19 +176,29 @@ final class RunningStrings
     private static function capture(array $value, array $counters): array
     {
         [$parts, $text, $initial] = $value;
+        $known = true;
         foreach ($parts as $key => $part) {
-            if ($part === TextSource::FirstLetter) {
+            if ($part instanceof TextSource && (($text instanceof ElementStrings && !$text->isComplete())
+                || ($text instanceof BlockStrings && !$text->isComplete($part)))) {
+                $known = false;
+                $parts[$key] = '';
+            } elseif ($part === TextSource::FirstLetter) {
                 $parts[$key] = match (true) {
                     $text instanceof BlockStrings => $text->initial,
                     $text instanceof ElementStrings => $text->initial(),
                     default => $initial,
                 };
             } elseif ($part instanceof CounterReference) {
-                $parts[$key] = $part->format($counters);
+                if ($part->name === 'pages' && !isset($counters['pages'])) {
+                    $known = false;
+                    $parts[$key] = $part->minimumPageCountText();
+                } else {
+                    $parts[$key] = $part->format($counters);
+                }
             }
         }
 
-        return [$parts, $text];
+        return [$parts, $text, $known];
     }
 
     public function advance(int $page, array $counters): void
@@ -178,6 +215,13 @@ final class RunningStrings
             $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
         }
         unset($this->pages[$page]);
+    }
+
+    public function known(string $name, string $position): bool
+    {
+        $value = $this->current[$name][$position] ?? $this->last[$name] ?? [];
+
+        return $value[2] ?? true;
     }
 
     public function fragments(string $name, string $position): iterable

@@ -218,6 +218,10 @@ final class FirstPageRowTest extends TestCase
     #[TestWith(['100vmax', true, 0])]
     #[TestWith(['115px', true, 0])]
     #[TestWith(['100%', true, 0])]
+    #[TestWith(['110px', true, 0, 'aside {border-left:solid calc(5vw - 5vw)}'])]
+    #[TestWith(['110px', true, 0, 'aside {border-right:solid calc(5vw - 6px)}'])]
+    #[TestWith(['110px', true, 64, 'aside {border-left:solid calc(10vw - 10vw)}'])]
+    #[TestWith(['110px', true, 4, 'aside {border-left:solid calc(5vh - 5vh)}'])]
     public function testEquivalentSheetsShareOpeningMeasurements(
         string $width, bool $varyHeight, int $expected, string $prefix = '',
     ): void {
@@ -227,9 +231,7 @@ final class FirstPageRowTest extends TestCase
             $blocks .= '<p style="page:Cover'.$i.';margin-top:'.$i.'px"></p>';
         }
         $aside = $width === '100%' ? '<aside><div style="width:115px"></div></aside>' : '<aside></aside>';
-        if (!$varyHeight) {
-            $blocks = '<section style="height:1px">'.$blocks.'</section>';
-        }
+        $blocks = '<section style="height:1px">'.$blocks.'</section>';
         $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages.$prefix
             .'aside {width:'.$width.'} p {'.self::BORDER.'}</style>'.str_repeat('<div></div>', 64).$aside.$blocks.'A';
         $document = HTMLDocument::createFromString($html);
@@ -249,6 +251,7 @@ final class FirstPageRowTest extends TestCase
     #[TestWith(['aside {width:100vh}'])]
     #[TestWith(['aside {width:100%} section {width:100vh}'])]
     #[TestWith(['aside {width:100px;border-right:solid calc(100vh - 100px)}'])]
+    #[TestWith(['aside {border-right:solid calc(1vh - 1vh)}'])]
     public function testAnEarlierWidthCanDependOnTheSheetHeight(string $style): void
     {
         $css = '@page {size:120px 100px;margin:0} @page Tall {size:110px 120px} @page Short {size:110px 100px}'

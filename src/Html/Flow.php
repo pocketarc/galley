@@ -81,7 +81,8 @@ final readonly class Flow implements IteratorAggregate
             $resolver = new FirstPageResolver($styles,
                 static fn (string $candidate, Paper $sheet) => TextLayout::checkOpeningRows($trial($candidate, $sheet)),
                 $languages[$root]->tag ?? null,
-                static fn (string $candidate, Paper $sheet) => PdfWriter::checkDeferredMargins($trial($candidate, $sheet)),
+                static fn (string $candidate, Paper $sheet) =>
+                    PdfWriter::measurePagination($trial($candidate, $sheet), $styles->stringNames !== []),
             );
             $name = $resolver->resolve($root, $body, $name);
         }

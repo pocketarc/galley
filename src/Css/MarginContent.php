@@ -57,10 +57,18 @@ final readonly class MarginContent
         return new self($parts, $names);
     }
 
-    public function needsPagination(): bool
+    public function needsPagination(?RunningStrings $strings = null): bool
     {
-        return $this->stringNames !== [] || array_any($this->parts,
-            static fn ($part) => $part instanceof CounterReference && $part->name === 'pages');
+        foreach ($this->parts as $part) {
+            if ($part instanceof CounterReference && $part->name === 'pages') {
+                return true;
+            }
+            if (is_array($part) && !$strings?->known($part['string'], $part['position'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function pageStyles(): iterable
@@ -109,13 +117,7 @@ final readonly class MarginContent
             } elseif (is_array($part)) {
                 yield from $strings?->fragments($part['string'], $part['position']) ?? [];
             } elseif ($minimum && $part->name === 'pages') {
-                yield match ($part->style) {
-                    CounterStyle::Decimal => '1',
-                    CounterStyle::LeadingZero => '01',
-                    CounterStyle::UpperRoman, CounterStyle::UpperAlpha => 'I',
-                    CounterStyle::LowerRoman, CounterStyle::LowerAlpha => 'i',
-                    default => '',
-                };
+                yield $part->minimumPageCountText();
             } else {
                 yield $part->format($counters);
             }
