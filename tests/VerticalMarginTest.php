@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLayout;
@@ -201,6 +202,47 @@ final class VerticalMarginTest extends PaginationTestCase
         $pages = $this->pages('<div>A</div><div>B</div>', $css, self::SHEET);
         self::assertEquals(new Rectangle('ff0000', 0, 7, 96, 24), $pages[0][0]);
         self::assertEquals(new Rectangle('ff0000', 0, 40, 96, 24), $pages[0][2]);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['-ref'])]
+    public function testTheTopBodyMarginAppliesOnlyOnTheFirstSheet(string $suffix): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-size-006-print'.$suffix.'.html');
+        self::assertIsString($html);
+        $document = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertCount(3, $document->papers);
+        $pdf = $document->output();
+        self::assertSame([200, 200, 200], array_column($document->papers, 'widthPx'));
+        self::assertSame([320, 320, 320], array_column($document->papers, 'heightPx'));
+        self::assertStringContainsString('/MediaBox [0 0 150.00 240.00]', $pdf);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams);
+        self::assertCount(3, $streams[1]);
+        foreach (['first page', 'second page', 'third page'] as $index => $label) {
+            $baseline = $index === 0 ? '148.50' : '222.00';
+            self::assertSame(1, substr_count($streams[1][$index], ' Tj'));
+            self::assertStringContainsString("13.50 {$baseline} Tm <".bin2hex($label).'> Tj', $streams[1][$index]);
+        }
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['-ref'])]
+    public function testYellowCoversTheWholeSheetIncludingTheBodyMargins(string $suffix): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-page/page-box-001-print'.$suffix.'.html');
+        self::assertIsString($html);
+        $document = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
+        self::assertEquals([new Paper(480, 288, 0)], $document->papers);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $document->output(), $streams);
+        self::assertCount(1, $streams[1]);
+        $stream = $streams[1][0];
+        self::assertStringStartsWith(
+            "/Artifact BMC\nq\n1.000000 1.000000 0.000000 rg\n0.00 0.00 360.00 216.00 re f\nQ\nEMC\n",
+            $stream,
+        );
+        self::assertSame(1, substr_count($stream, ' re f'));
+        self::assertSame(1, substr_count($stream, ' Tj'));
+        self::assertStringContainsString('75.00 130.50 Tm <'.bin2hex('The entire page should be yellow.').'> Tj', $stream);
     }
 
     public function testMarginsOnAlternatingSheets(): void
