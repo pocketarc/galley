@@ -44,6 +44,7 @@ final class Stylesheet
 
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
+    private const int HEIGHT_CACHE_LIMIT = 8;
     private const array HEIGHT_PROPERTIES = [
         'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
         'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
@@ -68,6 +69,7 @@ final class Stylesheet
     private array $papers = [];
     private array $heightKeys = [];
     private array $remainingPages = [];
+    private readonly WeakMap $fixedHeights;
     private readonly WeakMap $percentageRows;
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
@@ -87,6 +89,7 @@ final class Stylesheet
         $this->styles = new SplObjectStorage();
         $this->pseudo = new SplObjectStorage();
         $this->labelCounters = new SplObjectStorage();
+        $this->fixedHeights = new WeakMap();
         $this->percentageRows = new WeakMap();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
@@ -778,6 +781,37 @@ final class Stylesheet
         return new FirstPageHeight($this->paperFor($name, 0)->printableHeightPx, $this->mayHavePageBorder);
     }
 
+    private function heightKey(string $name): stdClass
+    {
+        if (!isset($this->pageRules[$name])) {
+            $name = '';
+        }
+        $entry = $this->heightKeys[$name] ?? null;
+        if ($entry === null) {
+            try {
+                $paper = $this->paperFor($name, 0);
+                $size = [$paper->printableWidthPx, $paper->printableHeightPx];
+                $entry = array_find($this->heightKeys, static fn (array $item) => $item[0] === $size)
+                    ?? [$size, new stdClass()];
+            } catch (InvalidArgumentException $error) {
+                $entry = [null, $error];
+            }
+            // Each cached page size can retain an entire chain of ancestor heights.
+            if (count($this->heightKeys) >= self::HEIGHT_CACHE_LIMIT) {
+                unset($this->heightKeys[array_key_first($this->heightKeys)]);
+            }
+            $this->heightKeys[$name] = $entry;
+        } elseif (array_key_last($this->heightKeys) !== $name) {
+            unset($this->heightKeys[$name]);
+            $this->heightKeys[$name] = $entry;
+        }
+        if ($entry[1] instanceof InvalidArgumentException) {
+            throw $entry[1];
+        }
+
+        return $entry[1];
+    }
+
     public function finishPageCandidate(string $name, ?string $firstPage): void
     {
         if ($name === '' || $name === $firstPage || !isset($this->pageRules[$name])) {
@@ -814,7 +848,10 @@ final class Stylesheet
         $maximum = $style['max-height'][1] ?? null;
         $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
         if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            return [static fn (string $name) => new FirstPageHeight(0), $font];
+            $zero = static fn (string $name) => new FirstPageHeight(0);
+            $this->fixedHeights[$zero] = true;
+
+            return [$zero, $font];
         }
         if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
             $parent = null;
@@ -842,12 +879,12 @@ final class Stylesheet
 
         // An empty block can name the first page only if it generates a row.
         // Its height may depend on the candidate page's dimensions.
+        $fixed = !$viewportBorder && $viewportLengths === [] && ($parent === null || isset($this->fixedHeights[$parent]));
         $resolve = function (string $name) use (
-            $element, $style, $font, $parent, $viewportLengths, $viewportBorder,
+            $element, $style, $font, $parent, $viewportLengths, $viewportBorder, $fixed,
         ): FirstPageHeight {
-            // Nested blocks can cycle through two candidate pages and a replacement.
             static $content = new WeakMap();
-            $key = $this->heightKeys[isset($this->pageRules[$name]) ? $name : ''] ??= new stdClass();
+            $key = $fixed ? $this : $this->heightKey($name);
             if (!isset($content[$key])) {
                 try {
                     $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
@@ -864,6 +901,9 @@ final class Stylesheet
 
             return $content[$key];
         };
+        if ($fixed) {
+            $this->fixedHeights[$resolve] = true;
+        }
 
         return [$resolve, $font];
     }

@@ -37,17 +37,55 @@ final readonly class FirstPageHeight
             return false;
         }
 
-        return $this->heightWithBordersFrom($other, $page, $replacement) > 0
-            || $other->heightWithBordersFrom($this, $replacement, $page) <= 0;
+        return self::pixels($this->heightWithBordersFrom($other, $page, $replacement)) > 0
+            || self::pixels($other->heightWithBordersFrom($this, $replacement, $page)) <= 0;
     }
 
-    private function heightWithBordersFrom(self $other, PageGeometry $page, PageGeometry $replacement): int|float
+    private static function pixels(int|float|LengthScale|null $length): int|float|null
+    {
+        return $length instanceof LengthScale ? $length->sign * $length->numerator / $length->denominator : $length;
+    }
+
+    private static function scale(int|float|LengthScale $length, int $pixels, int $basis): int|float|LengthScale
+    {
+        if ($pixels === $basis) {
+            return $length;
+        }
+        if (is_float($length)) {
+            return $length * $pixels / $basis;
+        }
+        $value = is_int($length) ? new LengthScale($length) : $length;
+
+        return $value->multiply($pixels, $basis) ?? self::pixels($length) * $pixels / $basis;
+    }
+
+    private static function subtract(int|float|LengthScale $height, int|LengthScale $inset): int|float|LengthScale
+    {
+        if ($inset === 0) {
+            return $height;
+        }
+        if (is_int($height) && is_int($inset)) {
+            return max(0, $height - $inset);
+        }
+        if (!is_float($height)) {
+            $value = is_int($height) ? new LengthScale($height) : $height;
+            $content = $value->plus(is_int($inset) ? new LengthScale($inset) : $inset, -1);
+            if ($content !== null) {
+                return $content->sign < 0 ? 0 : $content;
+            }
+        }
+
+        return max(0, self::pixels($height) - self::pixels($inset));
+    }
+
+    private function heightWithBordersFrom(self $other, PageGeometry $page, PageGeometry $replacement): int|float|LengthScale
     {
         if ($this->projections === null) {
             return $this->height;
         }
         $cached = $this->projections[$other] ?? null;
-        if ($cached !== null && $cached[0] === $page && $cached[1] === $replacement) {
+        if ($cached !== null && (($cached[0] === $page && $cached[1] === $replacement)
+            || $cached[0]->projectionKey($cached[1]) === $page->projectionKey($replacement))) {
             return $cached[2];
         }
         $height = $this->values === []
@@ -58,7 +96,7 @@ final readonly class FirstPageHeight
         return $height;
     }
 
-    private function projectBlockHeight(self $other, PageGeometry $page, PageGeometry $replacement): int|float
+    private function projectBlockHeight(self $other, PageGeometry $page, PageGeometry $replacement): int|float|LengthScale
     {
         $basis = $this->parent?->height;
         $otherBasis = $other->parent?->height;
@@ -70,34 +108,35 @@ final readonly class FirstPageHeight
         foreach ($heights as $name => $pixels) {
             if (isset($this->viewportLengths[$name])) {
                 $heights[$name] = $page->withBordersFrom($this->viewportLengths[$name], $pixels, $replacement);
-            } elseif (($this->values[$name] ?? null) instanceof Length && $projected != $basis) {
+            } elseif (($this->values[$name] ?? null) instanceof Length && $projected !== $basis) {
                 if ($basis > 0) {
-                    $heights[$name] = $pixels * $projected / $basis;
+                    $heights[$name] = self::scale($projected, $pixels, $basis);
                 } elseif ($otherBasis > 0) {
-                    $heights[$name] = $otherHeights[$name] * $projected / $otherBasis;
+                    $heights[$name] = self::scale($projected, $otherHeights[$name], $otherBasis);
                 }
             }
         }
 
-        $height = $heights[BlockHeight::heightProperty($heights)];
-        $height = PageGeometry::limitProjection($before, $height, array_intersect_key($heights, $binding));
-        $insets = 0;
+        $sizes = array_map(self::pixels(...), $heights);
+        $property = BlockHeight::heightProperty($sizes);
+        $height = $heights[$property];
+        if (!isset($binding[$property])) {
+            $limits = array_intersect_key($sizes, $binding);
+            $size = PageGeometry::limitProjection($before, $sizes[$property], $limits);
+            if ($size !== $sizes[$property]) {
+                $height = $size === $before ? $before : $heights[array_search($size, $limits, true)];
+            }
+        }
         foreach (['top', 'bottom'] as $side) {
             $padding = 'padding-'.$side;
             $inset = $this->values[$padding] ?? 0;
             if (isset($this->viewportLengths[$padding])) {
                 $inset = $page->withBordersFrom($this->viewportLengths[$padding], $inset, $replacement);
             }
-            $insets += $inset + ($other->values['border-'.$side.'-width'] ?? 0);
+            $height = self::subtract($height, $inset);
+            $height = self::subtract($height, $other->values['border-'.$side.'-width'] ?? 0);
         }
 
-        $content = $height - $insets;
-        // After subtracting insets, a child's entire positive height can come
-        // from rounding errors accumulated across its ancestors.
-        if (is_float($content)) {
-            $content -= 8 * PHP_FLOAT_EPSILON * $height;
-        }
-
-        return max(0, $content);
+        return $height;
     }
 }

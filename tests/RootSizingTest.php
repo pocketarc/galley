@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -422,6 +423,32 @@ final class RootSizingTest extends PaginationTestCase
             .'div::before {content:"";display:block;page:Label;min-height:100%}';
         $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
         self::assertEquals([new Paper(100, 100, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['100px 80px', '100px 90px;max-width:90px;border-inline:solid calc(10px)', '10vw', '10vh'])]
+    #[TestWith(['80px 100px', '90px 100px;max-height:90px;border-block:solid calc(10px)', '10vh', '10vw'])]
+    public function testAPartialSizeLimitOnTheCandidateDoesNotLimitTheReplacement(
+        string $base, string $page, string $height, string $padding,
+    ): void
+    {
+        $css = '@page {size:'.$base.';margin:0} @page Label {size:'.$page.'}'
+            .'div {height:'.$height.';box-sizing:border-box;padding-top:'.$padding.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    public function testANestedPercentageCannotAmplifyRoundingIntoALostRow(): void
+    {
+        $css = '@page {size:110px 109px;margin:0;border-left:solid calc(10px);border-top:solid calc(9px)}'
+            .'@page Label {size:100px 50px;border:none}'
+            .'section {height:10vh;padding-top:9vw;box-sizing:border-box}'
+            .'div {height:1000%;padding-top:9px;box-sizing:border-box} p {page:Label;min-height:100%}';
+        $html = '<section>'.str_repeat('<div>', 16).'<p></p>'.str_repeat('</div>', 16).'</section>';
+        $flow = Flow::read('<style>'.$css.'</style>'.$html, new Paper());
+        self::assertSame('', $flow->firstPageName);
+        self::assertEquals(new Paper(110, 109, 0, borderTopPx: 9, borderLeftPx: 10), $flow->paper);
     }
 
     public function testRoundingInAParentCannotGiveItsPercentageChildARow(): void

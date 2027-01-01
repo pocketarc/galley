@@ -40,7 +40,7 @@ final readonly class PageGeometry
         }
         $change = $resize($otherWidth);
 
-        return $change < 0 ? max($change, -$otherResize($width)) : $change;
+        return $change < 0 && $otherResize($width) === 0 ? 0 : $change;
     }
 
     public function heightWithBordersFrom(self $other): int
@@ -48,7 +48,16 @@ final readonly class PageGeometry
         return max(0, $this->paper->printableHeightPx + $this->blockDifference($other));
     }
 
-    public function withBordersFrom(Length $length, int $pixels, self $other): int|float
+    public function projectionKey(self $other): array
+    {
+        return [
+            $this->paper->printableWidthPx, $this->paper->printableHeightPx,
+            $other->paper->printableWidthPx, $other->paper->printableHeightPx,
+            $this->inlineDifference($other), $this->blockDifference($other),
+        ];
+    }
+
+    public function withBordersFrom(Length $length, int $pixels, self $other): int|LengthScale
     {
         $before = $this->basis($length);
         $after = $other->basis($length);
@@ -66,7 +75,9 @@ final readonly class PageGeometry
         }
         $projected = self::limitProjection($before, $this->basis($length, $dx, $dy), $binding);
 
-        return $pixels * $projected / $before;
+        $numerator = $pixels * $projected;
+
+        return $numerator % $before === 0 ? intdiv($numerator, $before) : new LengthScale($numerator, $before);
     }
 
     public static function limitProjection(int $before, int|float $projected, array $binding): int|float

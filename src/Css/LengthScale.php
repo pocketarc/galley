@@ -30,7 +30,7 @@ final readonly class LengthScale
         return $divide ? $this->multiply($base, $value, $negative) : $this->multiply($value, $base, $negative);
     }
 
-    private function multiply(int $top, int $bottom, bool $negative): ?self
+    public function multiply(int $top, int $bottom, bool $negative = false): ?self
     {
         if ($this->numerator === 0 || $top === 0) {
             return new self(0);

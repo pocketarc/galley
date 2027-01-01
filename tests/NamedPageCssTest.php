@@ -14,6 +14,7 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
+use WeakMap;
 use WeakReference;
 
 final class NamedPageCssTest extends TestCase
@@ -310,8 +311,9 @@ final class NamedPageCssTest extends TestCase
             }
         }
         self::assertSame(32, $calls['']);
-        foreach (array_keys($widths) as $index) {
-            self::assertSame(32 - $index, $calls['Cover'.$index]);
+        foreach ($widths as $index => $width) {
+            $firstUse = array_search($width, $widths, true) === $index;
+            self::assertSame($firstUse ? 32 - $index : 0, $calls['Cover'.$index]);
         }
         if ($fractional) {
             $this->expectException(InvalidArgumentException::class);
@@ -320,6 +322,57 @@ final class NamedPageCssTest extends TestCase
         } else {
             self::assertSame(0, $height('Cover0')->height);
         }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testManyLivePageNamesKeepABoundedNumberOfAncestorHeights(bool $varySize): void
+    {
+        $pages = $children = '';
+        for ($i = 0; $i < 128; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:160px '.($varySize ? 100 + $i : 100).'px}';
+            $children .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
+            .'section {height:16px;box-sizing:border-box;padding-block:5vw;border-top:solid calc(5vw - 10px)}'
+            .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
+            .$children.$children.str_repeat('</div>', 32).'</section>');
+        $styles = new Stylesheet($document, new Paper(120, 100, 0));
+        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        foreach ($document->querySelectorAll('div') as $block) {
+            [$height] = $styles->firstPageContext($block, $height);
+        }
+        $heights = new WeakMap();
+        $visit = static function () use ($styles, $height, $heights): void {
+            for ($i = 0; $i < 128; ++$i) {
+                $name = 'Cover'.$i;
+                $heights[$height($name)] = true;
+                $styles->finishPageCandidate($name, '');
+            }
+        };
+        $visit();
+        if ($varySize) {
+            self::assertLessThanOrEqual(8, count($heights));
+        } else {
+            self::assertCount(1, $heights);
+        }
+        $visit();
+        self::assertCount(0, $heights);
+    }
+
+    public function testSheetsWithTheSamePrintableSizeCanRespondDifferentlyToABorder(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'@page Fixed {size:100px 90px;width:80px;border-inline:solid calc(10px)}'
+            .'@page Limited {size:100px 90px;max-width:90px;border-inline:solid calc(10px)}'
+            .'div {height:10vw;box-sizing:border-box;padding-top:10vh} p {min-height:100%}'
+            .'</style><div><p></p></div>');
+        $styles = new Stylesheet($document, new Paper(100, 80, 0));
+        [$height] = $styles->firstPageContext($document->querySelector('div'), null);
+        self::assertSame($height('Fixed'), $height('Limited'));
+        $child = $document->querySelector('p');
+        self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: 'Fixed', firstPage: ''));
+        self::assertTrue($styles->reservesSpace($child, parentHeight: $height, pageName: 'Limited', firstPage: ''));
     }
 
     #[TestWith([null])]
