@@ -566,7 +566,7 @@ final class Declarations
         return $parsed === null ? [] : [$name => $parsed];
     }
 
-    private static function signedInteger(string $value): ?int
+    public static function signedInteger(string $value): ?int
     {
         return preg_match('/\A[+-]?\d+\z/', $value) && $value >= -2147483648 && $value <= 2147483647
             ? intval($value) : null;

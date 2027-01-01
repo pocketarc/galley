@@ -743,6 +743,7 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['1px / 0.9999999999999999999'])]
     #[TestWith(['1px * 1000000000000000000 * 1000000000000000000'])]
     #[TestWith(['1px / 1000000000000000000 / 1000000000000000000'])]
+    #[TestWith([(PHP_INT_SIZE === 4 ? '2147483648' : '9223372036854775808').' / '.PHP_INT_MAX.' * 1px'])]
     #[TestWith(['9999999999999999999999999px / 2'])]
     public function testLargeFactorsDoNotRoundToWholePixels(string $value): void
     {
