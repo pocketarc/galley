@@ -13,13 +13,12 @@ final readonly class TextSpacing
 
     private function __construct(
         private array $terms,
-        public bool $hasPercentage,
-        private ?ComputedFont $source = null,
+        private int $fixedPx = 0,
     ) {}
 
     public static function normal(): self
     {
-        return new self([], false);
+        return new self([]);
     }
 
     public static function parse(string $value, bool $viewport): ?self
@@ -30,11 +29,11 @@ final readonly class TextSpacing
         if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
             $length = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
 
-            return $length === null ? null : new self([[1, $length]], $length->isPercentage() && !$length->isZero());
+            return $length === null ? null : new self([[1, $length]]);
         }
 
         $expression = trim(substr($value, 5, -1));
-        // CSS requires whitespace on both sides of binary `+` and `-` operators. Comments do not satisfy that requirement.
+        // CSS comments cannot replace the whitespace required on both sides of binary `+` and `-`.
         if (preg_match('/\S\x0b++\S/', $expression)) {
             return null;
         }
@@ -43,7 +42,6 @@ final readonly class TextSpacing
             return null;
         }
         $terms = [];
-        $hasPercentage = false;
         foreach ($parts as $index => $part) {
             if ($index % 2 === 1) {
                 if ($part !== '+' && $part !== '-') {
@@ -51,8 +49,8 @@ final readonly class TextSpacing
                 }
                 continue;
             }
-            // In `calc()`, a unitless zero is a number and cannot be added to a length.
-            if (in_array($part, ['0', '+0', '-0'], true)) {
+            // In `calc()`, a unitless zero is a number. Each spacing term must be a length or a percentage.
+            if (!preg_match('/[a-z%]\z/i', $part)) {
                 return null;
             }
             $term = Length::parse($part, percentage: true, viewport: $viewport, signed: true);
@@ -60,26 +58,40 @@ final readonly class TextSpacing
                 return null;
             }
             $terms[] = [($parts[$index - 1] ?? '+') === '-' ? -1 : 1, $term];
-            $hasPercentage = $hasPercentage || ($term->isPercentage() && !$term->isZero());
         }
 
-        return new self($terms, $hasPercentage);
+        return new self($terms);
     }
 
-    public function declaredOn(ComputedFont $font): self
+    public function computed(ComputedFont $font, ComputedFont $root, ?Paper $viewport = null): int|self
     {
-        return new self($this->terms, $this->hasPercentage, $font);
-    }
-
-    public function pixels(ComputedFont $root, int $size, ?Paper $viewport): int
-    {
-        $font = $this->source ?? $root;
-        $total = 0;
+        $fixed = $this->fixedPx;
+        $percentages = [];
         foreach ($this->terms as [$sign, $term]) {
-            $total += $sign * $font->pixels($term, $root, $size, $viewport);
+            if ($term->isPercentage()) {
+                $percentages[] = [$sign, $term];
+            } else {
+                $fixed += $sign * $font->pixels($term, $root, viewport: $viewport);
+            }
         }
+
+        return $percentages === [] ? self::checked($fixed) : new self($percentages, $fixed);
+    }
+
+    public function resolvePercentage(int $size): int
+    {
+        $total = $this->fixedPx;
+        foreach ($this->terms as [$sign, $term]) {
+            $total += $sign * $term->resolve(percentOf: $size);
+        }
+
+        return self::checked($total);
+    }
+
+    private static function checked(int $total): int
+    {
         if (abs($total) > Length::MAX_PIXELS) {
-            throw new InvalidArgumentException('The spacing calculation result must be between -19200 and 19200 pixels.');
+            throw new InvalidArgumentException('The calculated spacing must be between -19200 and 19200 pixels, inclusive.');
         }
 
         return $total;

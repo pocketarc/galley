@@ -128,6 +128,63 @@ final class ExtendedCounterStyleTest extends TestCase
         self::assertSame($expected, $this->label('@counter-style A {SYSTEM:EXTENDS '.$base.'}', 'A', $number));
     }
 
+    #[TestWith(['disc'])]
+    #[TestWith(['lower-greek'])]
+    #[TestWith(['Arabic-Indic'])]
+    #[TestWith(['cjk-ideographic'])]
+    public function testUnsupportedPredefinedBasesRequireADefinition(string $base): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->label('@counter-style Header {system:extends '.$base.'}', 'Header', 1);
+    }
+
+    public function testOnlyMatchingDefinitionsCanSupplyAnUnsupportedBase(): void
+    {
+        $css = '@counter-style Header {system:extends LOWER-GREEK;pad:2 X}';
+        $base = '@counter-style lower-greek {system:fixed;symbols:G}';
+        self::assertSame('XG', $this->label($css.'</style><style>'.$base, 'Header', 1));
+        $this->expectException(InvalidArgumentException::class);
+        $this->label($css.'@media screen {'.$base.'}', 'Header', 1);
+    }
+
+    public function testLatinBasesFollowAlphabeticDefinitionsUnlessRedefined(): void
+    {
+        $css = '@counter-style Header {system:extends UPPER-LATIN}'
+            .'@counter-style upper-alpha {system:extends Base}'
+            .'@counter-style Base {system:cyclic;symbols:Y}';
+        self::assertSame('Y', $this->label($css, 'Header', 4));
+        self::assertSame('Z', $this->label($css.'@counter-style upper-latin {system:cyclic;symbols:Z}', 'Header', 4));
+    }
+
+    public function testALatinBaseCanBeRedefinedAfterParsingTheExtension(): void
+    {
+        $header = Declarations::counterStyle('Header', 'system:extends upper-latin', []);
+        $latin = Declarations::counterStyle('upper-latin', 'system:cyclic;symbols:Y', []);
+        $styles = CounterExtension::resolve(['Header' => $header, 'upper-latin' => $latin]);
+        self::assertSame('Y', $styles['Header']->format(4));
+    }
+
+    #[TestWith(['upper-roman', '', 'IV', '/S /R /St 4'])]
+    #[TestWith(['lower-latin', '', 'd', '/S /a /St 4'])]
+    #[TestWith(['decimal-leading-zero', '', '04', '/S /D /P (0) /St 4'])]
+    #[TestWith(['upper-roman', 'range:1 5', 'IV', '/S /D /St 4'])]
+    #[TestWith(['upper-roman', 'fallback:lower-alpha', 'IV', '/S /D /St 4'])]
+    public function testViewerLabelsCompareBuiltInAndExtendedStylesInEitherOrder(
+        string $base,
+        string $descriptors,
+        string $printed,
+        string $viewer,
+    ): void {
+        foreach ([['Header', $base], [$base, 'Header']] as [$top, $bottom]) {
+            $html = '<style>@counter-style Header {system:extends '.$base.';'.$descriptors.'}'
+                .'@page {counter-set:page 4;@top-left {content:counter(page,'.$top.')}'
+                .'@bottom-right {content:counters(page,".",'.$bottom.')}}</style>X';
+            $bytes = Pdf::html($html)->output();
+            self::assertSame(2, substr_count($bytes, '<'.bin2hex($printed).'> Tj'));
+            self::assertStringContainsString('/PageLabels << /Nums [0 << '.$viewer.' >>] >>', $bytes);
+        }
+    }
+
     public function testTheLastActiveBaseSuppliesEveryUnspecifiedDescriptor(): void
     {
         $css = '@counter-style A {system:extends B;pad:4 X}'
@@ -192,6 +249,8 @@ final class ExtendedCounterStyleTest extends TestCase
     #[TestWith(['system:extends A B'])]
     #[TestWith(['system:extends "A"'])]
     #[TestWith(['system:extends initial'])]
+    #[TestWith(['system:extends disc'])]
+    #[TestWith(['system:extends lower-greek;system:extends decimal'])]
     #[TestWith(['system:extends none'])]
     #[TestWith(['system:extends 9C'])]
     #[TestWith(['system:extends other;symbols:X'])]

@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Tests;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Paper;
@@ -25,8 +26,7 @@ final class FlowRootTest extends PaginationTestCase
         self::assertSame(1, preg_match('~<span [^>]+border:3px[^>]*>.*?</span>~s', $input, $box));
         self::assertSame(1, preg_match('~<div [^>]+border:3px[^>]*></div>~', $reference, $expected));
 
-        // The marker needs a line box and must fit within the last box's fixed height.
-        // The test uses a 10-pixel line height.
+        // The line containing the marker must fit within the box's fixed 10-pixel height.
         $css = 'body {padding-left:100px; font:10px/1 monospace}';
         if ($suffix !== '') {
             self::assertSame(1, preg_match('/\.li \{[^}]+}/', $input, $style));
@@ -67,6 +67,31 @@ final class FlowRootTest extends PaginationTestCase
         self::assertSame(Pdf::html('<p>Pick<br>Pack<br>Ship</p>')->output(), Pdf::html($html)->output());
     }
 
+    public function testGeneratedFlowRootStartsANewSheetWithItsRunningTitle(): void
+    {
+        $css = '@page {size:200px 120px;margin:24px 12px;@top-center {content:string(t)}} @page :left {height:80px}'
+            .'span {string-set:t content()} span::before {content:"A";break-before:page;break-inside:avoid}'
+            .'span::before {display:flow-root}';
+        $body = '<p>Intro<span>Book</span></p>';
+        $flow = Flow::read('<style>'.$css.'</style>'.$body, new Paper());
+        self::assertTrue($flow->needsSectionPlan());
+        self::assertNotNull($flow->withoutAvoidance());
+        $this->assertPdfPages($css, $body, ['Intro', 'ABookBook']);
+    }
+
+    public function testScreenOnlyGeneratedFlowRootLeavesPrintLayoutUnchanged(): void
+    {
+        $screen = '<style media="screen">p::before {padding:2px;content:"Code";display:flow-root!important;display:inline}</style>';
+        self::assertSame(Pdf::html('<p>Text</p>')->output(), Pdf::html($screen.'<p>Text</p>')->output());
+    }
+
+    public function testFlowRootInsideATermKeepsOneLabel(): void
+    {
+        $html = '<dl><dt>A<em style="display:flow-root">B</em>C<dd>D</dl>';
+        self::assertSame(['Document', ['L', ['LI', ['Lbl', 'P', 'P', 'P'], ['LBody', 'P']]]],
+            $this->structure(Pdf::html($html)->output(), [4]));
+    }
+
     public function testWinningFlowRootValueControlsAutomaticSteps(): void
     {
         $css = 'li {display:flow-root list-item} .plain {display:block flow-root}';
@@ -103,6 +128,16 @@ final class FlowRootTest extends PaginationTestCase
         }
         $rules = '<style>'.$css.'</style>';
         self::assertSame(Pdf::html($rules.$boxes[1])->output(), Pdf::html($rules.$boxes[0])->output());
+    }
+
+    #[TestWith(['html {display:flow-root list-item}'])]
+    #[TestWith(['p::before {content:"A";display:inline flow-root list-item}'])]
+    #[TestWith(['p::after {display:flow-root;padding:2px} p::after {display:inline}'])]
+    #[TestWith(['br {display:flow-root}'])]
+    public function testRejectsUnsupportedFlowRootTargets(string $css): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style>'.$css.'</style><p>A<br>B</p>');
     }
 
     #[TestWith(['float:left'])]

@@ -42,7 +42,7 @@ final class Tokenizer
             }
             if (($before === '.' && preg_match('/\d/', $after))
                 || ($after === '.' && preg_match('/\d/', $css[$end + 1] ?? ''))) {
-                return ' ';
+                return $strings === null ? ' ' : "\v";
             }
 
             if ($before === '.' || $before === ':' || in_array($after, ['.', '#', ':', '['], true)) {
@@ -56,6 +56,13 @@ final class Tokenizer
         }
 
         return trim(str_replace("\f", " ", $clean));
+    }
+
+    public static function restore(string $source, array $strings): string
+    {
+        return preg_replace_callback('/\x1f(\d+)\x1f/',
+            static fn (array $match) => json_encode($strings[$match[1]], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            str_replace("\v", '/**/', $source)) ?? throw new InvalidArgumentException('Invalid CSS rule.');
     }
 
     private static function stringValue(string $raw): string

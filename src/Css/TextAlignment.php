@@ -12,10 +12,9 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public ?TextSpacing $wordSpacing = null,
-        public ?TextSpacing $letterSpacing = null,
+        public int|TextSpacing $wordSpacing = 0,
+        public int|TextSpacing $letterSpacing = 0,
         public bool $anywhere = false,
-        public ?ComputedFont $indentFont = null,
     ) {}
 
     public function forChild(array $style): self
@@ -24,17 +23,25 @@ final readonly class TextAlignment
         $last = $style['text-align-last'] ?? $this->last;
         $method = $style['text-justify'] ?? $this->method;
         $font = $style['font'] ?? $this->font;
-        // A child inherits its parent's computed length regardless of font. Percentages resolve against the child's width.
         $indent = $style['text-indent'] ?? $this->indent;
-        $indentFont = isset($style['text-indent']) ? $font : $this->indentFont;
-        $word = isset($style['word-spacing']) ? $style['word-spacing']->declaredOn($font) : $this->wordSpacing;
-        $letter = isset($style['letter-spacing']) ? $style['letter-spacing']->declaredOn($font) : $this->letterSpacing;
+        $word = $style['word-spacing'] ?? $this->wordSpacing;
+        $letter = $style['letter-spacing'] ?? $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
-            && $word === $this->wordSpacing && $letter === $this->letterSpacing && $anywhere === $this->anywhere
-            && $font === $this->font && $indentFont === $this->indentFont
-            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere, $indentFont);
+            && $word === $this->wordSpacing && $letter === $this->letterSpacing
+            && $anywhere === $this->anywhere && $font === $this->font
+            ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere);
+    }
+
+    public function wordSpacingAt(int $sizePx): int
+    {
+        return is_int($this->wordSpacing) ? $this->wordSpacing : $this->wordSpacing->resolvePercentage($sizePx);
+    }
+
+    public function letterSpacingAt(int $sizePx): int
+    {
+        return is_int($this->letterSpacing) ? $this->letterSpacing : $this->letterSpacing->resolvePercentage($sizePx);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array
