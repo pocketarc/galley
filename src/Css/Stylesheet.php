@@ -884,6 +884,10 @@ final class Stylesheet
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent || $value instanceof LengthSum) {
                 $value = $value->computed($font, $this->rootFont, $paper);
+                // CSS clamps negative calculations to zero and rejects negative literals.
+                if ($name === 'tab-size' && is_int($value)) {
+                    $value = max(0, $value);
+                }
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;
                 continue;

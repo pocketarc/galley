@@ -218,6 +218,12 @@ final class Length
         return $this->sign * ($scaled / $divisor);
     }
 
+    public static function spaces(LengthScale $scale): self
+    {
+        return $scale->sign < 0 ? new self('0', '', 'number')
+            : new self("{$scale->numerator}", '', 'number', denominator: $scale->denominator);
+    }
+
     public function tabInterval(int $spaceAdvance): int
     {
         return $spaceAdvance === 0 ? 0 : $this->scaled($spaceAdvance, 1, self::MAX_PIXELS * 1000,

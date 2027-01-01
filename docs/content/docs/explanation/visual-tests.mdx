@@ -196,6 +196,8 @@ sources:
   - proof/fixtures/preformatted-ref.html
   - proof/fixtures/tab-size-print.html
   - proof/fixtures/tab-size-ref.html
+  - proof/fixtures/calculated-tabs-print.html
+  - proof/fixtures/calculated-tabs-ref.html
   - proof/fixtures/relational-selectors-print.html
   - proof/fixtures/relational-selectors-ref.html
   - proof/fixtures/root-line-height-print.html
@@ -1554,7 +1556,15 @@ In `tab-size-print.html`, each row contains two letters, each preceded by a tab.
 
 The second row uses six spaces per stop, the fourth uses two and a half and the last uses zero. The reference sets each row's left margin and the gap between the letters separately. The last row should look exactly like `IJ` with no tabs.
 
-PHPUnit also reads nine parsing examples and three [tab layout tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/tab-size). The number and length tests use the original tab and CSS declaration. PHPUnit measures the highlight over that tab in Courier. In the inline example, ten ordinary spaces replace ten nonbreaking spaces. The test checks that the three highlighted letters start at the same position.
+The first two rows of `calculated-tabs-print.html` inherit `calc(5 / 2)`. In 20-pixel Courier, two and a half spaces put the stops at 30 and 60 pixels from the left content edge. Halving the font size in the second row moves the stops to 15 and 30 pixels.
+
+The last two rows inherit `calc(2ch + 6px)` from a section in 20-pixel Courier. In that font, `2ch` measures 24 pixels, so both rows inherit a fixed length of 30 pixels. Even in the smaller type on the last row, the letters stay at 30 and 60 pixels. In `calculated-tabs-ref.html`, left margins and word spacing put the letters at the same positions without tabs.
+
+PHPUnit reads nine `tab-size` parsing examples from WPT. For the five valid values, it measures where a highlighted letter starts after a tab. In 20-pixel Courier, `0` and `0px` leave the letter at the left edge, `2.5` moves it 30 pixels and `10px` moves it 10 pixels. In 20-pixel Times, `calc(2em + 3ex)` moves it 67 pixels because each `ex` measures 9 pixels.
+
+The four invalid values cover negative literals (`-10px` and `-20`) and percentages (`30%` and `calc(40% + 50px)`). PHPUnit puts each declaration in a screen-only rule to check that Galley rejects it even when the rule does not apply to print.
+
+PHPUnit also reads three [tab layout tests from WPT](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/tab-size). The number and length tests use the original tab and CSS declaration. PHPUnit measures the highlight over that tab in Courier. In the inline example, ten ordinary spaces replace ten nonbreaking spaces. The test checks that the three highlighted letters start at the same position.
 
 ## Why the invoice reference uses pixels
 
@@ -2088,7 +2098,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 266 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 267 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2102,7 +2112,7 @@ Proof runs 266 visual comparisons. In 114 of them, both the test and its referen
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 145 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 146 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 

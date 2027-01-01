@@ -54,7 +54,7 @@ final class Declarations
 
             $name = self::physicalDimension(strtolower($parts[1]));
             $value = trim($parts[2]);
-            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent'], true)) {
+            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent', 'tab-size'], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
@@ -840,6 +840,11 @@ final class Declarations
             };
         }
         if ($name === 'tab-size') {
+            if (str_starts_with($value, 'calc(')) {
+                $size = LengthSum::tabSize($value);
+
+                return $size === null ? [] : [$name => $size];
+            }
             $signed = str_starts_with($value, '+') || str_starts_with($value, '-');
             $size = Length::parse($signed ? substr($value, 1) : $value, viewport: true, unitless: true);
 
