@@ -133,6 +133,17 @@ final class PageLabelIndentationTest extends PaginationTestCase
         self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
     }
 
+    #[TestWith(['15% * 2', 76])]
+    #[TestWith(['15% / 2', 61])]
+    #[TestWith(['-15% / 2', 51])]
+    public function testPercentageProductsUseTheFinalWidthOfTheLabel(string $term, int $left): void
+    {
+        [$a, $b] = $this->labels('@top-left {content:"A"; text-indent:calc(1ch/2 + '.$term.')}'
+            .'@top-right {content:"BBB"; text-align:left}');
+        self::assertEquals($left, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+    }
+
     public function testCalculatedIndentsRespectPaddingAndBorders(): void
     {
         $line = $this->label('text-indent:calc(1ch + 25%)',

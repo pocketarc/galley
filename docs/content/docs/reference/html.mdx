@@ -81,6 +81,7 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/LengthScale.php
   - src/Css/LengthSum.php
   - src/Css/SignedLength.php
   - src/Css/MediaFeature.php
@@ -2487,7 +2488,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), positive length or positive percentage | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
-| [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a sum or difference in `calc()` | Inherited from the page |
+| [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
 | [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
 | [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` | `auto` |
@@ -2507,7 +2508,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-transform`](/reference/html/#letter-case) | `none`, `uppercase`, `lowercase` or `capitalize` | Inherited from the page |
 | `vertical-align` | `top`, `middle` or `bottom` within the box | See the table above |
 | [`z-index`](/reference/html/#margin-box-paint-order) | `auto` or a signed integer from `-2147483648` through `2147483647` | `auto` |
-| [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a sum or difference in `calc()` | Inherited from the page |
+| [`word-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
 
 Each margin box has its own alignment. Positions are `left`, `start`, `center`, `right` and `end`. For example, `@top-right` defaults to `right` even when `html`, `body` or `@page` centers the text. Setting `text-align: start` inside `@top-right` puts the label at the left edge of that box.
 
@@ -3550,13 +3551,13 @@ Percentages use the block's own content width on the current sheet. For a 120-pi
 
 A `calc()` expression adds or subtracts lengths and percentages. The function and its units are case-insensitive. In `text-indent: calc(10% + 1ch)`, the `1ch` uses the font where you set the indent. In 20-pixel Courier that adds 12 pixels. A child with a 100-pixel content width inherits that fixed 12-pixel part and recalculates the 10% part as 10 pixels, even if it uses a smaller font.
 
-You can add or subtract up to 32 lengths and percentages in one `calc()`. Each term must have length or percentage type, so write zero with a unit such as `0px`. Put whitespace on both sides of every operator. CSS comments do not provide that whitespace. Each term and the result must resolve to whole pixels from -19,200 through 19,200.
+You can also multiply and divide values. For example, `text-indent: calc(20% / 2 + .5 * 1ch)` indents a 200-pixel block by 26 pixels in 20-pixel Courier. The [calculation rules](#calculations-for-text) also apply to page labels.
 
 Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. For body text, Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
 
 ## Letter and word spacing
 
-Use `letter-spacing` and `word-spacing` on `html`, a [block](#block-layout), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default), a signed [length](/reference/html/#lengths), a signed percentage or a sum or difference in `calc()`. The two properties inherit independently. Use `normal` to reset either adjustment to zero.
+Use `letter-spacing` and `word-spacing` on `html`, a [block](#block-layout), `@page` or a [margin box](/reference/html/#margin-boxes). Each accepts `normal` (the default), a signed [length](/reference/html/#lengths), a signed percentage or a [calculation](#calculations-for-text). The two properties inherit independently. Use `normal` to reset either adjustment to zero.
 
 Galley checks the winning values on each visible block, including empty blocks. Invalid spacing on a parent raises an error even if every child resets that property to `normal`.
 
@@ -3579,7 +3580,7 @@ A percentage uses the font size of the text that inherits it. With `letter-spaci
 
 The percentage must resolve to a whole number of pixels at each size. For example, `10%` of 16 pixels gives 1.6 pixels, which Galley rejects. An unused [`<wbr>`](/reference/html/#optional-line-breaks) leaves the spacing unchanged. Galley rejects declarations of either property on elements with `display: inline`.
 
-For these two properties, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 length or percentage terms joined by `+` or `-`. Leave real whitespace on both sides of each operator. Comments do not count as whitespace, so `calc(1px +/**/.5em)` and `calc(1px -/**/.5em)` are invalid. Give zero a unit, as in `0px`. Each term and the total must resolve to whole pixels between −19,200 and 19,200. Galley rejects multiplication, division, nested functions and parentheses inside the calculation.
+See [Calculations for text](#calculations-for-text) for the supported sums, differences, products and quotients, including their pixel and operand limits.
 
 ```css
 p { font: 20px Courier; word-spacing: calc(1ch - 10%) }
@@ -3607,6 +3608,20 @@ You can set spacing in [viewport units](/reference/html/#viewport-units) on `htm
 Negative values tighten the text. Galley checks the block font and each font used by the inline text. Adding `letter-spacing` to the narrowest character in the font must leave a positive width. Adding both adjustments to the width of a space must leave zero or more pixels. At a font size of 20 pixels, `letter-spacing: -4px` works in Courier. The narrowest character measures 3.6 pixels in Times-Roman and 3.82 pixels in Helvetica and Helvetica-Oblique. All three accept `-3px` and reject `-4px`. At the same size, Times-Italic, Times-Bold, Times-BoldItalic and both bold Helvetica faces accept `-4px` and reject `-5px`.
 
 In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the gap between words. The PDF still contains the space character. Some PDF readers infer word boundaries from the distance between letters, so copying tightly spaced text can join words.
+
+## Calculations for text
+
+For `text-indent`, `letter-spacing` and `word-spacing`, [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. An additive term may be a length or percentage, or a product or quotient containing exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term. Galley evaluates multiplication and division from left to right before addition and subtraction.
+
+| Operator | Rule | Example in 20-pixel Courier |
+| --- | --- | --- |
+| `+` and `-` | Leave genuine whitespace on both sides of every binary `+` or `-` operator. Each additive term needs a length unit or a percentage sign. CSS comments cannot replace this whitespace, including before a decimal factor such as `.5`. | `calc(1ch + 2px)` gives 14 pixels. |
+| `*` | Multiply one length or percentage by a number in either order. Comments may surround the operator. | `calc(.5*2ch)` gives 12 pixels. |
+| `/` | Divide one length or percentage by a nonzero number. Comments may surround the operator. | `calc(1ch / 3)` gives 4 pixels. |
+
+The property names, `calc()` function and its units are case-insensitive. Every term, including each completed product or quotient, and the final sum must resolve to exact whole CSS pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each completed term gives half a pixel, and it rejects a zero divisor. Nested functions and parentheses inside the calculation are unsupported.
+
+Galley stores factors as integer fractions. On 64-bit PHP, at most 18 digits can follow the decimal point in a factor after trailing fractional zeros are removed. All digits of each multiplication or division factor, after the same trailing-zero removal and with the decimal point ignored, must fit in a PHP integer. Every intermediate numerator and denominator must also fit in a PHP integer. The three properties inherit independently. Length terms keep the value computed where they were declared, while percentage terms resolve in the inheriting block or text context described above.
 
 ## Text alignment
 

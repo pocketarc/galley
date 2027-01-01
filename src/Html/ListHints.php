@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Html;
 use Dom\Element;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\CounterStyle;
+use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\ListSymbol;
 
 final class ListHints
@@ -69,13 +70,8 @@ final class ListHints
         if ($value === null || !preg_match('/\A[\x09\x0a\x0c\x0d ]*([+-]?)0*([0-9]++)/', $value, $parts)) {
             return null;
         }
-        $number = filter_var($parts[1].$parts[2], FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => -2147483647 - 1, 'max_range' => 2147483647],
-        ]);
-        if ($number === false) {
-            throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');
-        }
 
-        return $number;
+        return Declarations::signedInteger($parts[1].$parts[2])
+            ?? throw new InvalidArgumentException('Use an integer from -2147483648 to 2147483647 for the list number.');
     }
 }

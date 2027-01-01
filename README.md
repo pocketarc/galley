@@ -260,9 +260,11 @@ On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters.
 
 Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, Galley averages the spacing on both sides to make a 1.5-pixel gap. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
 
-Use `calc()` in `letter-spacing` and `word-spacing` to add or subtract lengths and percentages. You can use up to 32 terms. Each term and the result must resolve to a whole number of pixels.
+Use `calc()` in `text-indent`, `letter-spacing` and `word-spacing` to add or subtract lengths and percentages. You can also multiply by a number or divide by a nonzero number.
 
 In 20-pixel Courier, `1ch` is 12 pixels and `10%` is 2 pixels. With `word-spacing: calc(1ch - 10%)`, Galley adds 10 pixels to each space between words. A child with a 10-pixel font inherits the 12-pixel length. At that size, `10%` is 1 pixel, and Galley adds 11 pixels to each space between words.
+
+Use `word-spacing: calc(0.5 * 2ch)` to add one digit's width to each space. In 20-pixel Courier, that's 12 pixels. You can use up to 32 values in a calculation, counting numbers, lengths and percentages together. Galley evaluates multiplication and division before addition and subtraction. Each product or quotient and the final sum must resolve to whole pixels.
 
 Set `text-align` on `html`, `body` or any block inside `body`. Nested blocks inherit the alignment. Use `left`, `center` or `right` to align each line. For example, use `<p style="text-align: right">Total 42</p>` to align the total with the paragraph's right edge.
 
@@ -691,7 +693,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 265 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
+In 114 of the 266 visual comparisons, Galley uses unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -771,7 +773,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley rejects the 14 valid examples that use `calc()` for this property.
 
-The 265 comparisons consist of 114 WPT pairs, seven WPT inputs with local references, and 144 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+The 266 comparisons consist of 114 WPT pairs, seven WPT inputs with local references and 145 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

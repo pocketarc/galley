@@ -575,8 +575,6 @@ final class TextSpacingTest extends TestCase
     #[TestWith(['calc(1px + )'])]
     #[TestWith(['calc(1px + + 2px)'])]
     #[TestWith(['calc(1px + 3deg)'])]
-    #[TestWith(['calc(1px * 2)'])]
-    #[TestWith(['calc(2em / 2)'])]
     #[TestWith(['calc(calc(1px) - 1px)'])]
     #[TestWith(['calc(1px) calc(2px)'])]
     #[TestWith(['calc(1px + 1.5px)'])]
@@ -643,6 +641,123 @@ final class TextSpacingTest extends TestCase
         $pdf = Pdf::html($html)->output();
         self::assertSame(2, substr_count($pdf, '8.250000 Tw -0.750000 Tc'));
         self::assertSame(2, substr_count($pdf, '7.500000 Tw'));
+    }
+
+    #[TestWith(['1px * 2', 2])]
+    #[TestWith(['2em / 2', 20])]
+    #[TestWith(['0.5*2ch', 12])]
+    #[TestWith(['2 * .5px', 1])]
+    #[TestWith(['1pt * 3', 4])]
+    #[TestWith(['.5 * 2.54cm', 48])]
+    #[TestWith(['1px / .25', 4])]
+    #[TestWith(['1px / 3 * 6', 2])]
+    #[TestWith(['3*2*1ch/2/3', 12])]
+    #[TestWith(['.5 * -20% / -2', 1])]
+    #[TestWith(['-1 * 2px', -2])]
+    #[TestWith(['-2px * -2', 4])]
+    #[TestWith(['-2px / +2', -1])]
+    #[TestWith(['0 * 100%', 0])]
+    #[TestWith(['24px/2/3', 4])]
+    #[TestWith(['12px/**/ * /**/.5', 6])]
+    #[TestWith(['2 /**/ * /**/ 1ch / 3', 8])]
+    #[TestWith(['2px/**// .5', 4])]
+    #[TestWith(['2px / /**/.5', 4])]
+    #[TestWith(['.5/**/ * 2px', 1])]
+    #[TestWith(['1px + /**/.5 * 2px', 2])]
+    #[TestWith(['1px -/**/ .5 * 2px', 0])]
+    #[TestWith([PHP_INT_SIZE === 4 ? '0.000000001*1000000000px' : '0.000000000000000001*1000000000000000000px', 1])]
+    #[TestWith([PHP_INT_MAX.' / '.PHP_INT_MAX.' * 10px', 10])]
+    public function testProductsAndQuotientsResolveToWholePixels(string $expression, int $expected): void
+    {
+        $input = '<p style="font-size:20px;word-spacing:calc('.$expression.')">A B</p>';
+        self::assertEquals($expected, $this->lines($input)[0]->wordSpacingPx);
+    }
+
+    public function testProductsTakePrecedenceOverAdditionAndSubtraction(): void
+    {
+        $html = '<p style="font-size:20px;word-spacing:calc(3px + 2 * 1ch - 12px/3);'
+            .'letter-spacing:calc(8px - 2*3px + 10% / 2)">A B</p>';
+        [$line] = $this->lines($html);
+        self::assertEquals([23, 3], [$line->wordSpacingPx, $line->letterSpacingPx]);
+    }
+
+    #[TestWith(['<p style="word-spacing:calc(1px +/**/.5 * 2px)">A B</p>'])]
+    #[TestWith(['<style>p {letter-spacing:calc(1px -/**/.5 * 2px)}</style><p>AB</p>'])]
+    #[TestWith(['<style>@page {text-indent:calc(2px +/**/.5 * 2px)}</style>X'])]
+    #[TestWith(['<style>@page {@top-left {content:"A B";word-spacing:calc(2px -/**/.5 * 2px)}}</style>X'])]
+    public function testACommentCannotSeparateAnOperatorFromADecimalFactor(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
+    public function testTheChildInheritsTheLengthAndScalesThePercentage(): void
+    {
+        $input = '<style>div {font-size:20px;word-spacing:calc(.5 * 1ch + 20% / 2)} p {font-size:10px}</style>'
+            .'<div>A B<p>C D</p></div>';
+        self::assertEquals([8, 7], array_column($this->lines($input), 'wordSpacingPx'));
+    }
+
+    public function testCalculatedSpacingUsesTheSamePositionsAsPixelValues(): void
+    {
+        $path = __DIR__.'/../proof/fixtures/scaled-text-';
+        $html = file_get_contents($path.'print.html');
+        $ref = file_get_contents($path.'ref.html');
+        self::assertIsString($html);
+        self::assertIsString($ref);
+        $lines = $this->lines($html);
+        self::assertSame([36, 26], array_column($lines, 'leftPx'));
+        self::assertEquals([3, 4], array_column($lines, 'letterSpacingPx'));
+        self::assertEquals([12, 12], array_column($lines, 'wordSpacingPx'));
+        self::assertSame(Pdf::html($ref)->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['1px * 1px'])]
+    #[TestWith(['1px / 1px'])]
+    #[TestWith(['1 / 2px'])]
+    #[TestWith(['2 * 3'])]
+    #[TestWith(['0 * 0'])]
+    #[TestWith(['2 * 0 + 1px'])]
+    #[TestWith(['1px / 0'])]
+    #[TestWith(['0px / -0.0'])]
+    #[TestWith(['1px / 0 * 0'])]
+    #[TestWith(['0 * 1deg'])]
+    #[TestWith(['0 * 1ch * 2%'])]
+    #[TestWith(['1px ** 2'])]
+    #[TestWith(['2 *'])]
+    #[TestWith(['1px * 2 +3px'])]
+    #[TestWith(['1px*2/**/+ 3px'])]
+    #[TestWith(['1px*2 +/**/3px'])]
+    #[TestWith(['1px * - 1'])]
+    #[TestWith(['1px / 2'])]
+    #[TestWith(['1px / 2 + 1px / 2'])]
+    #[TestWith(['1px * 2 + .0'])]
+    #[TestWith(['2 * 19200px'])]
+    public function testInvalidProductsAndQuotients(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<style media="screen">p {letter-spacing:calc('.$value.')}</style>X');
+    }
+
+    #[TestWith(['1px * 1.000000000000000001'])]
+    #[TestWith(['1px / 0.9999999999999999999'])]
+    #[TestWith(['1px * 1000000000000000000 * 1000000000000000000'])]
+    #[TestWith(['1px / 1000000000000000000 / 1000000000000000000'])]
+    #[TestWith([(PHP_INT_SIZE === 4 ? '2147483648' : '9223372036854775808').' / '.PHP_INT_MAX.' * 1px'])]
+    #[TestWith(['9999999999999999999999999px / 2'])]
+    public function testLargeFactorsDoNotRoundToWholePixels(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html('<p style="word-spacing:calc('.$value.')">A B</p>');
+    }
+
+    public function testNumbersCountTowardTheLimitOfThirtyTwoOperands(): void
+    {
+        $product = '2px'.str_repeat('*1', 29).' + 1px/1';
+        $input = '<p style="letter-spacing:calc('.$product.')">AB</p>';
+        self::assertEquals(3, $this->lines($input)[0]->letterSpacingPx);
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html(str_replace($product, $product.'*1', $input));
     }
 
     private function lines(string $html, Font $font = Font::Courier): array

@@ -35,6 +35,7 @@ final class Length
         private readonly string $fraction,
         private readonly string $unit,
         private readonly int $sign = 1,
+        private readonly int $denominator = 1,
     ) {}
 
     public static function parse(
@@ -56,10 +57,38 @@ final class Length
             return null;
         }
 
-        $unit = strtolower($parts[2] ?? '');
-        $absolute = isset(self::PIXELS_PER_UNIT[$unit]);
-        $unit = match (true) {
-            $absolute, in_array($unit, [
+        $unit = self::unit(strtolower($parts[2] ?? ''), $percentage, $viewport, $unitless);
+        if ($unit === null) {
+            return null;
+        }
+        $number = explode('.', $parts[1], 2);
+        $length = new self(ltrim($number[0], '0') ?: '0', rtrim($number[1] ?? '', '0'), $unit, $sign);
+        if (isset(self::PIXELS_PER_UNIT[$unit])) {
+            $length->resolve();
+        }
+
+        return $length;
+    }
+
+    public static function fromProduct(LengthScale $scale, string $unit, bool $viewport): ?self
+    {
+        $unit = self::unit($unit, true, $viewport, false);
+        if ($unit === null) {
+            return null;
+        }
+        // Check the complete product before adding it to the sum. Multiplying a fractional length can yield a whole number of pixels.
+        $length = new self("{$scale->numerator}", '', $unit, $scale->sign, $scale->denominator);
+        if (isset(self::PIXELS_PER_UNIT[$unit])) {
+            $length->resolve();
+        }
+
+        return $length;
+    }
+
+    private static function unit(string $unit, bool $percentage, bool $viewport, bool $unitless): ?string
+    {
+        return match (true) {
+            isset(self::PIXELS_PER_UNIT[$unit]), in_array($unit, [
                 'em', 'rem', 'lh', 'rlh', 'ch', 'rch', 'ex', 'rex', 'cap', 'rcap', 'ic', 'ric',
             ], true) => $unit,
             $unitless && $unit === '' => 'number',
@@ -67,16 +96,6 @@ final class Length
             $viewport => self::viewportUnit($unit),
             default => null,
         };
-        if ($unit === null) {
-            return null;
-        }
-        $number = explode('.', $parts[1], 2);
-        $length = new self(ltrim($number[0], '0') ?: '0', rtrim($number[1] ?? '', '0'), $unit, $sign);
-        if ($absolute) {
-            $length->resolve();
-        }
-
-        return $length;
     }
 
     private static function viewportUnit(string $unit): ?string
@@ -118,7 +137,8 @@ final class Length
 
     public function key(): string
     {
-        return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction.$this->unit;
+        return $this->key ??= ($this->sign < 0 && !$this->isZero() ? '-' : '').$this->whole.'.'.$this->fraction
+            .$this->unit.($this->denominator === 1 ? '' : '/'.$this->denominator);
     }
 
     public static function checkFontSize(int $fontSizePx): void
@@ -220,6 +240,13 @@ final class Length
 
     private function product(int|float $basis, int|float $limit, string $error): int|float
     {
+        if ($this->denominator !== 1) {
+            // A reduced fraction yields a whole number of pixels only if the basis is divisible by its denominator.
+            if (is_int($basis) ? $basis % $this->denominator !== 0 : fmod($basis, $this->denominator) !== 0.0) {
+                throw new InvalidArgumentException($error);
+            }
+            $basis /= $this->denominator;
+        }
         if ($basis <= 0 || !is_numeric($this->whole) || $this->whole > $limit / $basis) {
             throw new InvalidArgumentException($error);
         }

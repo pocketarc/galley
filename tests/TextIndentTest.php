@@ -251,6 +251,7 @@ final class TextIndentTest extends TestCase
     #[TestWith(['calc(19200px + 1%)', 'calc(19200px - 1%)'])]
     #[TestWith(['calc(19200px + 1%)', 'calc(1px + 1%)'])]
     #[TestWith(['calc(1px + 1% + 0.5%)', 'calc(1px + 1% + 2%)'])]
+    #[TestWith(['calc(1% / 2)', 'calc(1% * 1)'])]
     public function testEmptySiblingsValidateEveryDistinctSum(string $invalid, string $valid): void
     {
         $html = 'A<div style="width:100px;break-before:page"><p style="text-indent:'.$invalid.'"></p>'
