@@ -18,9 +18,9 @@ use PocketArc\Galley\Pdf;
 
 final class RootLineHeightTest extends PaginationTestCase
 {
-    #[TestWith(['valid', 8, 4])]
+    #[TestWith(['valid', 8, 5])]
     #[TestWith(['invalid', 8, 0])]
-    #[TestWith(['computed', 15, 5])]
+    #[TestWith(['computed', 15, 7])]
     public function testUpstreamLineHeightExamples(string $kind, int $count, int $supported): void
     {
         $html = file_get_contents(__DIR__.'/../proof/wpt/css/css-inline/parsing/line-height-'.$kind.'.html');
@@ -38,7 +38,8 @@ final class RootLineHeightTest extends PaginationTestCase
         foreach ($cases as $case) {
             $value = $case[1];
             $input = '<html style="font-size:'.$size.'px; line-height:'.$value.'">Text</html>';
-            if ($kind === 'invalid' || in_array($value, ['0', '0px', '0%', '0.5%'], true) || str_starts_with($value, 'calc(')) {
+            if ($kind === 'invalid' || in_array($value, ['0', '0px', '0%', '0.5%', 'calc(10px - 0.5em)'], true)
+                || str_contains($value, 'sign(')) {
                 try {
                     Flow::read($input, new Paper());
                     self::fail('Unexpected support for line-height: '.$value);
@@ -50,6 +51,7 @@ final class RootLineHeightTest extends PaginationTestCase
             $expected = match ($value) {
                 'normal' => $kind === 'computed' ? 50 : 20,
                 '10px' => 10,
+                'calc(200% + 10px)' => $kind === 'computed' ? 90 : 42,
                 default => $kind === 'computed' ? intval($case[2]) : 32,
             };
             self::assertSame($expected, Flow::read($input, new Paper())->lineHeightPx, $value);

@@ -610,6 +610,8 @@ Use `ex` for the current font's x-height and `cap` for the height of its capital
 
 Set `:root { line-height: 1.5 }` to adjust line spacing for body text and page labels. At the default font size of 16 pixels, the line height is 24 pixels. At that font size, `150%`, `1.5em` and `24px` give you the same spacing. An explicit line height must resolve to a positive whole number of pixels. Use `normal` for the default line height. Galley multiplies the font size by 1.25 and rounds the result up to a whole pixel.
 
+If the parent's font size is 20 pixels, `font: calc(50% + 2px)/calc(100% + 4px) Courier` sets the font size to 12 pixels and the line height to 16 pixels. Children inherit the 16-pixel line height. To scale the line height with each child's font size, use a unitless number such as `line-height: calc(3 / 2)`.
+
 Use `lh` and `rlh` to specify block sizes and page margins in lines of text. One `lh` is the element's line height. One `rlh` is the root element's line height. When both are 24 pixels, `min-height: 3lh` gives the block a minimum height of 72 pixels. With `@page { margin: 1rlh }`, each page has a 24-pixel margin on every side. In media queries, Galley uses the initial line height of 20 pixels for both units. Galley uses the same value for both units in the root element's `font-size` and `line-height` properties.
 
 For block dimensions, `100vw` and `100vi` equal the first sheet's printable width. `100vh` and `100vb` equal its printable height. Use `50vmin` for half the shorter side of the printable area and `50vmax` for half the longer side. These lengths stay the same even if a later sheet has a different size. In print, the small, large and dynamic variants of each viewport unit equal the base unit. For example, `svh`, `lvh` and `dvh` all equal `vh`.
@@ -697,7 +699,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Galley uses unmodified test and reference files from the Web Platform Tests (WPT) for 114 of its 268 visual comparisons.
+For 114 of its 269 visual comparisons, Galley uses unmodified test and reference files from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -777,7 +779,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-The 268 comparisons include 114 WPT pairs, seven WPT inputs with local references, and 147 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+The 269 comparisons include 114 WPT pairs, seven WPT inputs with local references, and 148 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

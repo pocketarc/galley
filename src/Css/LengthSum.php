@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Paper;
 
 final readonly class LengthSum
@@ -77,32 +78,32 @@ final readonly class LengthSum
         return new self($terms);
     }
 
-    public static function tabSize(string $value): self|Length|null
+    public static function lengthOrNumber(string $value, bool $viewport, bool $percentage): self|Length|null
     {
-        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')') || str_contains($value, '%')) {
+        if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
             return null;
         }
-        if (preg_match('/[a-z]/', substr($value, 5, -1))) {
-            return self::parse($value, viewport: true);
+        if (preg_match('/[a-z%]/', substr($value, 5, -1))) {
+            return self::parse($value, $viewport, $percentage);
         }
         $groups = self::groups($value);
         if ($groups === null) {
             return null;
         }
-        // Keep fractional values exact until the block font and spacing determine the width of a space.
-        $spaces = new LengthScale(0);
+        // Rounding fractions before the font size or space width is known can change the final pixel value.
+        $number = new LengthScale(0);
         foreach ($groups as [$sign, $parts]) {
             $product = self::product($parts);
             if ($product === null) {
                 return null;
             }
-            $spaces = $spaces->plus($product[0], $sign);
-            if ($spaces === null) {
+            $number = $number->plus($product[0], $sign);
+            if ($number === null) {
                 return null;
             }
         }
 
-        return Length::spaces($spaces);
+        return Length::multiplier($number);
     }
 
     private static function groups(string $value): ?array
@@ -154,6 +155,26 @@ final readonly class LengthSum
         }
 
         return [$scale, $unit];
+    }
+
+    public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
+    {
+        $total = $this->fixedPx;
+        foreach ($this->terms as [$sign, $term]) {
+            $total += $sign * $term->resolve(
+                $size,
+                percentOf: $size,
+                lineHeightPx: $lineHeight,
+                font: $face,
+                rootFont: $root?->face,
+                rootFontSizePx: $root?->sizePx,
+                rootLineHeightPx: $root?->lineHeightPx,
+            );
+        }
+
+        self::check($total);
+
+        return $total;
     }
 
     public function computed(ComputedFont $font, ComputedFont $root, ?Paper $viewport = null): int|self

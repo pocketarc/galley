@@ -218,7 +218,7 @@ final class Length
         return $this->sign * ($scaled / $divisor);
     }
 
-    public static function spaces(LengthScale $scale): self
+    public static function multiplier(LengthScale $scale): self
     {
         return $scale->sign < 0 ? new self('0', '', 'number')
             : new self("{$scale->numerator}", '', 'number', denominator: $scale->denominator);

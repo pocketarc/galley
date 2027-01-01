@@ -18,6 +18,8 @@ sources:
   - proof/fixtures/clip-margin-ref.html
   - proof/fixtures/calculated-clip-print.html
   - proof/fixtures/calculated-clip-ref.html
+  - proof/fixtures/calculated-fonts-print.html
+  - proof/fixtures/calculated-fonts-ref.html
   - proof/fixtures/flow-root-print.html
   - proof/fixtures/flow-root-ref.html
   - proof/fixtures/root-sizing-print.html
@@ -1716,7 +1718,9 @@ The body uses 16-pixel Times Italic on 24-pixel lines. The heading uses 24-pixel
 
 Each property takes part in the cascade separately. For example, `font-weight: bold; font: 16px serif` resets the weight to `normal`. Reversing the declarations keeps the bold weight. Adding `!important` to `font` makes all five properties important, including the ones it resets.
 
-The size can be a length, a percentage or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
+The size can be a length, a percentage, a [calculation](#calculations-for-text) or a [font size keyword](/reference/html/#font-size-keywords). Galley rejects system fonts such as `menu`, small caps and condensed or expanded widths.
+
+In `font: calc(50% + 2px)/calc(3 / 2) Courier`, the slash between the calculations separates the size from the line height. The slash inside the second calculation means division. With a 20-pixel parent font, this sets 12-pixel Courier on 18-pixel lines.
 
 ## Font resets and inheritance
 
@@ -1884,6 +1888,8 @@ A unitless number scales with each block's own font size. A percentage or length
 
 In `font-size`, a percentage and local units such as `em` and `ch` use the parent's font. In `line-height`, they use the block's own font. The unit `lh` uses the parent's line height in both properties. Root units such as `rem`, `rch` and `rlh` keep their root values.
 
+These rules also apply inside `calc()`. With a 20-pixel parent font, `font-size: calc(50% + 2px)` gives 12 pixels. On the same element, `line-height: calc(100% + 4px)` gives 16 pixels. Each child inherits that 16-pixel height even when its font size changes.
+
 Explicit sizes and line heights must resolve to positive whole pixels. For example, a 15-pixel paragraph inheriting `line-height: 1.5` would need a 22.5-pixel line. Galley rejects that combination.
 
 ## Font size keywords
@@ -1969,7 +1975,7 @@ Galley uses the built-in faces at their original slant. It rejects angles such a
 
 ## Root font size
 
-On `html`, `font-size` sets the default size for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a [keyword](/reference/html/#font-size-keywords), a positive length or a positive percentage. The default is `medium` (16 pixels). The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
+On `html`, `font-size` sets the default size for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It takes a [keyword](/reference/html/#font-size-keywords), a positive length or percentage, or a [calculation](#calculations-for-text) such as `calc(100% + 4px)`. The default is `medium` (16 pixels). The rules `:root { font-size: 125% }` and `html { font-size: 1.25rem }` each set the root size to 20 pixels. The inline style `<html style="font-size: 1.25em">` has the same effect.
 
 `body` and pages without a size override use the winning root font size even if they appear earlier. For example, `:root { font-size: 1lh }` uses the initial line height of 20 pixels to set the font size. With normal line spacing, `@page { margin: 1lh 2em }` gives 25-pixel top and bottom margins and 40-pixel side margins. In a media query, `1lh` still means 20 pixels and `2em` still means 32 pixels.
 
@@ -1977,7 +1983,9 @@ On `html`, `font-size` sets the default size for [blocks](/reference/html/#block
 
 On `html` or `:root`, `line-height` sets the default line height for [blocks](/reference/html/#block-font-size-and-line-height) and [page labels](/reference/html/#font-size-and-line-height-in-page-margins). It leaves character widths unchanged.
 
-The default, `normal`, is 1.25 times the root font size, rounded up to a whole pixel. You can also give a positive number, percentage or length. Numbers and percentages multiply the root font size. At the default font size of 16 pixels, `1.5`, `150%`, `1.5em` and `24px` all give a 24-pixel line.
+The default, `normal`, is 1.25 times the root font size, rounded up to a whole pixel. You can also give a positive number, percentage or length directly or with [`calc()`](#calculations-for-text). Numbers and percentages multiply the root font size. At the default font size of 16 pixels, `1.5`, `150%`, `1.5em` and `24px` all give a 24-pixel line.
+
+Only a unitless number passes down as a multiplier. With a 20-pixel root font, `line-height: calc(3 / 2)` gives the root a 30-pixel line. A child with a 10-pixel font inherits the multiplier of 1.5 and gets a 15-pixel line. With `line-height: calc(100% + 10px)` on the root, the child inherits the computed height of 30 pixels.
 
 An explicit value must resolve to a whole number of pixels from 1 through 19,200. For example, at `17px`, `line-height: 1.5` gives 25.5 pixels and Galley rejects it. A line height smaller than the font size can make the text overlap or extend beyond the sheet.
 
@@ -2442,7 +2450,7 @@ In page dimensions, margins, padding, borders and outlines, `ch`, `ex` and `cap`
 
 ### Font size and line height in page margins
 
-`@page` and each margin box accept `font-size` and `line-height`. Both inherit from the parent unless you override them. The parent of a page is the root element. The parent of a margin box is its page.
+`@page` and each margin box accept `font-size` and `line-height`. Both inherit from the parent unless you override them. The parent of a page is the root element. The parent of a margin box is its page. With a 16-pixel page font, `font-size: calc(1em - 4px)` in a margin box sets its label in 12-pixel type.
 
 ```css
 html { font-size: 20px; line-height: 1.5 }
@@ -2492,11 +2500,11 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | `color` | One [color](/reference/html/#color) | The text color of `@page` |
 | [`font`](/reference/html/#font-shorthand) | Size and family, with optional style, weight and line height | Inherits each property from the page |
 | [`font-family`](/reference/html/#root-font-family) | A list with at least one available family | Page family |
-| [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), positive length or positive percentage | Page font size |
+| [`font-size`](/reference/html/#font-size-and-line-height-in-page-margins) | A [keyword](/reference/html/#font-size-keywords), a positive length or percentage, or a [calculation](#calculations-for-text) | Page font size |
 | [`font-style`](/reference/html/#font-style) | `normal`, `italic` or `oblique` | Page style |
 | [`font-weight`](/reference/html/#font-weight) | A number from 1 to 1000, `normal`, `bold`, `bolder` or `lighter` | Page weight |
 | [`letter-spacing`](/reference/html/#letter-and-word-spacing) | `normal`, a signed length, a signed percentage or a [calculation](#calculations-for-text) | Inherited from the page |
-| [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, positive number, length or percentage | Inherited from the page |
+| [`line-height`](/reference/html/#font-size-and-line-height-in-page-margins) | `normal`, a positive number, length or percentage, or a [calculation](#calculations-for-text) | Inherited from the page |
 | [`box-sizing`](/reference/html/#margin-box-size-limits) | `content-box` or `border-box` | `content-box` |
 | [`width`, `height`](/reference/html/#margin-box-dimensions) | One nonnegative length, a percentage or `auto` | `auto` |
 | [`min-width`, `min-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `auto` | `auto` |
@@ -3626,9 +3634,11 @@ In 20-pixel Courier, `word-spacing: -12px` with normal letter spacing closes the
 
 ## Calculations for text
 
-For `text-indent`, `letter-spacing`, `word-spacing` and [`tab-size`](#tab-stops), [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
+For `font-size`, `line-height`, `text-indent`, `letter-spacing`, `word-spacing` and [`tab-size`](#tab-stops), [`calc()`](https://www.w3.org/TR/css-values-4/#calc-func) accepts up to 32 operands in total. The property names, function name and units are case-insensitive. Galley evaluates multiplication and division from left to right before addition and subtraction. Nested functions and parentheses inside the calculation are unsupported.
 
-For indentation and spacing, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
+For `font-size`, indentation and spacing, each additive term must be a length or percentage. A product or quotient must contain exactly one length or percentage and numbers for the other factors. Write zero with a unit such as `0px` when it is a term.
+
+For `line-height`, each term must be a length or percentage unless the whole expression uses only numbers. Galley rejects mixed sums such as `calc(1.5 + 0px)`. Neither `font-size` nor `line-height` accepts [viewport units](#viewport-units).
 
 For `tab-size`, every term must be a length or the entire expression must use only numbers. Percentages are invalid. A unitless zero counts as a number, so `calc(1em + 0px)` and `calc(2 + 0)` are valid.
 
@@ -3638,11 +3648,15 @@ For `tab-size`, every term must be a length or the entire expression must use on
 | `*` | Multiply two numbers or multiply a length or percentage by a number in either order. Comments may surround the operator. | `calc(.5*2ch)` gives 12 pixels. |
 | `/` | Divide a number, length or percentage by a nonzero number. Comments may surround the operator. | `calc(1ch / 3)` gives 4 pixels. |
 
-In a length or percentage calculation, every term, including each completed product or quotient, and the final sum must resolve to exact whole CSS pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each completed term gives half a pixel. For a numeric `tab-size`, only the [resulting interval](#tab-stops) needs to resolve to a multiple of 0.001 pixels.
+In a length or percentage calculation, every term, including each completed product or quotient, and the final sum must resolve to exact whole CSS pixels from −19,200 through 19,200. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2 + 1px / 2)` because each completed term gives half a pixel.
 
-Galley stores multiplication and division factors and all operands in numeric `tab-size` calculations as integer fractions. After Galley removes trailing fractional zeros, each factor or numeric operand may have up to 18 decimal places on 64-bit PHP. Its digits before and after the decimal point, taken together, must fit in a PHP integer. Every intermediate numerator and denominator must also fit in a PHP integer.
+A calculated font size or line height must resolve to a whole number of pixels from 1 through 19,200. For a unitless `line-height`, this limit applies after Galley multiplies the result by the font size. For a numeric `tab-size`, only the [resulting interval](#tab-stops) needs to resolve to a multiple of 0.001 pixels.
 
-The four properties inherit independently. Length terms keep the value computed where they were declared, while percentage terms resolve in the inheriting block or text context described above. A numeric `tab-size` stays a number of spaces.
+Galley stores multiplication and division factors and all operands in numeric `line-height` and `tab-size` calculations as integer fractions. After Galley removes trailing fractional zeros, each factor or numeric operand may have up to 18 decimal places on 64-bit PHP. Its digits before and after the decimal point, taken together, must fit in a PHP integer. Every intermediate numerator and denominator must also fit in a PHP integer.
+
+The six properties inherit independently. Children inherit the computed font size in pixels. For [`line-height`](#root-line-height), they inherit `normal`, a unitless multiplier or the computed height in pixels.
+
+For indentation and spacing, length terms keep the value computed where they were declared, while percentage terms resolve in the inheriting block or text context described above. A numeric `tab-size` stays a number of spaces. A `tab-size` length keeps its computed pixel value.
 
 ## Text alignment
 
