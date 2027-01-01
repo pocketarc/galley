@@ -227,6 +227,43 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 100, 0, borderTopPx: 5, borderBottomPx: 5)], $pdf->papers);
     }
 
+    #[TestWith(['border-block:solid calc(10px)', 'height:10vh;padding-block:4px'])]
+    #[TestWith(['border-inline:solid calc(10px)', 'height:10vw;padding-block:5px'])]
+    #[TestWith(['border-bottom:double calc(20px)', 'height:30px;max-height:10vb;padding-block:4px'])]
+    #[TestWith(['border-left:solid calc(20px)', 'height:0;min-height:10vi;padding-block:5px'])]
+    #[TestWith(['border-inline:solid calc(20px)', 'height:10vmin;padding-block:4px'])]
+    #[TestWith(['border-inline:solid calc(20px)', 'height:10vmax;padding-block:5px'])]
+    public function testPageBordersCanCauseACycleThroughViewportUnits(string $page, string $size): void
+    {
+        $css = self::SHEET.'@page Label {'.$page.'} div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    public function testPageBordersCanCauseACycleThroughViewportPadding(): void
+    {
+        $css = self::SHEET.'@page {border-inline:solid calc(10px)} @page Label {border:none}'
+            .'section {height:12px;box-sizing:border-box;padding-block:5vw}'
+            .'div {height:100%} p {page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div><p></p></div></section>');
+    }
+
+    #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px'])]
+    #[TestWith(['size:100px 100px;border-block:solid calc(10px)', 'height:10vw;padding-block:5px'])]
+    #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:10vmin;padding-block:4px'])]
+    #[TestWith(['size:100px 80px;border-block:solid calc(10px)', 'height:10vmax;padding-block:5px'])]
+    public function testPageBordersOnTheOtherAxisDoNotCauseACycle(string $page, string $size): void
+    {
+        $css = self::SHEET.'@page Label {'.$page.'} div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
+    }
+
     public function testAnEmptyGeneratedBlockUsesTheNamedSheetsPrintableHeight(): void
     {
         $css = self::SHEET.'@page Tall {size:120px 140px;margin:10px}'

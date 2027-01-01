@@ -755,7 +755,9 @@ final class Stylesheet
     {
         $paper = $this->paperFor($name, 0);
 
-        return [$paper->printableHeightPx, $this->mayHavePageBorder ? [$paper->borderTopPx + $paper->borderBottomPx] : []];
+        $borders = $this->mayHavePageBorder ? ['page' => $paper->borderTopPx + $paper->borderBottomPx] : [];
+
+        return [$paper->printableHeightPx, $borders];
     }
 
     public function firstPageContext(
@@ -783,6 +785,9 @@ final class Stylesheet
         $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
         $viewportBorder = false;
         foreach (['top', 'bottom'] as $side) {
+            if (!$borderBox) {
+                unset($style['padding-'.$side]);
+            }
             $width = 'border-'.$side.'-width';
             if (!$borderBox || !self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
                 unset($style[$width], $style['border-'.$side.'-style']);
@@ -790,22 +795,31 @@ final class Stylesheet
                 $viewportBorder = true;
             }
         }
-        $viewport = array_any($style, static fn (array $pair) =>
-            ($pair[1] instanceof Length || $pair[1] instanceof LengthSum) && $pair[1]->usesViewport());
+        $viewportLengths = [];
+        foreach ($style as $property => [, $length]) {
+            // A block's border width can stay at zero even when the viewport changes.
+            if (!str_starts_with($property, 'border-') && $length instanceof Length
+                && ($unit = $length->viewportUnit()) !== null) {
+                $viewportLengths[$unit] = $length;
+            }
+        }
 
         // An empty block can name the first page only if it generates a row.
         // Its height may depend on the candidate page's dimensions.
-        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewport, $viewportBorder): array {
+        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewportLengths, $viewportBorder): array {
             static $page = null, $content = [];
             if ($page !== $name) {
-                $paper = $viewport ? $this->paperFor($name, 0) : $this->defaults;
+                $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
                 $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
                 [$basis, $borders] = $parent === null ? [null, []] : $parent($name);
+                if ($this->mayHavePageBorder && $viewportLengths !== []) {
+                    $borders['viewport'] = $viewportLengths + ($borders['viewport'] ?? []);
+                }
                 if ($viewportBorder) {
                     // With percentage heights, equal total border widths can yield different child heights
                     // depending on which ancestor has the border.
                     $vertical = ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
-                    $borders = [$vertical, $borders];
+                    $borders['blocks'] = [$vertical, $borders['blocks'] ?? []];
                 }
                 $content = [new BlockHeight($values, $basis)->height ?? 0, $borders];
                 $page = $name;
@@ -887,15 +901,23 @@ final class Stylesheet
 
             return false;
         }
-        if ($height === 0 && $borders !== []) {
-            $this->needsViewportCheck = true;
-            if ($firstPage !== null && $firstPage !== $pageName) {
-                [$replacementHeight, $replacementBorders] = $parentHeight($firstPage);
-                return $replacementHeight > 0 && $replacementBorders !== $borders;
-            }
+        if ($height > 0 || $borders === []) {
+            return $height > 0;
+        }
+        $this->needsViewportCheck = true;
+        if ($firstPage === null || $firstPage === $pageName) {
+            return false;
+        }
+        [$replacementHeight, $replacementBorders] = $parentHeight($firstPage);
+        if ($replacementHeight === 0) {
+            return false;
+        }
+        if ($replacementBorders !== $borders) {
+            return true;
         }
 
-        return $height > 0;
+        return array_any($borders['viewport'] ?? [], fn (Length $length) =>
+            $length->viewportBorderChanged($this->paperFor($pageName, 0), $this->paperFor($firstPage, 0)));
     }
 
     public function properties(

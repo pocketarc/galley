@@ -93,12 +93,12 @@ final class Length
             ], true) => $unit,
             $unitless && $unit === '' => 'number',
             $percentage && $unit === '%' => '%',
-            $viewport => self::viewportUnit($unit),
+            $viewport => self::normalizeViewportUnit($unit),
             default => null,
         };
     }
 
-    private static function viewportUnit(string $unit): ?string
+    private static function normalizeViewportUnit(string $unit): ?string
     {
         // Galley uses a fixed print viewport and horizontal writing mode.
         return match ($unit) {
@@ -132,7 +132,38 @@ final class Length
 
     public function usesViewport(): bool
     {
-        return !$this->isZero() && str_starts_with($this->unit, 'v');
+        return $this->viewportUnit() !== null;
+    }
+
+    public function viewportUnit(): ?string
+    {
+        return !$this->isZero() && str_starts_with($this->unit, 'v') ? $this->unit : null;
+    }
+
+    public function viewportBorderChanged(Paper $first, Paper $second): bool
+    {
+        if (!$this->usesViewport()) {
+            return false;
+        }
+        $dx = ($first->borderLeftPx + $first->borderRightPx) - ($second->borderLeftPx + $second->borderRightPx);
+        $dy = ($first->borderTopPx + $first->borderBottomPx) - ($second->borderTopPx + $second->borderBottomPx);
+        $before = $this->viewportBasis($first->printableWidthPx, $first->printableHeightPx);
+        $after = $this->viewportBasis($second->printableWidthPx, $second->printableHeightPx);
+
+        return $before !== $after
+            && ($before !== $this->viewportBasis($first->printableWidthPx + $dx, $first->printableHeightPx + $dy)
+                || $after !== $this->viewportBasis($second->printableWidthPx - $dx, $second->printableHeightPx - $dy));
+    }
+
+    private function viewportBasis(int $width, int $height): int
+    {
+        return match ($this->unit) {
+            'vw' => $width,
+            'vh' => $height,
+            'vmin' => min($width, $height),
+            'vmax' => max($width, $height),
+            default => throw new InvalidArgumentException(self::PIXEL_ERROR),
+        };
     }
 
     public function key(): string
@@ -186,10 +217,9 @@ final class Length
             'ex', 'rex' => [self::scaledMetric($font->xHeight(), $fontSizePx), 1000],
             'cap', 'rcap' => [self::scaledMetric($font->capHeight(), $fontSizePx), 1000],
             '%' => [$percentOf, 100],
-            'vw' => [$paper?->printableWidthPx, 100],
-            'vh' => [$paper?->printableHeightPx, 100],
-            'vmin' => [$paper === null ? null : min($paper->printableWidthPx, $paper->printableHeightPx), 100],
-            'vmax' => [$paper === null ? null : max($paper->printableWidthPx, $paper->printableHeightPx), 100],
+            'vw', 'vh', 'vmin', 'vmax' => [
+                $paper === null ? null : $this->viewportBasis($paper->printableWidthPx, $paper->printableHeightPx), 100,
+            ],
             default => self::PIXELS_PER_UNIT[$this->unit],
         };
         // The same page margin percentage can resolve against the sheet's width or height.
