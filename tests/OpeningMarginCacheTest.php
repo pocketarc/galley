@@ -376,12 +376,16 @@ final class OpeningMarginCacheTest extends PaginationTestCase
 
     #[TestWith([''])]
     #[TestWith(['fallback:alternate;'])]
-    public function testRepeatedPageCountersShareOneCyclicStyle(string $fallback): void
+    #[TestWith(['', 'counter(page, empty)'])]
+    #[TestWith(['', 'counter(page, empty) " " counter(page, empty)', 2047])]
+    public function testRepeatedPageCountersShareOneCyclicStyle(string $fallback, string $separator = '', int $length = 1024): void
     {
         $html = '<style>@counter-style alternate {system:cyclic;symbols:"Y"}'
+            .'@counter-style empty {system:cyclic;symbols:""}'
             .'@counter-style cycle {system:cyclic;'.$fallback.'symbols:'.str_repeat('"" ', 1023).'"X"}'
-            .'@page {size:110px 140px;margin:40px 0 0;@top-left {content:'
-            .str_repeat('counter(pages, cycle) ', 1024).';width:9px}@top-right {content:counter(pages);width:1px}}</style>A';
+            .'@page {size:110px 140px;margin:40px 0 0;@top-left {font:10px Courier;content:'
+            .str_repeat('counter(pages, cycle) '.$separator.' ', 1024).';width:9px}'
+            .'@top-right {content:counter(pages);width:1px}}</style>A';
         $paper = new Paper(110, 140, 0, 40);
         $boxes = Flow::read($html, $paper)->marginsFor('', 0)['boxes'];
         $layout = new MarginLayout(null);
@@ -397,7 +401,7 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         }
         self::assertCount(1, (new ReflectionProperty($label, 'runs'))->getValue($label));
         self::assertSame(0, $label->measure(1)[1]);
-        self::assertSame(1024, $label->measure(1024)[1]);
+        self::assertSame($length, $label->measure(1024)[1]);
     }
 
     #[TestWith([''])]

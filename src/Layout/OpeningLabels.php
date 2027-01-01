@@ -127,10 +127,12 @@ final class OpeningLabels
         $titles = $pagination->titles?->openingAssignments($pagination->completedPages, $capture) ?? [];
         $ranges = self::slices($labels);
         $keys = array_map(fn (array $parts) => $this->capture($parts, $ranges), $labels);
-        $level = [];
+        // Unfinished titles with the same prefix can have different endings.
+        $level = $assignments = [];
         foreach ($titles as $reference => $id) {
             $slot = $this->slots[$reference] ??= count($this->slots);
-            $level[$slot] = $keys[$id];
+            $assignments[$id] ??= $reference;
+            $level[$slot] = [$keys[$id], $assignments[$id]];
         }
 
         // A slightly larger page often fits just one more title on the first sheet.
@@ -153,7 +155,7 @@ final class OpeningLabels
         return [$pagination->completedPages, $pagination->complete, [$level[0] ?? null, $depth]];
     }
 
-    private function title(?array $snapshot, string $reference): ?string
+    private function title(?array $snapshot, string $reference): ?array
     {
         if ($snapshot === null || !isset($this->slots[$reference])) {
             return null;
@@ -208,8 +210,9 @@ final class OpeningLabels
         $titles = [];
         foreach ($references as $reference => $_) {
             // Pagination determines the title text. Font and spacing determine its width.
-            $titles[$reference] = $this->title($assignments, $reference) ?? $this->capture($assignments === null ? [null] : []);
-            $counters += $this->titleCounters[$titles[$reference]];
+            $titles[$reference] = $this->title($assignments, $reference)
+                ?? [$this->capture($assignments === null ? [null] : []), $reference];
+            $counters += $this->titleCounters[$titles[$reference][0]];
         }
 
         return [[$key, $titles], $counters, fn () => $this->measureBox($box, $key, $metrics, $titles)];
@@ -221,12 +224,14 @@ final class OpeningLabels
         if ($titles === []) {
             return $label;
         }
-        foreach ($titles as $reference => $titleKey) {
+        $assignments = [];
+        foreach ($titles as $reference => [$titleKey, $assignment]) {
+            $assignments[$reference] = $assignment;
             $titles[$reference] = $this->measured('title:'.$titleKey.$metrics,
                 fn () => $this->layout->openingLabel($box, $this->titleFragments($titleKey)));
         }
 
-        return $label->withTitles($titles);
+        return $label->withTitles($titles, $assignments);
     }
 
     private function titleFragments(string $key): iterable

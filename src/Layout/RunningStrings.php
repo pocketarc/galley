@@ -68,9 +68,9 @@ final class RunningStrings
             $first = $copy->current[$name]['first'] ?? [];
             $key = $capture($copy->fragments($name, 'first', ranges: true));
             $assignments[$name.' first'] = $key;
-            $assignments[$name.' start'] = ($copy->current[$name]['start'] ?? []) === $first
+            $assignments[$name.' start'] = $first !== [] && ($copy->current[$name]['start'] ?? []) === $first
                 ? $key : $capture($copy->fragments($name, 'start', ranges: true));
-            $assignments[$name.' last'] = ($copy->last[$name] ?? []) === $first
+            $assignments[$name.' last'] = $first !== [] && ($copy->last[$name] ?? []) === $first
                 ? $key : $capture($copy->fragments($name, 'last', ranges: true));
         }
 

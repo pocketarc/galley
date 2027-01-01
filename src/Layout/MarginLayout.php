@@ -68,16 +68,15 @@ final class MarginLayout
     public function checkOpening(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
     ): void {
-        $limits = $variable = $measurements = $measure = [];
+        $limits = $variable = $measurements = $measure = $repetitions = $advances = [];
         foreach ($labels as $name => $label) {
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
             $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
             $boxes[$name]['title-pattern'] = $label->titlePattern;
-            $repetitions = $label->repetitions();
-            if ($repetitions !== []) {
-                $boxes[$name]['advances'] = new MarginAdvances($boxes[$name], $repetitions, $label->hasVariableCase());
+            if (($counts = $label->repetitions()) !== []) {
+                $repetitions[$name] = $counts;
             }
             if ($label->dependsOnPageCount()) {
                 $measure[$name] = $label->bindCounters($counters);
@@ -101,6 +100,12 @@ final class MarginLayout
                     continue;
                 }
                 $checked[$key] = true;
+                foreach ($repetitions as $name => $copies) {
+                    $case = $measurements[$name][4];
+                    $offsets = $labels[$name]->spaceOffsets($measurements[$name][2]);
+                    $boxes[$name]['advances'] = $advances[$name][serialize([$case, $offsets])]
+                        ??= new MarginAdvances($boxes[$name], $copies, $case, $offsets);
+                }
                 iterator_count($this->layout($paper, $boxes, [], $measurements));
 
                 return;

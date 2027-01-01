@@ -472,6 +472,9 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['string(title) " X " string(title)', 'font:5px Courier', ''])]
     #[TestWith(['string(title) " " string(title)', 'font:5px Courier', ''])]
     #[TestWith(['string(title) "XX" string(title)', 'font:5px Courier', 'Cover'])]
+    #[TestWith(['"XX " string(title) string(title) string(title) string(title)', 'font:5px Courier', ''])]
+    #[TestWith(['"XX " string(title, first) string(title, start) string(title, last) string(title)', 'font:5px Courier', ''])]
+    #[TestWith(['"X " string(title) string(title)', 'font:5px Courier', 'Cover'])]
     #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier;word-spacing:1px', ''])]
     #[TestWith(['"XX" string(title) "X" string(title) "XXX"', 'font:5px Courier;word-spacing:-3px', 'Cover'])]
     #[TestWith(['"X" string(title) "X" string(title)', 'font:5px Courier', 'Cover'])]
@@ -495,6 +498,40 @@ final class OpeningMarginTest extends PaginationTestCase
             .'text-transform:capitalize;text-indent:5%}';
         $this->assertOpeningMargins($rules, $page);
         $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['first', 'last'])]
+    #[TestWith(['start', 'last'])]
+    #[TestWith(['first', 'start'])]
+    public function testReferencesToTheSameAssignmentHaveEqualWidths(string $left, string $right): void
+    {
+        $rules = '@top-left {content:"X" string(title, '.$left.');font:10px Courier;text-indent:2%}'
+            .'@top-right {content:"X" string(title, '.$right.');font:10px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, '');
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    public function testDifferentAssignmentsCanStartWithTheSameText(): void
+    {
+        $rules = '@top-left {content:"XXXXX" string(title, last);font:5px Courier;text-indent:2%}'
+            .'@top-right {content:"XXXXX" string(title, first);font:5px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, 'Cover', section: $section);
+        $this->assertOpeningMargins($rules, 'Cover', complete: true, section: $section);
+    }
+
+    #[TestWith(['!', ''])]
+    #[TestWith(['!', '', '====M'])]
+    #[TestWith(['!', 'Cover', 'I0==X'])]
+    #[TestWith(['I', 'Cover'])]
+    #[TestWith(['i', 'Cover'])]
+    public function testCapitalizationDependsOnWhereTheTitleStopped(string $first, string $page, string $prefix = 'XXXX...'): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Helvetica;text-indent:2%}'
+            .'@top-right {content:"'.$prefix.'" string(title);font:10px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $section = '<section><div></div><p>'.$first.'</p><p>i</p><p class="late">A</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
     }
 
     #[TestWith(['uppercase', '"XXXX..."', ''])]
@@ -549,12 +586,14 @@ final class OpeningMarginTest extends PaginationTestCase
             .'@top-'.$other.' {content:"'.$prefix.'" string(title);font:10px Courier;text-indent:5%;'.$otherLimit.'}', $page);
     }
 
-    private function assertOpeningMargins(string $rules, string $page, bool $complete = false): void
-    {
+    private function assertOpeningMargins(
+        string $rules, string $page, bool $complete = false,
+        string $section = '<section><div></div><p>i</p><p>i</p><p class="late">A</p></section>',
+    ): void {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'.$rules.'}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
             .'p {break-before:page}'.($complete ? '' : ' .late {padding-left:5vw}');
-        $html = '<style>'.$css.'</style><section><div></div><p>i</p><p>i</p><p class="late">A</p></section>';
+        $html = '<style>'.$css.'</style>'.$section;
         self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
         if ($page === '') {
             self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
