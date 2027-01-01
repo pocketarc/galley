@@ -332,7 +332,10 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([1])]
     #[TestWith([3])]
     #[TestWith([128])]
-    public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes): void
+    #[TestWith([128, 'height:16px;min-height:0%'])]
+    #[TestWith([128, 'height:0%;min-height:16px'])]
+    #[TestWith([128, 'height:100%;max-height:0%;min-height:16px'])]
+    public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes, string $heightRule = 'height:16px'): void
     {
         $rules = $children = '';
         for ($i = 0; $i < 128; ++$i) {
@@ -340,12 +343,17 @@ final class NamedPageCssTest extends TestCase
             $children .= '<p style="page:Cover'.$i.'"></p>';
         }
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$rules
-            .'section {height:16px;box-sizing:border-box;padding-block:5vw;border-top:solid calc(5vw - 10px)}'
-            .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
+            .'section {'.$heightRule.';box-sizing:border-box;padding-block:5vw;border-top:solid calc(5vw - 10px)}'
+            .'html, body, div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
             .$children.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
         $resolver = new FirstPageResolver($styles);
-        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
+        $basis = new HeightResolver(Length::VIEWPORT_HEIGHT, $styles->firstPageHeight(...));
+        [$root] = $resolver->firstPageContext($document->documentElement, $basis);
+        [$body] = $resolver->firstPageContext($document->body, $root);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), $body);
+        self::assertSame(4, $height('')->height);
+        self::assertSame(0, $height('Cover0')->height);
         $calls = 0;
         foreach ($document->querySelectorAll('div') as $block) {
             $parent = new HeightResolver($height->axes, static function (string $name) use ($height, &$calls): FirstPageHeight {
@@ -363,6 +371,10 @@ final class NamedPageCssTest extends TestCase
     }
 
     #[TestWith(['height:50%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:50%;min-height:0%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:0%;min-height:50%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:100px;max-height:0%;min-height:50%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:100px;min-height:0%;max-height:50%', [60, 60, 80, 60, 40], 3])]
     #[TestWith(['height:10vh', [12, 12, 16, 12, 8], 3])]
     #[TestWith(['height:10vw;border-top-width:calc(5vh)', [12, 16, 12, 8, 12], 3])]
     #[TestWith(['height:10vmin', [12, 12, 12, 8, 8], 5])]

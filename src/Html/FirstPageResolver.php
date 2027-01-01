@@ -161,10 +161,17 @@ final class FirstPageResolver
         $minimum = $style['min-height'][1] ?? null;
         $maximum = $style['max-height'][1] ?? null;
         $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
-        if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
+        $needsParent = $minimum?->isPercentage() && !$minimum->isZero();
+        if ($height->isZero() || $zeroLimit) {
+            if ($minimum === null || $minimum->isZero()) {
+                return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
+            }
+            $style['height'] = [[], 0];
+            unset($style['max-height']);
+        } else {
+            $needsParent = $needsParent || $height->isPercentage() || $maximum?->isPercentage();
         }
-        if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
+        if (!$needsParent) {
             $parent = null;
         }
         $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));

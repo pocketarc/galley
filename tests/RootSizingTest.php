@@ -166,6 +166,8 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['height:10vw;padding-block:6px;box-sizing:border-box', 160])]
     #[TestWith(['height:1em;padding-block:8px;font-size:16px;box-sizing:border-box', 120])]
     #[TestWith(['height:0;min-height:20px', 160])]
+    #[TestWith(['height:0%;min-height:20px', 120])]
+    #[TestWith(['height:20px;max-height:0%;min-height:4px;padding-block:4px;box-sizing:border-box', 160])]
     #[TestWith(['height:20px;padding:4px;box-sizing:border-box', 160])]
     public function testEmptyGeneratedBlockNamesThePageOnlyWithPositiveContentHeight(string $size, int $width): void
     {
