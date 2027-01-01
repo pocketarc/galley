@@ -68,28 +68,26 @@ final class MarginLayout
     public function checkOpening(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
     ): void {
-        $limits = [];
+        $limits = $variable = $measurements = [];
         foreach ($labels as $name => $label) {
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
             $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
+            if ($label->dependsOnPageCount()) {
+                $variable[$name] = $label;
+            } else {
+                $measurements[$name] = self::checkedMeasurement($label->measure(1, $counters), $limits[$name], $paper->widthPx);
+            }
         }
         // All margin boxes on a sheet must fit at the same page count.
         $checked = [];
         $error = null;
-        $counts = $complete ? [$completedPages] : DeferredLabel::counts($labels, $completedPages);
+        $counts = $complete ? [$completedPages] : DeferredLabel::counts($variable, $completedPages);
         foreach ($counts as $count) {
             try {
-                $measurements = [];
-                foreach ($labels as $name => $label) {
-                    $measurements[$name] = $label->measure($count, $counters);
-                    if ($measurements[$name][1] > $limits[$name]) {
-                        throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limits[$name]));
-                    }
-                    if ($measurements[$name][0] > $paper->widthPx * 1000) {
-                        throw new InvalidArgumentException(self::WIDTH_ERROR);
-                    }
+                foreach ($variable as $name => $label) {
+                    $measurements[$name] = self::checkedMeasurement($label->measure($count, $counters), $limits[$name], $paper->widthPx);
                 }
                 // Page counts with identical label measurements produce identical box positions.
                 $key = serialize($measurements);
@@ -106,6 +104,18 @@ final class MarginLayout
         }
 
         throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
+    }
+
+    private static function checkedMeasurement(array $measurement, int $limit, int $width): array
+    {
+        if ($measurement[1] > $limit) {
+            throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
+        }
+        if ($measurement[0] > $width * 1000) {
+            throw new InvalidArgumentException(self::WIDTH_ERROR);
+        }
+
+        return $measurement;
     }
 
     public function layers(Paper $paper, array $boxes, array $counters): Generator
@@ -249,10 +259,10 @@ final class MarginLayout
         }
         [$left, , $numerator, $scale] = $horizontal;
         if ($numerator === null) {
-            // The neighboring title can change the left box's width without moving its left edge.
             $alignment = $box['text-align'];
-            if ($alignment->labelShift($measurement[1], $measurement[2], 1) === 0
-                && $alignment->indent?->startsBeforeSheet($left + $insetLeft, $advance, $paper->widthPx)) {
+            $shift = $alignment->labelShift($measurement[1], $measurement[2], 1);
+            if ($alignment->indent?->startsBeforeSheet($left + $insetLeft, $advance, $shift,
+                $horizontal['minimum'], $horizontal['maximum'], $horizontal['anchor'])) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
 

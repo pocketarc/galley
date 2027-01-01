@@ -20,6 +20,7 @@ final class DeferredLabel
     public private(set) array $counterNames = [];
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
+    private readonly array $ownCounterNames;
     private array $titles = [];
     private array $parts = [];
     private array $styles = [];
@@ -72,6 +73,7 @@ final class DeferredLabel
             $this->parts[] = $part;
         }
         $this->minimumAdvance = $minimum;
+        $this->ownCounterNames = $this->counterNames;
         if ($standalone && $this->references === [] && $this->styles === [] && $this->counterNames === []) {
             $this->fixed = $this->measure(1);
             $this->parts = [];
@@ -82,9 +84,11 @@ final class DeferredLabel
     {
         $label = clone $this;
         $label->titles = $titles;
+        $label->fixed = null;
+        $label->lastCounters = [];
+        $label->counterNames = $this->ownCounterNames;
         foreach ($titles as $title) {
             $label->counterNames += $title->counterNames;
-            $label->incomplete = $label->incomplete || $title->incomplete;
         }
 
         return $label;
@@ -107,6 +111,11 @@ final class DeferredLabel
         foreach ($this->titles as $title) {
             yield from $title->styles;
         }
+    }
+
+    public function dependsOnPageCount(): bool
+    {
+        return $this->styles !== [] || array_any($this->titles, static fn (self $title) => $title->styles !== []);
     }
 
     public static function counts(array $labels, int $completedPages): iterable
@@ -154,7 +163,7 @@ final class DeferredLabel
 
     public function measure(int $pages, array $counters = []): array
     {
-        $stable = $this->styles === [] && $this->references === [];
+        $stable = !$this->dependsOnPageCount();
         if ($stable) {
             $values = array_intersect_key($counters, $this->counterNames);
             if ($this->fixed !== null && $this->lastCounters === $values) {
@@ -208,7 +217,8 @@ final class DeferredLabel
             }
         }
 
-        $result = [max(0, $width), $length, $spaces, $this->incomplete];
+        $incomplete = $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
+        $result = [max(0, $width), $length, $spaces, $incomplete];
         if ($stable) {
             $this->lastCounters = $values;
             $this->fixed = $result;

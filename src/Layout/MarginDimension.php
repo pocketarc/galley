@@ -141,15 +141,45 @@ final readonly class MarginDimension
             if ($box->maximumOuterPx !== null && $required[$i] > $box->maximumOuterPx * 1000) {
                 throw new InvalidArgumentException($error);
             }
-            // An auto-sized box that extends past a sheet edge will still overflow with a larger share.
-            $offset = $i === 0 ? 0 : ($available - $required[$i] / 1000) * $i / 2;
-            $minimum = $box->bounds($origin + $offset, $required[$i], 1000);
-            self::checkSheet($minimum, $sheet);
-            if ($i === 0) {
-                $bounds[$names[$i]] = [$minimum[0], null, null, null];
-            }
         }
         self::checkRequired($required[0] ?? 0, $required[1] ?? null, $required[2] ?? 0, $available * 1000, $error);
+        foreach ([0, 1, 2] as $i) {
+            $box = $boxes[$i] ?? null;
+            if ($box === null || $box->outerPx !== null) {
+                continue;
+            }
+            // An auto-sized box that extends past a sheet edge will still overflow with a larger share.
+            $anchor = $i / 2;
+            $offset = $i === 0 ? 0 : ($available - $required[$i] / 1000) * $anchor;
+            $minimum = $box->bounds($origin + $offset, $required[$i], 1000);
+            self::checkSheet($minimum, $sheet);
+            // A centered box leaves equal space on both sides.
+            $maximum = match (true) {
+                $i === 1 => $available * 1000 - 2 * max($required[0] ?? 0, $required[2] ?? 0),
+                isset($required[1]) => intdiv($available * 1000 - $required[1] + 1, 2),
+                default => $available * 1000 - ($required[2 - $i] ?? 0),
+            };
+            if ($box->maximumOuterPx !== null) {
+                $maximum = min($maximum, $box->maximumOuterPx * 1000);
+            }
+            $before = $box->beforePx ?? 0;
+            $after = $box->afterPx ?? 0;
+            $left = $origin + $before;
+            $right = $sheet === PHP_INT_MAX ? PHP_INT_MAX : $sheet - $origin - $available + $after;
+            $extra = match ($i) {
+                0 => $right,
+                1 => 2 * min($left, $right),
+                2 => $left,
+            };
+            if ($extra !== PHP_INT_MAX) {
+                $maximum = min($maximum, ($available + $extra) * 1000);
+            }
+            $edges = ($box->insetsPx + $before + $after) * 1000;
+            $bounds[$names[$i]] = $maximum === $required[$i] ? $minimum : [
+                $minimum[0], null, null, null, 'minimum' => $required[$i] - $edges,
+                'maximum' => $maximum - $edges, 'anchor' => $anchor,
+            ];
+        }
 
         return $bounds;
     }

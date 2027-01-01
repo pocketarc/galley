@@ -81,19 +81,32 @@ final readonly class TextIndent
         return $percentage;
     }
 
-    public function startsBeforeSheet(int $left, int $advance, int $sheetWidth): bool
-    {
-        if ($this->hanging || is_int($this->length)) {
-            return $left + $this->labelOffset() < 0;
-        }
-        $percentage = $this->labelPercentage();
+    public function startsBeforeSheet(
+        int|float $left, int $advance, int|float $alignment, int $minimum, int $maximum, int|float $anchor,
+    ): bool {
+        $percentage = $this->hanging || is_int($this->length) ? new LengthScale(0) : $this->labelPercentage();
         if ($percentage === null) {
             return false;
         }
-        $width = $percentage->sign < 0 ? max(0, $advance - $left * 1000) : ($sheetWidth - $left) * 1000;
-        $offset = $percentage->multiply($width, 1000);
+        $lower = $anchor === 0 && is_int($left) ? max($minimum, $advance - $left * 1000) : $minimum;
+        if ($lower > $maximum) {
+            return true;
+        }
+        // The text start varies linearly with content width, so it falls farthest right at one of the two width limits.
+        foreach ([$lower, $maximum] as $width) {
+            $offset = $percentage->multiply($width, 1000);
+            if ($offset === null) {
+                return false;
+            }
+            $indent = $this->labelOffset() + $offset->sign * ($offset->numerator / $offset->denominator);
+            $origin = $left - $anchor * (($width - $minimum) / 1000);
+            $start = $origin + $indent + $alignment * (($width - $advance) / 1000 - $indent);
+            if (round($start, 9) >= 0) {
+                return false;
+            }
+        }
 
-        return $offset !== null && $left + $this->length->fixedPx + $offset->sign * ($offset->numerator / $offset->denominator) < 0;
+        return true;
     }
 
     public function minimumLabelWidth(int $measuredThousandths): ?int
