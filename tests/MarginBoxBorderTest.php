@@ -33,15 +33,78 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith(['@top-center', 'font-size:15px;border-bottom:solid calc(.5em)', 'Cover'])]
     public function testAnOptionalCoverChecksItsActiveMarginBorders(string $box, string $style, string $page): void
     {
+        $this->assertOptionalCover($box, $style, $page);
+    }
+
+    private function assertOptionalCover(string $box, string $style, string $page, string $after = 'A'): void
+    {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'.$box.' {'.$style.'}}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
-        $html = '<style>'.$css.'</style><div></div>A';
+        $html = '<style>'.$css.'</style><div></div>'.$after;
         self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
         $pdf = Pdf::html($html);
         self::assertSame($page === '' ? 120 : 110, $pdf->papers[0]->widthPx);
         if ($page === '') {
             self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), $pdf->output());
         }
+    }
+
+    #[TestWith(['counter(pages)', 5, ''])]
+    #[TestWith(['counter(pages)', 9, 'Cover'])]
+    #[TestWith(['counter(pages, decimal-leading-zero)', 17, ''])]
+    #[TestWith(['counter(pages, decimal-leading-zero)', 18, 'Cover'])]
+    #[TestWith(['counter(pages, upper-roman)', 4, ''])]
+    #[TestWith(['counter(pages, lower-roman)', 4, ''])]
+    #[TestWith(['counter(pages, lower-roman)', 8, 'Cover'])]
+    #[TestWith(['counter(pages, upper-alpha)', 4, ''])]
+    #[TestWith(['"W" counter(pages)', 23, ''])]
+    #[TestWith(['"W" counter(pages)', 24, 'Cover'])]
+    #[TestWith(['"W" string(title)', 15, ''])]
+    #[TestWith(['"W" string(title)', 16, 'Cover'])]
+    #[TestWith(['"W " counter(pages)', 28, ''])]
+    #[TestWith(['counter(page) "/" counter(pages)', 22, ''])]
+    #[TestWith(['"w" counter(pages)', 23, '', 'text-transform:uppercase'])]
+    #[TestWith(['"W" counter(pages)', 21, 'Cover', 'text-transform:lowercase'])]
+    #[TestWith(['"W " counter(pages)', 31, '', 'word-spacing:2px;letter-spacing:1px'])]
+    #[TestWith(['"W " counter(pages)', 29, 'Cover', 'word-spacing:2px;letter-spacing:-1px'])]
+    public function testDeferredLabelsUseTheirOwnGlyphWidths(string $content, int $width, string $page, string $extra = ''): void
+    {
+        $this->assertOptionalCover('@top-center',
+            'content:'.$content.';font-family:Helvetica;font-size:16px;width:'.$width.'px;'.$extra, $page);
+    }
+
+    public function testAOnePageCountCanUseANarrowerRomanNumeral(): void
+    {
+        $this->assertOptionalCover('@top-center',
+            'content:counter(pages, lower-roman);font-family:Helvetica;font-size:16px;width:4px', 'Cover', '');
+    }
+
+    #[TestWith(['counter(pages)', 9, '', '', ''])]
+    #[TestWith(['counter(pages)', 18, '', '', 'Cover'])]
+    #[TestWith(['string(title)', 30, 'string-set:title "WW"', '', ''])]
+    #[TestWith(['string(title)', 31, 'string-set:title "WW"', '', 'Cover'])]
+    #[TestWith(['counter(pages, upper-alpha)', 10, '', 'text-transform:lowercase', 'Cover'])]
+    #[TestWith(['counter(pages, symbols("W" "X"))', 9, '', '', ''])]
+    public function testTheFinalMarginLabelMustFit(
+        string $content, int $width, string $block, string $label, string $page,
+    ): void {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:'.$content.';width:'.$width.'px;'.$label.'}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);'.$block.'} p {break-before:page}';
+        $html = '<html lang="tr"><style>'.$css.'</style><div></div>'.str_repeat('<p>A</p>', 9);
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        $control = $page === '' ? str_replace('page:Cover;', '', $html) : str_replace('calc(12px - 10vw)', '1px', $html);
+        self::assertSame(Pdf::html($control)->output(), Pdf::html($html)->output());
+    }
+
+    public function testAnImpossiblePageCountFailsBeforeOpeningLayout(): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:counter(pages);width:5px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style><div></div>A');
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => self::fail());
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
     }
 
     public function testTheMarginBoxOnARequiredCoverStillNeedsWholePixels(): void
@@ -84,6 +147,13 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith(['@left-top {content:counter(pages)} @left-middle {content:"X";border-right:solid calc(38px)}'])]
     #[TestWith(['@left-top {content:string(title);padding-top:101%}'])]
     #[TestWith(['@top-left-corner {content:string(title);padding-left:41px}'])]
+    #[TestWith(['@top-left {content:"X";margin-left:-41px} @top-right {content:string(title)}'])]
+    #[TestWith(['@top-right {content:"X";margin-right:-41px} @top-left {content:string(title)}'])]
+    #[TestWith(['@left-top {content:"X";margin-top:-41px} @left-bottom {content:string(title)}'])]
+    #[TestWith(['@right-bottom {content:"X";margin-bottom:-41px} @right-top {content:string(title)}'])]
+    #[TestWith(['@top-center {content:"X";margin-left:-96px} @top-right {content:string(title)}'])]
+    #[TestWith(['@left-middle {content:"X";margin-bottom:-91px} @left-top {content:string(title)}'])]
+    #[TestWith(['@top-left {content:string(title);margin-left:-41px} @top-right {content:"X"}'])]
     public function testUnknownLabelsStillNeedRoomForTheirBoxes(string $rules): void
     {
         $css = '@page {size:200px 180px;margin:40px} @page Cover {size:190px 180px;'.$rules.'}'
@@ -100,6 +170,10 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith(['@top-left {content:"X";border-left:solid 45px} @top-center {content:string(title)}'])]
     #[TestWith(['@top-center {content:"X";border-left:solid 105px;text-indent:-100%} @top-right {content:string(title)}'])]
     #[TestWith(['@left-top {content:"X";border-top:solid 80px} @left-bottom {content:string(title)}'])]
+    #[TestWith(['@top-left {content:"X";margin-left:-40px} @top-right {content:string(title)}'])]
+    #[TestWith(['@top-right {content:"X";margin-right:-40px} @top-left {content:string(title)}'])]
+    #[TestWith(['@left-top {content:"X";margin-top:-40px} @left-bottom {content:string(title)}'])]
+    #[TestWith(['@right-bottom {content:"X";margin-bottom:-40px} @right-top {content:string(title)}'])]
     public function testAnUnknownLabelCanShareTheEdgeWhenBothBoxesFit(string $rules): void
     {
         $css = '@page {size:200px 180px;margin:40px} @page Cover {size:190px 180px;'.$rules.'}'

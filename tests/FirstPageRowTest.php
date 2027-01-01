@@ -211,18 +211,26 @@ final class FirstPageRowTest extends TestCase
         self::assertEquals([new Paper(120, 300, 0)], Pdf::html($html)->papers);
     }
 
-    #[TestWith(['115vh', false, 1])]
+    #[TestWith(['100vh', false, 1])]
+    #[TestWith(['115vh', false, 0])]
+    #[TestWith(['100vh', true, 0])]
+    #[TestWith(['100vh', true, 0, 'div {width:100vmin}'])]
+    #[TestWith(['100vmax', true, 0])]
     #[TestWith(['115px', true, 0])]
     #[TestWith(['100%', true, 0])]
-    public function testEquivalentSheetsShareOpeningMeasurements(string $width, bool $varyHeight, int $expected): void
-    {
+    public function testEquivalentSheetsShareOpeningMeasurements(
+        string $width, bool $varyHeight, int $expected, string $prefix = '',
+    ): void {
         $pages = $blocks = '';
         for ($i = 0; $i < 64; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:110px '.($varyHeight ? 100 + $i : 100).'px}';
+            $pages .= '@page Cover'.$i.' {size:110px '.($varyHeight ? 120 + $i : 100).'px}';
             $blocks .= '<p style="page:Cover'.$i.';margin-top:'.$i.'px"></p>';
         }
         $aside = $width === '100%' ? '<aside><div style="width:115px"></div></aside>' : '<aside></aside>';
-        $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages
+        if (!$varyHeight) {
+            $blocks = '<section style="height:1px">'.$blocks.'</section>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages.$prefix
             .'aside {width:'.$width.'} p {'.self::BORDER.'}</style>'.str_repeat('<div></div>', 64).$aside.$blocks.'A';
         $document = HTMLDocument::createFromString($html);
         $calls = 0;

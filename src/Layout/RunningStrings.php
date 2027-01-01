@@ -30,6 +30,28 @@ final class RunningStrings
         }
     }
 
+    public function collect(int $page, iterable $items): iterable
+    {
+        $first = true;
+        foreach ($items as $item) {
+            if ($item instanceof BlockStrings) {
+                $this->collectBlock($page, $first, $item);
+            } elseif ($item instanceof ElementStrings) {
+                $this->collectInline($page, $first, $item);
+            } elseif ($item instanceof HiddenStrings) {
+                if ($this->collectHidden($page, $first, $item)) {
+                    $first = false;
+                }
+            } else {
+                if ($item instanceof TextLine) {
+                    $this->append($item);
+                    $first = false;
+                }
+                yield $item;
+            }
+        }
+    }
+
     public function collectInline(int $page, bool $first, ElementStrings $source): void
     {
         $this->record($page, $first, $source->order, $source->assignments, $source, null);

@@ -7,10 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ListSymbol;
-use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Html\HiddenStrings;
-use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
@@ -21,6 +18,7 @@ use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\RunningStrings;
 use PocketArc\Galley\Layout\StructureGroup;
+use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -117,9 +115,8 @@ final class PdfWriter
             }
             $content = [];
             $paragraphMcids = [];
-            $firstLine = true;
             $outlines = [];
-            foreach ($page as $item) {
+            foreach ($strings->collect($pageIndex, $page) as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
                 } elseif ($item instanceof Outline) {
@@ -127,14 +124,6 @@ final class PdfWriter
                 } elseif ($item instanceof Bullet) {
                     // The item body carries the PDF's list structure because bullets are decorative.
                     $stream .= self::clipped(self::drawBullet($item, $paper), $item->clip, $paper);
-                } elseif ($item instanceof BlockStrings) {
-                    $strings->collectBlock($pageIndex, $firstLine, $item);
-                } elseif ($item instanceof ElementStrings) {
-                    $strings->collectInline($pageIndex, $firstLine, $item);
-                } elseif ($item instanceof HiddenStrings) {
-                    if ($strings->collectHidden($pageIndex, $firstLine, $item)) {
-                        $firstLine = false;
-                    }
                 } elseif ($item instanceof HorizontalRule) {
                     // The rule's ID must follow the PDF reading order even though we paint the rule
                     // with the other block borders.
@@ -146,8 +135,6 @@ final class PdfWriter
                     }
                     $stream .= "EMC\n";
                 } else {
-                    $strings->append($item);
-                    $firstLine = false;
                     // Each marker needs a separate PDF label even when the item's first line is part of a heading.
                     foreach ($item->markers as $marker) {
                         $content[] = [$marker];
@@ -317,6 +304,32 @@ final class PdfWriter
         if ($rules['boxes'] !== []) {
             iterator_count((new MarginLayout($language))->layers($paper, $rules['boxes'], $counters, beforePagination: true));
         }
+    }
+
+    public static function checkDeferredMargins(Flow $flow): void
+    {
+        $rules = $flow->marginsFor($flow->firstPageName, 0);
+        $needsStrings = array_any($rules['boxes'], static fn (array $box) => $box['content']->stringNames !== []);
+        $strings = $needsStrings ? new RunningStrings($flow) : null;
+        $count = 0;
+        try {
+            foreach (TextLayout::sheets($flow) as [, $items]) {
+                if ($count >= self::MAX_PAGES) {
+                    return;
+                }
+                if ($strings !== null) {
+                    iterator_count($strings->collect($count, $items));
+                }
+                ++$count;
+            }
+        } catch (InvalidArgumentException) {
+            // The page count stays unknown if layout fails later.
+            return;
+        }
+        $counters = ['pages' => $count];
+        self::applyPageCounters($counters, $rules);
+        $strings?->advance(0, $counters);
+        iterator_count((new MarginLayout($flow->language, $strings))->layers($flow->paper, $rules['boxes'], $counters));
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

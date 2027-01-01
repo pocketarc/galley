@@ -78,8 +78,16 @@ final readonly class MarginDimension
         return [$origin + $offset, $this->borderBoxPx, $this->borderBoxPx, 1];
     }
 
-    public static function along(array $dimensions, array $names, int $origin, int $available, string $error): array
+    public static function checkSheet(?array $bounds, int $limit): void
     {
+        if ($bounds !== null && ($bounds[0] < 0 || round($bounds[0] + $bounds[1], 9) > $limit)) {
+            throw new InvalidArgumentException('The border of a page margin box must stay within the sheet.');
+        }
+    }
+
+    public static function along(
+        array $dimensions, array $names, int $origin, int $available, string $error, int $sheet = PHP_INT_MAX,
+    ): array {
         $boxes = [];
         foreach ($names as $i => $name) {
             if (isset($dimensions[$name])) {
@@ -91,7 +99,7 @@ final readonly class MarginDimension
         }
         $auto = array_filter($boxes, static fn (self $box) => $box->outerPx === null);
         if (count($auto) > 1 && !isset($boxes[1]->outerPx) && array_any($auto, static fn (self $box) => $box->weight === null)) {
-            return self::partialBounds($boxes, $names, $origin, $available, $error);
+            return self::partialBounds($boxes, $names, $origin, $available, $sheet, $error);
         }
         do {
             // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
@@ -117,7 +125,7 @@ final readonly class MarginDimension
         return $bounds;
     }
 
-    private static function partialBounds(array $boxes, array $names, int $origin, int $available, string $error): array
+    private static function partialBounds(array $boxes, array $names, int $origin, int $available, int $sheet, string $error): array
     {
         $bounds = [];
         $required = [];
@@ -133,6 +141,9 @@ final readonly class MarginDimension
             if ($box->maximumOuterPx !== null && $required[$i] > $box->maximumOuterPx * 1000) {
                 throw new InvalidArgumentException($error);
             }
+            // An auto-sized box that extends past a sheet edge will still overflow with a larger share.
+            $offset = ($available - $required[$i] / 1000) * $i / 2;
+            self::checkSheet($box->bounds($origin + $offset, $required[$i], 1000), $sheet);
         }
         self::checkRequired($required[0] ?? 0, $required[1] ?? null, $required[2] ?? 0, $available * 1000, $error);
 

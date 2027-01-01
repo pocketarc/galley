@@ -76,11 +76,13 @@ final readonly class Flow implements IteratorAggregate
         }
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         if ($body !== null) {
-            $checkOpening = static function (string $candidate, Paper $sheet) use ($document, $styles, $languages): void {
-                $flow = new self($document, $styles, $sheet, $candidate, $languages, '', null);
-                TextLayout::checkOpeningRows($flow);
-            };
-            $resolver = new FirstPageResolver($styles, $checkOpening, $languages[$root]->tag ?? null);
+            $trial = static fn (string $candidate, Paper $sheet) =>
+                new self($document, $styles, $sheet, $candidate, $languages, '', null);
+            $resolver = new FirstPageResolver($styles,
+                static fn (string $candidate, Paper $sheet) => TextLayout::checkOpeningRows($trial($candidate, $sheet)),
+                $languages[$root]->tag ?? null,
+                static fn (string $candidate, Paper $sheet) => PdfWriter::checkDeferredMargins($trial($candidate, $sheet)),
+            );
             $name = $resolver->resolve($root, $body, $name);
         }
         $first = $styles->paperFor($name, 0);

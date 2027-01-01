@@ -32,7 +32,9 @@ final class FirstPageResolver
     private array $heightKeys = [];
     private readonly WeakMap $percentageRows;
     private array $openingErrors = [];
+    private array $deferredMargins = [];
     private array $pendingWidths = [];
+    private array $queuedWidths = [];
     private array $pendingMargins = [];
     private array $checkedWidths = [];
     private array $rejectedBlocks = [];
@@ -40,6 +42,7 @@ final class FirstPageResolver
 
     public function __construct(
         private readonly Stylesheet $styles, private readonly ?Closure $checkOpening = null, private readonly ?string $language = null,
+        private readonly ?Closure $checkMargins = null,
     ) {
         $this->percentageRows = new WeakMap();
         $this->rootBreaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
@@ -66,8 +69,8 @@ final class FirstPageResolver
 
             return $name;
         } finally {
-            $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = [];
-            $this->pendingWidths = $this->checkedWidths = $this->pendingMargins = [];
+            $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = $this->deferredMargins = [];
+            $this->pendingWidths = $this->queuedWidths = $this->checkedWidths = $this->pendingMargins = [];
             $this->needsViewportCheck = false;
         }
     }
@@ -129,9 +132,14 @@ final class FirstPageResolver
         }
         $this->pendingMargins = $after;
         // Equal-width sheets share the same result only if the empty block's width is independent of viewport height.
-        if ($firstPage === null && $height->width !== $parentHeight?->width
-            && $height->width?->axes === Length::VIEWPORT_WIDTH) {
-            $this->pendingWidths[] = $height->width;
+        $width = $height->width;
+        if ($firstPage === null && $this->checkOpening !== null && $width !== null && $width !== $parentHeight?->width) {
+            $basis = $parentHeight?->width;
+            $key = ($basis === null ? 0 : spl_object_id($basis)).'|'.implode('|', iterator_to_array($width->siblingKeys()));
+            if (!isset($this->queuedWidths[$key])) {
+                $this->pendingWidths[$width->axes][] = $width;
+                $this->queuedWidths[$key] = true;
+            }
         }
         $margin = $styles->hasVerticalMargin($parent);
         if ($margin && $this->checkOpening !== null && $styles->isBlock($parent)) {
@@ -612,6 +620,9 @@ final class FirstPageResolver
             if ($this->styles->needsPageNumbers) {
                 $rules = $this->styles->marginsFor($name, 0, viewport: $paper);
                 PdfWriter::checkOpeningMargins($paper, $rules, $this->language);
+                if (array_any($rules['boxes'], static fn (array $box) => $box['content']->needsPagination())) {
+                    $this->deferredMargins[$name] = true;
+                }
             }
         });
         // The second pass reports a separate error for any earlier block that needs this sheet.
@@ -630,20 +641,29 @@ final class FirstPageResolver
         }
         // A preceding empty block can still constrain the first row's position or width.
         $width = $paper->printableWidthPx;
-        $checked = $this->checkedWidths[$width] ?? 0;
-        if (is_string($checked)) {
-            return $checked;
-        }
-        try {
-            while (isset($this->pendingWidths[$checked])) {
-                $this->pendingWidths[$checked]->resolve($name, $this->styles, $this->heightKey(...), $this->rootBreaker);
-                ++$checked;
+        $geometry = $width.'x'.$paper->printableHeightPx;
+        foreach ($this->pendingWidths as $axes => $pending) {
+            $key = $axes & Length::VIEWPORT_HEIGHT ? $geometry : $width;
+            $checked = $this->checkedWidths[$key] ?? 0;
+            if (is_string($checked)) {
+                return $checked;
             }
-            $this->checkedWidths[$width] = $checked;
-        } catch (InvalidArgumentException $error) {
-            return $this->checkedWidths[$width] = $error->getMessage();
+            try {
+                while (isset($pending[$checked])) {
+                    $pending[$checked]->resolve($name, $this->styles, $this->heightKey(...), $this->rootBreaker);
+                    ++$checked;
+                }
+                $this->checkedWidths[$key] = $checked;
+            } catch (InvalidArgumentException $error) {
+                return $this->checkedWidths[$key] = $error->getMessage();
+            }
         }
-        return $this->checkOnce($width.'x'.$paper->printableHeightPx, fn () => ($this->checkOpening)($name, $paper));
+        $error = $this->checkOnce($geometry, fn () => ($this->checkOpening)($name, $paper));
+        if ($error === null && $this->checkMargins !== null && isset($this->deferredMargins[$name])) {
+            return $this->checkOnce('labels:'.$name, fn () => ($this->checkMargins)($name, $paper));
+        }
+
+        return $error;
     }
 
     private function openingRowFits(string $name, Paper $paper, ?string $firstPage, int $minimum): bool

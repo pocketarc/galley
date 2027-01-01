@@ -63,30 +63,6 @@ final readonly class MarginContent
             static fn ($part) => $part instanceof CounterReference && $part->name === 'pages');
     }
 
-    public function minimumNonSpaceCharacters(array $counters): ?int
-    {
-        $count = null;
-        foreach ($this->parts as $part) {
-            if (is_array($part)) {
-                continue;
-            }
-            if ($part instanceof CounterReference) {
-                if ($part->name === 'pages') {
-                    if ($part->style instanceof CounterStyle) {
-                        $count = ($count ?? 0) + ($part->style === CounterStyle::LeadingZero ? 2 : 1);
-                    }
-                    continue;
-                }
-                $part = $part->format($counters);
-            }
-            if (trim($part, ' ') !== '') {
-                $count = ($count ?? 0) + strlen(str_replace([' ', "\u{00a0}"], '', $part));
-            }
-        }
-
-        return $count;
-    }
-
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {
@@ -96,11 +72,12 @@ final readonly class MarginContent
         }
     }
 
-    public function text(array $counters, ?RunningStrings $strings = null, int $limit = PHP_INT_MAX): ?string
-    {
+    public function text(
+        array $counters, ?RunningStrings $strings = null, int $limit = PHP_INT_MAX, bool $minimum = false,
+    ): ?string {
         $text = '';
         $space = false;
-        foreach ($this->fragments($counters, $strings) as $fragment) {
+        foreach ($this->fragments($counters, $strings, $minimum) as $fragment) {
             if ($fragment === '') {
                 continue;
             }
@@ -124,13 +101,21 @@ final readonly class MarginContent
         return $text;
     }
 
-    private function fragments(array $counters, ?RunningStrings $strings): iterable
+    private function fragments(array $counters, ?RunningStrings $strings, bool $minimum): iterable
     {
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 yield $part;
             } elseif (is_array($part)) {
                 yield from $strings?->fragments($part['string'], $part['position']) ?? [];
+            } elseif ($minimum && $part->name === 'pages') {
+                yield match ($part->style) {
+                    CounterStyle::Decimal => '1',
+                    CounterStyle::LeadingZero => '01',
+                    CounterStyle::UpperRoman, CounterStyle::UpperAlpha => 'I',
+                    CounterStyle::LowerRoman, CounterStyle::LowerAlpha => 'i',
+                    default => '',
+                };
             } else {
                 yield $part->format($counters);
             }
