@@ -81,6 +81,7 @@ sources:
   - src/Css/CounterExtension.php
   - src/Css/MarginContent.php
   - src/Css/Length.php
+  - src/Css/LengthSum.php
   - src/Css/SignedLength.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
@@ -89,7 +90,6 @@ sources:
   - src/Css/TextAlignment.php
   - src/Css/TextDecoration.php
   - src/Css/TextIndent.php
-  - src/Css/TextSpacing.php
   - src/Css/TextTransform.php
   - src/Font.php
   - src/GlyphWidths.php
@@ -2500,7 +2500,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
 | `text-align-last` | A position, `auto`, `justify` or `match-parent` | `auto` |
-| [`text-indent`](/reference/html/#margin-label-indentation) | A signed length or percentage with optional `hanging` and `each-line` | Inherited from the page |
+| [`text-indent`](/reference/html/#margin-label-indentation) | A signed length, percentage or `calc()` expression with optional `hanging` and `each-line` | Inherited from the page |
 | [`text-justify`](/reference/html/#justification-method) | `auto`, `none`, `inter-word`, `inter-character` or `distribute` | Inherited from the page |
 | [`text-decoration`](/reference/html/#margin-label-decorations) | A [line, style, thickness and color](/reference/html/#text-decorations) in any order, or the individual longhands | `none solid auto currentColor` |
 | [`text-underline-offset`](/reference/html/#margin-label-decorations) | `auto`, a signed length or a percentage | Inherited from the page |
@@ -2740,7 +2740,9 @@ The page inherits [`text-indent`](/reference/html/#text-indentation) from `html`
 
 The header starts 20 pixels inside its content area because the page's font determines the inherited length. The footer uses 20% of its own 100-pixel content width. Galley centers the number in the remaining 80 pixels, moving it 10 pixels to the right. Right-aligned text keeps its right edge.
 
-When Galley [divides a row](/reference/html/#alignment-and-overflow) between automatic boxes, it includes indents specified as lengths and counts percentage indents as zero. Once each box has its final width, Galley calculates the percentage from the width inside the padding and borders. The indent must resolve to a whole number of pixels, even when the box width is fractional.
+A length counts toward the space a label needs when [dividing a row](/reference/html/#alignment-and-overflow). A percentage counts as zero until each box has its final width. It then uses the width inside that box's padding and borders. The indent must resolve to a whole number of pixels, even if the box width is fractional.
+
+For example, `text-indent: calc(6px + 30%)` adds 6 pixels to the width the label needs. If the box then gets a third of a 200-pixel row, the percentage adds exactly 20 pixels. The label starts 26 pixels inside the box with left alignment.
 
 Galley checks whether the text fits after applying the indent. For example, `text-indent: -20%` on a 200-pixel content area lets the label start 40 pixels to the left and use up to 240 pixels. The text must stay on the sheet and fit on one line. This rule also applies to side and corner labels.
 
@@ -3523,7 +3525,7 @@ The values `avoid` and `avoid-page` have the same effect.
 
 ## Text indentation
 
-Use `text-indent` on `html`, [blocks](#block-layout), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths) or percentage and, optionally, `hanging`, `each-line` or both. The terms can come in any order.
+Use `text-indent` on `html`, [blocks](#block-layout), `@page` or [margin boxes](/reference/html/#margin-label-indentation). The default is `0`. Child blocks inherit the value. Supply one [length](/reference/html/#lengths), percentage or `calc()` expression. Add `hanging`, `each-line` or both in any order, before or after the value.
 
 | Value | Lines that move 24 pixels to the right with left alignment |
 | --- | --- |
@@ -3545,6 +3547,10 @@ A `<br>`, a [preserved newline](/reference/html/#white-space) or a child block i
 In Courier, `Order 17` starts at the left edge. The next two lines, `paid in` and `full`, start two characters farther in. The line after the break, `Thank you`, starts at the left edge again.
 
 Percentages use the block's own content width on the current sheet. For a 120-pixel border box with 10 pixels of padding on each side and no border, `text-indent: 50%` gives 50 pixels. Each child resolves an inherited percentage against its own content width.
+
+A `calc()` expression adds or subtracts lengths and percentages. The function and its units are case-insensitive. In `text-indent: calc(10% + 1ch)`, the `1ch` uses the font where you set the indent. In 20-pixel Courier that adds 12 pixels. A child with a 100-pixel content width inherits that fixed 12-pixel part and recalculates the 10% part as 10 pixels, even if it uses a smaller font.
+
+You can add or subtract up to 32 lengths and percentages in one `calc()`. Each term must have length or percentage type, so write zero with a unit such as `0px`. Put whitespace on both sides of every operator. CSS comments do not provide that whitespace. Each term and the result must resolve to whole pixels from -19,200 through 19,200.
 
 Galley subtracts the indent before wrapping and [aligning](/reference/html/#text-alignment) the line. With `text-align: end`, the right edge stays fixed. A negative indent can move text into the block's left margin or padding. For example, `margin-left: 24px; text-indent: -24px` puts the first line at the parent's left edge and indents the rest by 24 pixels. For body text, Galley rejects an indent if the next character can't fit or the aligned text would start outside the printable area.
 

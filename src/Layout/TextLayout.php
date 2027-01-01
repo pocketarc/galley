@@ -1163,7 +1163,7 @@ final class TextLayout
         $alignment = $parent->alignment ?? $this->flow->rootAlignment;
         $breaker = $parent->breaker ?? $this->breaker;
         // A negative indent can move text left of the block up to the printable edge.
-        $constraint = $this->sheetIndex === 0 && !$alignment->indent?->negative ? $parent?->constraint : null;
+        $constraint = $this->sheetIndex === 0 && !$alignment->indent?->mayBeNegative ? $parent?->constraint : null;
         $offset = 0;
         $spaceModes = $inline->spaceModes();
         $preservesSpaces = $spaceModes !== [] || str_contains($text, InlineText::NO_BREAK_SPACE);

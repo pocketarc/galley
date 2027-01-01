@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Html\Block;
 
 final class BlockWidth
@@ -21,7 +22,7 @@ final class BlockWidth
     private readonly int|Length|null $marginRight;
     private readonly int|Length $paddingLeft;
     private readonly int|Length $paddingRight;
-    private readonly ?Length $percentageIndent;
+    private readonly ?LengthSum $percentageIndent;
     private readonly int $borderLeft;
     private readonly int $borderRight;
     private readonly bool $borderBox;
@@ -38,7 +39,7 @@ final class BlockWidth
         $this->paddingLeft = $block->paddingLeft;
         $this->paddingRight = $block->paddingRight;
         $indent = $block->alignment->indent?->length;
-        $this->percentageIndent = $indent instanceof Length ? $indent : null;
+        $this->percentageIndent = $indent instanceof LengthSum ? $indent : null;
         $this->borderLeft = $block->borderLeft;
         $this->borderRight = $block->borderRight;
         $this->borderBox = $block->borderBox;
@@ -62,13 +63,20 @@ final class BlockWidth
             .':'.($this->borderBox ? 'b' : 'c');
         $group = &$pending;
         foreach ([$this->minimumWidth, $this->maximumWidth, $this->width,
-            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight, $this->percentageIndent] as $size) {
+            $this->marginLeft, $this->marginRight, $this->paddingLeft, $this->paddingRight] as $size) {
             if ($size instanceof Length) {
                 // Each empty sibling's key would otherwise repeat every digit of a long percentage.
                 $group = &$group[$size->key()];
                 $key .= ':%';
             } else {
                 $key .= ':'.$size;
+            }
+        }
+        if ($this->percentageIndent !== null) {
+            $key .= ':'.$this->percentageIndent->fixedPx;
+            foreach ($this->percentageIndent->terms as [$sign, $term]) {
+                $group = &$group[$term->key()];
+                $key .= ':'.$sign;
             }
         }
         $group[$key] = $this;
@@ -99,7 +107,7 @@ final class BlockWidth
         if ($this->content > $available || $this->content < $this->characterWidth) {
             $this->error ??= 'The block must fit within the available width and be wide enough for at least one character.';
         }
-        $this->percentageIndent?->resolve(percentOf: $this->content);
+        $this->percentageIndent?->resolvePercentage($this->content);
         if ($this->marginLeft === null) {
             $free = max(0, $available - $this->content);
             $left = $this->marginRight === null ? $free / 2 : $free;

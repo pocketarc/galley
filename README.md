@@ -254,6 +254,8 @@ Use `p:lang(fr) { color: navy }` to style French paragraphs. This includes parag
 
 Use `p { text-indent: 2em }` to indent the first line of each paragraph by two ems. If you separate list entries with `<br>`, use `text-indent: 2em hanging each-line`. The first line of each entry starts at the left edge. Wrapped lines start two ems farther in.
 
+Use `text-indent: calc(10% + 1ch)` to add one digit's width to 10 percent of the block's content width. In 20-pixel Courier, the indent is 24 pixels on a 120-pixel line and 30 pixels on a 180-pixel line. Use `hanging` to apply the indent to wrapped lines instead of the first line.
+
 On a heading, `letter-spacing: 2px` adds two pixels between adjacent characters. `word-spacing: 4px` adds another four pixels to each space between words. Galley accounts for both settings when wrapping text. To restore the font's usual letter or word spacing on a child block, set the corresponding property to `normal`.
 
 Set `letter-spacing: 10%` to add two pixels between letters at a font size of 20 pixels. At 10 pixels, the same rule adds one pixel. At a boundary between 20-pixel and 10-pixel text, Galley averages the spacing on both sides to make a 1.5-pixel gap. `word-spacing` also accepts percentages. Each percentage must resolve to a whole number of pixels for every font size that uses it.
@@ -689,7 +691,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Of the 264 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
+Of the 265 visual comparisons, 114 use unmodified test and reference files from Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -735,7 +737,7 @@ PHPUnit runs 108 [parsing tests from Web Platform Tests](https://github.com/web-
 
 Proof compares a two-page sample with a reference that uses block borders at the same positions as the underline and overline.
 
-PHPUnit checks 21 more [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) for `text-indent`. It also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
+For `text-indent`, PHPUnit runs the 14 valid and seven invalid [CSS Text parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) in paragraphs, page rules, and margin boxes. PHPUnit also uses Courier to test all eight combinations of line breaks and indentation in the [WPT indentation test](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html).
 
 PHPUnit checks how Galley parses `letter-spacing` and `word-spacing` using 25 [WPT parsing examples](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). Galley accepts all 18 valid examples and rejects all seven invalid examples.
 
@@ -769,7 +771,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley rejects the 14 valid examples that use `calc()` for this property.
 
-Proof pairs 7 WPT inputs with local references. The remaining 143 comparisons use local test and reference files. The WPT files and their [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+The 265 comparisons consist of 114 WPT pairs, seven WPT inputs with local references, and 144 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

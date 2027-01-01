@@ -514,10 +514,14 @@ final class Stylesheet
         $all = $rules[$prefix.'text-align-all'] ?? null;
         $last = $rules[$prefix.'text-align-last'] ?? null;
         $lastValue = $last === null && $default !== null ? TextAlign::Auto : ($last[1] ?? null);
+        $indent = $prefix === '' ? null : (
+            ($rules[$prefix.'text-indent'][1] ?? null)?->computed($font, $this->rootFont)
+            ?? ($rules['text-indent'][1] ?? null)?->computed($parent->font, $this->rootFont)
+        );
 
         return $parent->forChild([
             'font' => $font,
-            'text-indent' => ($rules[$prefix.'text-indent'][1] ?? null)?->computed($font, $this->rootFont),
+            'text-indent' => $indent,
             'text-align-all' => $all === null ? $default : $all[1],
             'text-align-last' => $lastValue === 'match-parent' ? null : $lastValue,
             'text-justify' => $rules[$prefix.'text-justify'][1] ?? null,
@@ -878,7 +882,7 @@ final class Stylesheet
             } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
                 // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
-            } elseif ($value instanceof TextIndent || $value instanceof TextSpacing) {
+            } elseif ($value instanceof TextIndent || $value instanceof LengthSum) {
                 $value = $value->computed($font, $this->rootFont, $paper);
             } elseif ($name === 'tab-size' && $value instanceof Length && $value->isNumber()) {
                 $properties[$name] = $value;

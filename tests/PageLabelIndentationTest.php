@@ -35,6 +35,9 @@ final class PageLabelIndentationTest extends PaginationTestCase
         $positions = [
             '10px' => 60, '20%' => 70, '-30px' => 20, '-40%' => 10, '10px hanging' => 50,
             '20% each-line' => 70, 'each-line 10px' => 60, 'hanging 20% each-line' => 50,
+            'calc(2em + 3ex)' => 117, 'calc(50% + 60px)' => 210, 'calc(2em + 3ex) hanging each-line' => 50,
+            'hanging calc(50% + 60px)' => 50, 'each-line hanging calc(2em + 3ex)' => 50,
+            'calc(50% + 60px) each-line hanging' => 50,
         ];
         foreach (['valid' => 14, 'invalid' => 7] as $kind => $count) {
             $source = file_get_contents(__DIR__.'/../proof/wpt/css/css-text/parsing/text-indent-'.$kind.'.html');
@@ -43,9 +46,10 @@ final class PageLabelIndentationTest extends PaginationTestCase
             self::assertCount($count, $values[1]);
             foreach ($values[1] as $value) {
                 $rule = 'text-indent:'.$value;
-                if ($kind === 'valid' && !str_contains($value, 'calc(')) {
-                    self::assertEquals($positions[$value], $this->label($rule, '')->leftPx, $rule);
-                    self::assertEquals($positions[$value], $this->label('', $rule)->leftPx, $rule);
+                if ($kind === 'valid') {
+                    $box = str_contains($value, 'calc(') ? 'width:200px;' : '';
+                    self::assertEquals($positions[$value], $this->label('font-family:Times;'.$rule, $box)->leftPx, $rule);
+                    self::assertEquals($positions[$value], $this->label('font-family:Times', $box.$rule)->leftPx, $rule);
                     unset($positions[$value]);
                     continue;
                 }
@@ -72,6 +76,8 @@ final class PageLabelIndentationTest extends PaginationTestCase
     #[TestWith(['text-indent:1em', 'text-indent:initial', 50])]
     #[TestWith(['text-indent:1em', 'text-indent:2rem !important; text-indent:3px', 82])]
     #[TestWith(['text-indent:unset', 'text-indent:10% EACH-LINE', 60])]
+    #[TestWith(['text-indent:CaLc(1ch + 10%)', 'font-size:10px', 72])]
+    #[TestWith(['text-indent:unset', 'font-size:10px;text-indent:CALC(1CH + 10%)', 66])]
     public function testTheDeclaringFontDeterminesAnInheritedLength(string $page, string $box, int $left): void
     {
         self::assertEquals($left, $this->label($page, $box, 'text-indent:1em')->leftPx);
@@ -80,6 +86,15 @@ final class PageLabelIndentationTest extends PaginationTestCase
     public function testAnInheritedViewportIndentUsesTheFirstPrintableWidth(): void
     {
         self::assertEquals(70, $this->label('', '', 'text-indent:10vw')->leftPx);
+        self::assertEquals(80, $this->label('', '', 'text-indent:calc(10vw + 10%)')->leftPx);
+    }
+
+    public function testOnlyLabelsThatInheritThePageIndentResolveIt(): void
+    {
+        $page = 'font-size:15px;text-indent:calc(.1em + 10%)';
+        self::assertEquals(50, $this->label($page, 'text-indent:initial')->leftPx);
+        $this->expectException(InvalidArgumentException::class);
+        $this->label($page, 'text-indent:inherit');
     }
 
     #[TestWith(['left', 70, 0, 0])]
@@ -101,6 +116,38 @@ final class PageLabelIndentationTest extends PaginationTestCase
         [$a, $b] = $this->labels('@top-left {content:"A"; text-indent:30%} @top-right {content:"BB"; text-align:left}');
         self::assertEquals(70, $a->leftPx);
         self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+    }
+
+    public function testAutomaticLabelWidthsIncludeOnlyTheFixedPartOfTheIndent(): void
+    {
+        [$a, $b] = $this->labels('@top-left {content:"A"; text-indent:calc(12px + 30%)}'
+            .'@top-right {content:"BB"; text-align:left}');
+        self::assertEquals([92, 150], [$a->leftPx, $b->leftPx]);
+    }
+
+    public function testCalculatedIndentsUseTheExactFractionalBoxWidth(): void
+    {
+        [$a, $b] = $this->labels('@top-left {content:"A"; text-indent:calc(6px + 30%)}'
+            .'@top-right {content:"BBB"; text-align:left}');
+        self::assertEquals(76, $a->leftPx);
+        self::assertEqualsWithDelta(50 + 200 / 3, $b->leftPx, 1e-10);
+    }
+
+    public function testCalculatedIndentsRespectPaddingAndBorders(): void
+    {
+        $line = $this->label('text-indent:calc(1ch + 25%)',
+            'font-size:10px; box-sizing:border-box; border:2px solid; padding:0 8px');
+        self::assertEquals(92, $line->leftPx);
+    }
+
+    #[TestWith(['calc(50% + 15px)'])]
+    #[TestWith(['calc(50% - 101px)'])]
+    #[TestWith(['calc(1px + 0.5%)'])]
+    #[TestWith(['calc(19200px + 1%) hanging'])]
+    public function testCalculatedIndentsMustFitTheLabel(string $value): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->label('', 'text-indent:'.$value);
     }
 
     public function testTheCenterAndBothSidesKeepTheirExactShares(): void

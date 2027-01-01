@@ -7,25 +7,22 @@ namespace PocketArc\Galley\Css;
 use InvalidArgumentException;
 use PocketArc\Galley\Paper;
 
-final readonly class TextSpacing
+final readonly class LengthSum
 {
     private const int MAX_TERMS = 32;
 
     private function __construct(
-        private array $terms,
-        private int $fixedPx = 0,
+        public array $terms,
+        public int $fixedPx = 0,
     ) {}
 
-    public static function normal(): self
+    public static function zero(): self
     {
         return new self([]);
     }
 
     public static function parse(string $value, bool $viewport): ?self
     {
-        if ($value === 'normal') {
-            return self::normal();
-        }
         if (!str_starts_with($value, 'calc(') || !str_ends_with($value, ')')) {
             $length = Length::parse($value, percentage: true, viewport: $viewport, signed: true);
 
@@ -33,7 +30,7 @@ final readonly class TextSpacing
         }
 
         $expression = trim(substr($value, 5, -1));
-        // CSS comments cannot replace the whitespace required on both sides of binary `+` and `-`.
+        // CSS comments do not satisfy the whitespace required on both sides of binary `+` and `-`.
         if (preg_match('/\S\x0b++\S/', $expression)) {
             return null;
         }
@@ -49,7 +46,7 @@ final readonly class TextSpacing
                 }
                 continue;
             }
-            // In `calc()`, a unitless zero is a number. Each spacing term must be a length or a percentage.
+            // In `calc()`, a unitless zero is a number. Each term must be a length or a percentage.
             if (!preg_match('/[a-z%]\z/i', $part)) {
                 return null;
             }
@@ -67,15 +64,24 @@ final readonly class TextSpacing
     {
         $fixed = $this->fixedPx;
         $percentages = [];
-        foreach ($this->terms as [$sign, $term]) {
+        foreach ($this->terms as $entry) {
+            [$sign, $term] = $entry;
+            if ($term->isZero()) {
+                continue;
+            }
             if ($term->isPercentage()) {
-                $percentages[] = [$sign, $term];
+                $percentages[] = $entry;
             } else {
                 $fixed += $sign * $font->pixels($term, $root, viewport: $viewport);
             }
         }
 
-        return $percentages === [] ? self::checked($fixed) : new self($percentages, $fixed);
+        if ($percentages !== []) {
+            return count($percentages) === count($this->terms) ? $this : new self($percentages, $fixed);
+        }
+        self::check($fixed);
+
+        return $fixed;
     }
 
     public function resolvePercentage(int $size): int
@@ -85,15 +91,26 @@ final readonly class TextSpacing
             $total += $sign * $term->resolve(percentOf: $size);
         }
 
-        return self::checked($total);
-    }
-
-    private static function checked(int $total): int
-    {
-        if (abs($total) > Length::MAX_PIXELS) {
-            throw new InvalidArgumentException('The calculated spacing must be between -19200 and 19200 pixels, inclusive.');
-        }
+        self::check($total);
 
         return $total;
+    }
+
+    public function percentageOf(int|float $numerator, int $denominator): int|float
+    {
+        $total = $this->fixedPx;
+        foreach ($this->terms as [$sign, $term]) {
+            $total += $sign * $term->percentageOf($numerator, $denominator);
+        }
+        self::check($total);
+
+        return $total;
+    }
+
+    private static function check(int|float $total): void
+    {
+        if (abs($total) > Length::MAX_PIXELS) {
+            throw new InvalidArgumentException('The calculated length must be between -19200 and 19200 pixels, inclusive.');
+        }
     }
 }

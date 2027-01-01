@@ -9,25 +9,31 @@ use PocketArc\Galley\Paper;
 final readonly class TextIndent
 {
     private function __construct(
-        public int|Length $length,
-        public bool $negative,
+        public int|LengthSum $length,
+        public bool $mayBeNegative,
         private bool $hanging,
         private bool $eachLine,
     ) {}
 
     public static function parse(string $value, bool $viewport = true): ?self
     {
+        $value = strtolower($value);
         $length = null;
-        $negative = $hanging = $eachLine = false;
-        foreach (preg_split('/\s+/', $value, 4) as $token) {
+        $mayBeNegative = $hanging = $eachLine = false;
+        $offset = 0;
+        while ($offset < strlen($value)) {
+            if (!preg_match('/\G(calc\([^()]*+\)|\S++)(?:\s++|\z)/', $value, $matches, 0, $offset)) {
+                return null;
+            }
+            $offset += strlen($matches[0]);
+            $token = $matches[1];
             if ($token === 'hanging' && !$hanging) {
                 $hanging = true;
             } elseif ($token === 'each-line' && !$eachLine) {
                 $eachLine = true;
             } elseif ($length === null) {
-                $negative = str_starts_with($token, '-');
-                $number = $negative || str_starts_with($token, '+') ? substr($token, 1) : $token;
-                $length = Length::parse($number, percentage: true, viewport: $viewport);
+                $mayBeNegative = str_starts_with($token, '-') || str_starts_with($token, 'calc(');
+                $length = LengthSum::parse($token, $viewport);
                 if ($length === null) {
                     return null;
                 }
@@ -36,30 +42,32 @@ final readonly class TextIndent
             }
         }
 
-        return $length === null ? null : new self($length, $negative, $hanging, $eachLine);
+        return $length === null ? null : new self($length, $mayBeNegative, $hanging, $eachLine);
     }
 
     public function computed(ComputedFont $font, ComputedFont $root, ?Paper $paper = null): self
     {
-        if (is_int($this->length) || $this->length->isPercentage()) {
+        if (is_int($this->length)) {
             return $this;
         }
-        $pixels = $font->pixels($this->length, $root, viewport: $paper);
+        $length = $this->length->computed($font, $root, $paper);
 
-        return new self($pixels, $this->negative, $this->hanging, $this->eachLine);
+        return new self($length, $this->mayBeNegative, $this->hanging, $this->eachLine);
     }
 
-    public function labelOffset(int|float $numerator = 0, int $scale = 1): int|float
+    public function labelOffset(int|float|null $numerator = null, int $scale = 1): int|float
     {
-        $pixels = $this->length instanceof Length ? $this->length->percentageOf($numerator, $scale) : $this->length;
+        $indent = $this->length;
+        if ($indent instanceof LengthSum) {
+            $indent = $numerator === null ? $indent->fixedPx : $indent->percentageOf($numerator, $scale);
+        }
 
-        return $this->hanging ? 0 : ($this->negative ? -$pixels : $pixels);
+        return $this->hanging ? 0 : $indent;
     }
 
     public function offsets(int $width, bool $firstInBlock, bool $continuation): array
     {
-        $pixels = $this->length instanceof Length ? $this->length->resolve(percentOf: $width) : $this->length;
-        $indent = $this->negative ? -$pixels : $pixels;
+        $indent = $this->length instanceof LengthSum ? $this->length->resolvePercentage($width) : $this->length;
         $start = $firstInBlock || ($this->eachLine && !$continuation);
 
         return [$start !== $this->hanging ? $indent : 0, $this->hanging ? $indent : 0];

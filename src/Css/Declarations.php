@@ -54,7 +54,7 @@ final class Declarations
 
             $name = self::physicalDimension(strtolower($parts[1]));
             $value = trim($parts[2]);
-            if ($name !== 'word-spacing' && $name !== 'letter-spacing') {
+            if (!in_array($name, ['word-spacing', 'letter-spacing', 'text-indent'], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
             yield str_replace("\v", ' ', $declaration) => [$name, $value, isset($parts[3])];
@@ -120,7 +120,7 @@ final class Declarations
                 $indent = TextIndent::parse($value, $viewport);
                 $properties = $indent === null ? [] : [$name => $indent];
             } elseif ($name === 'word-spacing' || $name === 'letter-spacing') {
-                $spacing = TextSpacing::parse($value, $viewport);
+                $spacing = $value === 'normal' ? LengthSum::zero() : LengthSum::parse($value, $viewport);
                 $properties = $spacing === null ? [] : [$name => $spacing];
             } elseif ($name === 'text-underline-offset') {
                 $properties = self::underlineOffset($value, $viewport);
@@ -232,7 +232,7 @@ final class Declarations
             ],
             'text-align-all' => [$name => $initial ? TextAlign::Left : null],
             'text-align-last' => [$name => $initial ? TextAlign::Auto : null],
-            'word-spacing', 'letter-spacing' => [$name => $initial ? TextSpacing::normal() : null],
+            'word-spacing', 'letter-spacing' => [$name => $initial ? LengthSum::zero() : null],
             default => null,
         };
         if (!$context->isElement() || $shared !== null) {

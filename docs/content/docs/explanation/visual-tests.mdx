@@ -249,6 +249,8 @@ sources:
   - proof/fixtures/text-defaults-ref.html
   - proof/fixtures/text-indent-print.html
   - proof/fixtures/text-indent-ref.html
+  - proof/fixtures/calculated-indent-print.html
+  - proof/fixtures/calculated-indent-ref.html
   - proof/fixtures/text-spacing-print.html
   - proof/fixtures/text-spacing-ref.html
   - proof/fixtures/calculated-spacing-print.html
@@ -738,6 +740,7 @@ sources:
   - src/Css/FontWeight.php
   - src/Css/LanguageSelector.php
   - src/Css/Length.php
+  - src/Css/LengthSum.php
   - src/Css/MarginContent.php
   - src/Css/GeneratedText.php
   - src/Css/PseudoElement.php
@@ -757,7 +760,6 @@ sources:
   - src/Css/TextAlignment.php
   - src/Css/TextDecoration.php
   - src/Css/TextIndent.php
-  - src/Css/TextSpacing.php
   - src/Css/TextTransform.php
   - src/Css/Tokenizer.php
   - src/Font.php
@@ -1355,7 +1357,11 @@ The second sheet holds 15 characters per line. The rest of the paragraph, `17 pa
 
 The next paragraph uses `20% hanging each-line`. Only `Ink` wraps. It moves right by 36 pixels, a fifth of the 180 pixels available on the second sheet. `Paid` follows a `<br>` and starts at the margin. The reference uses separate paragraphs, a page break and 36 pixels of left padding on `Order` and `Ink`.
 
-`TextIndentTest.php` also checks eight supported values, six unsupported `calc()` expressions and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing). In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
+In `calculated-indent-print.html`, the first paragraph uses `calc(10% + 1ch) each-line`. On the first sheet, 10% of 120 pixels and the width of one Courier digit give a 24-pixel indent. That leaves exactly eight characters for `Order 17`. The rest of the sentence wraps to the next sheet and starts at the margin.
+
+After a `<br>`, the indent applies again. The second sheet has 180 pixels available, so `Receipt` starts 30 pixels in. The second paragraph uses `calc(25% - 15px) hanging each-line`. The wrapped word `Ink` moves 30 pixels, and `Paid` follows a forced break at the margin. The reference sets the offsets with padding.
+
+`TextIndentTest.php` checks the 14 valid and seven invalid values from the [WPT parsing tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/parsing) on paragraphs. `PageLabelIndentationTest.php` checks the same values on pages and in individual margin boxes. In the [eight examples with line breaks](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-hanging.html), PHPUnit uses eight Courier columns and a four-column indent in place of the Ahem font. It checks that every word marked in blue in the original starts in the fifth column and every other word in the first.
 
 Two more WPT inputs check where indentation starts again. The [first-line examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-length-002.html) include a newline in a span with `white-space: pre`. The test uses that span unchanged. The [block examples](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-indent/text-indent-each-line-after-block-level-box.html) check the text after a child block, both directly inside a `div` and inside a `span`.
 
@@ -2075,7 +2081,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 264 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 265 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2089,7 +2095,7 @@ Proof runs 264 visual comparisons. In 114 of them, both the test and its referen
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 143 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 144 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
