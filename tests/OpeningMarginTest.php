@@ -862,6 +862,134 @@ final class OpeningMarginTest extends PaginationTestCase
             .'@top-'.$other.' {content:"'.$prefix.'" string(title);font:10px Courier;text-indent:5%;'.$otherLimit.'}', $page);
     }
 
+    #[TestWith(['left', 6, ''])]
+    #[TestWith(['right', 6, ''])]
+    #[TestWith(['left', 4, 'Cover'])]
+    #[TestWith(['right', 4, 'Cover'])]
+    public function testBothSidesMustLeaveRoomForTheCenter(string $fixed, int $count, string $page): void
+    {
+        $other = $fixed === 'left' ? 'right' : 'left';
+        $rules = '@top-'.$fixed.' {content:"X";width:40px}'
+            .'@top-center {content:string(title);font:10px Courier;text-indent:10%}'
+            .'@top-'.$other.' {content:"'.str_repeat('X', $count).'";font:10px Courier}'
+            .'@bottom-left {content:string(title);font:10px Courier;width:20px}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith(['min-width', 'X', ''])]
+    #[TestWith(['max-width', 'X', 'Cover'])]
+    #[TestWith(['min-width', 'XX', 'Cover'])]
+    #[TestWith(['max-width', 'XX', ''])]
+    public function testBothWeightsCanChangeAtAWidthLimit(string $limit, string $prefix, string $page): void
+    {
+        $rules = '@top-left {content:string(title);font:10px Courier;text-indent:2%;'.$limit.':50px}'
+            .'@top-right {content:"'.$prefix.'" string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(title);font:10px Courier;text-indent:5%}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['XXXX', ''])]
+    #[TestWith(['XX', 'Cover'])]
+    #[TestWith(['XXX', 'Cover'])]
+    public function testTwoLabelsShareBothUnfinishedTitles(string $prefix, string $page): void
+    {
+        $pair = 'string(title, first) string(title, last)';
+        $rules = '@top-left {content:'.$pair.';font:5px Courier;text-indent:2%}'
+            .'@top-right {content:"'.$prefix.'" '.$pair.';font:5px Courier;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['left', 60, 'title', ''])]
+    #[TestWith(['right', 51, 'title', ''])]
+    #[TestWith(['left', 50, 'title', 'Cover'])]
+    #[TestWith(['right', 60, 'other', 'Cover'])]
+    public function testSideBoxesShareTheSameEmptyTitle(string $edge, int $height, string $second, string $page): void
+    {
+        $margin = $edge === 'left' ? '40px 0 40px 20px' : '40px 20px 40px 0';
+        $css = '@page {size:140px 180px;margin:'.$margin.'} @page Cover {size:130px 180px;'
+            .'@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@'.$edge.'-top {content:string(title);font:5px/'.$height.'px Courier}'
+            .'@'.$edge.'-bottom {content:string('.$second.');font:5px/'.$height.'px Courier}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title "iiiiii"} p {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div><p>A</p>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertSame($page, Flow::read(str_replace('5vw', '6px', $html), new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith([60, ''])]
+    #[TestWith([50, 'Cover'])]
+    public function testBothEdgesCanRequireDifferentSideLabelsToHaveText(int $height, string $page): void
+    {
+        $css = '@page {size:140px 180px;margin:40px 0 40px 20px} @page Cover {size:130px 180px;'
+            .'@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(other);font:10px Courier;text-indent:5%}'
+            .'@left-top {content:string(title);font:5px/'.$height.'px Courier}'
+            .'@left-bottom {content:string(other);font:5px/'.$height.'px Courier}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title "iiiiii", other "iiiiii"} p {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div><p>A</p>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertSame($page, Flow::read(str_replace('5vw', '6px', $html), new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith([6, 'Cover'])]
+    #[TestWith([7, ''])]
+    #[TestWith([9, ''])]
+    public function testTheOtherEdgeCanChangeWhichSideLimitsTheCenter(int $size, string $page): void
+    {
+        $rules = '@top-left {content:"XXXX";font:10px Courier;text-indent:2.5%}'
+            .'@top-center {content:"XXX";font:10px Courier;text-indent:10%}'
+            .'@top-right {content:string(title);font:'.$size.'px Courier}'
+            .'@bottom-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@bottom-right {content:string(title);font:10px Courier;text-indent:5%}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith([10])]
+    #[TestWith([3])]
+    #[TestWith([10, 'letter-spacing:1px'])]
+    public function testIncompatibleSplitsOfTwoProportionalLabels(int $size, string $spacing = ''): void
+    {
+        $left = 'content:string(title, first);font:'.$size.'px Helvetica;';
+        $right = 'content:string(title, last);font:'.$size.'px Helvetica;';
+        $rules = '@top-left {'.$left.'text-indent:2%} @top-right {'.$right.'text-indent:5%}'
+            .'@bottom-left {'.$left.'text-indent:5%;'.$spacing.'} @bottom-right {'.$right.'text-indent:2%;'.$spacing.'}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, '', section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['X', 'XX', '', ''])]
+    #[TestWith(['XX', 'X', 'Cover', 'Cover'])]
+    #[TestWith(['XX', 'XX', 'Cover', ''])]
+    #[TestWith(['XX', 'XXX', '', ''])]
+    public function testBothEdgesCanRequireTheSameTitleAtAWidthLimit(
+        string $top, string $bottom, string $page, string $complete,
+    ): void {
+        $rules = '@top-left {content:string(title);font:5px Courier;text-indent:2%;min-width:50px}'
+            .'@top-right {content:"'.$top.'" string(title);font:5px Courier;text-indent:5%}'
+            .'@bottom-left {content:string(title);font:5px Courier;text-indent:2%;max-width:50px}'
+            .'@bottom-right {content:"'.$bottom.'" string(title);font:5px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $complete, complete: true);
+    }
+
     private function assertOpeningMargins(
         string $rules, string $page, bool $complete = false,
         string $section = '<section><div></div><p>i</p><p>i</p><p class="late">A</p></section>',

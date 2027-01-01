@@ -119,43 +119,39 @@ final readonly class MarginDimension
         if ($choices === []) {
             return $bounds;
         }
-        $other = isset($choices[1]) ? $choices[1]() : null;
-        if ($other !== null && !$other->valid()) {
-            throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
+        $limits = [];
+        foreach ($bounds as $name => [, , $size, $scale]) {
+            $box = $dimensions[$name];
+            $weight = $box->weightBounds;
+            if ($weight !== null) {
+                $outer = $size + (($box->beforePx ?? 0) + ($box->afterPx ?? 0)) * $scale;
+                $limits[] = [$weight, $weight->minimum, $weight->limit($outer, $scale)];
+            }
         }
+        $first = $choices[0]();
+        $second = isset($choices[1]) ? $choices[1]() : null;
         // Even without a percentage indent, neighboring labels limit the title's width.
-        foreach ($choices[0]() as $first) {
-            if (!self::fits($dimensions, $bounds, $first, $available)) {
-                continue;
-            }
-            if ($other === null) {
-                return $bounds;
-            }
-            foreach ($other as $second) {
-                if (self::fits($dimensions, $bounds, [...$first, ...$second], $available)) {
-                    return $bounds;
-                }
-            }
-            $other = $choices[1]();
+        $fits = static fn (array $split) => self::fits($dimensions, $limits, $split, $available);
+        if (MarginSplitIndex::compatible($first, $second, $fits)) {
+            return $bounds;
         }
 
         throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
     }
 
-    private static function fits(array $dimensions, array $bounds, array $constraints, int $available): bool
+    private static function fits(array $dimensions, array $limits, array $constraints, int $available): bool
     {
-        $needed = [];
+        $needed = $ranges = [];
+        $constraints = [...$constraints, ...$limits];
         foreach ($dimensions as $name => $box) {
             $weight = $box->weightBounds;
-            $limit = null;
-            if ($weight !== null && isset($bounds[$name])) {
-                [, , $size, $scale] = $bounds[$name];
-                $outer = $size + (($box->beforePx ?? 0) + ($box->afterPx ?? 0)) * $scale;
-                $limit = $weight->limit($outer, $scale);
-            }
-            $minimum = $weight?->requiredWeight($constraints, $limit);
-            if ($weight !== null && $minimum === null) {
-                return false;
+            if ($weight !== null) {
+                $range = $weight->feasibleRange($constraints);
+                if ($range === null) {
+                    return false;
+                }
+                $ranges[spl_object_id($weight)] = $range;
+                $minimum = $range[0];
             }
             if ($box->outerPx !== null) {
                 $needed[$name] = $box->outerPx * 1000;
@@ -173,6 +169,18 @@ final readonly class MarginDimension
                 return false;
             }
             $needed[$name] = $width;
+        }
+        // Another box's width limits can rule out every split that satisfies the ratio.
+        foreach ($constraints as $constraint) {
+            if (isset($constraint[3])) {
+                [$other, $x, $y] = $constraint[3];
+                $first = $constraint[0];
+                $minimum = $ranges[spl_object_id($first)][0] ?? $first->minimum;
+                $maximum = $ranges[spl_object_id($other)][1] ?? $other->maximum;
+                if ($minimum * $y > $maximum * $x) {
+                    return false;
+                }
+            }
         }
         foreach (['top', 'bottom'] as $edge) {
             if (self::requiredSpace($needed[$edge.'-left'] ?? 0, $needed[$edge.'-center'] ?? null,
@@ -404,21 +412,8 @@ final readonly class MarginDimension
         if ($a === null || $b === null) {
             return [];
         }
-        $low = $b->minimum;
-        $high = $a->maximum;
-        $limit = $fixed ? $b->limit($y, 1) : $b->maximum;
-        // A minimum or maximum width can fix the split while allowing a range of label width ratios.
-        if ($x > 0) {
-            $low = max($low, intdiv($a->minimum * $y + $x - 1, $x));
-        }
-        if ($y > 0) {
-            $high = min($high, intdiv($limit * $x, $y));
-        }
-        if ($fixed) {
-            $high = min($high, $a->limit($x, 1));
-        }
 
-        return $a->minimum > $high || $low > $limit ? null : [[$a, $a->minimum, $high], [$b, $low, $limit]];
+        return $a->ratio($b, $x, $y, $fixed);
     }
 
     private static function centerLimits(array $boxes, array $fixed, array $changes, int $available, bool $maximum): Generator
@@ -535,13 +530,28 @@ final readonly class MarginDimension
         foreach ([0, 2] as $side) {
             if (isset($fixed[$side])) {
                 if ($width->denominator === 1 && $width->numerator === $fixed[$side]) {
-                    yield [];
+                    $x = $fixed[$side];
+                    $other = 2 - $side;
+                    $limits = isset($boxes[$other]) && !isset($fixed[$other])
+                        ? self::ratio($boxes[$other], $boxes[1], $x, $available - 2 * $x, fixed: true)
+                        : [];
+                    if ($limits !== null) {
+                        yield $limits;
+                    }
                     return;
                 }
             } elseif (isset($boxes[$side])) {
-                // The heavier side limits the center width. Either side works if the weights match.
+                // The side that determines the center width must weigh at least as much as the other.
                 $opposite = isset($fixed[2 - $side]) ? null : ($boxes[2 - $side] ?? null);
-                yield from $boxes[$side]->splits($boxes[1], $width, $available, 2, $opposite);
+                $weight = $opposite?->weightBounds;
+                $driver = $boxes[$side]->weights();
+                $limit = $weight?->limit($width->numerator, $width->denominator);
+                foreach ($boxes[$side]->splits($boxes[1], $width, $available, 2, $opposite) as $split) {
+                    if ($weight !== null && $driver !== null) {
+                        $split[] = [$weight, $weight->minimum, $limit, [$driver, 1, 1]];
+                    }
+                    yield $split;
+                }
             }
         }
     }

@@ -13,6 +13,8 @@ use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\DeferredLabel;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\MarginSplitIndex;
+use PocketArc\Galley\Layout\MarginWeight;
 use PocketArc\Galley\Layout\OpeningLabels;
 use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Paper;
@@ -22,6 +24,36 @@ use WeakMap;
 
 final class OpeningMarginCacheTest extends PaginationTestCase
 {
+    #[TestWith([64, false])]
+    #[TestWith([4096, false])]
+    #[TestWith([4096, true])]
+    public function testIncompatibleSplitsDoNotRepeatTheSearch(int $count, bool $match): void
+    {
+        $left = new MarginWeight(0, 6 * $count);
+        $right = new MarginWeight(0, 6 * $count);
+        $top = static function () use ($count, $left, $right) {
+            for ($n = 1; $n <= $count; ++$n) {
+                yield [[$left, 5 * $n], [$right, 6 * $n]];
+            }
+        };
+        $bottom = static function () use ($count, $left, $right, $match) {
+            for ($n = $count; $n >= 1; --$n) {
+                yield [[$left, 6 * $n], [$right, 5 * $n]];
+            }
+            if ($match) {
+                yield [[$left, 5 * $count], [$right, 6 * $count]];
+            }
+        };
+        $calls = 0;
+        $fits = static function (array $split) use (&$calls): bool {
+            ++$calls;
+
+            return count($split) === 2 || ($split[0] === $split[2] && $split[1] === $split[3]);
+        };
+        self::assertSame($match, MarginSplitIndex::compatible($top(), $bottom(), $fits));
+        self::assertLessThanOrEqual(4 * $count, $calls);
+    }
+
     #[TestWith([10])]
     #[TestWith([64])]
     public function testEquivalentSheetsSharePaginationForDeferredLabels(int $count): void

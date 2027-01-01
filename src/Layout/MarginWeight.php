@@ -31,6 +31,9 @@ final readonly class MarginWeight
         $advances = $box['advances'] ?? new MarginAdvances($box, [1]);
         $pattern = $box['title-pattern'] ?? null;
         if ($pattern !== null) {
+            if (isset($pattern['gaps'])) {
+                $pattern['gaps'][] = $table === null ? null : $box['text-transform'];
+            }
             if (isset($pattern['glyphs'])) {
                 $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
             }
@@ -39,7 +42,9 @@ final readonly class MarginWeight
             $pattern['space'] = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
         }
 
-        return new self($length === 0 ? 0 : max(0, $advance + $indent), max(0, $sheet * 1000 + $indent),
+        $minimum = $length > 0 || isset($box['minimum-advance']) ? max(0, ($box['minimum-advance'] ?? $advance) + $indent) : 0;
+
+        return new self($minimum, max(0, $sheet * 1000 + $indent),
             $advance + $indent - ($length === 0 ? $letter : 0), $advances->step, $pattern, $box['text-align']->indent,
             advances: $advances);
     }
@@ -56,10 +61,20 @@ final readonly class MarginWeight
             && $this->pattern['glyphs'] === $other->pattern['glyphs'] && $this->pattern['widths'] === $other->pattern['widths'];
     }
 
+    private function samePassages(self $other): bool
+    {
+        if (isset($this->pattern['gaps'], $other->pattern['gaps'])) {
+            return $this->pattern['gaps'] === $other->pattern['gaps']
+                && $this->pattern['sources'] === $other->pattern['sources'] && $this->pattern['widths'] === $other->pattern['widths'];
+        }
+
+        return $this->sharesGlyphs($other) && $this->pattern['copies'] === $other->pattern['copies']
+            && $this->pattern['joins'] === $other->pattern['joins'] && $this->pattern['suffix'] === $other->pattern['suffix'];
+    }
+
     private function scalesWith(?self $other): bool
     {
-        if ($other === null || !$this->sharesGlyphs($other) || $this->pattern['copies'] !== $other->pattern['copies']
-            || $this->pattern['joins'] !== $other->pattern['joins'] || $this->pattern['suffix'] !== $other->pattern['suffix']) {
+        if ($other === null || !$this->samePassages($other)) {
             return false;
         }
         [$size, $letter, $word] = $this->pattern['spacing'];
@@ -203,7 +218,13 @@ final readonly class MarginWeight
                 $opposite = null;
             }
 
-            yield from $this->sharedSplits($other, $p, $q, $last, max(1, $floor), $opposite);
+            foreach ($this->sharedIntervals($other, $p, $q, $last, max(1, $floor), $opposite) as [$low, $high]) {
+                for ($n = $low; $n <= $high; ++$n) {
+                    if ($this->advances->allows($n)) {
+                        yield [[$this, $this->at($n)], [$other, $other->at($n)]];
+                    }
+                }
+            }
             return;
         }
 
@@ -230,19 +251,38 @@ final readonly class MarginWeight
         }
     }
 
-    public function requiredWeight(array $constraints, ?int $limit = null): ?int
+    private function firstIncrement(int $minimum): int
+    {
+        return $minimum <= $this->minimum ? 0 : $this->increments($this->next($minimum));
+    }
+
+    public function interval(array $constraints): array
     {
         $minimum = $this->minimum;
-        $maximum = $limit ?? $this->maximum;
+        $maximum = $this->maximum;
         $passages = [];
         foreach ($constraints as $constraint) {
             [$other, $low] = $constraint;
+            $high = $constraint[2] ?? $low;
             if ($other === $this) {
                 $minimum = max($minimum, $low);
-                $maximum = min($maximum, $constraint[2] ?? $low);
+                $maximum = min($maximum, $high);
                 continue;
             }
-            if ($low <= $other->minimum || $other->pattern === null || $this->pattern === null) {
+            if ($other->pattern === null || $this->pattern === null) {
+                continue;
+            }
+            if ($this->scalesWith($other)) {
+                // When the same text scales with the font, both labels grow by the same number of width increments.
+                $minimum = max($minimum, $this->at($other->firstIncrement($low)));
+                $maximum = min($maximum, $this->at($other->increments($high)));
+                continue;
+            }
+            if (isset($this->pattern['joins'], $other->pattern['joins'])
+                && array_key_first($this->pattern['sources']) === array_key_first($other->pattern['sources'])) {
+                $maximum = min($maximum, $other->upperBound($this, $high));
+            }
+            if ($low <= $other->minimum) {
                 continue;
             }
             // One box can limit the width of a shared passage in another.
@@ -258,6 +298,41 @@ final readonly class MarginWeight
         if ($growth > 0) {
             $minimum = max($minimum, $this->base + $growth);
         }
+
+        return [$minimum, $maximum];
+    }
+
+    public function ratio(self $other, int $x, int $y, bool $fixed): ?array
+    {
+        $high = $fixed ? $this->limit($x, 1) : $this->maximum;
+        $limit = $fixed ? $other->limit($y, 1) : $other->maximum;
+        if ($this->scalesWith($other)) {
+            $last = min($this->increments($high), $other->increments($limit));
+            $first = null;
+            $end = 0;
+            foreach ($this->sharedIntervals($other, $x, $y, $last, 0, null, exact: false) as [$low, $end]) {
+                $first ??= $low;
+            }
+
+            return $first === null ? null : [[$this, $this->at($first), $this->at($end)],
+                [$other, $other->at($first), $other->at($end)]];
+        }
+        $low = $other->minimum;
+        // A minimum or maximum width can fix the split while allowing a range of label width ratios.
+        if ($x > 0) {
+            $low = max($low, intdiv($this->minimum * $y + $x - 1, $x));
+        }
+        if ($y > 0) {
+            $high = min($high, intdiv($limit * $x, $y));
+        }
+
+        return $this->minimum > $high || $low > $limit ? null
+            : [[$this, $this->minimum, $high, [$other, $x, $y]], [$other, $low, $limit]];
+    }
+
+    public function feasibleRange(array $constraints): ?array
+    {
+        [$minimum, $maximum] = $this->interval($constraints);
         foreach ($constraints as $constraint) {
             [$other, $low] = $constraint;
             if ($other !== $this && !isset($constraint[2]) && $other->sharesGlyphs($this)
@@ -272,7 +347,7 @@ final readonly class MarginWeight
             return null;
         }
 
-        return $weight;
+        return [$weight, $maximum];
     }
 
     private function contribution(self $other, int $minimum): int
@@ -310,6 +385,43 @@ final readonly class MarginWeight
         }
 
         return $this->scaledAdvance($other, $least);
+    }
+
+    private function upperBound(self $other, int $high): int
+    {
+        $from = $this->pattern;
+        $to = $other->pattern;
+        if ($from['space'] === 0 && $to['space'] > 0) {
+            return $other->maximum;
+        }
+
+        $a = $this->advances;
+        $b = $other->advances;
+        $ratios = $this->sharesGlyphs($other)
+            ? [[$a->narrowest, $b->narrowest], [$a->widest, $b->widest]]
+            : [[$a->narrowest, $b->widest]];
+        if ($from['space'] > 0) {
+            $ratios[] = [$from['space'], $to['space']];
+        }
+        $maximum = $other->minimum;
+        foreach ($from['joins'] as $kind => $spaces) {
+            $remaining = max(0, $high - $this->base) - $spaces * $from['space'];
+            if ($remaining < 0) {
+                continue;
+            }
+            $one = intdiv($remaining, $from['copies']);
+            $extra = 0;
+            foreach ($ratios as [$width, $advance]) {
+                $extra = max($extra, intdiv($one * $advance, $width));
+            }
+            if ($extra >= $other->maximum - $other->base) {
+                return $other->maximum;
+            }
+            $maximum = max($maximum, $other->base + $to['joins'][$kind] * $to['space']
+                + $to['copies'] * $extra + max($to['endings']));
+        }
+
+        return $maximum;
     }
 
     private function scaledAdvance(self $other, int $width): int
@@ -464,8 +576,9 @@ final readonly class MarginWeight
         return false;
     }
 
-    private function sharedSplits(self $other, int $p, int $q, int $last, int $floor, ?self $opposite): Generator
-    {
+    private function sharedIntervals(
+        self $other, int $p, int $q, int $last, int $floor, ?self $opposite, bool $exact = true,
+    ): Generator {
         $start = 0;
         foreach ($this->breakpoints($other, $last, $opposite) as $end) {
             $a = $this->at($start);
@@ -479,8 +592,11 @@ final readonly class MarginWeight
             $change = $q * $slopeA - $p * $slopeB;
             $low = 0;
             $high = $span;
-            foreach ([[$difference, $change], [-$difference, -$change], [$a - $floor, $slopeA],
-                [$a - $c, $slopeA - $slopeC]] as [$value, $slope]) {
+            $conditions = [[-$difference, -$change], [$a - $floor, $slopeA], [$a - $c, $slopeA - $slopeC]];
+            if ($exact) {
+                $conditions[] = [$difference, $change];
+            }
+            foreach ($conditions as [$value, $slope]) {
                 if ($value < 0) {
                     if ($slope <= 0) {
                         $high = -1;
@@ -491,12 +607,8 @@ final readonly class MarginWeight
                     $high = min($high, intdiv($value, -$slope));
                 }
             }
-            if ($low <= $high && ($this->advances?->allowsBetween($start + $low, $start + $high) ?? true)) {
-                for ($n = $start + $low; $n <= $start + $high; ++$n) {
-                    if ($this->advances?->allows($n) ?? true) {
-                        yield [[$this, $this->at($n)], [$other, $other->at($n)]];
-                    }
-                }
+            if ($low <= $high && $this->advances->allowsBetween($start + $low, $start + $high)) {
+                yield [$start + $low, $start + $high];
             }
             $start = $end;
         }

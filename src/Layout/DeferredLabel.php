@@ -257,6 +257,8 @@ final class DeferredLabel
             if ($uniform && isset($case['gap'])) {
                 $continuation['repetitions'] = array_values(array_unique($this->sources));
                 $spaces = $case['spaces'] ?? [];
+                // Matching gaps between unfinished passages give both labels the same number of extra spaces.
+                $continuation['gaps'] = [$case['head'] ?? null, $spaces, $case['gap']];
                 if (trim($case['head'] ?? '') !== '' || trim($case['gap']) !== '') {
                     $spaces[] = 1;
                 }
@@ -310,6 +312,9 @@ final class DeferredLabel
             return null;
         }
         $pattern = ['sources' => $this->sources];
+        if (isset($case['gaps']) && !isset($case['changes']) && !isset($case['suffix'])) {
+            $pattern['gaps'] = [$case['start'], $case['gaps']];
+        }
         if (!isset($case['joins']) || isset($case['changes'])) {
             return $pattern + ['changes' => $case['changes'] ?? []];
         }
