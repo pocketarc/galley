@@ -56,29 +56,40 @@ final class MarginLayout
         return $box['content']->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($width);
     }
 
-    public function openingLabels(Paper $paper, array $boxes, array $knownCounters): array
+    public function openingLabel(array $box, ?iterable $title = null): DeferredLabel
     {
-        $labels = [];
-        foreach ($boxes as $name => $box) {
-            $fragments = $box['content']->fragments($knownCounters, $this->strings, true);
-            $breaker = $this->breaker($box);
-            $labels[$name] = new DeferredLabel($breaker, $box['text-transform'], $this->language,
-                $paper->widthPx, $fragments, self::characterLimit($box, $breaker, $paper->widthPx));
-        }
+        $breaker = $this->breaker($box);
 
-        return $labels;
+        return new DeferredLabel($breaker, $box['text-transform'], $this->language, Paper::MAX_DIMENSION_PX,
+            $title ?? $box['content']->fragments([], null, true), self::characterLimit($box, $breaker, Paper::MAX_DIMENSION_PX),
+            standalone: $title === null);
     }
 
-    public function checkOpening(Paper $paper, array $boxes, int $completedPages, array $labels, array $counters): void
-    {
+    public function checkOpening(
+        Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
+    ): void {
+        $limits = [];
+        foreach ($labels as $name => $label) {
+            if ($label->minimumAdvance > $paper->widthPx * 1000) {
+                throw new InvalidArgumentException(self::WIDTH_ERROR);
+            }
+            $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
+        }
         // All margin boxes on a sheet must fit at the same page count.
         $checked = [];
         $error = null;
-        foreach (DeferredLabel::counts($labels, $completedPages) as $count) {
+        $counts = $complete ? [$completedPages] : DeferredLabel::counts($labels, $completedPages);
+        foreach ($counts as $count) {
             try {
                 $measurements = [];
                 foreach ($labels as $name => $label) {
                     $measurements[$name] = $label->measure($count, $counters);
+                    if ($measurements[$name][1] > $limits[$name]) {
+                        throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limits[$name]));
+                    }
+                    if ($measurements[$name][0] > $paper->widthPx * 1000) {
+                        throw new InvalidArgumentException(self::WIDTH_ERROR);
+                    }
                 }
                 // Page counts with identical label measurements produce identical box positions.
                 $key = serialize($measurements);
@@ -229,7 +240,7 @@ final class MarginLayout
         MarginDimension::checkSheet($horizontal, $paper->widthPx);
         MarginDimension::checkSheet($vertical, $paper->heightPx);
         [$insetTop, $insetRight, $insetBottom, $insetLeft] = $insets;
-        $spare = $vertical === null ? null : $vertical[1] - $insetTop - $insetBottom - ($lineHeight ?? 0);
+        $spare = !isset($vertical[1]) ? null : $vertical[1] - $insetTop - $insetBottom - ($lineHeight ?? 0);
         if ($spare !== null && $spare < 0) {
             throw new InvalidArgumentException(self::HEIGHT_ERROR);
         }
@@ -237,6 +248,16 @@ final class MarginLayout
             return null;
         }
         [$left, , $numerator, $scale] = $horizontal;
+        if ($numerator === null) {
+            // The neighboring title can change the left box's width without moving its left edge.
+            $alignment = $box['text-align'];
+            if ($alignment->labelShift($measurement[1], $measurement[2], 1) === 0
+                && $alignment->indent?->startsBeforeSheet($left + $insetLeft, $advance, $paper->widthPx)) {
+                throw new InvalidArgumentException(self::WIDTH_ERROR);
+            }
+
+            return null;
+        }
         $content = $numerator - ($insetLeft + $insetRight) * $scale;
         $indent = $box['text-align']->indent?->labelOffset($content, $scale) ?? 0;
         $remaining = $content * 1000 - ($advance + $indent * 1000) * $scale;

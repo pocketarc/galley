@@ -80,7 +80,7 @@ final readonly class MarginDimension
 
     public static function checkSheet(?array $bounds, int $limit): void
     {
-        if ($bounds !== null && ($bounds[0] < 0 || round($bounds[0] + $bounds[1], 9) > $limit)) {
+        if (isset($bounds[1]) && ($bounds[0] < 0 || round($bounds[0] + $bounds[1], 9) > $limit)) {
             throw new InvalidArgumentException('The border of a page margin box must stay within the sheet.');
         }
     }
@@ -142,8 +142,12 @@ final readonly class MarginDimension
                 throw new InvalidArgumentException($error);
             }
             // An auto-sized box that extends past a sheet edge will still overflow with a larger share.
-            $offset = ($available - $required[$i] / 1000) * $i / 2;
-            self::checkSheet($box->bounds($origin + $offset, $required[$i], 1000), $sheet);
+            $offset = $i === 0 ? 0 : ($available - $required[$i] / 1000) * $i / 2;
+            $minimum = $box->bounds($origin + $offset, $required[$i], 1000);
+            self::checkSheet($minimum, $sheet);
+            if ($i === 0) {
+                $bounds[$names[$i]] = [$minimum[0], null, null, null];
+            }
         }
         self::checkRequired($required[0] ?? 0, $required[1] ?? null, $required[2] ?? 0, $available * 1000, $error);
 

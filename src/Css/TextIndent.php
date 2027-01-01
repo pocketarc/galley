@@ -64,21 +64,47 @@ final readonly class TextIndent
         return $this->hanging ? 0 : $indent;
     }
 
+    private function labelPercentage(): ?LengthScale
+    {
+        $percentage = new LengthScale(0);
+        foreach ($this->length->terms as [$sign, $term]) {
+            try {
+                $percentage = $percentage->plus($term->percentageScale(), $sign);
+            } catch (InvalidArgumentException) {
+                return null;
+            }
+            if ($percentage === null) {
+                return null;
+            }
+        }
+
+        return $percentage;
+    }
+
+    public function startsBeforeSheet(int $left, int $advance, int $sheetWidth): bool
+    {
+        if ($this->hanging || is_int($this->length)) {
+            return $left + $this->labelOffset() < 0;
+        }
+        $percentage = $this->labelPercentage();
+        if ($percentage === null) {
+            return false;
+        }
+        $width = $percentage->sign < 0 ? max(0, $advance - $left * 1000) : ($sheetWidth - $left) * 1000;
+        $offset = $percentage->multiply($width, 1000);
+
+        return $offset !== null && $left + $this->length->fixedPx + $offset->sign * ($offset->numerator / $offset->denominator) < 0;
+    }
+
     public function minimumLabelWidth(int $measuredThousandths): ?int
     {
         if ($measuredThousandths === 0 || $this->hanging || is_int($this->length)) {
             return $measuredThousandths;
         }
-        $share = new LengthScale();
-        foreach ($this->length->terms as [$sign, $term]) {
-            try {
-                $share = $share->plus($term->percentageScale(), -$sign);
-            } catch (InvalidArgumentException) {
-                return 0;
-            }
-            if ($share === null) {
-                return 0;
-            }
+        $percentage = $this->labelPercentage();
+        $share = $percentage === null ? null : (new LengthScale())->plus($percentage, -1);
+        if ($share === null) {
+            return 0;
         }
         if ($share->sign < 0 || $share->numerator === 0) {
             return null;

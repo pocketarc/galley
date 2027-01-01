@@ -133,7 +133,7 @@ final readonly class MarginContent
                 if ($strings !== null) {
                     yield from $strings->fragments($part['string'], $part['position']);
                 } elseif ($deferred && $part['position'] !== 'first-except') {
-                    yield null;
+                    yield $part;
                 }
             } elseif ($deferred && !isset($counters[$part->name])) {
                 yield $part;

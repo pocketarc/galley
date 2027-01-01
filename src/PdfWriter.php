@@ -13,7 +13,6 @@ use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
 use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
-use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
@@ -295,16 +294,6 @@ final class PdfWriter
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
-    }
-
-    public static function measureOpeningMargins(
-        Paper $paper, array $rules, ?string $language, ?OpeningPagination $pagination = null,
-    ): array {
-        $completed = $pagination->completedPages ?? 0;
-        $known = $pagination?->complete ? ['pages' => $completed] : [];
-        $strings = $pagination?->titles?->openingValues($rules['boxes'], $known, $completed);
-
-        return [$completed, new MarginLayout($language, $strings)->openingLabels($paper, $rules['boxes'], $known)];
     }
 
     public static function openingCounters(array $rules): array

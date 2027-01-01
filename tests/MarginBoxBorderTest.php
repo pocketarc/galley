@@ -292,13 +292,28 @@ final class MarginBoxBorderTest extends PaginationTestCase
         }
     }
 
-    #[TestWith([31, 31, ''])]
-    #[TestWith([31, 30, ''])]
-    #[TestWith([32, 32, 'Cover'])]
-    public function testAnUnfinishedTitleDoesNotHideAFixedIndent(int $min, int $max, string $page): void
+    #[TestWith(['min-width:31px;max-width:31px;text-indent:50%', ''])]
+    #[TestWith(['min-width:31px;max-width:30px;text-indent:50%', ''])]
+    #[TestWith(['min-width:32px;max-width:32px;text-indent:50%', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:-1px', ''])]
+    #[TestWith(['text-align:left;text-indent:-10%', ''])]
+    #[TestWith(['text-align:left;text-indent:calc(20% - 1px - 20%)', ''])]
+    #[TestWith(['text-align:left;text-indent:calc(10% - 12px)', ''])]
+    #[TestWith(['text-align:left;text-indent:-10%;padding-left:12px', 'Cover'])]
+    #[TestWith(['text-align:right;text-align-last:left;text-indent:-1px', ''])]
+    #[TestWith(['text-align:left;text-indent:-1px;margin-left:1px', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:-1px;padding-left:1px', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:-1px;border-left:solid 1px', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:-1px hanging', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:calc(50% - 1px)', 'Cover'])]
+    #[TestWith(['text-align:center;text-indent:-1px', 'Cover'])]
+    #[TestWith(['text-align:left;text-align-last:right;text-indent:-1px', 'Cover'])]
+    #[TestWith(['text-align-last:justify;text-indent:-1px', 'Cover'])]
+    #[TestWith(['text-align-last:justify;text-indent:-1px', '', 'X Y'])]
+    public function testAnUnfinishedTitleDoesNotHideAFixedIndent(string $style, string $page, string $text = 'X'): void
     {
         $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
-            .'@top-left {content:"X";min-width:'.$min.'px;max-width:'.$max.'px;text-indent:50%}'
+            .'@top-left {content:"'.$text.'";'.$style.'}'
             .'@top-right {content:string(title)}}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
             .'p {break-before:page} .late {padding-left:5vw}';
@@ -408,13 +423,21 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith([9, 128, false])]
     #[TestWith([9, 2, true])]
     #[TestWith([32, 128, false])]
-    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(int $sizes, int $words, bool $varyWidth): void
+    #[TestWith([9, 2, false, 'neighbor'])]
+    #[TestWith([9, 128, false, 'neighbor'])]
+    #[TestWith([9, 2, false, 'prefix'])]
+    #[TestWith([9, 128, false, 'prefix'])]
+    public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(
+        int $sizes, int $words, bool $varyWidth, string $variation = '',
+    ): void
     {
         $pages = $blocks = '';
         for ($i = 0; $i < 32; ++$i) {
+            $width = $variation === 'prefix' ? 24 : ($varyWidth ? 9 + $i : 9);
             $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;counter-set:unused '.$i.';'
-                .'@top-center {content:string(title);'
-                .'color:'.sprintf('#%06x', $i).';width:'.($varyWidth ? 9 + $i : 9).'px}}';
+                .($variation === 'neighbor' ? '@top-left {content:"'.$i.'"}' : '')
+                .'@top-center {content:'.($variation === 'prefix' ? '"'.$i.'" ' : '').'string(title);'
+                .'color:'.sprintf('#%06x', $i).';width:'.$width.'px}}';
             $blocks .= '<p style="page:Cover'.$i.'"></p>';
         }
         $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
@@ -436,6 +459,41 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
         self::assertSame($sizes, $calls);
         self::assertCount(0, $titles);
+    }
+
+    #[TestWith(['label'])]
+    #[TestWith(['mixed'])]
+    #[TestWith(['title'])]
+    public function testPageSizesShareTheFragmentsOfAnInheritedCounterLabel(string $source): void
+    {
+        $label = str_repeat('counter(page, symbols(cyclic "")) " " ', 1024);
+        $left = match ($source) {
+            'label' => $label,
+            'mixed' => $label.'string(title)',
+            'title' => 'string(other)',
+            default => self::fail($source),
+        };
+        $other = $source === 'title' ? ', other '.$label : '';
+        $pages = $blocks = '';
+        for ($i = 0; $i < 40; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i).'px;@top-center {content:string(title);width:9px}}';
+            $blocks .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0;@top-left {content:'.$left.'}}'
+            .$pages.'section {string-set:title content()'.$other.'} p {border-top:solid calc(12px - 10vw)}</style>'
+            .'<section>'.$blocks.'WW</section>';
+        $document = HTMLDocument::createFromString($html);
+        $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
+        $retained = [];
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
+            static function () use (&$retained, $trial): OpeningPagination {
+                $retained[] = memory_get_usage();
+
+                return OpeningPagination::measure($trial);
+            });
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        self::assertCount(40, $retained);
+        self::assertLessThan(4 * 1024 * 1024, $retained[39] - $retained[9]);
     }
 
     public function testAnImpossiblePageCountFailsBeforeOpeningLayout(): void

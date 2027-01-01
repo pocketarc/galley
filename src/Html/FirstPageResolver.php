@@ -19,6 +19,8 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\OpeningLabels;
+use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\Paginator;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
@@ -34,7 +36,8 @@ final class FirstPageResolver
     private readonly WeakMap $percentageRows;
     private array $openingErrors = [];
     private array $deferredMargins = [];
-    private array $labelMeasurements = [];
+    private ?OpeningLabels $openingLabels = null;
+    private array $pageCounts = [];
     private array $pagination = [];
     private array $pendingChecks = [];
     private array $queuedChecks = [];
@@ -73,7 +76,8 @@ final class FirstPageResolver
             return $name;
         } finally {
             $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = $this->deferredMargins = [];
-            $this->labelMeasurements = [];
+            $this->openingLabels = null;
+            $this->pageCounts = [];
             $this->pendingChecks = $this->queuedChecks = $this->checkProgress = $this->pendingMargins = $this->pagination = [];
             $this->needsViewportCheck = false;
         }
@@ -700,47 +704,44 @@ final class FirstPageResolver
         return $error;
     }
 
+    private function openingPagination(string $name, Paper $paper, string $geometry): OpeningPagination
+    {
+        $pagination = $this->pagination[$geometry] ?? ($this->measurePagination)($name, $paper);
+        // The page count can outlast the running titles collected during pagination.
+        $this->pageCounts[$geometry] = [$pagination->completedPages, $pagination->complete];
+        if ($pagination->titles !== null) {
+            // Each cached layout can retain the full running title and trial document.
+            self::rememberGeometry($this->pagination, $geometry, $pagination);
+        }
+
+        return $pagination;
+    }
+
     private function checkMargins(string $name, Paper $paper, array $rules, ?string $geometry = null): void
     {
         $counters = PdfWriter::openingCounters($rules);
-        // Pages with different names and counter values can share a running title.
-        $inputs = [$geometry, $paper->widthPx];
         $dimensions = array_flip([...Declarations::PAGE_DIMENSIONS, 'margin', 'padding', 'border-width',
             'box-sizing', 'line-height', 'text-align']);
-        $bounds = [];
+        $layout = new MarginLayout($this->language);
+        $this->openingLabels ??= new OpeningLabels($layout);
+        $paginate = $geometry === null ? null : fn () => $this->openingPagination($name, $paper, $geometry);
+        $labels = $bounds = $values = [];
         foreach ($rules['boxes'] as $position => $box) {
-            $inputs[$position] = [$box['content'], $box['font'], $box['font-size'],
-                $box['word-spacing'], $box['letter-spacing'], $box['text-transform']];
-            $bounds[$position] = array_intersect_key($box, $dimensions);
-        }
-        $key = hash('sha256', serialize($inputs));
-        $error = $this->checkOnce('measure:'.$key, function () use ($key, $name, $paper, $geometry, $rules): void {
-            $pagination = null;
-            if ($geometry !== null) {
-                $pagination = $this->pagination[$geometry] ?? ($this->measurePagination)($name, $paper);
-                if ($pagination->titles === null) {
-                    $this->pagination[$geometry] = $pagination;
-                } else {
-                    // Each cached layout can retain the full running title and trial document.
-                    self::rememberGeometry($this->pagination, $geometry, $pagination);
-                }
-            }
-            $this->labelMeasurements[$key] = PdfWriter::measureOpeningMargins($paper, $rules, $this->language, $pagination);
-        });
-        if ($error === null) {
-            [$completed, $labels] = $this->labelMeasurements[$key];
+            [$key, $label] = $this->openingLabels->forBox($box, $geometry, $paginate);
+            $labels[$position] = $label;
+            $bounds[$position] = [$key, array_intersect_key($box, $dimensions)];
             // Only counters the label uses can affect whether it fits in its box.
-            $values = [];
-            foreach ($labels as $label) {
-                foreach ($label->counterNames as $counter => $_) {
-                    $values[$counter] = $counters[$counter] ?? 0;
-                }
+            foreach ($label->counterNames as $counter => $_) {
+                $values[$counter] = $counters[$counter] ?? 0;
             }
-            $layoutKey = hash('sha256', serialize([$key, $paper, $bounds, $values]));
-            $error = $this->checkOnce('margins:'.$layoutKey, function () use ($paper, $rules, $completed, $labels, $values): void {
-                new MarginLayout($this->language)->checkOpening($paper, $rules['boxes'], $completed, $labels, $values);
-            });
         }
+        if ($paginate !== null && !isset($this->pageCounts[$geometry])) {
+            $paginate();
+        }
+        [$completed, $complete] = $geometry === null ? [0, false] : $this->pageCounts[$geometry];
+        $key = hash('sha256', serialize([$paper, $bounds, $values, $completed, $complete]));
+        $error = $this->checkOnce('margins:'.$key,
+            fn () => $layout->checkOpening($paper, $rules['boxes'], $completed, $labels, $values, $complete));
         if ($error !== null) {
             throw new InvalidArgumentException($error);
         }

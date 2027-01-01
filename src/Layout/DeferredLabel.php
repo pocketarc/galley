@@ -18,9 +18,13 @@ use PocketArc\Galley\PdfWriter;
 final class DeferredLabel
 {
     public private(set) array $counterNames = [];
+    public private(set) array $references = [];
+    public readonly int $minimumAdvance;
+    private array $titles = [];
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
+    private array $lastCounters = [];
     private readonly int $spaceWidth;
     private readonly bool $dutch;
     private bool $incomplete = false;
@@ -32,6 +36,7 @@ final class DeferredLabel
         private readonly int $widthPx,
         iterable $fragments,
         private readonly int $limit = PHP_INT_MAX,
+        bool $standalone = true,
     ) {
         $this->spaceWidth = $breaker->advanceIfFits(' ', PHP_INT_MAX >> 2);
         $this->dutch = $transform === TextTransform::Capitalize && Language::isDutch($language);
@@ -45,6 +50,10 @@ final class DeferredLabel
                 } else {
                     $this->counterNames[$part->name] = true;
                 }
+            } elseif (is_array($part)) {
+                $key = $part['string'].' '.$part['position'];
+                $this->references[$key] = [$part['string'], $part['position']];
+                $part = $key;
             } elseif ($part === null) {
                 $this->incomplete = true;
             } elseif ($part === '') {
@@ -62,9 +71,41 @@ final class DeferredLabel
             }
             $this->parts[] = $part;
         }
-        if ($this->styles === [] && $this->counterNames === []) {
+        $this->minimumAdvance = $minimum;
+        if ($standalone && $this->references === [] && $this->styles === [] && $this->counterNames === []) {
             $this->fixed = $this->measure(1);
             $this->parts = [];
+        }
+    }
+
+    public function withTitles(array $titles): self
+    {
+        $label = clone $this;
+        $label->titles = $titles;
+        foreach ($titles as $title) {
+            $label->counterNames += $title->counterNames;
+            $label->incomplete = $label->incomplete || $title->incomplete;
+        }
+
+        return $label;
+    }
+
+    private function fragments(): iterable
+    {
+        foreach ($this->parts as $part) {
+            if (is_string($part)) {
+                yield from $this->titles[$part]->parts;
+            } else {
+                yield $part;
+            }
+        }
+    }
+
+    private function pageStyles(): iterable
+    {
+        yield from $this->styles;
+        foreach ($this->titles as $title) {
+            yield from $title->styles;
         }
     }
 
@@ -75,7 +116,7 @@ final class DeferredLabel
         $decimal = false;
         $variableUntil = 1;
         foreach ($labels as $label) {
-            foreach ($label->styles as $style) {
+            foreach ($label->pageStyles() as $style) {
                 if ($style === CounterStyle::Decimal || $style === CounterStyle::LeadingZero) {
                     $decimal = true;
                 } elseif ($style === CounterStyle::LowerRoman || $style === CounterStyle::UpperRoman) {
@@ -113,15 +154,19 @@ final class DeferredLabel
 
     public function measure(int $pages, array $counters = []): array
     {
-        if ($this->fixed !== null) {
-            return $this->fixed;
+        $stable = $this->styles === [] && $this->references === [];
+        if ($stable) {
+            $values = array_intersect_key($counters, $this->counterNames);
+            if ($this->fixed !== null && $this->lastCounters === $values) {
+                return $this->fixed;
+            }
         }
         $counters['pages'] = $pages;
         $width = $length = $spaces = 0;
         $space = false;
         $before = '';
         $letter = 1000 * $this->breaker->letterSpacingPx;
-        foreach ($this->parts as $part) {
+        foreach ($this->fragments() as $part) {
             if ($part === null) {
                 $before = null;
                 continue;
@@ -163,7 +208,13 @@ final class DeferredLabel
             }
         }
 
-        return [max(0, $width), $length, $spaces, $this->incomplete];
+        $result = [max(0, $width), $length, $spaces, $this->incomplete];
+        if ($stable) {
+            $this->lastCounters = $values;
+            $this->fixed = $result;
+        }
+
+        return $result;
     }
 
     private function fragment(string $value, int $remaining, ?string $before): array
