@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use PocketArc\Galley\Html\TextRun;
 use PocketArc\Galley\Html\WrapMode;
 
 final readonly class WrapPoint
@@ -17,5 +18,6 @@ final readonly class WrapPoint
         public bool $skipSpace,
         public int $hangingLength,
         public int $finalSpacing,
+        public ?TextRun $hyphen = null,
     ) {}
 }

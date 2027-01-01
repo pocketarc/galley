@@ -124,7 +124,7 @@ final readonly class TextDecoration
         $risePx = $box->rise ?? 0;
         // With negative letter spacing, a child's background can cover an earlier sibling
         // even when it matches the parent's background.
-        $canOverlap = $inline && $alignment->letterSpacingPx < 0;
+        $canOverlap = $inline && $alignment->letterSpacingAt($size) < 0;
         $background = $inline ? $parent?->background : null;
         if ($inline && isset($style['background-color'])) {
             $fill = $style['background-color'];

@@ -1,0 +1,16 @@
+<!doctype html>
+<link rel="match" href="percentage-spacing-ref.html">
+<style>
+  @page {
+    size: 180px 115px;
+    margin: 25px 10px;
+    @top-center { content: "A B"; font-size: 10px }
+    @bottom-right { content: "1 2"; font-size: 15px }
+  }
+  html { font-size: 20px; letter-spacing: 20%; word-spacing: 40% }
+  p { text-align: center }
+  span, .small { font-size: 10px }
+</style>
+<p>A<span>B</span>C</p>
+<p class="small">D E F</p>
+<p>G H</p>

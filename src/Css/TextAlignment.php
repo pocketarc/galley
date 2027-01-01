@@ -12,8 +12,8 @@ final readonly class TextAlignment
         private TextAlign $last = TextAlign::Auto,
         private string $method = 'auto',
         public ?TextIndent $indent = null,
-        public int $wordSpacingPx = 0,
-        public int $letterSpacingPx = 0,
+        public int|SignedLength $wordSpacing = 0,
+        public int|SignedLength $letterSpacing = 0,
         public bool $anywhere = false,
     ) {}
 
@@ -24,14 +24,24 @@ final readonly class TextAlignment
         $method = $style['text-justify'] ?? $this->method;
         $font = $style['font'] ?? $this->font;
         $indent = $style['text-indent'] ?? $this->indent;
-        $word = $style['word-spacing'] ?? $this->wordSpacingPx;
-        $letter = $style['letter-spacing'] ?? $this->letterSpacingPx;
+        $word = $style['word-spacing'] ?? $this->wordSpacing;
+        $letter = $style['letter-spacing'] ?? $this->letterSpacing;
         $anywhere = $style['line-break'] ?? $this->anywhere;
 
         return $all === $this->all && $last === $this->last && $method === $this->method && $indent === $this->indent
-            && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
+            && $word === $this->wordSpacing && $letter === $this->letterSpacing
             && $anywhere === $this->anywhere && $font === $this->font
             ? $this : new self($font, $all, $last, $method, $indent, $word, $letter, $anywhere);
+    }
+
+    public function wordSpacingAt(int $sizePx): int
+    {
+        return is_int($this->wordSpacing) ? $this->wordSpacing : $this->wordSpacing->resolvePercentage($sizePx);
+    }
+
+    public function letterSpacingAt(int $sizePx): int
+    {
+        return is_int($this->letterSpacing) ? $this->letterSpacing : $this->letterSpacing->resolvePercentage($sizePx);
     }
 
     public function offsets(string $line, int|float $free, bool $wraps): array

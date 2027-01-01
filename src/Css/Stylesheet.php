@@ -447,8 +447,8 @@ final class Stylesheet
         $rootAlignment ??= $this->rootAlignment($this->document->documentElement, $viewport);
         $alignment = $this->pageAlignment($rootAlignment, $rules, $font);
         $spacing = [
-            'word-spacing' => $rootAlignment->wordSpacingPx,
-            'letter-spacing' => $rootAlignment->letterSpacingPx,
+            'word-spacing' => $rootAlignment->wordSpacing,
+            'letter-spacing' => $rootAlignment->letterSpacing,
         ];
         $boxes = [];
         foreach (self::MARGIN_BOXES as $box => [$horizontal, $vertical]) {
@@ -493,11 +493,12 @@ final class Stylesheet
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
-                // The font where spacing is declared determines the pixel value a margin box inherits.
+                $value = $rules[$prefix.$property][1] ?? $rules[$property][1] ?? $inherited;
                 $boxes[$box][$property] = match (true) {
-                    isset($rules[$prefix.$property][1]) => $rules[$prefix.$property][1]->resolveForFont($boxFont, $this->rootFont),
-                    isset($rules[$property][1]) => $rules[$property][1]->resolveForFont($font, $this->rootFont),
-                    default => $inherited,
+                    is_int($value) => $value,
+                    $value->isPercentage() => $value->resolvePercentage($boxFont->sizePx),
+                    isset($rules[$prefix.$property][1]) => $value->resolveForFont($boxFont, $this->rootFont),
+                    default => $value->resolveForFont($font, $this->rootFont),
                 };
             }
         }
@@ -877,9 +878,8 @@ final class Stylesheet
             } elseif ($name === 'text-align-last' && $value === 'match-parent') {
                 // For text-align-last on the root element, match-parent computes to start and inherit to auto.
                 $value = $element === $this->document->documentElement ? TextAlign::Left : null;
-            } elseif ($name === 'letter-spacing' || $name === 'word-spacing') {
-                $value = $value?->resolveForFont($font, $this->rootFont, $paper);
-            } elseif ($name === 'text-underline-offset' && $value instanceof SignedLength && !$value->isPercentage()) {
+            } elseif (in_array($name, ['letter-spacing', 'word-spacing', 'text-underline-offset'], true)
+                && $value instanceof SignedLength && !$value->isPercentage()) {
                 // Children inherit computed lengths unchanged and resolve percentage offsets against their own font size.
                 $value = $value->resolveForFont($font, $this->rootFont, $paper);
             } elseif ($value instanceof TextIndent) {

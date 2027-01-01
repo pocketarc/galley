@@ -1172,8 +1172,8 @@ final class TextLayout
             if ($alignment->indent !== null && ($text !== '' || $inside !== null)) {
                 [$firstIndent, $restIndent] = $alignment->indent->offsets($width, $firstInBlock, $continuation);
             }
-            $breaker = $breaker->withFonts($inline->fonts());
             $breaks = $alignment->anywhere && $inside === null ? [] : $inline->breaks;
+            $breaker = $breaker->withFonts($inline->fonts(), $alignment, $breaks);
             $wrapModes = $inline->wrapModes();
             $markerAdvance = 0;
             $breakAfterMarker = false;
@@ -1192,28 +1192,13 @@ final class TextLayout
                 $indent = $index === 0 ? $firstIndent : $restIndent;
                 $advance = $index === 0 ? $markerAdvance : 0;
                 $lineStart = $offset;
-                $length = strlen($result->text);
-                $hyphen = null;
-                $sourceLength = $length;
-                foreach ($inline->breaks as $at => $break) {
-                    if (!$break instanceof TextRun || $at < $offset || $at > $offset + $length) {
-                        continue;
-                    }
-                    $suffix = $break->hyphen();
-                    $candidateLength = $at - $offset;
-                    if ($candidateLength + strlen($suffix) === $length
-                        && substr($result->text, $candidateLength) === $suffix) {
-                        $hyphen = $break;
-                        $sourceLength = $candidateLength;
-                        break;
-                    }
-                }
+                $hyphen = $result->hyphen;
+                $hyphenLength = strlen($hyphen?->hyphen() ?? '');
+                $sourceLength = strlen($result->text) - $hyphenLength;
                 $source = $inline->originalFor($offset, substr($result->text, 0, $sourceLength));
                 $offset += $sourceLength + ($result->spaceAfter ? 1 : 0);
                 $wraps = $offset < strlen($text);
-                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles(
-                    $lineStart, $sourceLength, $hyphen?->hyphen() === '' ? null : $hyphen,
-                );
+                $styles = $result->text === '' && $wraps ? null : $inline->takeStyles($lineStart, $sourceLength, $hyphen);
                 $free = $width - $indent - $advance / 1000 - $result->widthPx;
                 [$shift, $word, $letter] = $alignment->offsets($result->alignedText(), $free, $wraps);
                 $position = $left + $indent + $shift;
@@ -1223,11 +1208,11 @@ final class TextLayout
                     $source .= $hyphen->hyphen();
                 }
                 $row = $this->line($result->printable(), $position, $result->spaceAfter,
-                    $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter),
+                    $error ?? $lineError, $parent, $constraint, $result->spacing($breaker, $word, $letter, $styles),
                     $source === null ? null : $result->printable($source), $styles,
                     $this->stringDepth > 0 && str_contains($result->text, InlineText::NO_BREAK_SPACE)
                         ? ($source ?? $result->text) : null, $firstInBlock, $inline->labelFor($wraps, $keepEmpty),
-                    hyphenLength: $hyphen === null ? 0 : strlen($hyphen->hyphen()));
+                    hyphenLength: $hyphenLength);
                 $firstInBlock = false;
                 $inline->placeStrings($row, $lineStart, $offset, !$wraps);
                 $row->breaker = $breaker;
@@ -1237,7 +1222,7 @@ final class TextLayout
                 $row->variableHeight = $inline->variableHeight;
                 $row->preservesSpaces = $preservesSpaces;
                 $row->canMeasureSuffix = !$row->differentFirstWidth && !$inline->variableHeight && $wrapModes === []
-                    && !$row->preservesSpaces && !$inline->hasHyphens;
+                    && !$row->preservesSpaces && !$inline->hasHyphens && $breaker->canMeasureSuffix();
                 if ($this->wrappedText !== null && !$row->softWrapAfter && $result->text !== $text) {
                     // Rows from several paragraphs can be buffered at once.
                     $this->wrappedText[$row] = [$inline, $width - $restIndent];
@@ -1261,7 +1246,7 @@ final class TextLayout
                 styles: $inline->takeStyles($offset, strlen($remaining)));
             $row->breaker = $breaker;
             $row->preservesSpaces = $preservesSpaces;
-            $row->canMeasureSuffix = !$row->preservesSpaces;
+            $row->canMeasureSuffix = !$row->preservesSpaces && $breaker->canMeasureSuffix();
             if ($error === null && $this->sheetIndex === 0 && $this->rowCount > 1) {
                 $row->retryOnNextPage = $this->secondPageIsWider($name);
             }

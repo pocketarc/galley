@@ -24,6 +24,7 @@ final readonly class LineBreaker
     private ?array $widths;
     private int $minimumAdvance;
     private int $spaceAdvance;
+    private int $maximumLetterSpacing;
 
     public function __construct(
         Font $font,
@@ -33,6 +34,7 @@ final readonly class LineBreaker
         public int $letterSpacingPx = 0,
         private bool $anywhere = false,
         private array $fonts = [],
+        private array $spacingBySize = [],
     ) {
         $this->lineHeight = $lineHeightPx ?? Length::normalLineHeight($sizePx);
         $this->base = new InlineBox($font, $sizePx, $this->lineHeight);
@@ -40,15 +42,23 @@ final readonly class LineBreaker
         $this->widths = GlyphWidths::table($font);
         // Advances use thousandths of a CSS pixel to preserve fractional widths.
         $minimum = $sizePx * GlyphWidths::minimum($font);
-        $space = $sizePx * GlyphWidths::advance($font, ' ');
+        $advance = $minimum + 1000 * $letterSpacingPx;
+        $space = $this->advance(' ', $this->base);
+        $maximumLetter = $letterSpacingPx;
         // Ignoring a narrower inline font can underestimate how many characters fit on the next sheet.
         foreach ($fonts as $box) {
-            $minimum = min($minimum, $box->sizePx * GlyphWidths::minimum($box->face));
-            $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' '));
+            $width = $box->sizePx * GlyphWidths::minimum($box->face);
+            $letter = $this->letterAt($box->sizePx);
+            $maximumLetter = max($maximumLetter, $letter);
+            $minimum = min($minimum, $width);
+            $advance = min($advance, $width + 1000 * $letter);
+            $space = min($space, $box->sizePx * GlyphWidths::advance($box->face, ' ')
+                + 1000 * ($this->wordAt($box->sizePx) + $letter));
         }
         $this->minimumWidthPx = intdiv($minimum + 999, 1000);
-        $this->minimumAdvance = $minimum + 1000 * $letterSpacingPx;
-        $this->spaceAdvance = $space + 1000 * ($wordSpacingPx + $letterSpacingPx);
+        $this->maximumLetterSpacing = $maximumLetter;
+        $this->minimumAdvance = $advance;
+        $this->spaceAdvance = $space;
         if ($this->minimumAdvance <= 0) {
             throw new InvalidArgumentException('Increase the letter spacing so every printable character in the font has a positive advance.');
         }
@@ -60,8 +70,8 @@ final readonly class LineBreaker
     public function withAlignment(TextAlignment $alignment): self
     {
         $font = $alignment->font;
-        $word = $alignment->wordSpacingPx;
-        $letter = $alignment->letterSpacingPx;
+        $word = $alignment->wordSpacingAt($font->sizePx);
+        $letter = $alignment->letterSpacingAt($font->sizePx);
 
         return $font->sizePx === $this->base->sizePx && $font->lineHeightPx === $this->lineHeight
             && $word === $this->wordSpacingPx && $letter === $this->letterSpacingPx
@@ -69,10 +79,51 @@ final readonly class LineBreaker
             ? $this : new self($font->face, $font->sizePx, $font->lineHeightPx, $word, $letter, $alignment->anywhere);
     }
 
-    public function withFonts(array $fonts): self
+    public function withFonts(array $fonts, TextAlignment $alignment, array $breaks): self
     {
-        return $fonts === $this->fonts ? $this : new self($this->base->face, $this->base->sizePx, $this->lineHeight,
-            $this->wordSpacingPx, $this->letterSpacingPx, $this->anywhere, $fonts);
+        $spacing = [];
+        if (!is_int($alignment->wordSpacing) || !is_int($alignment->letterSpacing)) {
+            foreach ($fonts as $font) {
+                $spacing[$font->sizePx] = true;
+            }
+            foreach ($breaks as $break) {
+                if ($break instanceof TextRun && $break->box !== null && $break->hyphen() !== '') {
+                    $spacing[$break->box->sizePx] = true;
+                }
+            }
+            unset($spacing[$this->base->sizePx]);
+            foreach ($spacing as $size => $_) {
+                $spacing[$size] = [$alignment->wordSpacingAt($size), $alignment->letterSpacingAt($size)];
+            }
+        }
+
+        return $fonts === $this->fonts && $spacing === $this->spacingBySize ? $this
+            : new self($this->base->face, $this->base->sizePx, $this->lineHeight,
+                $this->wordSpacingPx, $this->letterSpacingPx, $this->anywhere, $fonts, $spacing);
+    }
+
+    public function wordAt(int $size): int
+    {
+        return $this->spacingBySize[$size][0] ?? $this->wordSpacingPx;
+    }
+
+    public function letterAt(int $size): int
+    {
+        return $this->spacingBySize[$size][1] ?? $this->letterSpacingPx;
+    }
+
+    public function canMeasureSuffix(): bool
+    {
+        return $this->spacingBySize === [] || ($this->letterSpacingPx >= 0 && $this->wordSpacingPx >= 0);
+    }
+
+    private function gapAdjustment(?InlineBox $previous, InlineBox $current): int
+    {
+        if ($this->spacingBySize === [] || $previous === null) {
+            return 0;
+        }
+
+        return 500 * ($this->letterAt($previous->sizePx) + $this->letterAt($current->sizePx) - 2 * $this->letterSpacingPx);
     }
 
     public static function normalBaseline(int $sizePx): int
@@ -97,8 +148,9 @@ final readonly class LineBreaker
         $width = 0;
         $font = $this->base;
         for ($i = 0; $i < strlen($text); ++$i) {
+            $previous = $i === 0 ? null : $font;
             $font = $this->fonts[$i] ?? $font;
-            $width += $this->advance($text[$i], $font);
+            $width += $this->advance($text[$i], $font) + $this->gapAdjustment($previous, $font);
             if ($width > $limit) {
                 return null;
             }
@@ -114,7 +166,7 @@ final readonly class LineBreaker
 
     public function maxCharactersPerLine(int $width): int
     {
-        $limit = max(0, $this->limit($width));
+        $limit = max(0, ($width + $this->maximumLetterSpacing) * 1000);
         if ($this->spaceAdvance < $this->minimumAdvance) {
             // After whitespace collapses, each pair of adjacent characters contains at most one space.
             $pair = $this->minimumAdvance + $this->spaceAdvance;
@@ -149,7 +201,7 @@ final readonly class LineBreaker
         $width = $font->face === $this->base->face ? ($this->widths[ord($glyph)] ?? GlyphWidths::COURIER)
             : GlyphWidths::advance($font->face, $glyph);
 
-        return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordSpacingPx : 0));
+        return $width * $font->sizePx + 1000 * ($this->letterSpacingPx + ($glyph === ' ' ? $this->wordAt($font->sizePx) : 0));
     }
 
     private function tabAdvance(int $x, Length|int|null $size): int
@@ -210,6 +262,7 @@ final readonly class LineBreaker
         while ($end > 0) {
             $start = $end;
             $forward = $font;
+            $next = null;
             $free = $limit;
             // With line-break: anywhere, Galley can split a word even if the whole word would fit on the next line.
             $partial = !$this->anywhere && $end < strlen($text) && !isset($breaks[$end]);
@@ -224,19 +277,21 @@ final readonly class LineBreaker
                     // Greedy wrapping can split only the first word on a line.
                     // A backward scan alone can miss a split word.
                     for ($i = $end; $i < strlen($text) && $text[$i] !== ' ' && !isset($breaks[$i]); ++$i) {
+                        $previous = $forward;
                         $forward = $this->fonts[$i] ?? $forward;
-                        $free -= $this->advance($text[$i], $forward);
+                        $free -= $this->advance($text[$i], $forward) + $this->gapAdjustment($previous, $forward);
                         if ($free < 0) {
                             break 2;
                         }
                     }
                     $partial = false;
                 }
-                $free -= $this->advance($glyph, $font);
+                $free -= $this->advance($glyph, $font) + $this->gapAdjustment($next, $font);
                 if ($free < 0) {
                     break;
                 }
                 --$start;
+                $next = $font;
                 $font = $before[$start] ?? $font;
             }
             if (($text[$start] ?? null) === ' ') {
@@ -301,6 +356,8 @@ final readonly class LineBreaker
             $used = $width = $hung = $finalSpacing = 0;
             $tabs = [];
             $previous = null;
+            $previousFont = null;
+            $hyphen = null;
             $break = $breakAfterMarker ? new WrapPoint(0, 0, $font, $mode, $spaces, false, 0, 0) : null;
             $preferred = $breakAfterMarker && isset($breaks[0]);
             $breakAfterMarker = $skip = false;
@@ -316,8 +373,10 @@ final readonly class LineBreaker
                     $extra = 0;
                     if (($candidate = $breaks[$end] ?? null) instanceof TextRun) {
                         $suffix = $candidate->hyphen();
+                        $markerFont = $candidate->box ?? $this->base;
                         for ($i = 0; $i < strlen($suffix); ++$i) {
-                            $extra += $this->advance($suffix[$i], $candidate->box ?? $this->base);
+                            $extra += $this->advance($suffix[$i], $markerFont)
+                                + $this->gapAdjustment($i === 0 ? $previousFont : $markerFont, $markerFont);
                         }
                         if ($suffix === '') {
                             $candidate = true;
@@ -331,19 +390,28 @@ final readonly class LineBreaker
                     if ($opportunity || (!$preferred && $mode->allowsEmergencyBreak())) {
                         $preferred = $opportunity;
                         $break = new WrapPoint($end, $width + $extra, $font, $mode, $spaces,
-                            skipSpace: $current === SpaceMode::Collapse, hangingLength: $hung, finalSpacing: $finalSpacing);
+                            skipSpace: $current === SpaceMode::Collapse, hangingLength: $hung, finalSpacing: $finalSpacing,
+                            hyphen: $candidate instanceof TextRun ? $candidate : null);
                     }
                 }
+                $gap = $this->gapAdjustment($previousFont, $font);
                 if ($glyph === "\t") {
-                    $advance = $this->tabAdvance($indent + $used, $spaces->tabSize);
+                    $advance = $this->tabAdvance($indent + $used + $gap, $spaces->tabSize);
                     $tabs[$end - $start] = new TabAdvance($advance, $advance - $this->advance(' ', $font));
                     // A zero-width tab preserves the gap after the preceding character.
                     $retained = $advance === 0 && $end > $start ? $finalSpacing : $trailing;
+                    if ($advance === 0) {
+                        $gap = 0;
+                    } else {
+                        $previousFont = null;
+                    }
                 } else {
                     $advance = $this->advance($glyph, $font);
+                    $previousFont = $font;
                     // Negative word spacing can make a space narrower than the letter spacing removed at the end of a line.
                     $retained = max(0, $trailing - $advance);
                 }
+                $advance += $gap;
                 if ($current === SpaceMode::Hang) {
                     ++$hung;
                 } elseif ($used + $advance + $retained > $limit) {
@@ -363,6 +431,7 @@ final readonly class LineBreaker
                     $skip = $break->skipSpace;
                     $hung = $break->hangingLength;
                     $finalSpacing = $break->finalSpacing;
+                    $hyphen = $break->hyphen;
                     while ($tabs !== [] && array_key_last($tabs) >= $end - $start) {
                         array_pop($tabs);
                     }
@@ -380,12 +449,9 @@ final readonly class LineBreaker
                 $width = max(0, min($used + $finalSpacing, $limit) - $trailing);
                 $hung = 0;
             }
-            $line = substr($text, $start, $end - $start);
-            if (($hyphen = $breaks[$end] ?? null) instanceof TextRun) {
-                $line .= $hyphen->hyphen();
-            }
+            $line = substr($text, $start, $end - $start).($hyphen?->hyphen() ?? '');
             $spaceAfter = $skip || ($keepEmpty && $line !== '' && $end === strlen($text));
-            yield new WrappedLine($line, $spaceAfter, $width / 1000, $tabs, $hung, $finalSpacing / 1000);
+            yield new WrappedLine($line, $spaceAfter, $width / 1000, $tabs, $hung, $finalSpacing / 1000, $hyphen);
             $start = $skip ? $end + 1 : $end;
         } while ($start < strlen($text));
     }
