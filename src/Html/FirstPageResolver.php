@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Closure;
 use Dom\Element;
 use Dom\Text;
 use InvalidArgumentException;
@@ -175,6 +176,7 @@ final class FirstPageResolver
             $initial['box-sizing'] = 'border-box';
         }
         $borders = [];
+        $originalWidths = [];
         $borderAxes = 0;
         foreach ($borderBox ? ['top', 'bottom'] : [] as $side) {
             $padding = 'padding-'.$side;
@@ -186,8 +188,11 @@ final class FirstPageResolver
             }
             $property = 'border-'.$side.'-width';
             $width = $style[$property][1] ?? null;
-            // The selected sheet requires validation even for terms that cannot make the border width positive.
-            $width = $width instanceof LengthSum ? $width->forBorderSelection($font, $root) : $width;
+            if ($width instanceof LengthSum && $width->usesViewport()) {
+                // Fractional border terms can add up to a whole number of pixels.
+                $originalWidths[$width->viewportAxes()][] = $width;
+                $width = $width->forBorderSelection($font, $root);
+            }
             $borders[$property] = $width;
             $borderAxes |= $width?->viewportAxes() ?? 0;
         }
@@ -202,7 +207,7 @@ final class FirstPageResolver
         }
 
         $resolve = function (string $name) use (
-            $initial, $lengths, $borders, $font, $root, $parent, $viewportLengths, $borderAxes, $axes,
+            $initial, $lengths, $borders, $originalWidths, $font, $root, $parent, $viewportLengths, $borderAxes, $axes,
         ): FirstPageHeight {
             static $content = new WeakMap();
             $key = $axes === 0 ? $this : $this->heightKey($name, $axes);
@@ -237,8 +242,15 @@ final class FirstPageResolver
                             $deferredError ??= $error;
                         }
                     }
-                    $content[$key] = FirstPageHeight::forBlock($values, $parent?->upperBound($name),
-                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0, $deferredError);
+                    $basis = $parent?->upperBound($name);
+                    $validators = [];
+                    foreach ($originalWidths as $dimensions => $widths) {
+                        $validators[$dimensions] = $this->borderValidator(
+                            $dimensions, $widths, $font, $basis->borderValidators[$dimensions] ?? null,
+                        );
+                    }
+                    $content[$key] = FirstPageHeight::forBlock($values, $basis,
+                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0, $deferredError, $validators);
                 } catch (InvalidArgumentException $error) {
                     $content[$key] = $error;
                 }
@@ -251,6 +263,30 @@ final class FirstPageResolver
         };
 
         return [new HeightResolver($axes, $resolve), $font];
+    }
+
+    private function borderValidator(int $axes, array $widths, ComputedFont $font, ?Closure $parent): Closure
+    {
+        return function (string $name) use ($axes, $widths, $font, $parent): void {
+            // Two sheets can share a cached content height even if only one has fractional border terms.
+            static $results = new WeakMap();
+            $key = $this->heightKey($name, $axes);
+            if (!isset($results[$key])) {
+                try {
+                    $parent?->__invoke($name);
+                    $paper = $this->styles->paperFor($name, 0);
+                    foreach ($widths as $width) {
+                        $this->styles->lineWidth($font, $width, $paper);
+                    }
+                    $results[$key] = true;
+                } catch (InvalidArgumentException $error) {
+                    $results[$key] = $error;
+                }
+            }
+            if ($results[$key] instanceof InvalidArgumentException) {
+                throw $results[$key];
+            }
+        };
     }
 
     private function heightConstraints(

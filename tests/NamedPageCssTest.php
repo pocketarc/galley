@@ -310,17 +310,19 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([['101px'], true])]
     #[TestWith([['101px', '101px'], true])]
     #[TestWith([['101px', '103px', '107px'], true])]
+    #[TestWith([['110px', '110px'], true, '5vw + 5vw - 10px'])]
     #[TestWith([['160px', '160px'], false])]
     #[TestWith([['160px', '180px', '200px'], false])]
-    public function testNestedBlocksReuseEachCandidateHeightAndTheReplacement(array $widths, bool $fractional): void
-    {
+    public function testNestedBlocksReuseEachCandidateHeightAndTheReplacement(
+        array $widths, bool $fractional, string $border = '10vw - 10px',
+    ): void {
         $pages = '';
         $calls = ['' => 0];
         foreach ($widths as $index => $width) {
             $pages .= '@page Cover'.$index.' {size:'.$width.' 100px}';
             $calls['Cover'.$index] = 0;
         }
-        $insets = $fractional ? 'padding-block:7px;border-top:solid calc(10vw - 10px)'
+        $insets = $fractional ? 'padding-block:7px;border-top:solid calc('.$border.')'
             : 'padding-block:5vw;border-top:solid calc(5vw - 10px)';
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
             .'section {height:16px;box-sizing:border-box;'.$insets.'}'
@@ -357,6 +359,64 @@ final class NamedPageCssTest extends TestCase
         } else {
             self::assertSame(0, $height('Cover0')->height);
         }
+    }
+
+    #[TestWith(['5vw - 5vw + 10vh - 9px', '10vh - 10px'])]
+    #[TestWith(['10vh - 9px', '5vw - 5vw'])]
+    #[TestWith(['5vw - 5vw + 1px', '5vi - 5vw'])]
+    public function testSheetsSharingAHeightValidateTheirOwnBorderTerms(string $outer, string $inner): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'@page Bad {size:110px 100px} @page Good {size:140px 100px}'
+            .'section {height:16px;box-sizing:border-box;padding-block:7px;border-top:solid calc('.$outer.')}'
+            .'div {height:100%;box-sizing:border-box;border-bottom:solid calc('.$inner.')}'
+            .'p {height:100%;box-sizing:border-box;padding-top:1px}</style><section><div><p></p></div></section>');
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper(120, 100, 0)));
+        [$parent] = $resolver->firstPageContext($document->querySelector('section'), null);
+        [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent);
+        [$empty] = $resolver->firstPageContext($document->querySelector('p'), $height);
+        $shared = $height('');
+        self::assertSame(1, $shared->height);
+        self::assertSame(0, $empty('Bad')->height);
+        foreach (['Bad', 'Good', 'Bad', ''] as $name) {
+            self::assertSame($shared, $height->upperBound($name));
+            if ($name !== 'Bad') {
+                self::assertSame($shared, $height($name));
+                continue;
+            }
+            try {
+                $height($name);
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString('whole number of pixels', $error->getMessage());
+            }
+        }
+    }
+
+    #[TestWith(['110px 100px', '110px 140px', '5vw - 5vw'])]
+    #[TestWith(['100px 110px', '140px 110px', '5vh - 5vh'])]
+    public function testUnrelatedDimensionsDoNotRepeatBorderValidation(string $a, string $b, string $width): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'@page A {size:'.$a.'} @page B {size:'.$b.'}'
+            .'section {height:16px} div {height:100%;box-sizing:border-box;border-top:solid calc('.$width.')}'
+            .'</style><section>'.str_repeat('<div>', 32).str_repeat('</div>', 32).'</section>');
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper(120, 120, 0)));
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
+        foreach ($document->querySelectorAll('div') as $block) {
+            [$height] = $resolver->firstPageContext($block, $height);
+        }
+        $errors = [];
+        foreach (['A', 'B'] as $name) {
+            try {
+                $height($name);
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                $errors[] = $error;
+            }
+            self::assertSame(16, $height('')->height);
+        }
+        self::assertSame($errors[0], $errors[1]);
     }
 
     #[TestWith([1])]

@@ -296,6 +296,40 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><div></div>');
     }
 
+    #[TestWith(['height:16px;padding-block:7px', '5vw + 5vw - 10px'])]
+    #[TestWith(['height:16px;padding-block:7px', '10vi / 2 + 5dvw - 10px'])]
+    #[TestWith(['height:16px;padding-block:7px', '5vw - 5vi + 10vh - 9px'])]
+    #[TestWith(['height:12px;padding-top:10vh', '5vw - 5vw + 1px'])]
+    #[TestWith(['height:12px;padding-top:10vh', '5vmin + 5vmax - 5vw - 5vh + 1px'])]
+    #[TestWith(['height:11px;padding-top:10vh', '-5vw'])]
+    public function testFractionalBorderTermsCanAddUpToWholePixelsOnAnUnusedCover(string $size, string $width): void
+    {
+        $css = '@page {size:120px 120px;margin:0} @page Cover {size:110px 100px}'
+            .'section {'.$size.';box-sizing:border-box;border-top:solid calc('.$width.')}'
+            .'div {page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(120, 120, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith([100, 16, 'Cover'])]
+    #[TestWith([110, 16, ''])]
+    #[TestWith([110, 17, null])]
+    public function testTheReplacementMustLeaveNoRoomForTheChildWhenBorderTermsAreFractional(
+        int $width, int $height, ?string $first,
+    ): void {
+        $css = self::SHEET.'@page Cover {size:'.$width.'px 100px}'
+            .'section {height:'.$height.'px;box-sizing:border-box;padding-block:7px;border-top:solid calc(5vw + 5vw - 10px)}'
+            .'div {page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        if ($first === null) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('whole number of pixels');
+        }
+        self::assertSame($first, Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper($first === 'Cover' ? $width : 120, 100, 0)], Pdf::html($html)->papers);
+    }
+
     #[TestWith([11, 'border-top:solid calc(10vw - 9px)'])]
     #[TestWith([11, 'border-bottom:double calc(5dvmax * 2 - 9px)'])]
     #[TestWith([11, 'border-bottom:solid 1vw'])]

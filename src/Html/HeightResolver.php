@@ -17,6 +17,9 @@ final readonly class HeightResolver
         if ($block->deferredError !== null) {
             throw $block->deferredError;
         }
+        foreach ($block->borderValidators as $validate) {
+            $validate($name);
+        }
 
         return $block;
     }
