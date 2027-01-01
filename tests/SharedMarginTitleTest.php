@@ -720,4 +720,58 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
     }
+
+    #[TestWith(['i ii', 'I I!', ''])]
+    #[TestWith(['i ii', 'I Ii', 'Cover'])]
+    #[TestWith(['i i i', 'I I I', 'Cover', 'Cover'])]
+    #[TestWith(['i i!i', 'I I!I', 'Cover', 'Cover'])]
+    #[TestWith(["i i'i", "I I'I", ''])]
+    #[TestWith(["i i'i", "I I'i", 'Cover'])]
+    #[TestWith(['i ii', 'I I!', '', '', 'bottom', 'top'])]
+    #[TestWith(['i i i', 'I I I', 'Cover', 'Cover', 'bottom', 'top'])]
+    public function testBothMarginsCapitalizeTheSameContinuation(
+        string $plain, string $capitalized, string $page, string $complete = '', string $first = 'top', string $second = 'bottom',
+    ): void {
+        $rules = '@'.$first.'-left {content:"'.$plain.'";font:10px Helvetica;text-indent:2%}'
+            .'@'.$first.'-right {content:string(title);font:12px Helvetica;text-indent:5%}'
+            .'@'.$second.'-left {content:"'.$capitalized.'";font:10px Helvetica;text-indent:2%}'
+            .'@'.$second.'-right {content:string(title);font:12px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">i</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $complete, complete: true, section: $section);
+    }
+
+    public function testDutchInitialsCanSpanTheKnownAndMissingPartsOfATitle(): void
+    {
+        $html = '<html lang="nl"><style>@page {size:120px 180px;margin:40px 0} @page Cover {size:110px 180px;'
+            .'@top-left {content:"i ij";font:10px Helvetica;text-indent:2%}'
+            .'@top-right {content:string(title);font:12px Helvetica;text-indent:5%}'
+            .'@bottom-left {content:"I IJ";font:10px Helvetica;text-indent:2%}'
+            .'@bottom-right {content:string(title);font:12px Helvetica;text-transform:capitalize;text-indent:5%}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} section {string-set:title content()}'
+            .'p {break-before:page} .late {padding-left:5vw}</style>'
+            .'<section><div></div><p>i</p><p>i</p><p class="late">A</p></section></html>';
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame('', Flow::read(str_replace('lang="nl"', 'lang="en"', $html), new Paper())->firstPageName);
+    }
+
+    #[TestWith([12, 15, ''])]
+    #[TestWith([12, 16, 'Cover'])]
+    #[TestWith([13, 15, 'Cover'])]
+    #[TestWith([12, 15, '', 'bottom', 'top'])]
+    #[TestWith([12, 16, 'Cover', 'bottom', 'top'])]
+    #[TestWith([13, 15, 'Cover', 'bottom', 'top'])]
+    #[TestWith([24, 15, '', 'top', 'bottom', 2])]
+    #[TestWith([24, 16, 'Cover', 'top', 'bottom', 2])]
+    #[TestWith([25, 15, 'Cover', 'top', 'bottom', 2])]
+    public function testThreeFontsNeedOneSpellingOfTheTitle(
+        int $times, int $bold, string $page, string $first = 'top', string $second = 'bottom', int $copies = 1,
+    ): void {
+        $rules = '@'.$first.'-left {content:"i iJ";font:10px Helvetica;text-indent:2%}'
+            .'@'.$first.'-right {content:string(title);font:12px Helvetica;text-indent:5%}'
+            .'@'.$second.'-left {content:'.str_repeat('string(title) ', $copies).';font:10px Times;width:'.$times.'px}'
+            .'@'.$second.'-right {content:string(title);font:bold 11px Helvetica;width:'.$bold.'px}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
 }

@@ -19,7 +19,7 @@ use PocketArc\Galley\PdfWriter;
 
 final class DeferredLabel
 {
-    private const array CONTINUATIONS = [
+    public const array CONTINUATIONS = [
         'empty' => [false, false, false, 0],
         'space' => [true, false, true, 0],
         'text' => [false, true, false, 0],
@@ -324,6 +324,7 @@ final class DeferredLabel
 
         return $pattern + [
             'glyphs' => [array_key_first($this->sources), $case['start']],
+            'language' => Language::primary($this->language),
             'suffix' => $suffix,
             'joins' => $case['joins'],
             'copies' => $case['copies'],
@@ -614,7 +615,7 @@ final class DeferredLabel
                 throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
             }
             if ($this->transform === TextTransform::Capitalize) {
-                $before = $this->context($before, $part['suffix']);
+                $before = self::context($before, $part['suffix'], $this->dutch);
             }
         }
 
@@ -656,13 +657,13 @@ final class DeferredLabel
         ];
     }
 
-    private function context(?string $before, string $suffix): ?string
+    public static function context(?string $before, string $suffix, bool $dutch): ?string
     {
-        if ($before === null && ($suffix === "'" || ($this->dutch && strtolower($suffix) === 'i'))) {
+        if ($before === null && ($suffix === "'" || ($dutch && in_array(strtolower($suffix), ['i', "'i"], true)))) {
             return null;
         }
         $end = $before.$suffix;
-        if ($this->dutch && preg_match("/(?<![a-z0-9_])(?<![a-z0-9_]')i$/i", $end)) {
+        if ($dutch && preg_match("/(?<![a-z0-9_])(?<![a-z0-9_]')i$/i", $end)) {
             return 'i';
         }
         if (preg_match("/[a-z0-9_]'$/i", $end)) {

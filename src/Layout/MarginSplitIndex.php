@@ -20,7 +20,7 @@ final class MarginSplitIndex
         }
         $groups = [];
         foreach ($top as $first) {
-            if (!$fits($first)) {
+            if (!$fits($first, $bottom === null)) {
                 continue;
             }
             if ($bottom === null) {
@@ -32,7 +32,7 @@ final class MarginSplitIndex
                     if ($fits([...$first, ...$second])) {
                         return true;
                     }
-                    if (!$fits($second)) {
+                    if (!$fits($second, false)) {
                         continue;
                     }
                     foreach ($groups as $group) {

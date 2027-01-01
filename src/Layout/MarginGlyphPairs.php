@@ -10,7 +10,7 @@ use SplPriorityQueue;
 
 final class MarginGlyphPairs
 {
-    private const int SEARCH_LIMIT = 4096;
+    public const int SEARCH_LIMIT = 4096;
 
     private readonly array $low;
     private readonly array $high;
@@ -91,7 +91,7 @@ final class MarginGlyphPairs
         }
     }
 
-    private static function advance(array $pattern, int $code): int
+    public static function advance(array $pattern, int $code): int
     {
         if ($code === 32) {
             return $pattern['space'];

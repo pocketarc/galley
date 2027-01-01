@@ -36,6 +36,8 @@ final readonly class MarginWeight
             }
             if (isset($pattern['glyphs'])) {
                 $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
+                $pattern['empty'] = $length === 0;
+                $pattern['occupied'] = isset($box['minimum-advance']);
             }
             $pattern['widths'] = $table;
             $pattern['spacing'] = [$box['font-size'], $letter, $box['word-spacing'] * 1000];
@@ -53,6 +55,27 @@ final readonly class MarginWeight
     {
         return new self(max(0, $this->minimum + $edges), max(0, $this->maximum + $edges),
             $this->base + $edges, $this->step, $this->pattern, $this->indent, intdiv($edges, 1000), $this->advances);
+    }
+
+    public static function sharedTitles(array $weights): array
+    {
+        $groups = [];
+        foreach ($weights as $weight) {
+            if (isset($weight->pattern['glyphs'])) {
+                $source = $weight->pattern['glyphs'][0];
+                $groups[$source][spl_object_id($weight)] = $weight->pattern + [
+                    'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
+                ];
+            }
+        }
+        $titles = [];
+        foreach ($groups as $patterns) {
+            if (count($patterns) > 1) {
+                $titles[] = new MarginTitle($patterns);
+            }
+        }
+
+        return $titles;
     }
 
     private function sharesGlyphs(self $other): bool
