@@ -10,6 +10,9 @@ use PocketArc\Galley\Css\LengthScale;
 
 final readonly class MarginRange
 {
+    // Text alignment and box centering can each halve a width measured in thousandths of a pixel.
+    public const int UNITS = 4000;
+
     public function __construct(
         public int|float $minimum,
         public int|float $maximum,
@@ -27,6 +30,29 @@ final readonly class MarginRange
     public function allows(int $width): bool
     {
         return $width >= 0 && $this->contains(new LengthScale($width));
+    }
+
+    public function limits(int $available): array
+    {
+        $total = $available * self::UNITS;
+
+        return [self::floorUnits($this->minimum, $total), $total - self::floorUnits($available - $this->maximum, $total), $total];
+    }
+
+    private static function floorUnits(int|float $width, int $total): int
+    {
+        $low = 0;
+        $high = $total;
+        while ($low < $high) {
+            $middle = intdiv($low + $high + 1, 2);
+            if (round($middle / self::UNITS - $width, 9) <= 0) {
+                $low = $middle;
+            } else {
+                $high = $middle - 1;
+            }
+        }
+
+        return $low;
     }
 
     private function contains(LengthScale $width): bool
@@ -65,7 +91,8 @@ final readonly class MarginRange
             }
         }
         if ($source === null) {
-            yield null;
+            // A negative indent can restrict the share even when every fractional box width fits.
+            yield new self($lower, $upper);
             return;
         }
 

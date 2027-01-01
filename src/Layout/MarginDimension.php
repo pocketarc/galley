@@ -386,8 +386,16 @@ final readonly class MarginDimension
 
             // A minimum or maximum width can force a split that label widths alone rule out.
             foreach (MarginRange::intersections([$ranges[0], $ranges[2]->remaining($total), $share]) as $width) {
-                if ($width === null) {
-                    yield [];
+                if ($width instanceof MarginRange) {
+                    [$start, $end, $units] = $width->limits($total);
+                    // A box at its minimum or maximum width can have an intrinsic share outside this range.
+                    $lower = $start <= $least * MarginRange::UNITS ? []
+                        : self::ratio($boxes[2], $boxes[0], $units - $start, $start);
+                    $upper = $end >= $most * MarginRange::UNITS ? []
+                        : self::ratio($boxes[0], $boxes[2], $end, $units - $end);
+                    if ($lower !== null && $upper !== null) {
+                        yield [...$lower, ...$upper];
+                    }
                     return;
                 }
                 if ($width->denominator === 1) {
@@ -456,6 +464,13 @@ final readonly class MarginDimension
                 $low = max($low, $sides);
             }
         }
+        yield from self::centerRatios($boxes, $fixed, $low, $high, $available);
+    }
+
+    private static function centerRatios(
+        array $boxes, array $fixed, int $low, int $high, int $available, int $scale = 1,
+    ): Generator {
+        // Both sides must stay within the upper limit, but only one needs to reach the lower limit.
         $limits = [];
         $sides = [];
         foreach ([0, 2] as $i) {
@@ -471,7 +486,7 @@ final readonly class MarginDimension
                 $limits = [...$limits, ...$upper];
             }
         }
-        if ($low <= 2 * max(0, $fixed[0] ?? 0, $fixed[2] ?? 0)) {
+        if ($low <= 2 * $scale * max(0, $fixed[0] ?? 0, $fixed[2] ?? 0)) {
             yield $limits;
             return;
         }
@@ -536,11 +551,17 @@ final readonly class MarginDimension
                 }
                 foreach (MarginRange::intersections($constraints) as $width) {
                     $limits = [...$prior, ...self::widthLimits($boxes, $fixed)];
-                    if ($width === null || isset($fixed[1])) {
+                    if (isset($fixed[1])) {
                         yield $limits;
                         continue;
                     }
-                    foreach (self::centerShare($boxes, $fixed, $width, $available) as $split) {
+                    if ($width instanceof MarginRange) {
+                        [$min, $max, $units] = $width->limits($available);
+                        $splits = self::centerRatios($boxes, $fixed, 2 * $min, 2 * $max, $units, MarginRange::UNITS);
+                    } else {
+                        $splits = self::centerShare($boxes, $fixed, $width, $available);
+                    }
+                    foreach ($splits as $split) {
                         yield [...$limits, ...$split];
                     }
                 }

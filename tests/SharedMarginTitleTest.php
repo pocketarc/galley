@@ -669,4 +669,55 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, $complete, complete: true, section: $section);
     }
+
+    #[TestWith([30, ''])]
+    #[TestWith([35, ''])]
+    #[TestWith([36, 'Cover'])]
+    #[TestWith([30, '', 'bottom', 'top'])]
+    #[TestWith([36, 'Cover', 'bottom', 'top'])]
+    public function testAnExactWidthLimitsTheGlyphsInAnotherFont(
+        int $width, string $page, string $first = 'top', string $second = 'bottom',
+    ): void {
+        $rules = '@'.$first.'-left {content:"i i\'\'\'";font:10px Helvetica;text-indent:2%}'
+            .'@'.$first.'-right {content:string(title);font:12px Helvetica;text-indent:5%}'
+            .'@'.$second.'-left {content:string(title);font:10px Courier;width:'.$width.'px}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
+    }
+
+    #[TestWith(["i i'''", ''])]
+    #[TestWith(["i i 'i", 'Cover'])]
+    #[TestWith(["i i'''", '', 'bottom', 'top'])]
+    #[TestWith(["i i 'i", 'Cover', 'bottom', 'top'])]
+    public function testDifferentWordSpacingStillRequiresTheSameGlyphs(
+        string $text, string $page, string $first = 'top', string $second = 'bottom',
+    ): void {
+        $left = '-left {content:"'.$text.'";font:25px Helvetica;text-indent:2%';
+        $right = '-right {content:string(title);font:30px Helvetica;text-indent:5%';
+        $rules = '@'.$first.$left.'} @'.$first.$right.'}'
+            .'@'.$second.$left.';letter-spacing:1px} @'.$second.$right.';word-spacing:3px}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">\'i</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith([40, ''])]
+    #[TestWith([9, 'Cover'])]
+    #[TestWith([10, ''])]
+    #[TestWith([68, ''])]
+    #[TestWith([69, 'Cover'])]
+    #[TestWith([58, 'Cover', 'center', 30])]
+    #[TestWith([59, '', 'center', 30])]
+    #[TestWith([60, '', 'center', 30])]
+    public function testTheOtherMarginCanPushIndentedTextOffTheSheet(
+        int $indent, string $page, string $neighbor = 'left', int $size = 20,
+    ): void {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@bottom-'.$neighbor.' {content:"X";font:10px Courier}'
+            .'@bottom-right {content:string(title);font:'.$size.'px Courier;text-align:left;text-indent:-'.$indent.'px}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
 }

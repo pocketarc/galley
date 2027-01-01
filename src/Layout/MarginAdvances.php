@@ -71,13 +71,7 @@ final class MarginAdvances
             }
         }
         $offsets = array_map(static fn (int $spaces) => $spaces * $space, $spaceOffsets);
-        $step = 0;
-        foreach ([...array_keys($widths), ...$offsets, ...$suffix, ...$changes] as $width) {
-            while ($width !== 0) {
-                [$step, $width] = [$width, $step % $width];
-            }
-        }
-        $this->step = $step;
+        $this->step = $step = self::commonStep([...array_keys($widths), ...$offsets, ...$suffix, ...$changes]);
         if ($table !== null && $suffix) {
             // The suffix's capitalization can change only if the continuation adds or removes a word boundary before it.
             $initial = $start;
@@ -130,6 +124,18 @@ final class MarginAdvances
             $key = $units % $this->smallest;
             $this->minimums[$initial][$key] = min($this->minimums[$initial][$key] ?? $units, $units);
         }
+    }
+
+    public static function commonStep(array $widths): int
+    {
+        $step = 0;
+        foreach ($widths as $width) {
+            while ($width !== 0) {
+                [$step, $width] = [$width, $step % $width];
+            }
+        }
+
+        return $step;
     }
 
     private function transitions(array $table, array $box, int $copies, int $space, bool $dutch): array
