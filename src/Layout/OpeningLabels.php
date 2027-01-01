@@ -16,6 +16,7 @@ final class OpeningLabels
     private const int GROUP_SIZE = 16;
 
     private readonly WeakMap $contentKeys;
+    private readonly WeakMap $styleKeys;
     private array $measurements = [];
     private array $passages = [];
     private array $slots = [];
@@ -26,6 +27,7 @@ final class OpeningLabels
     public function __construct(private readonly MarginLayout $layout)
     {
         $this->contentKeys = new WeakMap();
+        $this->styleKeys = new WeakMap();
     }
 
     private function measured(string $key, Closure $measure): DeferredLabel
@@ -66,10 +68,12 @@ final class OpeningLabels
                 // Titles with different prefixes or suffixes can share a long passage.
                 [$id, $part] = $this->passages[$part] ??= [count($this->passages), $part];
                 hash_update($hash, 'text'.$id.';');
-            } else {
-                if ($part instanceof CounterReference && $part->name !== 'pages') {
+            } elseif ($part instanceof CounterReference) {
+                if ($part->name !== 'pages') {
                     $counters[$part->name] = true;
                 }
+                hash_update($hash, $this->counterKey($part));
+            } else {
                 hash_update($hash, serialize($part));
             }
             $parts[] = $part;
@@ -167,10 +171,20 @@ final class OpeningLabels
         return $key;
     }
 
-    private static function describe(MarginContent $content): array
+    private function counterKey(CounterReference $counter): string
+    {
+        $style = $this->styleKeys[$counter->style] ??= hash('sha256', serialize($counter->style), true);
+
+        return serialize([$counter->name, $style, $counter->separator]);
+    }
+
+    private function describe(MarginContent $content): array
     {
         $references = $counters = [];
+        $hash = hash_init('sha256');
+        hash_update($hash, serialize($content->stringNames));
         foreach ($content->fragments([], null, true) as $part) {
+            hash_update($hash, $part instanceof CounterReference ? $this->counterKey($part) : serialize($part));
             if (is_array($part)) {
                 $references[$part['string'].' '.$part['position']] = true;
             } elseif ($part instanceof CounterReference && $part->name !== 'pages') {
@@ -178,14 +192,14 @@ final class OpeningLabels
             }
         }
 
-        return [hash('sha256', serialize($content)), $references, $counters];
+        return [hash_final($hash), $references, $counters];
     }
 
     public function forBox(array $box, ?array $assignments): array
     {
         // Changing one label leaves the text in other boxes unchanged.
         $content = $box['content'];
-        [$key, $references, $counters] = $this->contentKeys[$content] ??= self::describe($content);
+        [$key, $references, $counters] = $this->contentKeys[$content] ??= $this->describe($content);
         $metrics = hash('sha256', serialize([$box['font'], $box['font-size'], $box['word-spacing'],
             $box['letter-spacing'], $box['text-transform']]));
         $key .= $metrics;

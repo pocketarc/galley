@@ -75,6 +75,10 @@ final class MarginLayout
             }
             $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
             $boxes[$name]['title-pattern'] = $label->titlePattern;
+            $repetitions = $label->repetitions();
+            if ($repetitions !== []) {
+                $boxes[$name]['advances'] = new MarginAdvances($boxes[$name], $repetitions);
+            }
             if ($label->dependsOnPageCount()) {
                 $measure[$name] = $label->bindCounters($counters);
                 $variable[$name] = $label;

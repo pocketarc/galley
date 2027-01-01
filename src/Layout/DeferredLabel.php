@@ -23,6 +23,7 @@ final class DeferredLabel
     public readonly int $minimumAdvance;
     private readonly array $ownCounterNames;
     public readonly ?string $titlePattern;
+    private array $occurrences = [];
     private array $titles = [];
     private array $parts = [];
     private array $styles = [];
@@ -190,7 +191,7 @@ final class DeferredLabel
     {
         // A shared title has the same text in labels that collapse whitespace at the same boundaries.
         $pattern = hash_init('sha256');
-        foreach ($this->parts as $part) {
+        foreach ($this->parts as $i => $part) {
             if (is_array($part)) {
                 hash_update($pattern, serialize([$part['leading'], $part['length'] > 0, $part['trailing'],
                     $this->transform === TextTransform::Capitalize ? [$part['suffix'], $part['widths']] : null]));
@@ -198,10 +199,39 @@ final class DeferredLabel
                 hash_update($pattern, serialize([$part->name, spl_object_id($part->style)]));
             } else {
                 hash_update($pattern, serialize($part));
+                if (is_string($part)) {
+                    // Surrounding whitespace can change how much width each occurrence of a title adds.
+                    $before = $this->parts[$i - 1] ?? null;
+                    $after = $this->parts[$i + 1] ?? null;
+                    if (!is_array($before) || !$before['length'] || !is_array($after) || !$after['length']) {
+                        $this->occurrences[$part]['unconstrained'] = 1;
+                        continue;
+                    }
+                    $context = serialize([$before['trailing'], $after['leading']]);
+                    $this->occurrences[$part][$context] = ($this->occurrences[$part][$context] ?? 0) + 1;
+                }
             }
         }
 
         return hash_final($pattern);
+    }
+
+    public function repetitions(): array
+    {
+        $counts = [];
+        foreach ($this->titles as $reference => $title) {
+            if (!$title->incomplete) {
+                continue;
+            }
+            foreach ($this->occurrences[$reference] as $count) {
+                if ($count === 1) {
+                    return [1];
+                }
+                $counts[$count] = true;
+            }
+        }
+
+        return array_keys($counts);
     }
 
     public function bindCounters(array $counters): Closure

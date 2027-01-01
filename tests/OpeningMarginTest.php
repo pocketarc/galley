@@ -443,6 +443,45 @@ final class OpeningMarginTest extends PaginationTestCase
         $this->assertOpeningMargins($rules, $page, complete: true);
     }
 
+    #[TestWith(['left', 'XXXXX', ''])]
+    #[TestWith(['right', 'XXXXX', ''])]
+    #[TestWith(['left', 'XXX', 'Cover'])]
+    #[TestWith(['right', 'XXXX', 'Cover'])]
+    public function testTheHeavierSideLimitsTheCenterWidth(string $side, string $text, string $page): void
+    {
+        $other = $side === 'left' ? 'right' : 'left';
+        $rules = '@top-'.$side.' {content:"XXXX";font:10px Courier;text-indent:2.5%}'
+            .'@top-center {content:"Y" string(title);font:5px Courier;text-indent:10%}'
+            .'@top-'.$other.' {content:"'.$text.'";font:10px Courier}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['YY', '10px', ''])]
+    #[TestWith(['Y', '5px', 'Cover'])]
+    public function testTheCenterAndTheOtherSideNeedTheSameTitleLength(string $prefix, string $size, string $page): void
+    {
+        $rules = '@top-left {content:"XXXX";font:10px Courier;text-indent:2.5%}'
+            .'@top-center {content:"'.$prefix.'" string(title);font:5px Courier;text-indent:10%}'
+            .'@top-right {content:"X" string(title);font:'.$size.' Courier}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier', ''])]
+    #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier;word-spacing:1px', ''])]
+    #[TestWith(['"XX" string(title) "X" string(title) "XXX"', 'font:5px Courier;word-spacing:-3px', 'Cover'])]
+    #[TestWith(['"X" string(title) "X" string(title)', 'font:5px Courier', 'Cover'])]
+    #[TestWith(['"X" string(title)', 'font:10px Courier;letter-spacing:2px;word-spacing:1px', ''])]
+    #[TestWith(['"X" string(title)', 'font:10px Courier;letter-spacing:2px;word-spacing:-5px', 'Cover'])]
+    public function testTheTitleMustContributeAnAttainableWidth(string $content, string $style, string $page): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.$content.';'.$style.';text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
     #[TestWith(['left', '2%', ''])]
     #[TestWith(['right', '2%', ''])]
     #[TestWith(['left', '30%', 'Cover'])]

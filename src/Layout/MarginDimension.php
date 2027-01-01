@@ -164,12 +164,12 @@ final readonly class MarginDimension
         return $this->weight === null ? $this->weightBounds : new MarginWeight($this->weight, $this->weight);
     }
 
-    private function canShare(self $other, LengthScale $width, int $available, int $copies): bool
+    private function canShare(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): bool
     {
         $a = $this->weights();
         $b = $other->weights();
 
-        return $a === null || $b === null || $a->canShare($b, $width, $available, $copies);
+        return $a === null || $b === null || $a->canShare($b, $width, $available, $copies, $opposite?->weights());
     }
 
     private static function partialBounds(
@@ -335,8 +335,12 @@ final readonly class MarginDimension
                 if ($width->denominator === 1 && $width->numerator === $fixed[$side]) {
                     return true;
                 }
-            } elseif (isset($boxes[$side]) && $boxes[$side]->canShare($boxes[1], $width, $available, 2)) {
-                return true;
+            } elseif (isset($boxes[$side])) {
+                // The heavier side limits the center width. Either side works if the weights match.
+                $opposite = isset($fixed[2 - $side]) ? null : ($boxes[2 - $side] ?? null);
+                if ($boxes[$side]->canShare($boxes[1], $width, $available, 2, $opposite)) {
+                    return true;
+                }
             }
         }
 
