@@ -22,7 +22,6 @@ final readonly class FirstPageHeight
         private array $values = [],
         private array $viewportLengths = [],
         public ?InvalidArgumentException $deferredError = null,
-        public array $borderValidators = [],
     ) {
         $this->projections = $checkBorders ? new WeakMap() : null;
         $axes = $parent->projectionAxes ?? 0;
@@ -34,7 +33,7 @@ final readonly class FirstPageHeight
 
     public static function forBlock(
         array $values, ?self $parent, array $viewportLengths, bool $viewportBorder,
-        ?InvalidArgumentException $deferredError = null, array $borderValidators = [],
+        ?InvalidArgumentException $deferredError = null,
     ): self {
         $heights = self::resolvedHeights($values, $parent, $deferredError);
         $property = BlockHeight::heightProperty(array_map(self::pixels(...), $heights));
@@ -47,12 +46,11 @@ final readonly class FirstPageHeight
         }
         // Known padding and borders alone can fill the block.
         $deferredError = $height === 0 ? null : ($deferredError ?? $parent?->deferredError);
-        $borderValidators = $height === 0 ? [] : $borderValidators + ($parent->borderValidators ?? []);
         if (!$viewportBorder && $viewportLengths === [] && !$parent?->checkBorders) {
-            return new self($height, deferredError: $deferredError, borderValidators: $borderValidators);
+            return new self($height, deferredError: $deferredError);
         }
 
-        return new self($height, true, $parent, $values, $viewportLengths, $deferredError, $borderValidators);
+        return new self($height, true, $parent, $values, $viewportLengths, $deferredError);
     }
 
     private static function resolvedHeights(

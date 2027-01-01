@@ -9,23 +9,35 @@ use PocketArc\Galley\Css\FirstPageHeight;
 
 final readonly class HeightResolver
 {
-    public function __construct(public int $axes, private Closure $resolve) {}
+    public function __construct(public int $axes, private ?Closure $resolve, public array $borderValidators = []) {}
 
-    public function __invoke(string $name): FirstPageHeight
+    public function isDefinite(): bool
+    {
+        return $this->resolve !== null;
+    }
+
+    public function __invoke(string $name): ?FirstPageHeight
     {
         $block = $this->upperBound($name);
-        if ($block->deferredError !== null) {
+        if ($block?->deferredError !== null) {
             throw $block->deferredError;
         }
-        foreach ($block->borderValidators as $validate) {
-            $validate($name);
+        if ($block?->height > 0) {
+            $this->validateBorders($name);
         }
 
         return $block;
     }
 
-    public function upperBound(string $name): FirstPageHeight
+    public function validateBorders(string $name): void
     {
-        return ($this->resolve)($name);
+        foreach ($this->borderValidators as $validate) {
+            $validate($name);
+        }
+    }
+
+    public function upperBound(string $name): ?FirstPageHeight
+    {
+        return $this->resolve?->__invoke($name);
     }
 }
