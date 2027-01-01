@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\MarginLayout;
@@ -16,6 +19,63 @@ use PocketArc\Galley\Pdf;
 
 final class MarginBoxBorderTest extends PaginationTestCase
 {
+    #[TestWith(['@top-center', 'content:"X";font-size:15px;border-bottom:solid calc(.5em)', ''])]
+    #[TestWith(['@top-left', 'content:"";font-size:15px;border-right:solid calc(.5em)', ''])]
+    #[TestWith(['@top-center', 'content:counter(page);font-size:15px;border-block:solid calc(.5em)', ''])]
+    #[TestWith(['@top-center', 'content:counter(pages);font-size:15px;border-block:solid calc(.5em)', ''])]
+    #[TestWith(['@top-center', 'content:"X";border-bottom:solid calc(30px + 3px)', ''])]
+    #[TestWith(['@top-center', 'content:"X";border-bottom:solid calc(10px);padding-top:50%', ''])]
+    #[TestWith(['@top-center', 'content:counter(page);border-bottom:solid calc(30px)', ''])]
+    #[TestWith(['@top-left', 'content:"";border-right:solid calc(100px + 11px)', ''])]
+    #[TestWith(['@top-center', 'content:counter(pages);border-bottom:solid calc(2px)', 'Cover'])]
+    #[TestWith(['@top-center', 'content:"X";font-size:16px;border-bottom:solid calc(.5em)', 'Cover'])]
+    #[TestWith(['@top-center', 'content:"X";font-size:15px;border-bottom:none calc(.5em)', 'Cover'])]
+    #[TestWith(['@top-center', 'font-size:15px;border-bottom:solid calc(.5em)', 'Cover'])]
+    public function testAnOptionalCoverChecksItsActiveMarginBorders(string $box, string $style, string $page): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'.$box.' {'.$style.'}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><div></div>A';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        $pdf = Pdf::html($html);
+        self::assertSame($page === '' ? 120 : 110, $pdf->papers[0]->widthPx);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), $pdf->output());
+        }
+    }
+
+    public function testTheMarginBoxOnARequiredCoverStillNeedsWholePixels(): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {content:"X";font-size:15px;border-bottom:solid calc(.5em)}}'
+            .'div {page:Cover;border-top:solid calc(10vw)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<style>'.$css.'</style><div></div>A');
+    }
+
+    public function testAnUnknownPageCountDoesNotHideAnOversizedBorderOnAnotherEdge(): void
+    {
+        $css = '@page {size:120px 180px;margin:40px 0} @page Cover {size:110px 180px;'
+            .'@top-center {content:"X";border-bottom:solid calc(33px)} @bottom-center {content:counter(pages)}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><div></div>A';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    public function testEqualSheetsCanHaveDifferentMarginBorders(): void
+    {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {content:"X";font-size:15px;border-bottom:solid calc(.5em)}}'
+            .'@page Other {size:110px 140px;@top-center {content:"Y";font-size:16px;border-bottom:solid calc(.5em)}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)} p {page:Other;border-top:solid calc(12px - 10vw)}';
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$css.'</style><div></div><p></p>A');
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()));
+        self::assertFalse($resolver->reservesSpace($document->querySelector('div'), pageName: 'Cover'));
+        self::assertTrue($resolver->reservesSpace($document->querySelector('p'), pageName: 'Other'));
+    }
+
     public function testTheHeaderAndFooterRepeatWithoutMovingTheBody(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/margin-box-borders-print.html');

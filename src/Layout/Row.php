@@ -19,6 +19,7 @@ final class Row
     public private(set) array $minimumEnds = [];
     public array $extensions = [];
     public bool $canBreakBefore = true;
+    public bool $continuesHeightLimit = false;
     public bool $softWrapAfter = false;
     public bool $spaceAfterBlock = false;
     public bool $retryOnNextPage = false;

@@ -130,15 +130,59 @@ final class FirstPageRowTest extends TestCase
         self::assertEquals(new Paper(110, 100, 0), Pdf::html($html)->papers[0]);
     }
 
-    public function testEquivalentSheetsShareOneOpeningMeasurement(): void
+    #[TestWith(['height:1px', 2, ''])]
+    #[TestWith(['height:2px', 2, 'Cover'])]
+    #[TestWith(['height:3px', 4, ''])]
+    #[TestWith(['max-height:1px', 2, ''])]
+    #[TestWith(['max-height:2px', 2, 'Cover'])]
+    #[TestWith(['height:3px;max-height:2px', 3, ''])]
+    #[TestWith(['height:3px;box-sizing:border-box;padding-block:1px', 2, ''])]
+    public function testTheOpeningBlockMustAccommodateAllItsRows(string $limit, int $rows, string $page): void
+    {
+        $css = self::SHEETS.'section {'.$limit.'} div {page:Cover;'.self::BORDER.'}';
+        $children = str_repeat('<div></div>', $rows);
+        foreach ([$children, '<aside>'.$children.'</aside>'] as $body) {
+            $this->assertPage($page, '<style>'.$css.'</style><section>'.$body.'</section>A');
+        }
+    }
+
+    public function testTheLastMarginCanExceedTheOpeningBlocksFixedHeight(): void
+    {
+        $css = self::SHEETS.'section {height:2px} div {page:Cover;'.self::BORDER.'}';
+        $this->assertPage('', '<style>'.$css.'</style><section><div></div><div style="margin-bottom:1px"></div></section>A');
+    }
+
+    public function testARequiredGroupStillReportsTheLastRowsHeightError(): void
+    {
+        $css = self::SHEETS.'section {height:12px} div {page:Cover;border-top:solid calc(10vw - 4px)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed height');
+        Pdf::html('<style>'.$css.'</style><section><div></div><div></div></section>A');
+    }
+
+    #[TestWith([30, 'Cover', 2])]
+    #[TestWith([29, '', 1])]
+    public function testTheOpeningMaximumIncludesRowsOnTheNextSheet(int $limit, string $page, int $count): void
+    {
+        $css = self::SHEETS.'section {max-height:'.$limit.'px} div {page:Cover;border-top:solid calc(180px - 150vw)}';
+        $html = '<style>'.$css.'</style><section><div></div><div></div></section>';
+        $this->assertPage($page, $html);
+        self::assertCount($count, Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['115vh', false, 1])]
+    #[TestWith(['115px', true, 0])]
+    #[TestWith(['100%', true, 0])]
+    public function testEquivalentSheetsShareOpeningMeasurements(string $width, bool $varyHeight, int $expected): void
     {
         $pages = $blocks = '';
         for ($i = 0; $i < 64; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:110px 100px}';
+            $pages .= '@page Cover'.$i.' {size:110px '.($varyHeight ? 100 + $i : 100).'px}';
             $blocks .= '<p style="page:Cover'.$i.';margin-top:'.$i.'px"></p>';
         }
+        $aside = $width === '100%' ? '<aside><div style="width:115px"></div></aside>' : '<aside></aside>';
         $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages
-            .'aside {width:115px} p {'.self::BORDER.'}</style><aside></aside>'.$blocks.'A';
+            .'aside {width:'.$width.'} p {'.self::BORDER.'}</style>'.str_repeat('<div></div>', 64).$aside.$blocks.'A';
         $document = HTMLDocument::createFromString($html);
         $calls = 0;
         $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()),
@@ -149,8 +193,20 @@ final class FirstPageRowTest extends TestCase
                 }
             });
         self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
-        self::assertSame(1, $calls);
+        self::assertSame($expected, $calls);
         self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['aside {width:100vh}'])]
+    #[TestWith(['aside {width:100%} section {width:100vh}'])]
+    #[TestWith(['aside {width:100px;border-right:solid calc(100vh - 100px)}'])]
+    public function testAnEarlierWidthCanDependOnTheSheetHeight(string $style): void
+    {
+        $css = '@page {size:120px 100px;margin:0} @page Tall {size:110px 120px} @page Short {size:110px 100px}'
+            .$style.'div {page:Tall;border-top:solid calc(100vh - 100px)} p {page:Short;'.self::BORDER.'}';
+        $html = '<style>'.$css.'</style><section><aside></aside></section><div></div><p></p>A';
+        self::assertSame('Short', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals(new Paper(110, 100, 0), Pdf::html($html)->papers[0]);
     }
 
     #[TestWith(['margin-top:0'])]

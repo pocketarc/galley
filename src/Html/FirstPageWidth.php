@@ -24,7 +24,7 @@ final readonly class FirstPageWidth
     ];
 
     private WeakMap $results;
-    private int $axes;
+    public int $axes;
 
     private function __construct(
         private ?self $parent, private ComputedFont $font, private array $lengths, private array $borders,

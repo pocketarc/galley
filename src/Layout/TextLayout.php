@@ -68,6 +68,7 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
         private readonly HeightLimits $heightLimits = new HeightLimits(),
+        private readonly bool $openingGroupOnly = false,
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->breaker = $breaker->withAlignment($flow->rootAlignment);
@@ -76,20 +77,12 @@ final class TextLayout
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
     }
 
-    public static function checkOpeningRow(Flow $flow): void
+    public static function checkOpeningRows(Flow $flow): void
     {
-        $layout = new self($flow, openingOnly: true);
-        $row = $layout->rows()->current();
-        if ($row === null) {
-            return;
+        $layout = new self($flow, openingGroupOnly: true);
+        foreach ($layout->groups(null) as $rows) {
+            $layout->heightLimits->checkOpeningRows($rows);
         }
-        if ($row->retryOnNextPage || $row->requiredBottom() - $row->top > $row->paper->printableHeightPx) {
-            throw new InvalidArgumentException(Paginator::NO_FIT);
-        }
-        if ($row->error !== null) {
-            throw new InvalidArgumentException($row->error);
-        }
-        $layout->heightLimits->checkOpeningRow($row);
     }
 
     public static function pages(Flow $flow): Generator
@@ -321,8 +314,9 @@ final class TextLayout
         bool $openingOnly = false,
     ): array {
         $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly, $this->heightLimits))
-            ->groups($sections, $trial ? $moved : null);
+        $resume = fn (int $cut) => fn (int $moved) =>
+            (new self($this->flow, $cut, $openingOnly, $this->heightLimits, $this->openingGroupOnly))
+                ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(
             $page, $cuts, $next, $sections, $earliestTop, $following, $resume, $bound,
@@ -356,7 +350,7 @@ final class TextLayout
         }
 
         $first = min($remaining);
-        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits);
+        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits, openingGroupOnly: $this->openingGroupOnly);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if ($minimum >= $bound && count($remaining) === 1) {
@@ -703,7 +697,7 @@ final class TextLayout
         $opening = true;
         $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
-            if ($this->openingOnly && $row === PageBreak::Forced) {
+            if (($this->openingOnly || $this->openingGroupOnly) && $row === PageBreak::Forced) {
                 return;
             }
             if ($row === PageBreak::Forced) {
@@ -717,6 +711,9 @@ final class TextLayout
                 --$skip;
             } else {
                 yield $row;
+            }
+            if ($this->openingGroupOnly && !$row->continuesHeightLimit) {
+                return;
             }
         }
         // The final string assignment can affect the page header even if no row follows it.
@@ -1067,6 +1064,10 @@ final class TextLayout
                 }
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
+                }
+                // A height error for the whole block may appear only on the last row.
+                if ($this->openingGroupOnly && ($block->height !== null || $maximum !== null)) {
+                    $last->continuesHeightLimit = true;
                 }
                 if ($block->breakInside === PageBreak::Avoid) {
                     ++$row->avoidInsideDepth;

@@ -78,9 +78,10 @@ final readonly class Flow implements IteratorAggregate
         if ($body !== null) {
             $checkOpening = static function (string $candidate, Paper $sheet) use ($document, $styles, $languages): void {
                 $flow = new self($document, $styles, $sheet, $candidate, $languages, '', null);
-                TextLayout::checkOpeningRow($flow);
+                TextLayout::checkOpeningRows($flow);
             };
-            $name = (new FirstPageResolver($styles, $checkOpening))->resolve($root, $body, $name);
+            $resolver = new FirstPageResolver($styles, $checkOpening, $languages[$root]->tag ?? null);
+            $name = $resolver->resolve($root, $body, $name);
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);

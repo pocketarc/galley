@@ -310,6 +310,26 @@ final class PdfWriter
         return [self::serialize($objects, $infoId), $papers];
     }
 
+    public static function checkOpeningMargins(Paper $paper, array $rules, ?string $language): void
+    {
+        $counters = [];
+        self::applyPageCounters($counters, $rules);
+        $groups = [];
+        foreach ($rules['boxes'] as $name => $box) {
+            $edge = str_ends_with($name, '-corner') ? $name : explode('-', $name, 2)[0];
+            $groups[$edge][$name] = $box;
+        }
+        $boxes = [];
+        foreach ($groups as $group) {
+            if (!array_any($group, static fn (array $box) => $box['content']->needsPagination())) {
+                $boxes += $group;
+            }
+        }
+        if ($boxes !== []) {
+            iterator_count((new MarginLayout($language))->layers($paper, $boxes, $counters));
+        }
+    }
+
     private static function applyPageCounters(array &$counters, array $rules): void
     {
         foreach ($rules['reset'] as [$counter, $value]) {

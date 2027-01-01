@@ -57,6 +57,12 @@ final readonly class MarginContent
         return new self($parts, $names);
     }
 
+    public function needsPagination(): bool
+    {
+        return $this->stringNames !== [] || array_any($this->parts,
+            static fn ($part) => $part instanceof CounterReference && $part->name === 'pages');
+    }
+
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {

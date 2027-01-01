@@ -19,6 +19,7 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Paper;
+use PocketArc\Galley\PdfWriter;
 use stdClass;
 use WeakMap;
 
@@ -30,11 +31,14 @@ final class FirstPageResolver
     private array $heightKeys = [];
     private readonly WeakMap $percentageRows;
     private array $openingErrors = [];
+    private array $pendingWidths = [];
+    private array $checkedWidths = [];
     private array $rejectedBlocks = [];
     private readonly LineBreaker $rootBreaker;
 
-    public function __construct(private readonly Stylesheet $styles, private readonly ?Closure $checkOpening = null)
-    {
+    public function __construct(
+        private readonly Stylesheet $styles, private readonly ?Closure $checkOpening = null, private readonly ?string $language = null,
+    ) {
         $this->percentageRows = new WeakMap();
         $this->rootBreaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
     }
@@ -60,6 +64,7 @@ final class FirstPageResolver
             return $name;
         } finally {
             $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = [];
+            $this->pendingWidths = $this->checkedWidths = [];
             $this->needsViewportCheck = false;
         }
     }
@@ -115,6 +120,11 @@ final class FirstPageResolver
 
         if ($this->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage, $height)) {
             return $name;
+        }
+        // Equal-width sheets share the same result only if the empty block's width is independent of viewport height.
+        if ($firstPage === null && $height->width !== $parentHeight?->width
+            && $height->width?->axes === Length::VIEWPORT_WIDTH) {
+            $this->pendingWidths[] = $height->width;
         }
         $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
 
@@ -547,27 +557,59 @@ final class FirstPageResolver
         return $visible;
     }
 
-    private function openingRowFits(string $name, Paper $paper, ?string $firstPage): bool
+    private function checkOnce(string $key, Closure $check): ?string
     {
-        // The second pass reports a separate error for any earlier block that needs this sheet.
-        if ($this->checkOpening === null || isset($this->rejectedBlocks[$name])) {
-            return true;
-        }
-        // A preceding empty block can still constrain the first row's position or width.
-        $key = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
         if (!array_key_exists($key, $this->openingErrors)) {
             try {
-                ($this->checkOpening)($name, $paper);
+                $check();
                 $this->openingErrors[$key] = null;
             } catch (InvalidArgumentException $error) {
                 $this->openingErrors[$key] = $error->getMessage();
             }
         }
-        if ($this->openingErrors[$key] === null) {
+
+        return $this->openingErrors[$key];
+    }
+
+    private function openingError(string $name, Paper $paper): ?string
+    {
+        $error = $this->checkOnce('page:'.$name, function () use ($name, $paper): void {
+            $this->styles->pageOutlineFor($name, 0);
+            if ($this->styles->needsPageNumbers) {
+                $rules = $this->styles->marginsFor($name, 0, viewport: $paper);
+                PdfWriter::checkOpeningMargins($paper, $rules, $this->language);
+            }
+        });
+        // The second pass reports a separate error for any earlier block that needs this sheet.
+        if ($error !== null || $this->checkOpening === null || isset($this->rejectedBlocks[$name])) {
+            return $error;
+        }
+        // A preceding empty block can still constrain the first row's position or width.
+        $width = $paper->printableWidthPx;
+        $checked = $this->checkedWidths[$width] ?? 0;
+        if (is_string($checked)) {
+            return $checked;
+        }
+        try {
+            while (isset($this->pendingWidths[$checked])) {
+                $this->pendingWidths[$checked]->resolve($name, $this->styles, $this->heightKey(...), $this->rootBreaker);
+                ++$checked;
+            }
+            $this->checkedWidths[$width] = $checked;
+        } catch (InvalidArgumentException $error) {
+            return $this->checkedWidths[$width] = $error->getMessage();
+        }
+        return $this->checkOnce($width.'x'.$paper->printableHeightPx, fn () => ($this->checkOpening)($name, $paper));
+    }
+
+    private function openingRowFits(string $name, Paper $paper, ?string $firstPage): bool
+    {
+        $error = $this->openingError($name, $paper);
+        if ($error === null) {
             return true;
         }
         if ($firstPage !== null) {
-            throw new InvalidArgumentException($this->openingErrors[$key]);
+            throw new InvalidArgumentException($error);
         }
         $this->needsViewportCheck = true;
 
