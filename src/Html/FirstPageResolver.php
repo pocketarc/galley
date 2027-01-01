@@ -14,6 +14,7 @@ use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthSum;
 use PocketArc\Galley\Css\PseudoElement;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Paper;
@@ -27,11 +28,13 @@ final class FirstPageResolver
     private bool $needsViewportCheck = false;
     private array $heightKeys = [];
     private readonly WeakMap $percentageRows;
+    private readonly WeakMap $possibleRows;
     private readonly LineBreaker $rootBreaker;
 
     public function __construct(private readonly Stylesheet $styles)
     {
         $this->percentageRows = new WeakMap();
+        $this->possibleRows = new WeakMap();
         $this->rootBreaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
     }
 
@@ -68,53 +71,101 @@ final class FirstPageResolver
         string $collapse = 'collapse',
         bool &$hasMargins = false,
         ?string $firstPage = null,
+        bool $continues = false,
     ): ?string {
         $styles = $this->styles;
         $childMargins = false;
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
-        [$height, $font] = $this->firstPageContext($parent, $parentHeight, $font);
+        [$height, $font] = $this->firstPageContext($parent, $parentHeight, $font, $continues);
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
-        $content = match ($collapse) {
-            'collapse' => '/\S/',
-            'preserve-breaks' => '/\S|\n/',
-            default => '/./s',
-        };
-        foreach (Markup::nodes($parent, $styles) as $node) {
-            if ($node instanceof Text || is_string($node)) {
-                $text = is_string($node) ? $node : $node->data;
-                if (preg_match($content, str_replace([TextRun::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
-                    return $name;
-                }
-                continue;
+        $inline = $continues && !$styles->isBlock($parent);
+        foreach ($this->children($parent, $collapse, $height->row->hasBottom ?? false) as [$node, $more]) {
+            if ($node instanceof Text || is_string($node) || ($node instanceof Element && $node->localName === 'br')) {
+                return $name;
             }
-            if ($node instanceof Element) {
-                if ($styles->hidesSubtree($node)) {
-                    continue;
-                }
-                if ($node->localName === 'br') {
-                    return $name;
-                }
-                if (!Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName)) {
-                    continue;
-                }
-            }
-            if ($node instanceof Element || $node instanceof PseudoElement) {
-                $first = $this->firstPageName($node, $styles->pageName($node) ?? $name,
-                    $height, $font, $collapse, $childMargins, $firstPage);
-                if ($first !== null) {
-                    return $first;
-                }
+            $first = $this->firstPageName($node, $styles->pageName($node) ?? $name,
+                $height, $font, $collapse, $childMargins, $firstPage, $inline || $more);
+            if ($first !== null) {
+                return $first;
             }
         }
 
-        if ($this->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage, $height?->width)) {
+        if ($this->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage, $height)) {
             return $name;
         }
         $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
 
         return null;
+    }
+
+    private function children(Element|PseudoElement $parent, string $collapse, bool $hasBottom): iterable
+    {
+        $content = match ($collapse) {
+            'collapse' => '/\S/',
+            'preserve-breaks' => '/\S|\n/',
+            default => '/./s',
+        };
+        $previous = null;
+        foreach (Markup::nodes($parent, $this->styles) as $node) {
+            if ($node instanceof Text || is_string($node)) {
+                $text = is_string($node) ? $node : $node->data;
+                if (!preg_match($content, str_replace([TextRun::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
+                    continue;
+                }
+            } elseif ($node instanceof Element) {
+                if ($this->styles->hidesSubtree($node) || ($node->localName !== 'br'
+                    && !Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName))) {
+                    continue;
+                }
+            } elseif (!$node instanceof PseudoElement) {
+                continue;
+            }
+            if (!$hasBottom) {
+                yield [$node, false];
+                continue;
+            }
+            if ($previous !== null) {
+                if (!$this->canHaveRow($node, $collapse)) {
+                    continue;
+                }
+                yield [$previous, true];
+            }
+            $previous = $node;
+        }
+        if ($previous !== null) {
+            yield [$previous, false];
+        }
+    }
+
+    private function canHaveRow(Element|PseudoElement|Text|string $node, string $collapse): bool
+    {
+        if (is_string($node) || $node instanceof Text || ($node instanceof Element && $node->localName === 'br')) {
+            return true;
+        }
+        if (isset($this->possibleRows[$node])) {
+            return $this->possibleRows[$node];
+        }
+        $style = $this->styles->elementStyle($node);
+        if (isset($style['marker']) || $this->styles->hasVerticalMargin($node)
+            || Stylesheet::reservesBorderWidth($style['border-top-style'][1] ?? null)
+            || Stylesheet::reservesBorderWidth($style['border-bottom-style'][1] ?? null)) {
+            return $this->possibleRows[$node] = true;
+        }
+        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $property) {
+            if (isset($style[$property][1]) && !$style[$property][1]->isZero()) {
+                return $this->possibleRows[$node] = true;
+            }
+        }
+        $collapse = $this->styles->whiteSpaceCollapse($node, $collapse);
+        foreach ($this->children($node, $collapse, false) as [$child]) {
+            if ($this->canHaveRow($child, $collapse)) {
+                return $this->possibleRows[$node] = true;
+            }
+        }
+
+        return $this->possibleRows[$node] = false;
     }
 
     private function heightKey(string $name, int $axes): stdClass
@@ -149,30 +200,30 @@ final class FirstPageResolver
     }
 
     public function firstPageContext(
-        Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null,
+        Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null, bool $continues = false,
     ): array {
         $style = $this->styles->elementStyle($element);
         $root = $this->styles->rootFont;
         $font = $inherited?->child($style, $root) ?? $root;
-        $validators = $this->viewportValidators($style, $font, $parent);
+        $decoration = $this->decoration($element, $style, $font, $parent->decoration ?? []);
+        $validators = $this->viewportValidators($style, $font, $parent, $decoration);
         if (!$this->styles->isBlock($element)) {
             // Viewport lengths on inline ancestors can affect validation without changing the basis for either percentage.
-            $context = $parent?->withValidators($validators);
-            if ($context === null && $validators !== []) {
-                $context = new HeightResolver(0, null, $validators);
-            }
+            $context = $parent?->forInline($validators, $decoration)
+                ?? new HeightResolver(0, null, $validators, decoration: $decoration);
 
             return [$context, $font];
         }
-        $hasBox = !($element instanceof Element && $element->localName === 'html')
-            || array_any(array_keys($style), Stylesheet::rootBoxProperty(...));
-        $blockWidth = FirstPageWidth::forBlock($parent?->width, $style, $font, $hasBox);
+        $isRoot = $element instanceof Element && $element->localName === 'html';
+        $hasBox = !$isRoot || array_any(array_keys($style), Stylesheet::rootBoxProperty(...));
+        $blockWidth = FirstPageWidth::forBlock($parent?->width, $style, $font, $root, $hasBox);
+        $row = FirstPageRow::forBlock($parent, $style, $font, $root, $continues, $isRoot && $hasBox);
         if (!$parent?->isDefinite()) {
             $parent = null;
         }
         $height = $style['height'][1] ?? null;
         if ($height === null || ($height->isPercentage() && $parent === null)) {
-            $context = $validators === [] && $blockWidth === null ? null : new HeightResolver(0, null, $validators, $blockWidth);
+            $context = new HeightResolver(0, null, $validators, $blockWidth, $decoration, $row);
 
             return [$context, $font];
         }
@@ -184,7 +235,9 @@ final class FirstPageResolver
         }
         $heights = $this->heightConstraints($height, $minimum, $maximum, $font);
         if ($heights === []) {
-            return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0), $validators, $blockWidth), $font];
+            $resolve = static fn (string $name) => new FirstPageHeight(0);
+
+            return [new HeightResolver(0, $resolve, $validators, $blockWidth, $decoration, $row), $font];
         }
         $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
         $initial = array_filter($heights, static fn (Length $length) => $length->isPercentage());
@@ -195,22 +248,14 @@ final class FirstPageResolver
         if ($borderBox) {
             $initial['box-sizing'] = 'border-box';
         }
-        $borders = [];
-        $borderAxes = 0;
-        foreach ($borderBox ? ['top', 'bottom'] : [] as $side) {
-            $padding = 'padding-'.$side;
+        foreach ($borderBox ? ['padding-top', 'padding-bottom'] : [] as $padding) {
             if (isset($style[$padding][1])) {
                 $lengths[$padding] = $style[$padding][1];
             }
-            if (!Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                continue;
-            }
-            $property = 'border-'.$side.'-width';
-            $width = $style[$property][1] ?? null;
-            if ($width instanceof LengthSum && $width->usesViewport()) {
-                $width = $width->forBorderSelection($font, $root);
-            }
-            $borders[$property] = $width;
+        }
+        $borders = $borderBox ? $row->borders : [];
+        $borderAxes = 0;
+        foreach ($borders as $width) {
             $borderAxes |= $width?->viewportAxes() ?? 0;
         }
         $axes = $borderAxes | ($parent->axes ?? 0);
@@ -273,7 +318,7 @@ final class FirstPageResolver
             return $content[$key];
         };
 
-        return [new HeightResolver($axes, $resolve, $validators, $blockWidth), $font];
+        return [new HeightResolver($axes, $resolve, $validators, $blockWidth, $decoration, $row), $font];
     }
 
     private static function viewportLengths(array $style): iterable
@@ -320,7 +365,22 @@ final class FirstPageResolver
         return $percentages;
     }
 
-    private function viewportValidators(array $style, ComputedFont $font, ?HeightResolver $parent): array
+    private function decoration(Element|PseudoElement $element, array $style, ComputedFont $font, array $parent): array
+    {
+        $tag = $element instanceof PseudoElement ? 'span' : $element->localName;
+        $values = [];
+        foreach (['text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'] as $property) {
+            $value = $style[$property][1] ?? null;
+            if ($value instanceof LengthSum) {
+                $value = $value->usesViewport() ? [$value, $font, $this->constraintKey($property, $value, $font)] : 'auto';
+            }
+            $values[$property] = $value;
+        }
+
+        return TextDecoration::metrics($tag, $values, $parent);
+    }
+
+    private function viewportValidators(array $style, ComputedFont $font, ?HeightResolver $parent, array $decoration): array
     {
         $validators = $parent->viewportValidators ?? [];
         foreach (self::viewportLengths($style) as $property => $length) {
@@ -330,6 +390,25 @@ final class FirstPageResolver
                 $this->constraintKey($property, $length, $font, validationOnly: true),
                 fn (string $sheet) => $this->heightKey($sheet, $axes),
                 fn (string $sheet) => $this->validateLength($property, $length, $font, $this->styles->paperFor($sheet, 0)),
+            );
+        }
+        foreach (TextDecoration::activeLengths($decoration) as $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            // Font-relative lengths use the font size where the decoration is declared. Percentages use the font size where it applies.
+            [$length, $source, $signature] = $value;
+            $axes = $length->viewportAxes();
+            $validators[$axes] = ViewportValidator::extend(
+                $validators[$axes] ?? null,
+                'decoration:'.$font->sizePx.':'.$signature,
+                fn (string $sheet) => $this->heightKey($sheet, $axes),
+                function (string $sheet) use ($length, $source, $font): void {
+                    $value = $length->computed($source, $this->styles->rootFont, $this->styles->paperFor($sheet, 0));
+                    if ($value instanceof LengthSum) {
+                        $value->resolvePercentage($font->sizePx);
+                    }
+                },
             );
         }
         $percentages = $parent?->isDefinite()
@@ -417,7 +496,7 @@ final class FirstPageResolver
         string $pageName = '',
         ?ComputedFont $font = null,
         ?string $firstPage = null,
-        ?FirstPageWidth $blockWidth = null,
+        ?HeightResolver $context = null,
     ): bool {
         $style = $this->styles->elementStyle($element);
         if ($childMargins && Stylesheet::isFlowRoot($style['display'][1] ?? null)) {
@@ -465,16 +544,25 @@ final class FirstPageResolver
             return false;
         }
         $constraints = iterator_to_array(self::viewportLengths($style));
-        // A border alone can give an empty block a row when its percentage height resolves to zero.
-        $percentages = $definite ? self::percentageHeights($style) : [];
-        $blockWidth ??= FirstPageWidth::forBlock($parentHeight?->width, $style, $font);
+        if ($context === null) {
+            [$context] = $this->firstPageContext($element, $parentHeight);
+        }
+        $blockWidth = $context->width;
         // Siblings on the same sheet can have different percentage heights and height limits.
         $basis = $parentHeight ?? $this;
         $this->percentageRows[$basis] ??= [];
         $rows = &$this->percentageRows[$basis][$percentageRow ? 'height' : 'border'];
-        foreach ($constraints + $percentages as $property => $length) {
+        foreach ($context->row->siblingKeys($this->styles->rootFont) as $key) {
+            $rows = &$rows['row'][$key];
+        }
+        foreach ($constraints as $property => $length) {
             $key = $this->constraintKey($property, $length, $font);
             $rows = &$rows[$property][$key];
+        }
+        foreach (TextDecoration::activeLengths($context->decoration) as $property => $value) {
+            if (is_array($value)) {
+                $rows = &$rows['decoration'][$property][$font->sizePx][$value[2]];
+            }
         }
         if ($blockWidth !== null && $blockWidth !== $parentHeight?->width) {
             foreach ($blockWidth->siblingKeys() as $key) {
@@ -486,7 +574,7 @@ final class FirstPageResolver
             return $cached[1];
         }
         $reserves = $this->viewportReservesSpace(
-            $parentHeight, $pageName, $firstPage, $constraints, $font, $percentages, $percentageRow, $blockWidth,
+            $parentHeight, $pageName, $firstPage, $constraints, $font, $percentageRow, $context,
         );
         $rows['sheets'][$pageName] = [$firstPage, $reserves];
 
@@ -508,7 +596,7 @@ final class FirstPageResolver
 
     private function viewportReservesSpace(
         ?HeightResolver $parentHeight, string $pageName, ?string $firstPage, array $constraints, ComputedFont $font,
-        array $percentages, bool $percentageRow, ?FirstPageWidth $blockWidth,
+        bool $percentageRow, HeightResolver $context,
     ): bool {
         $border = false;
         $paper = null;
@@ -531,7 +619,6 @@ final class FirstPageResolver
                 if ($required && !$border) {
                     return true;
                 }
-                unset($constraints['border-top-width'], $constraints['border-bottom-width']);
             }
         }
         if (!$border && !$percentageRow) {
@@ -539,18 +626,14 @@ final class FirstPageResolver
         }
         try {
             // The parent's height is resolved even when the border alone creates a row.
-            $candidate = $parentHeight?->__invoke($pageName, $border);
+            $candidate = $parentHeight?->resolved($pageName);
             if ($border || $candidate?->height > 0) {
                 // Sheets of the same width can have different printable heights.
                 $paper ??= $this->styles->paperFor($pageName, 0);
                 $this->rootBreaker->checkPaper($paper);
-                if ($percentages !== []) {
-                    BlockHeight::resolvedHeights($percentages, $candidate->height);
-                }
-                foreach ($constraints as $property => $length) {
-                    $this->validateLength($property, $length, $font, $paper);
-                }
-                $blockWidth?->resolve($pageName, $this->styles, $this->heightKey(...), $this->rootBreaker);
+                $context->validate($pageName);
+                $context->width?->resolve($pageName, $this->styles, $this->heightKey(...), $this->rootBreaker);
+                $context->row->check($pageName, $this->styles, $paper, $this->heightKey(...));
 
                 return true;
             }

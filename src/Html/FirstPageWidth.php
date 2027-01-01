@@ -43,8 +43,9 @@ final readonly class FirstPageWidth
         $this->results = new WeakMap();
     }
 
-    public static function forBlock(?self $parent, array $style, ComputedFont $font, bool $hasBox = true): ?self
-    {
+    public static function forBlock(
+        ?self $parent, array $style, ComputedFont $font, ComputedFont $root, bool $hasBox = true,
+    ): ?self {
         $lengths = [];
         foreach (self::LENGTHS as $property) {
             if (isset($style[$property][1])) {
@@ -54,7 +55,9 @@ final readonly class FirstPageWidth
         $borders = [];
         foreach (['left', 'right'] as $side) {
             if (Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                $borders[$side] = $style['border-'.$side.'-width'][1] ?? null;
+                $width = $style['border-'.$side.'-width'][1] ?? null;
+                $borders[$side] = $width instanceof LengthSum && $width->usesViewport()
+                    ? $width->forBorderSelection($font, $root) : $width;
             }
         }
         $text = [];

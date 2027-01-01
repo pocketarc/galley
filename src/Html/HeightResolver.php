@@ -11,6 +11,8 @@ final readonly class HeightResolver
 {
     public function __construct(
         public int $axes, private ?Closure $resolve, public array $viewportValidators = [], public ?FirstPageWidth $width = null,
+        public array $decoration = [],
+        public ?FirstPageRow $row = null,
     ) {}
 
     public function isDefinite(): bool
@@ -18,21 +20,27 @@ final readonly class HeightResolver
         return $this->resolve !== null;
     }
 
-    public function withValidators(array $validators): self
+    public function forInline(array $validators, array $decoration): self
     {
-        return $this->viewportValidators === $validators ? $this : new self($this->axes, $this->resolve, $validators, $this->width);
+        return $this->viewportValidators === $validators && $this->decoration === $decoration
+            ? $this : new self($this->axes, $this->resolve, $validators, $this->width, $decoration, $this->row);
     }
 
     public function __invoke(string $name, bool $border = false): ?FirstPageHeight
     {
         $block = $this->resolved($name);
         if ($border || $block?->height > 0) {
-            foreach ($this->viewportValidators as $validate) {
-                $validate($name);
-            }
+            $this->validate($name);
         }
 
         return $block;
+    }
+
+    public function validate(string $name): void
+    {
+        foreach ($this->viewportValidators as $validate) {
+            $validate($name);
+        }
     }
 
     public function resolved(string $name): ?FirstPageHeight

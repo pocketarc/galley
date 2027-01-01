@@ -4,17 +4,78 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\LineBreaker;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use stdClass;
 
 final class FirstPageWidthTest extends TestCase
 {
     private const string SHEETS = '@page {size:120px 100px;margin:0} @page Cover {size:110px 100px}';
     private const string BORDER = 'page:Cover;border-top:solid calc(12px - 10vw);';
+
+    #[TestWith(['100vh - 100vh'])]
+    #[TestWith(['100vmin + 100vmax - 100vh - 100vw'])]
+    #[TestWith(['1em - 16px - 100vh'])]
+    public function testDifferentSheetHeightsShareTheSameHorizontalMeasurements(string $border): void
+    {
+        $count = 64;
+        $pages = $children = '';
+        for ($i = 0; $i < $count; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px '.(100 + $i).'px}';
+            $children .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages
+            .'section {border-left:solid calc('.$border.')} div {width:100%}'
+            .'p {width:115px;border-top:solid calc(12px - 10vw)}</style><section>'
+            .str_repeat('<div>', $count).$children.str_repeat('</div>', $count).'</section>A';
+        $document = HTMLDocument::createFromString($html);
+        $styles = new Stylesheet($document, new Paper());
+        $resolver = new FirstPageResolver($styles);
+        $breaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
+        [$parent] = $resolver->firstPageContext($document->querySelector('section'), null);
+        foreach ($document->querySelectorAll('div') as $block) {
+            [$parent] = $resolver->firstPageContext($block, $parent);
+        }
+        $calls = 0;
+        $keys = [];
+        $sheetKey = static function (string $name, int $axes) use (&$calls, &$keys, $styles): object {
+            ++$calls;
+            $paper = $styles->paperFor($name, 0);
+            $height = $axes & Length::VIEWPORT_HEIGHT ? $paper->printableHeightPx : 0;
+
+            return $keys[$paper->printableWidthPx][$height] ??= new stdClass();
+        };
+        foreach ($document->querySelectorAll('p') as $child) {
+            [$context] = $resolver->firstPageContext($child, $parent);
+            try {
+                $context->width->resolve($styles->pageName($child), $styles, $sheetKey, $breaker);
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString('wide enough', $error->getMessage());
+            }
+        }
+        self::assertLessThanOrEqual(3 * $count + 1, $calls);
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    public function testSharingAnAncestorsWidthDoesNotSkipFractionalTermChecks(): void
+    {
+        $css = self::SHEETS.'@page Odd {size:110px 101px} section {border-right:solid calc(50vh - 50vh)}'
+            .'p {'.self::BORDER.'} div {page:Odd;border-top:solid calc(100vh - 100px)}';
+        $html = '<style>'.$css.'</style><section><div></div><p></p></section>';
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(110, 100, 0)], Pdf::html($html)->papers);
+    }
 
     #[TestWith(['padding-left:5%'])]
     #[TestWith(['padding-inline-end:5%'])]

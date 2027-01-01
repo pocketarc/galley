@@ -1005,7 +1005,7 @@ final class TextLayout
             if ($row === PageBreak::Forced) {
                 if ($last !== null) {
                     if ($block->height !== null) {
-                        throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                        throw new InvalidArgumentException(HeightLimits::FIXED);
                     }
                     if ($this->spanningMinimums !== null && $block->minimumHeight > 0) {
                         $this->spanningMinimums[] = [$first, $minimumBottom - $last->bottom];
@@ -1058,7 +1058,7 @@ final class TextLayout
                 yield $last;
             }
             if ($block->height !== null && $row->bottom > $minimumBottom) {
-                $row->error ??= "The content exceeds the block's fixed height.";
+                $row->error ??= HeightLimits::FIXED;
             }
             $last = $row;
         }
@@ -1074,9 +1074,9 @@ final class TextLayout
             $this->applyMargins(leading: false);
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
-                    throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                    throw new InvalidArgumentException(HeightLimits::FIXED);
                 }
-                $last->error ??= "The content exceeds the block's fixed height.";
+                $last->error ??= HeightLimits::FIXED;
             }
         }
 

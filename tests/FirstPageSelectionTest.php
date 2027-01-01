@@ -149,20 +149,22 @@ final class FirstPageSelectionTest extends PaginationTestCase
     #[TestWith(['min-height:50%'])]
     #[TestWith(['height:1px;max-height:50%'])]
     #[TestWith(['height:0%;min-height:0%;max-height:0%'])]
-    public function testACalculatedBorderCanGiveAChildARowWithAZeroPercentageBasis(string $size): void
+    public function testAZeroPercentageBasisLeavesNoRoomForTheChildsBorder(string $size): void
     {
         $css = '@page {size:100px;margin:0} @page Cover {size:200px 100px} section {height:0}';
-        foreach (['' => 1, 'Cover' => 2] as $name => $width) {
-            $page = $name === '' ? '' : 'page:Cover;';
-            $html = '<style>'.$css.'div {'.$page.$size.';border-top:solid calc(1vw)}</style><section><div></div></section>A';
-            $flow = Flow::read($html, new Paper());
-            self::assertSame($name, $flow->firstPageName);
-            [$body] = iterator_to_array($flow);
-            [$section] = iterator_to_array($body->children);
-            [$child] = iterator_to_array($section->children);
-            self::assertSame(0, $child->minimumHeight);
-            self::assertSame($width, $child->borderTop);
-        }
+        $html = '<style>'.$css.'div {page:Cover;'.$size.';border-top:solid calc(1vw - 1px)}</style><section><div></div></section>A';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame('', $flow->firstPageName);
+        [$body] = iterator_to_array($flow);
+        [$section] = iterator_to_array($body->children);
+        [$child] = iterator_to_array($section->children);
+        self::assertSame(0, $child->minimumHeight);
+        self::assertSame(0, $child->borderTop);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed height');
+        Pdf::html(str_replace('1vw - 1px', '1vw', $html));
     }
 
     #[TestWith(['border-left:solid calc(5vw - 6px)'])]

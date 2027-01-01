@@ -9,6 +9,9 @@ use WeakMap;
 
 final class HeightLimits
 {
+    public const string FIXED = "The content exceeds the block's fixed height.";
+    public const string MAXIMUM = "Content exceeds the block's maximum height.";
+
     private int $used = 0;
     private array $limits = [];
     private readonly WeakMap $rows;
@@ -45,7 +48,7 @@ final class HeightLimits
             foreach ($events['ends'] ?? [] as [$bottom, $minimum]) {
                 $bottom += $row->restoredHeight($minimum);
                 if ($offset + $bottom > array_pop($this->limits)) {
-                    throw new InvalidArgumentException("Content exceeds the block's maximum height.");
+                    throw new InvalidArgumentException(self::MAXIMUM);
                 }
             }
             $offset += array_sum($row->extensions);

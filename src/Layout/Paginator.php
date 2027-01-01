@@ -13,7 +13,7 @@ use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    private const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
+    public const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
     private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break '
         .'after the second sheet. Force a page break or change the page name.';
 
