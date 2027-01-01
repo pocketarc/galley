@@ -96,12 +96,14 @@ final readonly class FirstPageRow
         }
     }
 
-    public function check(string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey): void
+    public function check(string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey): int
     {
         $space = $this->resolve($name, $styles, $paper, $sheetKey);
         if (max($space['required'], $space['bottom']) > $paper->printableHeightPx) {
             throw new InvalidArgumentException(Paginator::NO_FIT);
         }
+
+        return $space['minimum'];
     }
 
     private function resolve(string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey): array
@@ -150,12 +152,14 @@ final readonly class FirstPageRow
         $margin = max($margin, $outer['pending'] ?? 0);
         $start = ($outer['top'] ?? 0) + $margin;
         $separate = $this->flowRoot || $box->topInset > 0;
+        $minimum = $box->topInset + $box->minimumHeight + $box->bottomInset;
 
         return [
             'top' => $separate ? $start + $box->topInset : ($outer['top'] ?? 0),
             'pending' => $separate ? 0 : $margin,
             'required' => max($outer['required'] ?? 0, $start + $box->reservedHeight),
-            'bottom' => $start + $box->topInset + $box->minimumHeight + $box->bottomInset,
+            'bottom' => $start + $minimum,
+            'minimum' => $minimum,
             'remaining' => $remaining,
             'error' => $error,
         ];

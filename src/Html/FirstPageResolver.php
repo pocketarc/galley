@@ -18,6 +18,7 @@ use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Layout\LineBreaker;
+use PocketArc\Galley\Layout\Paginator;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use stdClass;
@@ -32,6 +33,7 @@ final class FirstPageResolver
     private readonly WeakMap $percentageRows;
     private array $openingErrors = [];
     private array $pendingWidths = [];
+    private array $pendingMargins = [];
     private array $checkedWidths = [];
     private array $rejectedBlocks = [];
     private readonly LineBreaker $rootBreaker;
@@ -53,6 +55,7 @@ final class FirstPageResolver
         ) ?? $name;
         try {
             $name = $select();
+            $this->pendingMargins = [];
             // A border with zero width on one page can become visible on its replacement.
             if ($this->needsViewportCheck && $select($name) !== $name) {
                 throw new InvalidArgumentException(
@@ -64,7 +67,7 @@ final class FirstPageResolver
             return $name;
         } finally {
             $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = [];
-            $this->pendingWidths = $this->checkedWidths = [];
+            $this->pendingWidths = $this->checkedWidths = $this->pendingMargins = [];
             $this->needsViewportCheck = false;
         }
     }
@@ -90,6 +93,7 @@ final class FirstPageResolver
             'preserve-breaks' => '/\S|\n/',
             default => '/./s',
         };
+        $before = $this->pendingMargins;
         foreach (Markup::nodes($parent, $styles) as $node) {
             if ($node instanceof Text || is_string($node)) {
                 $text = is_string($node) ? $node : $node->data;
@@ -118,17 +122,47 @@ final class FirstPageResolver
             }
         }
 
+        $after = $this->pendingMargins;
+        $this->pendingMargins = $before;
         if ($this->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage, $height)) {
             return $name;
         }
+        $this->pendingMargins = $after;
         // Equal-width sheets share the same result only if the empty block's width is independent of viewport height.
         if ($firstPage === null && $height->width !== $parentHeight?->width
             && $height->width?->axes === Length::VIEWPORT_WIDTH) {
             $this->pendingWidths[] = $height->width;
         }
-        $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
+        $margin = $styles->hasVerticalMargin($parent);
+        if ($margin && $this->checkOpening !== null && $styles->isBlock($parent)) {
+            $this->collapseMargins($styles->elementStyle($parent), $font);
+        }
+        $hasMargins = $hasMargins || $childMargins || $margin;
 
         return null;
+    }
+
+    private function collapseMargins(array $style, ComputedFont $font): void
+    {
+        $root = $this->styles->rootFont;
+        foreach (['margin-top', 'margin-bottom'] as $property) {
+            $length = $style[$property][1] ?? null;
+            if ($length === null || $length->isZero()) {
+                continue;
+            }
+            if ($length->usesViewport()) {
+                [$unit] = $length->viewportTerm();
+                if (!isset($this->pendingMargins[$unit]) || $this->pendingMargins[$unit]->alwaysAtMost($length, $font, $root)) {
+                    $this->pendingMargins[$unit] = $length;
+                }
+            } else {
+                try {
+                    $this->pendingMargins['px'] = max($this->pendingMargins['px'] ?? 0, $font->pixels($length, $root));
+                } catch (InvalidArgumentException $error) {
+                    $this->pendingMargins['error'] = $error;
+                }
+            }
+        }
     }
 
     private function heightKey(string $name, int $axes): stdClass
@@ -571,7 +605,7 @@ final class FirstPageResolver
         return $this->openingErrors[$key];
     }
 
-    private function openingError(string $name, Paper $paper): ?string
+    private function openingError(string $name, Paper $paper, int $minimum): ?string
     {
         $error = $this->checkOnce('page:'.$name, function () use ($name, $paper): void {
             $this->styles->pageOutlineFor($name, 0);
@@ -583,6 +617,16 @@ final class FirstPageResolver
         // The second pass reports a separate error for any earlier block that needs this sheet.
         if ($error !== null || $this->checkOpening === null || isset($this->rejectedBlocks[$name])) {
             return $error;
+        }
+        // The largest collapsed margin before the block sets the minimum space before its first row.
+        foreach ($this->pendingMargins as $margin) {
+            if ($margin instanceof InvalidArgumentException) {
+                return $margin->getMessage();
+            }
+            $pixels = $margin instanceof Length ? $margin->resolve(paper: $paper) : $margin;
+            if ($pixels + $minimum > $paper->printableHeightPx) {
+                return Paginator::NO_FIT;
+            }
         }
         // A preceding empty block can still constrain the first row's position or width.
         $width = $paper->printableWidthPx;
@@ -602,9 +646,9 @@ final class FirstPageResolver
         return $this->checkOnce($width.'x'.$paper->printableHeightPx, fn () => ($this->checkOpening)($name, $paper));
     }
 
-    private function openingRowFits(string $name, Paper $paper, ?string $firstPage): bool
+    private function openingRowFits(string $name, Paper $paper, ?string $firstPage, int $minimum): bool
     {
-        $error = $this->openingError($name, $paper);
+        $error = $this->openingError($name, $paper, $minimum);
         if ($error === null) {
             return true;
         }
@@ -658,9 +702,9 @@ final class FirstPageResolver
                 $this->rootBreaker->checkPaper($paper);
                 $context->validate($pageName);
                 $context->width?->resolve($pageName, $this->styles, $this->heightKey(...), $this->rootBreaker);
-                $context->row->check($pageName, $this->styles, $paper, $this->heightKey(...));
+                $minimum = $context->row->check($pageName, $this->styles, $paper, $this->heightKey(...));
 
-                return $this->openingRowFits($pageName, $paper, $firstPage);
+                return $this->openingRowFits($pageName, $paper, $firstPage, $minimum);
             }
         } catch (InvalidArgumentException $error) {
             if ($firstPage === null) {

@@ -54,14 +54,59 @@ final class MarginBoxBorderTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><div></div>A');
     }
 
-    public function testAnUnknownPageCountDoesNotHideAnOversizedBorderOnAnotherEdge(): void
+    #[TestWith(['@bottom-center {content:counter(pages)}'])]
+    #[TestWith(['@top-right {content:counter(pages)}'])]
+    #[TestWith(['@top-left {content:string(chapter)}'])]
+    public function testAnUnknownLabelDoesNotHideAnOversizedBorder(string $neighbor): void
     {
         $css = '@page {size:120px 180px;margin:40px 0} @page Cover {size:110px 180px;'
-            .'@top-center {content:"X";border-bottom:solid calc(33px)} @bottom-center {content:counter(pages)}}'
+            .'@top-center {content:"X";border-bottom:solid calc(33px)} '.$neighbor.'}'
             .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
         $html = '<style>'.$css.'</style><div></div>A';
         self::assertSame('', Flow::read($html, new Paper())->firstPageName);
         self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['@top-center {content:counter(pages);border-bottom:solid calc(41px)}'])]
+    #[TestWith(['@top-center {content:counter(pages);border-bottom:solid calc(33px)}'])]
+    #[TestWith(['@top-center {content:string(title);border-left:solid calc(111px)}'])]
+    #[TestWith(['@top-left {content:string(title);border-right:solid calc(56px)} @top-center {content:""}'])]
+    #[TestWith(['@top-right {content:counter(pages)} @top-center {content:"X";width:1px}'])]
+    #[TestWith(['@top-right {content:counter(pages)} @top-center {content:"X";max-width:1px}'])]
+    #[TestWith(['@top-center {content:"X";border-left:solid 108px} @top-right {content:counter(pages)}'])]
+    #[TestWith(['@top-center {content:"X";border-left:solid 92px} @top-right {content:counter(pages)}'])]
+    #[TestWith(['@top-center {content:"X";border-left:solid 107px;text-indent:-100%} @top-right {content:string(title)}'])]
+    #[TestWith(['@top-center {content:"X";border-left:solid 100px;text-indent:50%} @top-right {content:string(title)}'])]
+    #[TestWith(['@top-center {content:counter(pages);width:1px}'])]
+    #[TestWith(['@top-center {content:"X" string(title);border-bottom:solid 33px}'])]
+    #[TestWith(['@top-left {content:string(chapter);min-width:56px} @top-center {content:""}'])]
+    #[TestWith(['@left-top {content:"X";border-top:solid 98px} @left-bottom {content:string(title)}'])]
+    #[TestWith(['@left-top {content:counter(pages)} @left-middle {content:"X";border-right:solid calc(38px)}'])]
+    #[TestWith(['@left-top {content:string(title);padding-top:101%}'])]
+    #[TestWith(['@top-left-corner {content:string(title);padding-left:41px}'])]
+    public function testUnknownLabelsStillNeedRoomForTheirBoxes(string $rules): void
+    {
+        $css = '@page {size:200px 180px;margin:40px} @page Cover {size:190px 180px;'.$rules.'}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><div></div>A';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['@top-center {content:counter(pages);border-bottom:solid 20px}'])]
+    #[TestWith(['@top-center {content:string(chapter);border-bottom:solid 40px}'])]
+    #[TestWith(['@top-left {content:string(chapter);min-width:55px} @top-center {content:""}'])]
+    #[TestWith(['@top-center {content:"X";border-bottom:solid 20px} @top-right {content:counter(pages)}'])]
+    #[TestWith(['@top-left {content:"X";border-left:solid 45px} @top-center {content:string(title)}'])]
+    #[TestWith(['@top-center {content:"X";border-left:solid 105px;text-indent:-100%} @top-right {content:string(title)}'])]
+    #[TestWith(['@left-top {content:"X";border-top:solid 80px} @left-bottom {content:string(title)}'])]
+    public function testAnUnknownLabelCanShareTheEdgeWhenBothBoxesFit(string $rules): void
+    {
+        $css = '@page {size:200px 180px;margin:40px} @page Cover {size:190px 180px;'.$rules.'}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><div></div>A';
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('calc(12px - 10vw)', '1px', $html))->output(), Pdf::html($html)->output());
     }
 
     public function testEqualSheetsCanHaveDifferentMarginBorders(): void

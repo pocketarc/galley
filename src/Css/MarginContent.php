@@ -63,6 +63,30 @@ final readonly class MarginContent
             static fn ($part) => $part instanceof CounterReference && $part->name === 'pages');
     }
 
+    public function minimumNonSpaceCharacters(array $counters): ?int
+    {
+        $count = null;
+        foreach ($this->parts as $part) {
+            if (is_array($part)) {
+                continue;
+            }
+            if ($part instanceof CounterReference) {
+                if ($part->name === 'pages') {
+                    if ($part->style instanceof CounterStyle) {
+                        $count = ($count ?? 0) + ($part->style === CounterStyle::LeadingZero ? 2 : 1);
+                    }
+                    continue;
+                }
+                $part = $part->format($counters);
+            }
+            if (trim($part, ' ') !== '') {
+                $count = ($count ?? 0) + strlen(str_replace([' ', "\u{00a0}"], '', $part));
+            }
+        }
+
+        return $count;
+    }
+
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use InvalidArgumentException;
 use PocketArc\Galley\Paper;
 
 final readonly class TextIndent
@@ -61,6 +62,30 @@ final readonly class TextIndent
         }
 
         return $this->hanging ? 0 : $indent;
+    }
+
+    public function minimumLabelWidth(int $measuredThousandths): ?int
+    {
+        if ($measuredThousandths === 0 || $this->hanging || is_int($this->length)) {
+            return $measuredThousandths;
+        }
+        $share = new LengthScale();
+        foreach ($this->length->terms as [$sign, $term]) {
+            try {
+                $share = $share->plus($term->percentageScale(), -$sign);
+            } catch (InvalidArgumentException) {
+                return 0;
+            }
+            if ($share === null) {
+                return 0;
+            }
+        }
+        if ($share->sign < 0 || $share->numerator === 0) {
+            return null;
+        }
+        $width = (new LengthScale($measuredThousandths))->multiply($share->denominator, $share->numerator);
+
+        return $width === null ? 0 : intdiv($width->numerator, $width->denominator);
     }
 
     public function offsets(int $width, bool $firstInBlock, bool $continuation): array

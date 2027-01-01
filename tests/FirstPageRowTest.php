@@ -160,14 +160,55 @@ final class FirstPageRowTest extends TestCase
         Pdf::html('<style>'.$css.'</style><section><div></div><div></div></section>A');
     }
 
-    #[TestWith([30, 'Cover', 2])]
-    #[TestWith([29, '', 1])]
-    public function testTheOpeningMaximumIncludesRowsOnTheNextSheet(int $limit, string $page, int $count): void
+    #[TestWith([30, 'Cover', 2, ''])]
+    #[TestWith([29, '', 1, ''])]
+    #[TestWith([30, 'Cover', 2, 'div + div {break-before:page}'])]
+    #[TestWith([29, '', 1, 'div + div {break-before:page}'])]
+    #[TestWith([29, '', 1, 'div:first-child {break-after:page}'])]
+    #[TestWith([29, '', 1, 'div + div {page:Other}'])]
+    public function testTheOpeningMaximumIncludesRowsOnTheNextSheet(int $limit, string $page, int $count, string $break): void
     {
-        $css = self::SHEETS.'section {max-height:'.$limit.'px} div {page:Cover;border-top:solid calc(180px - 150vw)}';
+        $css = self::SHEETS.'section {max-height:'.$limit.'px} div {page:Cover;border-top:solid calc(180px - 150vw)}'.$break;
         $html = '<style>'.$css.'</style><section><div></div><div></div></section>';
         $this->assertPage($page, $html);
         self::assertCount($count, Pdf::html($html)->papers);
+    }
+
+    #[TestWith([44, '', 1])]
+    #[TestWith([45, 'Cover', 3])]
+    public function testAnOpeningMaximumCanSpanSeveralForcedBreaks(int $limit, string $page, int $count): void
+    {
+        $css = self::SHEETS.'main {max-height:'.$limit.'px} section {max-height:30px}'
+            .'div {page:Cover;break-before:page;border-top:solid calc(180px - 150vw)}';
+        $html = '<style>'.$css.'</style><main><section><div></div><div></div></section><div></div></main>';
+        $this->assertPage($page, $html);
+        self::assertCount($count, Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['margin-bottom:200px'])]
+    #[TestWith(['margin-top:200px'])]
+    #[TestWith(['font-size:20px;margin-block-end:10em'])]
+    #[TestWith(['margin-block:180vw'])]
+    #[TestWith(['margin-block:100vh'])]
+    public function testCollapsedMarginsRuleOutShortSheetsBeforeLayout(string $style): void
+    {
+        $pages = $blocks = '';
+        for ($i = 0; $i < 64; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px '.(100 + $i).'px}';
+            $blocks .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 300px;margin:0}'.$pages
+            .'aside {'.$style.'} p {'.self::BORDER.'}</style>'.str_repeat('<div></div>', 64)
+            .'<aside></aside>'.$blocks.($style === 'margin-block:100vh' ? '' : 'A');
+        $document = HTMLDocument::createFromString($html);
+        $calls = 0;
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static function () use (&$calls): void {
+            ++$calls;
+            throw new InvalidArgumentException();
+        });
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        self::assertSame(0, $calls);
+        self::assertEquals([new Paper(120, 300, 0)], Pdf::html($html)->papers);
     }
 
     #[TestWith(['115vh', false, 1])]

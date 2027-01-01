@@ -697,10 +697,10 @@ final class TextLayout
         $opening = true;
         $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
-            if (($this->openingOnly || $this->openingGroupOnly) && $row === PageBreak::Forced) {
-                return;
-            }
             if ($row === PageBreak::Forced) {
+                if ($this->openingOnly) {
+                    return;
+                }
                 $forced = true;
             } elseif ($opening || $forced) {
                 // The next row keeps its top margin after a forced break and starts at the top of the printable area after an automatic break.
@@ -712,7 +712,7 @@ final class TextLayout
             } else {
                 yield $row;
             }
-            if ($this->openingGroupOnly && !$row->continuesHeightLimit) {
+            if ($this->openingGroupOnly && $row instanceof Row && !$row->continuesHeightLimit) {
                 return;
             }
         }
@@ -1030,6 +1030,9 @@ final class TextLayout
                     }
                     // The block's bottom border belongs on its last row, even across a forced break.
                     $beforeBreak = $last->bottom;
+                    if ($this->openingGroupOnly && $maximum !== null) {
+                        $last->continuesHeightLimit = true;
+                    }
                     yield $last;
                     $last = null;
                 }

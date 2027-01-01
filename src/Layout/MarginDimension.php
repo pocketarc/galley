@@ -9,7 +9,7 @@ use InvalidArgumentException;
 final readonly class MarginDimension
 {
     private int $requiredPx;
-    private int $weight;
+    private ?int $weight;
     private ?int $borderBoxPx;
     private ?int $outerPx;
     private ?int $minimumOuterPx;
@@ -17,12 +17,13 @@ final readonly class MarginDimension
 
     public function __construct(
         ?int $contentPx,
-        private int $measuredThousandths,
+        private ?int $measuredThousandths,
         private int $insetsPx,
         private ?int $beforePx,
         private ?int $afterPx,
         ?int $minimumPx = null,
         ?int $maximumPx = null,
+        private int $minimumThousandths = 0,
     ) {
         $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
@@ -41,7 +42,7 @@ final readonly class MarginDimension
         $this->outerPx = $contentPx === null ? null : $contentPx + $insetsPx + $margins;
         // A negative percentage indent can make the text fit once the box reaches its final width.
         $this->requiredPx = $this->outerPx ?? max(0, $insetsPx + $margins);
-        $this->weight = max(0, $measuredThousandths + ($insetsPx + $margins) * 1000);
+        $this->weight = $measuredThousandths === null ? null : max(0, $measuredThousandths + ($insetsPx + $margins) * 1000);
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -88,6 +89,10 @@ final readonly class MarginDimension
         if ($boxes === []) {
             return [];
         }
+        $auto = array_filter($boxes, static fn (self $box) => $box->outerPx === null);
+        if (count($auto) > 1 && !isset($boxes[1]->outerPx) && array_any($auto, static fn (self $box) => $box->weight === null)) {
+            return self::partialBounds($boxes, $names, $origin, $available, $error);
+        }
         do {
             // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
             [$sizes, $scale] = self::applyMaximums($boxes, $available, $error);
@@ -108,6 +113,28 @@ final readonly class MarginDimension
             }
             $bounds[$names[$i]] = $box->bounds($origin + $offsets[$i], $sizes[$i], $scale);
         }
+
+        return $bounds;
+    }
+
+    private static function partialBounds(array $boxes, array $names, int $origin, int $available, string $error): array
+    {
+        $bounds = [];
+        $required = [];
+        foreach ($boxes as $i => $box) {
+            if ($box->outerPx !== null) {
+                $offset = ($available - $box->outerPx) * $i / 2;
+                $bounds[$names[$i]] = $box->bounds($origin + $offset, $box->outerPx, 1);
+                $required[$i] = $box->outerPx * 1000;
+                continue;
+            }
+            $edges = $box->insetsPx + ($box->beforePx ?? 0) + ($box->afterPx ?? 0);
+            $required[$i] = max(0, ($box->minimumOuterPx ?? 0) * 1000, $edges * 1000 + $box->minimumThousandths);
+            if ($box->maximumOuterPx !== null && $required[$i] > $box->maximumOuterPx * 1000) {
+                throw new InvalidArgumentException($error);
+            }
+        }
+        self::checkRequired($required[0] ?? 0, $required[1] ?? null, $required[2] ?? 0, $available * 1000, $error);
 
         return $bounds;
     }
@@ -135,15 +162,18 @@ final readonly class MarginDimension
         return new self($content, $this->measuredThousandths, $this->insetsPx, $this->beforePx, $this->afterPx);
     }
 
-    private static function sizes(?self $first, ?self $middle, ?self $last, int $available, string $error): array
+    private static function checkRequired(int $left, ?int $middle, int $right, int $available, string $error): void
     {
-        $left = $first->requiredPx ?? 0;
-        $right = $last->requiredPx ?? 0;
         // An empty label still requires a centered middle box.
-        $required = $middle === null ? $left + $right : 2 * max($left, $right) + $middle->requiredPx;
+        $required = $middle === null ? $left + $right : 2 * max($left, $right) + $middle;
         if ($required > $available) {
             throw new InvalidArgumentException($error);
         }
+    }
+
+    private static function sizes(?self $first, ?self $middle, ?self $last, int $available, string $error): array
+    {
+        self::checkRequired($first->requiredPx ?? 0, $middle?->requiredPx, $last->requiredPx ?? 0, $available, $error);
         // A fractional box width can yield a whole-pixel indent if the ratio stays exact.
         if ($middle === null) {
             if ($first !== null && $last !== null && $first->outerPx === null && $last->outerPx === null) {
