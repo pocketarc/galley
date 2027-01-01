@@ -331,9 +331,13 @@ final class BorderWidthTest extends TestCase
         self::assertSame(['A'], array_column($body, 'text'));
     }
 
-    public function testAZeroBorderDoesNotChangeThePageUsedForPercentageHeights(): void
+    #[TestWith([''])]
+    #[TestWith(['border-top:solid calc(5vw - 10px)'])]
+    #[TestWith(['border-top:solid calc(5vw - 5vw + 2px)'])]
+    #[TestWith(['height:26px;border-block:solid;border-block-width:calc(5vw) calc(10px - 5vw)'])]
+    public function testUnchangedBordersDoNotChangeThePageUsedForPercentageHeights(string $border): void
     {
-        $html = '<style>@page Label {size:160px 100px} div {height:16px;box-sizing:border-box;padding-block:5vw}'
+        $html = '<style>@page Label {size:160px 100px} div {height:16px;box-sizing:border-box;padding-block:5vw;'.$border.'}'
             .'em::before {content:"";display:block;page:Label;min-height:100%}</style>'
             .'<section style="border-top:solid calc(5vw - 10px)"></section><div><em></em></div>';
         $paper = new Paper(120, 100, 0);

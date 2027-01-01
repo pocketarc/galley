@@ -195,6 +195,38 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><section><div></div></section>');
     }
 
+    public function testOppositeBorderChangesOnDifferentAncestorsCanCauseACycle(): void
+    {
+        $css = self::SHEET.'@page Label {size:160px 100px}'
+            .'section {height:24px;box-sizing:border-box;border-top:solid calc(14px - 5vw)}'
+            .'div {height:50%;box-sizing:border-box;border-top:solid calc(5vw + 1px)}'
+            .'p {page:Label;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div><p></p></div></section>');
+    }
+
+    #[TestWith(['border-block:solid calc(10px)'])]
+    #[TestWith(['font-size:20px;border-bottom:double calc(1em)'])]
+    public function testPageBordersCanMakeTheRootPercentageHeightDependOnTheFirstPage(string $border): void
+    {
+        $css = self::SHEET.'@page Label {'.$border.'} html {height:100%}'
+            .'body {height:50%;box-sizing:border-box;padding-block:20px}'
+            .'body::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><body></body>');
+    }
+
+    public function testAnUnchangedPageBorderDoesNotCauseACycleWhenTheSheetHeightChanges(): void
+    {
+        $css = self::SHEET.'@page {border-block:solid calc(5px)} @page Label {size:120px 90px}'
+            .'html {height:100%} body {height:50%;box-sizing:border-box;padding-block:20px}'
+            .'body::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><body></body>');
+        self::assertEquals([new Paper(120, 100, 0, borderTopPx: 5, borderBottomPx: 5)], $pdf->papers);
+    }
+
     public function testAnEmptyGeneratedBlockUsesTheNamedSheetsPrintableHeight(): void
     {
         $css = self::SHEET.'@page Tall {size:120px 140px;margin:10px}'

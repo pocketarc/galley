@@ -80,8 +80,7 @@ final readonly class Flow implements IteratorAggregate
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $viewport = fn (string $page) => [$styles->paperFor($page, 0)->printableHeightPx, false];
-            [$height, $font] = $styles->firstPageContext($root, $viewport);
+            [$height, $font] = $styles->firstPageContext($root, $styles->firstPageHeight(...));
             $select = static fn (?string $firstPage = null) => self::firstPageName(
                 $body, $styles, $name, $height, $font, firstPage: $firstPage,
             ) ?? $name;
@@ -89,8 +88,8 @@ final readonly class Flow implements IteratorAggregate
             // A zero-width border can reappear on the replacement page and change which page comes first.
             if ($styles->needsViewportCheck && $select($name) !== $name) {
                 throw new InvalidArgumentException(
-                    'The first page depends on a border width that varies with the page size.'
-                    .' Set a fixed border width on the empty block or the affected ancestor.'
+                    'The first page depends on a border width that differs between sheets.'
+                    .' Use the same fixed border width on both sheets.'
                 );
             }
         }

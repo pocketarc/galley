@@ -751,6 +751,13 @@ final class Stylesheet
             || (isset($style['margin-bottom'][1]) && !$style['margin-bottom'][1]->isZero());
     }
 
+    public function firstPageHeight(string $name): array
+    {
+        $paper = $this->paperFor($name, 0);
+
+        return [$paper->printableHeightPx, $this->mayHavePageBorder ? [$paper->borderTopPx + $paper->borderBottomPx] : []];
+    }
+
     public function firstPageContext(
         Element|PseudoElement $element, ?Closure $parent, ?ComputedFont $inherited = null,
     ): array {
@@ -767,7 +774,7 @@ final class Stylesheet
         $maximum = $style['max-height'][1] ?? null;
         $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
         if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            return [static fn (string $name) => [0, false], $font];
+            return [static fn (string $name) => [0, []], $font];
         }
         if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
             $parent = null;
@@ -793,8 +800,14 @@ final class Stylesheet
             if ($page !== $name) {
                 $paper = $viewport ? $this->paperFor($name, 0) : $this->defaults;
                 $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                [$basis, $parentBorder] = $parent === null ? [null, false] : $parent($name);
-                $content = [new BlockHeight($values, $basis)->height ?? 0, $viewportBorder || $parentBorder];
+                [$basis, $borders] = $parent === null ? [null, []] : $parent($name);
+                if ($viewportBorder) {
+                    // With percentage heights, equal total border widths can yield different child heights
+                    // depending on which ancestor has the border.
+                    $vertical = ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
+                    $borders = [$vertical, $borders];
+                }
+                $content = [new BlockHeight($values, $basis)->height ?? 0, $borders];
                 $page = $name;
             }
 
@@ -862,7 +875,7 @@ final class Stylesheet
             return false;
         }
         try {
-            [$height, $viewportBorder] = $parentHeight($pageName);
+            [$height, $borders] = $parentHeight($pageName);
         } catch (InvalidArgumentException $error) {
             if ($firstPage === null) {
                 $this->needsViewportCheck = true;
@@ -874,10 +887,12 @@ final class Stylesheet
 
             return false;
         }
-        if ($height === 0 && $viewportBorder) {
-            // A thinner border on the replacement page can give a child with a percentage height room for a row.
+        if ($height === 0 && $borders !== []) {
             $this->needsViewportCheck = true;
-            return $firstPage !== null && $parentHeight($firstPage)[0] > 0;
+            if ($firstPage !== null && $firstPage !== $pageName) {
+                [$replacementHeight, $replacementBorders] = $parentHeight($firstPage);
+                return $replacementHeight > 0 && $replacementBorders !== $borders;
+            }
         }
 
         return $height > 0;
