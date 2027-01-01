@@ -233,10 +233,16 @@ final class VerticalMarginTest extends PaginationTestCase
         self::assertIsString($html);
         $document = Pdf::html($html, new Paper(480, 288, 48), Font::TimesRoman);
         self::assertEquals([new Paper(480, 288, 0)], $document->papers);
-        $pdf = $document->output();
-        self::assertSame(1, substr_count($pdf, ' re f'));
-        self::assertStringContainsString("1.000000 1.000000 0.000000 rg\n0.00 0.00 360.00 216.00 re f", $pdf);
-        self::assertStringContainsString('75.00 130.50 Tm <'.bin2hex('The entire page should be yellow.').'> Tj', $pdf);
+        preg_match_all('/^stream\n(.*?)endstream$/ms', $document->output(), $streams);
+        self::assertCount(1, $streams[1]);
+        $stream = $streams[1][0];
+        self::assertStringStartsWith(
+            "/Artifact BMC\nq\n1.000000 1.000000 0.000000 rg\n0.00 0.00 360.00 216.00 re f\nQ\nEMC\n",
+            $stream,
+        );
+        self::assertSame(1, substr_count($stream, ' re f'));
+        self::assertSame(1, substr_count($stream, ' Tj'));
+        self::assertStringContainsString('75.00 130.50 Tm <'.bin2hex('The entire page should be yellow.').'> Tj', $stream);
     }
 
     public function testMarginsOnAlternatingSheets(): void
