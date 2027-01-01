@@ -81,7 +81,7 @@ final readonly class TextIndent
         return $percentage;
     }
 
-    private function labelSteps(): ?array
+    private function labelSteps(int $minimum, int $maximum): ?array
     {
         if (is_int($this->length)) {
             return [1, 0, Length::MAX_PIXELS];
@@ -91,11 +91,17 @@ final readonly class TextIndent
         $multiple = 1;
         $change = 0;
         $limit = Length::MAX_PIXELS;
+        $unknown = false;
         foreach ($this->length->terms as [$sign, $term]) {
             try {
                 $percentage = $term->percentageScale();
             } catch (InvalidArgumentException) {
-                return null;
+                // If a nonzero percentage indent stays below one pixel at maximum width, only zero width gives a whole number of pixels.
+                if ($term->percentageOutsidePixelRange($minimum, $maximum)) {
+                    return [0, 0, 0];
+                }
+                $unknown = true;
+                continue;
             }
             if ($percentage->numerator === 0) {
                 continue;
@@ -110,15 +116,19 @@ final readonly class TextIndent
             $limit = min(intdiv($limit, $ratio->denominator), intdiv(Length::MAX_PIXELS, $ratio->numerator));
         }
 
+        if ($unknown) {
+            return null;
+        }
+
         return $first === null ? [1, 0, $limit] : [$multiple * ($first->denominator / $first->numerator), $change, $limit];
     }
 
-    public function labelFits(
+    public function labelWidths(
         int|float $left, int $advance, int|float $alignment, int $minimum, int $maximum, int|float $anchor,
-    ): bool {
-        $steps = $this->labelSteps();
+    ): ?array {
+        $steps = $this->labelSteps($minimum, $maximum);
         if ($steps === null) {
-            return true;
+            return [$minimum / 1000, $maximum / 1000, 0];
         }
         [$width, $change, $upper] = $steps;
         $fixed = is_int($this->length) ? $this->length : $this->length->fixedPx;
@@ -140,11 +150,15 @@ final readonly class TextIndent
             } elseif ($slope < 0) {
                 $upper = min($upper, (-$value - 1e-9) / $slope);
             } elseif (round($value, 9) < 0) {
-                return false;
+                return null;
             }
         }
 
-        return is_int($this->length) ? $lower <= $upper : ceil($lower) <= floor($upper);
+        if (is_int($this->length)) {
+            return $lower <= $upper ? [$lower, $upper, 0] : null;
+        }
+
+        return ceil($lower) <= floor($upper) ? [ceil($lower) * $width, floor($upper) * $width, $width] : null;
     }
 
     public function minimumLabelWidth(int $measuredThousandths): ?int

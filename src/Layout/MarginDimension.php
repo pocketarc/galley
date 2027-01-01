@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\Length;
 
 final readonly class MarginDimension
 {
@@ -87,6 +88,7 @@ final readonly class MarginDimension
 
     public static function along(
         array $dimensions, array $names, int $origin, int $available, string $error, int $sheet = PHP_INT_MAX,
+        array $indents = [],
     ): array {
         $boxes = [];
         foreach ($names as $i => $name) {
@@ -99,7 +101,7 @@ final readonly class MarginDimension
         }
         $auto = array_filter($boxes, static fn (self $box) => $box->outerPx === null);
         if (count($auto) > 1 && !isset($boxes[1]->outerPx) && array_any($auto, static fn (self $box) => $box->weight === null)) {
-            return self::partialBounds($boxes, $names, $origin, $available, $sheet, $error);
+            return self::partialBounds($boxes, $names, $origin, $available, $sheet, $error, $indents);
         }
         do {
             // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
@@ -125,10 +127,11 @@ final readonly class MarginDimension
         return $bounds;
     }
 
-    private static function partialBounds(array $boxes, array $names, int $origin, int $available, int $sheet, string $error): array
-    {
+    private static function partialBounds(
+        array $boxes, array $names, int $origin, int $available, int $sheet, string $error, array $indents,
+    ): array {
         $bounds = [];
-        $required = [];
+        $required = $ranges = [];
         foreach ($boxes as $i => $box) {
             if ($box->outerPx !== null) {
                 $offset = ($available - $box->outerPx) * $i / 2;
@@ -174,14 +177,92 @@ final readonly class MarginDimension
             if ($extra !== PHP_INT_MAX) {
                 $maximum = min($maximum, ($available + $extra) * 1000);
             }
-            $edges = ($box->insetsPx + $before + $after) * 1000;
-            $bounds[$names[$i]] = $maximum === $required[$i] ? $minimum : [
-                $minimum[0], null, null, null, 'minimum' => $required[$i] - $edges,
-                'maximum' => $maximum - $edges, 'anchor' => $anchor,
-            ];
+            if ($maximum === $required[$i]) {
+                $bounds[$names[$i]] = $minimum;
+            }
+            $ranges[$i] = [$required[$i] / 1000, $maximum / 1000, 0];
+            if (isset($indents[$names[$i]])) {
+                [$indent, $inset, $advance, $shift] = $indents[$names[$i]];
+                $edges = $box->insetsPx + $before + $after;
+                [$low, $high, $step] = $indent->labelWidths($minimum[0] + $inset, $advance, $shift,
+                    $required[$i] - $edges * 1000, $maximum - $edges * 1000, $anchor)
+                    ?? throw new InvalidArgumentException($error);
+                $ranges[$i] = [$low + $edges, $high + $edges, $step];
+            }
+        }
+        // Neighboring boxes must fit side by side with each percentage indent at a whole number of pixels.
+        if (!self::shareEdge($boxes, $ranges, $available)) {
+            throw new InvalidArgumentException($error);
         }
 
         return $bounds;
+    }
+
+    private static function shareEdge(array $boxes, array $ranges, int $available): bool
+    {
+        if (!isset($boxes[1])) {
+            // Two boxes with automatic widths fill the edge unless their maximum widths add up to less than its length.
+            $total = min($available, ($boxes[0]->maximumOuterPx ?? $available) + ($boxes[2]->maximumOuterPx ?? $available));
+            [$low, $high, $step] = $ranges[2];
+
+            return self::intersect([$ranges[0], [$total - $high, $total - $low, $step]]);
+        }
+
+        [$low, $high, $step] = $ranges[1];
+        $options = [[[($available - $high) / 2, ($available - $low) / 2, $step / 2]]];
+        foreach ([0, 2] as $i) {
+            if (!isset($ranges[$i])) {
+                continue;
+            }
+            [$low, $high] = $ranges[$i];
+            $box = $boxes[$i];
+            $next = [];
+            foreach ($options as $rangesSoFar) {
+                $next[] = [...$rangesSoFar, $ranges[$i]];
+                if ($box->maximumOuterPx !== null && round($high, 9) >= $box->maximumOuterPx) {
+                    $next[] = [...$rangesSoFar, [$box->maximumOuterPx, $available, 0]];
+                }
+                if (isset($boxes[2 - $i]->minimumOuterPx) && $box->minimumOuterPx !== null
+                    && round($low, 9) <= $box->minimumOuterPx) {
+                    $next[] = [...$rangesSoFar, [$box->minimumOuterPx, $available, 0]];
+                }
+            }
+            $options = $next;
+        }
+
+        return array_any($options, self::intersect(...));
+    }
+
+    private static function intersect(array $ranges): bool
+    {
+        $lower = max(array_column($ranges, 0));
+        $upper = min(array_column($ranges, 1));
+        if (round($lower - $upper, 8) > 0) {
+            return false;
+        }
+        $steps = array_column($ranges, 2);
+        $step = max($steps);
+        if ($step == 0) {
+            return true;
+        }
+        $origin = $ranges[array_search($step, $steps, true)][0];
+        $first = max(0, ceil(($lower - $origin - 1e-8) / $step));
+        $last = min(Length::MAX_PIXELS, floor(($upper - $origin + 1e-8) / $step));
+        for ($i = $first; $i <= $last; ++$i) {
+            $candidate = $origin + $i * $step;
+            foreach ($ranges as [$minimum, , $interval]) {
+                if ($interval > 0) {
+                    $offset = $candidate - $minimum;
+                    if (abs($offset - round($offset / $interval) * $interval) > 1e-8) {
+                        continue 2;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private static function applyMaximums(array $boxes, int $available, string $error): array

@@ -710,19 +710,20 @@ final class FirstPageResolver
         $this->openingLabels ??= new OpeningLabels($layout);
         [$completed, $complete, $assignments] = $geometry === null ? [0, false, null]
             : ($this->pagination[$geometry] ??= $this->openingLabels->snapshot(($this->measurePagination)($name, $paper)));
-        $labels = $bounds = $values = [];
+        $measurements = $bounds = $values = [];
         foreach ($rules['boxes'] as $position => $box) {
-            [$key, $label] = $this->openingLabels->forBox($box, $assignments);
-            $labels[$position] = $label;
+            [$key, $names, $measurements[$position]] = $this->openingLabels->forBox($box, $assignments);
             $bounds[$position] = [$key, array_intersect_key($box, $dimensions)];
             // Only counters the label uses can affect whether it fits in its box.
-            foreach ($label->counterNames as $counter => $_) {
+            foreach ($names as $counter => $_) {
                 $values[$counter] = $counters[$counter] ?? 0;
             }
         }
+        // A single sheet can have more labels than the measurement cache can hold.
         $key = hash('sha256', serialize([$paper, $bounds, $values, $completed, $complete]));
         $error = $this->checkOnce('margins:'.$key,
-            fn () => $layout->checkOpening($paper, $rules['boxes'], $completed, $labels, $values, $complete));
+            fn () => $layout->checkOpening($paper, $rules['boxes'], $completed,
+                array_map(static fn (Closure $measure) => $measure(), $measurements), $values, $complete));
         if ($error !== null) {
             throw new InvalidArgumentException($error);
         }

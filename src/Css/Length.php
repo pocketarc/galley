@@ -164,6 +164,19 @@ final class Length
         return $this->coefficient()?->multiply(1, 100) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
     }
 
+    public function percentageOutsidePixelRange(int $minimumThousandths, int $maximumThousandths): bool
+    {
+        $digits = $this->whole.'.'.$this->fraction;
+        if ($this->isZero() || !is_numeric($digits)) {
+            return false;
+        }
+        $magnitude = $digits / $this->denominator / 100_000;
+        $first = $minimumThousandths === 0 ? 1 : max(1, ceil(round($magnitude * $minimumThousandths, 9)));
+        $last = $maximumThousandths === 0 ? 0 : min(self::MAX_PIXELS, floor(round($magnitude * $maximumThousandths, 9)));
+
+        return $first > $last;
+    }
+
     public function viewportAxes(): int
     {
         return $this->isZero() ? 0 : self::unitAxes($this->unit);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Html;
 
 use PocketArc\Galley\Css\TextSource;
+use PocketArc\Galley\Layout\TitleRange;
 
 final class ElementStrings
 {
@@ -48,9 +49,9 @@ final class ElementStrings
         return $this->end !== null;
     }
 
-    public function text(): string
+    public function range(): TitleRange
     {
-        return $this->content->text($this->start, $this->end);
+        return $this->content->range($this->start, $this->end);
     }
 
     public function initial(): string

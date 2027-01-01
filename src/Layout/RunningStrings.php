@@ -66,12 +66,12 @@ final class RunningStrings
         $assignments = [];
         foreach ($copy->current + $copy->pendingNames as $name => $_) {
             $first = $copy->current[$name]['first'] ?? [];
-            $key = $capture($copy->fragments($name, 'first'));
+            $key = $capture($copy->fragments($name, 'first', ranges: true));
             $assignments[$name.' first'] = $key;
             $assignments[$name.' start'] = ($copy->current[$name]['start'] ?? []) === $first
-                ? $key : $capture($copy->fragments($name, 'start'));
+                ? $key : $capture($copy->fragments($name, 'start', ranges: true));
             $assignments[$name.' last'] = ($copy->last[$name] ?? []) === $first
-                ? $key : $capture($copy->fragments($name, 'last'));
+                ? $key : $capture($copy->fragments($name, 'last', ranges: true));
         }
 
         return $assignments;
@@ -250,7 +250,7 @@ final class RunningStrings
         return $value[2] ?? ($position === 'first-except' || !isset($this->pendingNames[$name]));
     }
 
-    public function fragments(string $name, string $position): iterable
+    public function fragments(string $name, string $position, bool $ranges = false): iterable
     {
         $value = $this->current[$name][$position] ?? $this->last[$name] ?? [];
         if ($value === [] && !$this->known($name, $position)) {
@@ -266,8 +266,13 @@ final class RunningStrings
                 }
                 if ($part === TextSource::Text && !is_string($text)) {
                     $source = $text;
+                    // Nested titles can overlap in the buffer, and copying each title separately can duplicate the same text many times.
+                    if ($ranges) {
+                        yield $source instanceof BlockStrings ? $source->range($this->text) : $source->range();
+                        continue;
+                    }
                     $text = $this->openingText[$source] ?? ($source instanceof BlockStrings
-                        ? $source->text($this->text) : $source->text());
+                        ? $source->range($this->text) : $source->range())->text();
                     if ($this->openingText !== null) {
                         $this->openingText[$source] = $text;
                     }

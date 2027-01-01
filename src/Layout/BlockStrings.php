@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Dom\Element;
-use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 
 final class BlockStrings
@@ -34,14 +33,12 @@ final class BlockStrings
         return $this->end !== null || ($part === TextSource::FirstLetter && $this->start !== null);
     }
 
-    public function text(string $buffer): string
+    public function range(string $buffer): TitleRange
     {
         if ($this->start === null) {
-            return '';
+            return new TitleRange('', 0, 0, false);
         }
 
-        $text = substr($buffer, $this->start, ($this->end ?? strlen($buffer)) - $this->start);
-
-        return MarginContent::collapseWhitespace(trim($text, "\r"));
+        return new TitleRange($buffer, $this->start, $this->end ?? strlen($buffer), false);
     }
 }

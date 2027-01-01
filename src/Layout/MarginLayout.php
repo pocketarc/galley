@@ -136,7 +136,7 @@ final class MarginLayout
         $rowWidth = $paper->widthInsideMarginsPx;
         $columnHeight = $paper->heightInsideMarginsPx;
         $lines = $advances = $insets = $lineHeights = [];
-        $widths = $heights = $horizontal = $vertical = [];
+        $widths = $heights = $horizontal = $vertical = $indents = [];
         foreach ($boxes as $name => $box) {
             $deferred = false;
             if ($measurements !== null) {
@@ -187,6 +187,10 @@ final class MarginLayout
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
             } else {
                 $widths[$name] = $x;
+                if ($measurements !== null && $lineHeight && $indent !== null) {
+                    $shift = $box['text-align']->labelShift($length, $measurements[$name][2], 1);
+                    $indents[$name] = [$indent, $insets[$name][3], $advances[$name], $shift];
+                }
             }
             if (isset($rows[$edge])) {
                 $vertical[$name] = $y->across($rows[$edge][0], $height, $edge === 'top', self::HEIGHT_ERROR);
@@ -197,7 +201,7 @@ final class MarginLayout
 
         foreach (['top', 'bottom'] as $edge) {
             $horizontal += MarginDimension::along($widths, [$edge.'-left', $edge.'-center', $edge.'-right'],
-                $paper->marginLeftPx, $rowWidth, self::WIDTH_ERROR, $paper->widthPx);
+                $paper->marginLeftPx, $rowWidth, self::WIDTH_ERROR, $paper->widthPx, $indents);
         }
         foreach (['left', 'right'] as $edge) {
             $vertical += MarginDimension::along($heights, [$edge.'-top', $edge.'-middle', $edge.'-bottom'],
@@ -258,16 +262,6 @@ final class MarginLayout
             return null;
         }
         [$left, , $numerator, $scale] = $horizontal;
-        if ($numerator === null) {
-            $alignment = $box['text-align'];
-            $shift = $alignment->labelShift($measurement[1], $measurement[2], 1);
-            if ($alignment->indent !== null && !$alignment->indent->labelFits($left + $insetLeft, $advance, $shift,
-                $horizontal['minimum'], $horizontal['maximum'], $horizontal['anchor'])) {
-                throw new InvalidArgumentException(self::WIDTH_ERROR);
-            }
-
-            return null;
-        }
         $content = $numerator - ($insetLeft + $insetRight) * $scale;
         $indent = $box['text-align']->indent?->labelOffset($content, $scale) ?? 0;
         $remaining = $content * 1000 - ($advance + $indent * 1000) * $scale;

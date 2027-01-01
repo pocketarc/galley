@@ -6,6 +6,7 @@ namespace PocketArc\Galley\Html;
 
 use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Layout\TitleRange;
 
 final class InlineContent
 {
@@ -84,10 +85,9 @@ final class InlineContent
         ++$this->line;
     }
 
-    public function text(int $start, ?int $end): string
+    public function range(int $start, ?int $end): TitleRange
     {
-        $end ??= strlen($this->buffer);
-        return trim(MarginContent::collapseWhitespace(substr($this->buffer, $start, $end - $start)), ' ');
+        return new TitleRange($this->buffer, $start, $end ?? strlen($this->buffer), true);
     }
 
     public function initial(int $start, ?int $end, int $firstRun, ?string $language): string
