@@ -4,37 +4,39 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Dom\Element;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 
 final class BlockStrings
 {
-    public readonly bool $needsText;
-    public readonly bool $needsInitial;
-    public private(set) string $text = '';
-    public private(set) string $initial = '';
-    private ?int $paragraph = null;
-    private bool $space = false;
+    public private(set) bool $needsText;
+    public private(set) bool $needsInitial;
+    public ?int $start = null;
+    public int $end = 0;
+    public string $initial = '';
 
-    public function __construct(public readonly int $id, public readonly array $assignments)
+    public function __construct(public readonly ?Element $source, public readonly int $order) {}
+
+    public static function end(): self
+    {
+        return new self(null, 0);
+    }
+
+    public function bind(array $assignments): void
     {
         $this->needsText = array_any($assignments, static fn (array $set) => in_array(TextSource::Text, $set[1], true));
         $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
 
-    public function append(TextLine $line, string $language): void
+    public function text(string $buffer): string
     {
-        if ($this->paragraph === null && $this->needsInitial) {
-            $this->initial = MarginContent::collapse($line->firstLetter($language));
+        if ($this->start === null) {
+            return '';
         }
-        if ($this->needsText) {
-            // A paragraph break separates words even if the previous line has no trailing space.
-            if ($this->space || ($this->paragraph !== null && $this->paragraph !== $line->paragraph)) {
-                $this->text .= ' ';
-            }
-            $this->text .= $line->sourceText();
-            $this->space = $line->spaceAfter;
-        }
-        $this->paragraph = $line->paragraph;
+
+        $text = substr($buffer, $this->start, $this->end - $this->start);
+
+        return MarginContent::collapseWhitespace(trim($text, "\r"));
     }
 }
