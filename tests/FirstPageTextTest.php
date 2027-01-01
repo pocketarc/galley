@@ -18,6 +18,17 @@ final class FirstPageTextTest extends TestCase
     private const string BORDER = 'page:Cover;border-top:solid calc(12px - 10vw);';
     private const string LENGTH = 'calc(19196px + 100% - 10vw)';
 
+    #[TestWith(['em::before', '<em></em>'])]
+    #[TestWith(['span::after', '<em><span></span></em>'])]
+    #[TestWith(['div', '<em></em><div></div>'])]
+    public function testAnEmptyInlineResolvesSpacingBeforeTheBlockResetsIt(string $selector, string $body): void
+    {
+        $generated = $selector === 'div' ? '' : 'content:"";display:block;';
+        $css = self::SHEET.self::COVER.'main {font-size:12px;letter-spacing:'.self::LENGTH.'} em {font-size:16px}'
+            .$selector.' {'.$generated.'letter-spacing:normal;'.self::BORDER.'}';
+        $this->assertFallback('<style>'.$css.'</style><main>'.$body.'</main>A');
+    }
+
     #[TestWith(['text-decoration:underline;text-underline-offset:', ''])]
     #[TestWith(['text-decoration:line-through;text-decoration-thickness:', ''])]
     #[TestWith(['text-decoration:transparent overline;text-decoration-thickness:', ''])]

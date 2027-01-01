@@ -33,6 +33,14 @@ final class HeightLimits
         $this->rows[$row]['ends'][] = [$bottom, array_key_last($row->minimumEnds)];
     }
 
+    public function checkOpeningRow(Row $row): void
+    {
+        $this->check([$row]);
+        if ($this->limits !== [] && $this->used > min($this->limits)) {
+            throw new InvalidArgumentException(self::MAXIMUM);
+        }
+    }
+
     public function check(array $rows): void
     {
         if ($rows === []) {

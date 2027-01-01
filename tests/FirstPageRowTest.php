@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Tests;
 
+use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
+use stdClass;
 
 final class FirstPageRowTest extends TestCase
 {
@@ -81,11 +85,111 @@ final class FirstPageRowTest extends TestCase
     #[TestWith(['<span></span>', ''])]
     #[TestWith(['<em><span> </span></em>', ''])]
     #[TestWith(['<p style="height:0"></p>', ''])]
+    #[TestWith(['<p style="height:100%"></p>', ''])]
+    #[TestWith(['<p style="height:10px;max-height:0"></p>', ''])]
+    #[TestWith(['<p style="border-top:solid calc(1px - 1px)"></p>', ''])]
+    #[TestWith(['<p style="border-block:solid calc(10vw - 12px)"></p>', ''])]
+    #[TestWith(['<p style="border-block:solid calc(10vw - 10px)"></p>', 'Cover'])]
+    #[TestWith(['<aside><p style="border-bottom:solid calc(20vh - 5px)"></p></aside>', ''])]
+    #[TestWith(['<p style="border-top:solid calc(-1px)"></p>A', 'Cover'])]
     #[TestWith(['<p hidden>A</p>', ''])]
     public function testTheBottomInsetBelongsToTheLastRow(string $following, string $page): void
     {
         $css = self::SHEETS.'section {padding-bottom:20px} div {page:Cover;'.self::BORDER.'}';
         $this->assertPage($page, '<style>'.$css.'</style><section><div></div>'.$following.'</section>A');
+    }
+
+    #[TestWith(['<aside style="margin-bottom:20px"></aside>', ''])]
+    #[TestWith(['<aside style="margin-top:20px"></aside>', ''])]
+    #[TestWith(['<aside style="margin-bottom:20vh"></aside>', 'Cover'])]
+    #[TestWith(['<aside style="margin-bottom:20vw"></aside>', ''])]
+    #[TestWith(['<aside><p style="margin-bottom:20px"></p></aside>', ''])]
+    #[TestWith(['<aside style="margin-bottom:19px"></aside><p style="margin-top:19px"></p>', 'Cover'])]
+    #[TestWith(['<aside hidden style="margin-bottom:20px"></aside>', 'Cover'])]
+    public function testOpeningMarginsIncludeEarlierEmptyBlocks(string $before, string $page): void
+    {
+        $css = self::SHEETS.'div {page:Cover;margin-top:1px;'.self::BORDER.'}';
+        $this->assertPage($page, '<style>'.$css.'</style>'.$before.'<div></div>A');
+    }
+
+    #[TestWith(['margin-top:10px', '<div></div>'])]
+    #[TestWith(['', '<aside style="margin-bottom:10px"></aside><div></div>'])]
+    public function testTheOpeningRowCanExceedAMaximumBeforeTheLastRow(string $margin, string $body): void
+    {
+        $css = self::SHEETS.'section {max-height:10px;display:flow-root} div {page:Cover;'.$margin.'}'
+            .'div, p {'.self::BORDER.'}';
+        $this->assertPage('', '<style>'.$css.'</style><section>'.$body.'<p></p></section>A');
+    }
+
+    public function testAnEarlierMarginCanRuleOutOnlyTheShorterSheet(): void
+    {
+        $css = self::SHEETS.'@page Tall {size:110px 100px} aside {margin-bottom:20px}'
+            .'div {page:Cover;border-top:solid calc(10px - 20vh)} p {page:Tall;'.self::BORDER.'}';
+        $html = '<style>'.$css.'</style><aside></aside><div></div><p></p>A';
+        self::assertSame('Tall', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals(new Paper(110, 100, 0), Pdf::html($html)->papers[0]);
+    }
+
+    public function testEquivalentSheetsShareOneOpeningMeasurement(): void
+    {
+        $pages = $blocks = '';
+        for ($i = 0; $i < 64; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px 100px}';
+            $blocks .= '<p style="page:Cover'.$i.';margin-top:'.$i.'px"></p>';
+        }
+        $html = '<!doctype html><style>@page {size:120px 100px;margin:0}'.$pages
+            .'aside {width:115px} p {'.self::BORDER.'}</style><aside></aside>'.$blocks.'A';
+        $document = HTMLDocument::createFromString($html);
+        $calls = 0;
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()),
+            static function (string $name, Paper $paper) use (&$calls): void {
+                ++$calls;
+                if ($paper->printableWidthPx < 115) {
+                    throw new InvalidArgumentException();
+                }
+            });
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        self::assertSame(1, $calls);
+        self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith(['margin-top:0'])]
+    #[TestWith(['margin-block:1px'])]
+    #[TestWith(['margin-top:10vw'])]
+    public function testDistinctChildMarginsReuseAncestorMeasurements(string $margin): void
+    {
+        $count = 64;
+        $children = '';
+        for ($i = 0; $i < $count; ++$i) {
+            $children .= '<p style="margin-top:'.(20 + $i).'px"></p>';
+        }
+        $html = '<!doctype html><style>'.self::SHEETS.'section {'.$margin.'} p {page:Cover;'.self::BORDER.'}</style>'
+            .str_repeat('<section>', $count).$children.str_repeat('</section>', $count);
+        $document = HTMLDocument::createFromString($html);
+        $styles = new Stylesheet($document, new Paper());
+        $resolver = new FirstPageResolver($styles);
+        $parent = null;
+        foreach ($document->querySelectorAll('section') as $block) {
+            [$parent] = $resolver->firstPageContext($block, $parent);
+        }
+        $key = new stdClass();
+        $calls = 0;
+        $sheetKey = static function () use ($key, &$calls): object {
+            ++$calls;
+
+            return $key;
+        };
+        foreach ($document->querySelectorAll('p') as $block) {
+            [$context] = $resolver->firstPageContext($block, $parent);
+            try {
+                $context->row->check('Cover', $styles, $styles->paperFor('Cover', 0), $sheetKey);
+                self::fail();
+            } catch (InvalidArgumentException $error) {
+                self::assertStringContainsString('printable area', $error->getMessage());
+            }
+        }
+        self::assertLessThanOrEqual(3 * $count, $calls);
+        $this->assertPage('', $html);
     }
 
     #[TestWith(['', 'margin-top:5px', 'margin-top:6px', 15, ''])]

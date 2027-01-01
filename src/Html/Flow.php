@@ -20,6 +20,7 @@ use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
 use PocketArc\Galley\Layout\StructureGroup;
+use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
@@ -75,7 +76,11 @@ final readonly class Flow implements IteratorAggregate
         }
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
         if ($body !== null) {
-            $name = (new FirstPageResolver($styles))->resolve($root, $body, $name);
+            $checkOpening = static function (string $candidate, Paper $sheet) use ($document, $styles, $languages): void {
+                $flow = new self($document, $styles, $sheet, $candidate, $languages, '', null);
+                TextLayout::checkOpeningRow($flow);
+            };
+            $name = (new FirstPageResolver($styles, $checkOpening))->resolve($root, $body, $name);
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);

@@ -17,10 +17,7 @@ use WeakMap;
 
 final readonly class FirstPageRow
 {
-    private const int MARGIN_CACHE_LIMIT = 8;
-
     private WeakMap $results;
-    public bool $hasBottom;
 
     private function __construct(
         private ?self $parent,
@@ -30,24 +27,21 @@ final readonly class FirstPageRow
         public array $borders,
         private bool $borderBox,
         private bool $flowRoot,
-        private bool $continues,
         private int $axes,
     ) {
         $this->results = new WeakMap();
-        $this->hasBottom = isset($lengths['padding-bottom']) || array_key_exists('border-bottom-width', $borders)
-            || (!$continues && $parent?->hasBottom);
     }
 
     public static function forBlock(
-        ?HeightResolver $parent, array $style, ComputedFont $font, ComputedFont $root, bool $continues, bool $rootBox,
+        ?HeightResolver $parent, array $style, ComputedFont $font, ComputedFont $root, bool $rootBox,
     ): ?self {
         $outer = $parent?->row;
         $axes = $outer->axes ?? 0;
         $basis = null;
         $lengths = [];
-        foreach (['height', 'min-height', 'max-height', 'padding-top', 'padding-bottom', 'margin-top', 'margin-bottom'] as $property) {
+        foreach (['height', 'min-height', 'max-height', 'padding-top', 'padding-bottom', 'margin-top'] as $property) {
             $length = $style[$property][1] ?? null;
-            if ($length === null) {
+            if ($length === null || ($property === 'margin-top' && $length->isZero())) {
                 continue;
             }
             if ($length->isPercentage()) {
@@ -74,18 +68,17 @@ final readonly class FirstPageRow
             $axes |= $width?->viewportAxes() ?? 0;
         }
         $flowRoot = $rootBox || Stylesheet::isFlowRoot($style['display'][1] ?? null);
-        if (!$continues && !$flowRoot && $lengths === [] && $borders === []) {
+        if (!$flowRoot && $lengths === [] && $borders === []) {
             return $outer;
         }
 
         return new self($outer, $basis, $font, $lengths, $borders,
-            ($style['box-sizing'][1] ?? null) === 'border-box', $flowRoot, $continues, $axes);
+            ($style['box-sizing'][1] ?? null) === 'border-box', $flowRoot, $axes);
     }
 
     public function siblingKeys(ComputedFont $root): iterable
     {
         yield $this->borderBox ? 'border-box' : 'content-box';
-        yield $this->continues ? 'more' : 'last';
         foreach ($this->lengths as $property => $length) {
             if ($length->usesViewport()) {
                 continue;
@@ -105,23 +98,16 @@ final readonly class FirstPageRow
 
     public function check(string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey): void
     {
-        $space = $this->resolve($name, $styles, $paper, $sheetKey, 0, 0, false);
-        if ($space['required'] > $paper->printableHeightPx) {
+        $space = $this->resolve($name, $styles, $paper, $sheetKey);
+        if (max($space['required'], $space['bottom']) > $paper->printableHeightPx) {
             throw new InvalidArgumentException(Paginator::NO_FIT);
         }
     }
 
-    private function resolve(
-        string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey, int $before, int $after, bool $more,
-    ): array {
+    private function resolve(string $name, Stylesheet $styles, Paper $paper, Closure $sheetKey): array
+    {
         $key = $this->axes === 0 ? $styles : $sheetKey($name, $this->axes);
-        $this->results[$key] ??= [];
-        $cache = &$this->results[$key];
-        $margins = $before.':'.$after.':'.($more ? 'more' : 'last');
-        if (!isset($cache[$margins])) {
-            if (count($cache) >= self::MARGIN_CACHE_LIMIT) {
-                unset($cache[array_key_first($cache)]);
-            }
+        if (!isset($this->results[$key])) {
             try {
                 $values = $this->borderBox ? ['box-sizing' => 'border-box'] : [];
                 foreach ($this->lengths as $property => $length) {
@@ -132,31 +118,20 @@ final readonly class FirstPageRow
                     $values[$property] = $styles->lineWidth($this->font, $width, $paper);
                 }
                 $box = new BlockHeight($values, $this->basis?->resolved($name)?->height);
-                $top = $values['margin-top'] ?? 0;
-                $bottom = $values['margin-bottom'] ?? 0;
-                if (!$this->flowRoot && $box->topInset === 0) {
-                    $top = max($top, $before);
-                    $before = 0;
-                }
-                if (!$this->flowRoot && $box->bottomInset === 0 && $box->height === null) {
-                    $bottom = max($bottom, $after);
-                    $after = 0;
-                }
-                $outer = $this->parent?->resolve($name, $styles, $paper, $sheetKey, $top, $bottom, $more || $this->continues)
-                    ?? ['used' => $top, 'required' => 0];
-                $cache[$margins] = self::inside($box, $outer, $before, $after, $more);
+                $outer = $this->parent?->resolve($name, $styles, $paper, $sheetKey) ?? [];
+                $this->results[$key] = $this->inside($box, $outer, $values['margin-top'] ?? 0);
             } catch (InvalidArgumentException $error) {
-                $cache[$margins] = $error;
+                $this->results[$key] = $error;
             }
         }
-        if ($cache[$margins] instanceof InvalidArgumentException) {
-            throw $cache[$margins];
+        if ($this->results[$key] instanceof InvalidArgumentException) {
+            throw $this->results[$key];
         }
 
-        return $cache[$margins];
+        return $this->results[$key];
     }
 
-    private static function inside(BlockHeight $box, array $outer, int $before, int $after, bool $more): array
+    private function inside(BlockHeight $box, array $outer, int $margin): array
     {
         $remaining = $outer['remaining'] ?? null;
         $error = $outer['error'] ?? null;
@@ -172,17 +147,16 @@ final readonly class FirstPageRow
             $remaining = $limit;
             $error = $box->height === null ? HeightLimits::MAXIMUM : HeightLimits::FIXED;
         }
-        $start = $outer['used'];
-        $insets = $box->topInset + ($more ? 0 : $box->bottomInset);
-        $required = max($outer['required'], $start + $box->reservedHeight);
-        if (!$more) {
-            $required = max($required, $start + $insets + $box->minimumHeight);
-        }
+        $margin = max($margin, $outer['pending'] ?? 0);
+        $start = ($outer['top'] ?? 0) + $margin;
+        $separate = $this->flowRoot || $box->topInset > 0;
 
         return [
-            'used' => $start + $insets + $before + ($more ? 0 : $after),
-            'required' => $required,
-            'remaining' => $remaining === null ? null : $remaining - $before - $after,
+            'top' => $separate ? $start + $box->topInset : ($outer['top'] ?? 0),
+            'pending' => $separate ? 0 : $margin,
+            'required' => max($outer['required'] ?? 0, $start + $box->reservedHeight),
+            'bottom' => $start + $box->topInset + $box->minimumHeight + $box->bottomInset,
+            'remaining' => $remaining,
             'error' => $error,
         ];
     }

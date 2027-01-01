@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Closure;
 use Dom\Element;
 use Dom\Text;
 use InvalidArgumentException;
@@ -28,13 +29,13 @@ final class FirstPageResolver
     private bool $needsViewportCheck = false;
     private array $heightKeys = [];
     private readonly WeakMap $percentageRows;
-    private readonly WeakMap $possibleRows;
+    private array $openingErrors = [];
+    private array $rejectedBlocks = [];
     private readonly LineBreaker $rootBreaker;
 
-    public function __construct(private readonly Stylesheet $styles)
+    public function __construct(private readonly Stylesheet $styles, private readonly ?Closure $checkOpening = null)
     {
         $this->percentageRows = new WeakMap();
-        $this->possibleRows = new WeakMap();
         $this->rootBreaker = new LineBreaker($styles->font, $styles->fontSizePx, $styles->lineHeightPx);
     }
 
@@ -58,7 +59,7 @@ final class FirstPageResolver
 
             return $name;
         } finally {
-            $this->heightKeys = [];
+            $this->heightKeys = $this->openingErrors = $this->rejectedBlocks = [];
             $this->needsViewportCheck = false;
         }
     }
@@ -71,24 +72,44 @@ final class FirstPageResolver
         string $collapse = 'collapse',
         bool &$hasMargins = false,
         ?string $firstPage = null,
-        bool $continues = false,
     ): ?string {
         $styles = $this->styles;
         $childMargins = false;
         if ($styles->hasInsideMarker($parent)) {
             return $name;
         }
-        [$height, $font] = $this->firstPageContext($parent, $parentHeight, $font, $continues);
+        [$height, $font] = $this->firstPageContext($parent, $parentHeight, $font);
         $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
-        $inline = $continues && !$styles->isBlock($parent);
-        foreach ($this->children($parent, $collapse, $height->row->hasBottom ?? false) as [$node, $more]) {
-            if ($node instanceof Text || is_string($node) || ($node instanceof Element && $node->localName === 'br')) {
-                return $name;
+        $content = match ($collapse) {
+            'collapse' => '/\S/',
+            'preserve-breaks' => '/\S|\n/',
+            default => '/./s',
+        };
+        foreach (Markup::nodes($parent, $styles) as $node) {
+            if ($node instanceof Text || is_string($node)) {
+                $text = is_string($node) ? $node : $node->data;
+                if (preg_match($content, str_replace([TextRun::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
+                    return $name;
+                }
+                continue;
             }
-            $first = $this->firstPageName($node, $styles->pageName($node) ?? $name,
-                $height, $font, $collapse, $childMargins, $firstPage, $inline || $more);
-            if ($first !== null) {
-                return $first;
+            if ($node instanceof Element) {
+                if ($styles->hidesSubtree($node)) {
+                    continue;
+                }
+                if ($node->localName === 'br') {
+                    return $name;
+                }
+                if (!Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName)) {
+                    continue;
+                }
+            }
+            if ($node instanceof Element || $node instanceof PseudoElement) {
+                $first = $this->firstPageName($node, $styles->pageName($node) ?? $name,
+                    $height, $font, $collapse, $childMargins, $firstPage);
+                if ($first !== null) {
+                    return $first;
+                }
             }
         }
 
@@ -98,74 +119,6 @@ final class FirstPageResolver
         $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
 
         return null;
-    }
-
-    private function children(Element|PseudoElement $parent, string $collapse, bool $hasBottom): iterable
-    {
-        $content = match ($collapse) {
-            'collapse' => '/\S/',
-            'preserve-breaks' => '/\S|\n/',
-            default => '/./s',
-        };
-        $previous = null;
-        foreach (Markup::nodes($parent, $this->styles) as $node) {
-            if ($node instanceof Text || is_string($node)) {
-                $text = is_string($node) ? $node : $node->data;
-                if (!preg_match($content, str_replace([TextRun::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
-                    continue;
-                }
-            } elseif ($node instanceof Element) {
-                if ($this->styles->hidesSubtree($node) || ($node->localName !== 'br'
-                    && !Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName))) {
-                    continue;
-                }
-            } elseif (!$node instanceof PseudoElement) {
-                continue;
-            }
-            if (!$hasBottom) {
-                yield [$node, false];
-                continue;
-            }
-            if ($previous !== null) {
-                if (!$this->canHaveRow($node, $collapse)) {
-                    continue;
-                }
-                yield [$previous, true];
-            }
-            $previous = $node;
-        }
-        if ($previous !== null) {
-            yield [$previous, false];
-        }
-    }
-
-    private function canHaveRow(Element|PseudoElement|Text|string $node, string $collapse): bool
-    {
-        if (is_string($node) || $node instanceof Text || ($node instanceof Element && $node->localName === 'br')) {
-            return true;
-        }
-        if (isset($this->possibleRows[$node])) {
-            return $this->possibleRows[$node];
-        }
-        $style = $this->styles->elementStyle($node);
-        if (isset($style['marker']) || $this->styles->hasVerticalMargin($node)
-            || Stylesheet::reservesBorderWidth($style['border-top-style'][1] ?? null)
-            || Stylesheet::reservesBorderWidth($style['border-bottom-style'][1] ?? null)) {
-            return $this->possibleRows[$node] = true;
-        }
-        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $property) {
-            if (isset($style[$property][1]) && !$style[$property][1]->isZero()) {
-                return $this->possibleRows[$node] = true;
-            }
-        }
-        $collapse = $this->styles->whiteSpaceCollapse($node, $collapse);
-        foreach ($this->children($node, $collapse, false) as [$child]) {
-            if ($this->canHaveRow($child, $collapse)) {
-                return $this->possibleRows[$node] = true;
-            }
-        }
-
-        return $this->possibleRows[$node] = false;
     }
 
     private function heightKey(string $name, int $axes): stdClass
@@ -200,7 +153,7 @@ final class FirstPageResolver
     }
 
     public function firstPageContext(
-        Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null, bool $continues = false,
+        Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null,
     ): array {
         $style = $this->styles->elementStyle($element);
         $root = $this->styles->rootFont;
@@ -217,7 +170,7 @@ final class FirstPageResolver
         $isRoot = $element instanceof Element && $element->localName === 'html';
         $hasBox = !$isRoot || array_any(array_keys($style), Stylesheet::rootBoxProperty(...));
         $blockWidth = FirstPageWidth::forBlock($parent?->width, $style, $font, $root, $hasBox);
-        $row = FirstPageRow::forBlock($parent, $style, $font, $root, $continues, $isRoot && $hasBox);
+        $row = FirstPageRow::forBlock($parent, $style, $font, $root, $isRoot && $hasBox);
         if (!$parent?->isDefinite()) {
             $parent = null;
         }
@@ -594,6 +547,33 @@ final class FirstPageResolver
         return $visible;
     }
 
+    private function openingRowFits(string $name, Paper $paper, ?string $firstPage): bool
+    {
+        // The second pass reports a separate error for any earlier block that needs this sheet.
+        if ($this->checkOpening === null || isset($this->rejectedBlocks[$name])) {
+            return true;
+        }
+        // A preceding empty block can still constrain the first row's position or width.
+        $key = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
+        if (!array_key_exists($key, $this->openingErrors)) {
+            try {
+                ($this->checkOpening)($name, $paper);
+                $this->openingErrors[$key] = null;
+            } catch (InvalidArgumentException $error) {
+                $this->openingErrors[$key] = $error->getMessage();
+            }
+        }
+        if ($this->openingErrors[$key] === null) {
+            return true;
+        }
+        if ($firstPage !== null) {
+            throw new InvalidArgumentException($this->openingErrors[$key]);
+        }
+        $this->needsViewportCheck = true;
+
+        return false;
+    }
+
     private function viewportReservesSpace(
         ?HeightResolver $parentHeight, string $pageName, ?string $firstPage, array $constraints, ComputedFont $font,
         bool $percentageRow, HeightResolver $context,
@@ -612,6 +592,9 @@ final class FirstPageResolver
                 } catch (InvalidArgumentException $error) {
                     if ($firstPage === $pageName) {
                         throw $error;
+                    }
+                    if ($firstPage === null) {
+                        $this->rejectedBlocks[$pageName] = true;
                     }
 
                     return $required;
@@ -635,10 +618,11 @@ final class FirstPageResolver
                 $context->width?->resolve($pageName, $this->styles, $this->heightKey(...), $this->rootBreaker);
                 $context->row->check($pageName, $this->styles, $paper, $this->heightKey(...));
 
-                return true;
+                return $this->openingRowFits($pageName, $paper, $firstPage);
             }
         } catch (InvalidArgumentException $error) {
             if ($firstPage === null) {
+                $this->rejectedBlocks[$pageName] = true;
                 $this->needsViewportCheck = true;
                 return false;
             }

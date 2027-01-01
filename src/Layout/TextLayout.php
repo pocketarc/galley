@@ -76,6 +76,22 @@ final class TextLayout
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
     }
 
+    public static function checkOpeningRow(Flow $flow): void
+    {
+        $layout = new self($flow, openingOnly: true);
+        $row = $layout->rows()->current();
+        if ($row === null) {
+            return;
+        }
+        if ($row->retryOnNextPage || $row->requiredBottom() - $row->top > $row->paper->printableHeightPx) {
+            throw new InvalidArgumentException(Paginator::NO_FIT);
+        }
+        if ($row->error !== null) {
+            throw new InvalidArgumentException($row->error);
+        }
+        $layout->heightLimits->checkOpeningRow($row);
+    }
+
     public static function pages(Flow $flow): Generator
     {
         foreach (self::sheets($flow) as [, $page]) {

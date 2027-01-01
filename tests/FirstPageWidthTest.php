@@ -22,6 +22,28 @@ final class FirstPageWidthTest extends TestCase
     private const string SHEETS = '@page {size:120px 100px;margin:0} @page Cover {size:110px 100px}';
     private const string BORDER = 'page:Cover;border-top:solid calc(12px - 10vw);';
 
+    #[TestWith(['<aside style="width:115px"></aside>'])]
+    #[TestWith(['<aside style="padding-left:5%"></aside>'])]
+    #[TestWith(['<aside><p style="min-width:115px"></p></aside>'])]
+    #[TestWith(['<aside style="width:50%"><p style="width:60px"></p></aside>'])]
+    #[TestWith(['<aside style="width:115px;border-block:solid calc(1px - 1px)"></aside>'])]
+    #[TestWith(['<aside style="border-right:solid calc(5vw - 5vw)"></aside>'])]
+    public function testEarlierEmptyBlocksStillNeedToFitTheOpeningSheet(string $before): void
+    {
+        $css = self::SHEETS.'div {'.self::BORDER.'}';
+        $html = '<style>'.$css.'</style>'.$before.'<div></div>A';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    public function testARequiredOpeningRowStillChecksEarlierWidths(): void
+    {
+        $css = self::SHEETS.'aside {width:115px} div {page:Cover;border-top:solid calc(10vw)}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('wide enough');
+        Pdf::html('<style>'.$css.'</style><aside></aside><div></div>A');
+    }
+
     #[TestWith(['100vh - 100vh'])]
     #[TestWith(['100vmin + 100vmax - 100vh - 100vw'])]
     #[TestWith(['1em - 16px - 100vh'])]
