@@ -70,6 +70,7 @@ final class TextLayout
         private readonly bool $openingOnly = false,
         private readonly HeightLimits $heightLimits = new HeightLimits(),
         private readonly bool $openingGroupOnly = false,
+        private readonly ?Closure $interrupted = null,
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->breaker = $breaker->withAlignment($flow->rootAlignment);
@@ -93,11 +94,11 @@ final class TextLayout
         }
     }
 
-    public static function sheets(Flow $flow): Generator
+    public static function sheets(Flow $flow, ?Closure $interrupted = null): Generator
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $layout = new self($flow);
+        $layout = new self($flow, interrupted: $interrupted);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
             $layout->heightLimits->check($rows);
@@ -300,7 +301,7 @@ final class TextLayout
 
             return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections) as $rows) {
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections, $this->interrupted) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
@@ -316,7 +317,7 @@ final class TextLayout
     ): array {
         $trial = count($cuts) > 1;
         $resume = fn (int $cut) => fn (int $moved) =>
-            (new self($this->flow, $cut, $openingOnly, $this->heightLimits, $this->openingGroupOnly))
+            (new self($this->flow, $cut, $openingOnly, $this->heightLimits, $this->openingGroupOnly, $this->interrupted))
                 ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(

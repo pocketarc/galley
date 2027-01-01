@@ -119,7 +119,8 @@ final class MarginLayout
                     if (!$measurement[3]) {
                         continue;
                     }
-                    if ($measurement[1] === 0 && (str_starts_with($name, 'left-') || str_starts_with($name, 'right-'))) {
+                    // An empty title has no indent. Another box can require the same title to contain text.
+                    if ($measurement[1] === 0 && self::conditional($name, $boxes[$name])) {
                         $occupied[] = $labels[$name]->sources;
                     }
                     $case = $measurement[4];
@@ -130,7 +131,6 @@ final class MarginLayout
                     $boxes[$name]['advances'] = $advances[$name][serialize($case)]
                         ??= new MarginAdvances($boxes[$name], $case['repetitions'] ?? [$copies], $case, $offsets);
                 }
-                // A side label with no known text needs a line only if an unfinished passage contains text.
                 foreach ($labels as $name => $label) {
                     unset($boxes[$name]['minimum-advance']);
                     if ($measurements[$name][1] === 0 && array_any($occupied,
@@ -152,9 +152,14 @@ final class MarginLayout
         throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
     }
 
-    private static function emptySources(Paper $paper, array $boxes, array $labels, array $counters): array
+    private static function conditional(string $name, array $box): bool
     {
-        $empty = $sides = [];
+        return $box['text-align']->indent !== null || str_starts_with($name, 'left-') || str_starts_with($name, 'right-');
+    }
+
+    private static function emptySources(Paper $paper, array $boxes, array $labels, array $counters): Generator
+    {
+        $empty = $optional = [];
         foreach ($labels as $name => $label) {
             if ($label->sources === []) {
                 continue;
@@ -165,13 +170,13 @@ final class MarginLayout
                 'bottom' => $paper->marginBottomPx,
                 default => null,
             };
+            $box = $boxes[$name];
+            if (self::conditional($name, $box) && ($label->dependsOnPageCount() || $label->measure(1, $counters)[1] === 0)) {
+                $optional[] = $label->sources;
+            }
             if ($height === null) {
-                if ($label->dependsOnPageCount() || $label->measure(1, $counters)[1] === 0) {
-                    $sides[] = $label->sources;
-                }
                 continue;
             }
-            $box = $boxes[$name];
             $insets = self::verticalInsets($box, $height);
             $y = self::dimension($box, 'height', $height, $insets, null, 0);
             [, $size] = $y->across(0, $height, $edge === 'top', self::HEIGHT_ERROR);
@@ -179,19 +184,26 @@ final class MarginLayout
                 $empty += $label->sources;
             }
         }
-        // There are at most six side boxes, regardless of how many unfinished titles they contain.
-        $cases = [$empty];
-        foreach ($sides as $sources) {
-            foreach ($cases as $case) {
-                $next = $case + $sources;
-                if (count($next) > count($case) && !array_any($cases, static fn (array $prior) =>
-                    count($prior) === count($next) && array_diff_key($next, $prior) === [])) {
-                    $cases[] = $next;
-                }
-            }
-        }
+        // Several titles can share a box.
+        yield from self::combinations($optional, $empty);
+    }
 
-        return $cases;
+    private static function combinations(array $optional, array $empty, array $occupied = []): Generator
+    {
+        if ($optional === []) {
+            yield $empty;
+            return;
+        }
+        $sources = array_pop($optional);
+        if (array_diff_key($sources, $empty) === []) {
+            yield from self::combinations($optional, $empty, $occupied);
+            return;
+        }
+        yield from self::combinations($optional, $empty, [...$occupied, $sources]);
+        if (!array_any($occupied, static fn (array $other) => array_diff_key($other, $empty, $sources) === [])) {
+            $empty += $sources;
+            yield from self::combinations($optional, $empty, $occupied);
+        }
     }
 
     private static function verticalInsets(array $box, int $height): array

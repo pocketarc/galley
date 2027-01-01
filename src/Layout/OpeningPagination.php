@@ -16,8 +16,11 @@ final readonly class OpeningPagination
     {
         $strings = $flow->needsStrings() ? new RunningStrings($flow) : null;
         $count = 0;
+        $interrupted = static function (array $rows) use ($strings, &$count): void {
+            $strings?->collectInterrupted($count, $rows);
+        };
         try {
-            foreach (TextLayout::sheets($flow) as [, $items]) {
+            foreach (TextLayout::sheets($flow, $interrupted) as [, $items]) {
                 if ($count >= PdfWriter::MAX_PAGES) {
                     return new self($count, false, $strings);
                 }

@@ -24,6 +24,7 @@ final class Paginator
         ?Closure $resume,
         ?int $coverProgress,
         ?SectionPlan $sections,
+        ?Closure $interrupted = null,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
             throw self::sectionError($rows->current()->error ?? $failure);
@@ -64,7 +65,14 @@ final class Paginator
             if (!$row->retryOnNextPage && $required - $top <= $height) {
                 $added = $extended;
                 $page[] = $row;
-                $rows->next();
+                try {
+                    $rows->next();
+                } catch (InvalidArgumentException $error) {
+                    if ($interrupted !== null) {
+                        $interrupted(self::validated($page));
+                    }
+                    throw $error;
+                }
                 continue;
             }
             if ($page === []) {

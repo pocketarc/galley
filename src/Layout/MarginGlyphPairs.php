@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Layout;
+
+use PocketArc\Galley\Css\TextTransform;
+use PocketArc\Galley\GlyphWidths;
+use SplPriorityQueue;
+
+final readonly class MarginGlyphPairs
+{
+    private const int SEARCH_LIMIT = 4096;
+
+    private array $low;
+    private array $high;
+    private int $step;
+    private array $increments;
+
+    public function __construct(array $left, array $right)
+    {
+        $pairs = [];
+        $low = $high = null;
+        // The width ratio of shared text is a weighted average of its glyph width ratios.
+        for ($code = 32; $code <= 126; ++$code) {
+            foreach (self::glyphs($left, $right, $code) as [$x, $y]) {
+                if ($x === 0 && $y === 0) {
+                    continue;
+                }
+                $pairs[$x.':'.$y] = [$x, $y];
+                if ($low === null || $y * $low[0] < $x * $low[1]) {
+                    $low = [$x, $y];
+                }
+                if ($high === null || $y * $high[0] > $x * $high[1]) {
+                    $high = [$x, $y];
+                }
+            }
+        }
+
+        $this->low = $low;
+        $this->high = $high;
+        // Each extreme glyph advances one axis by a full step and leaves the other unchanged.
+        $this->step = $low[0] * $high[1] - $low[1] * $high[0];
+        $increments = [];
+        if ($this->step > 0) {
+            foreach ($pairs as [$x, $y]) {
+                [$u, $v] = $this->coordinates($x, $y);
+                if ($u % $this->step !== 0 || $v % $this->step !== 0) {
+                    $increments[] = [$u, $v];
+                }
+            }
+        }
+        $this->increments = $increments;
+    }
+
+    private static function glyphs(array $left, array $right, int $code): iterable
+    {
+        $x = self::advance($left, $code);
+        $y = self::advance($right, $code);
+        yield [$x, $y];
+        if ($code < ord('a') || $code > ord('z')) {
+            return;
+        }
+        // A shared letter can start a word in just one label and be capitalized only there.
+        $first = $left['glyphs'][2] === TextTransform::Capitalize;
+        $second = $right['glyphs'][2] === TextTransform::Capitalize;
+        if ($first && (!$second || $left['start'] !== $right['start'])) {
+            yield [self::advance($left, $code - 32), $y];
+        }
+        if ($second && (!$first || $left['start'] !== $right['start'])) {
+            yield [$x, self::advance($right, $code - 32)];
+        }
+    }
+
+    private static function advance(array $pattern, int $code): int
+    {
+        if ($code === 32) {
+            return $pattern['space'];
+        }
+        $code = match ($pattern['glyphs'][2]) {
+            TextTransform::Uppercase => ord(strtoupper(chr($code))),
+            TextTransform::Lowercase => ord(strtolower(chr($code))),
+            default => $code,
+        };
+        [$size, $letter] = $pattern['spacing'];
+
+        return ($pattern['widths'][$code] ?? GlyphWidths::COURIER) * $size + $letter;
+    }
+
+    private function coordinates(int $x, int $y): array
+    {
+        return [$x * $this->high[1] - $y * $this->high[0], $y * $this->low[0] - $x * $this->low[1]];
+    }
+
+    public function allows(int $x, int $y): bool
+    {
+        [$width, $height] = $this->coordinates($x, $y);
+        if ($width < 0 || $height < 0) {
+            return false;
+        }
+        $step = $this->step;
+        if ($step === 0 || ($width % $step === 0 && $height % $step === 0)) {
+            return true;
+        }
+
+        $best = $queued = [];
+        $pending = new SplPriorityQueue();
+        $pending->insert([0, 0], 0);
+        while (!$pending->isEmpty()) {
+            [$u, $v] = $pending->extract();
+            unset($queued[$u.':'.$v]);
+            $key = ($u % $step).':'.($v % $step);
+            // In order of increasing second coordinate, only a smaller first coordinate can improve on an earlier entry with the same remainders.
+            if (($best[$key] ?? PHP_INT_MAX) <= $u) {
+                continue;
+            }
+            $best[$key] = $u;
+            foreach ($this->increments as [$du, $dv]) {
+                $next = $u + $du;
+                $other = $v + $dv;
+                if ($next > $width || $other > $height) {
+                    continue;
+                }
+                // Matching remainders leave only whole steps that the two extreme glyphs can fill.
+                if (($width - $next) % $step === 0 && ($height - $other) % $step === 0) {
+                    return true;
+                }
+                if (isset($queued[$next.':'.$other]) || ($best[($next % $step).':'.($other % $step)] ?? PHP_INT_MAX) <= $next) {
+                    continue;
+                }
+                // An incomplete search can miss a valid spelling, so the bounds still apply.
+                if ($pending->count() + count($best) >= self::SEARCH_LIMIT) {
+                    return true;
+                }
+                $queued[$next.':'.$other] = true;
+                $pending->insert([$next, $other], -$other);
+            }
+        }
+
+        return false;
+    }
+}

@@ -141,8 +141,11 @@ final readonly class MarginDimension
 
     private static function fits(array $dimensions, array $limits, array $constraints, int $available): bool
     {
-        $needed = $ranges = [];
-        $constraints = [...$constraints, ...$limits];
+        $needed = [];
+        $constraints = self::constrainRatios([...$constraints, ...$limits]);
+        if ($constraints === null) {
+            return false;
+        }
         foreach ($dimensions as $name => $box) {
             $weight = $box->weightBounds;
             if ($weight !== null) {
@@ -150,7 +153,6 @@ final readonly class MarginDimension
                 if ($range === null) {
                     return false;
                 }
-                $ranges[spl_object_id($weight)] = $range;
                 $minimum = $range[0];
             }
             if ($box->outerPx !== null) {
@@ -170,18 +172,6 @@ final readonly class MarginDimension
             }
             $needed[$name] = $width;
         }
-        // Another box's width limits can rule out every split that satisfies the ratio.
-        foreach ($constraints as $constraint) {
-            if (isset($constraint[3])) {
-                [$other, $x, $y] = $constraint[3];
-                $first = $constraint[0];
-                $minimum = $ranges[spl_object_id($first)][0] ?? $first->minimum;
-                $maximum = $ranges[spl_object_id($other)][1] ?? $other->maximum;
-                if ($minimum * $y > $maximum * $x) {
-                    return false;
-                }
-            }
-        }
         foreach (['top', 'bottom'] as $edge) {
             if (self::requiredSpace($needed[$edge.'-left'] ?? 0, $needed[$edge.'-center'] ?? null,
                 $needed[$edge.'-right'] ?? 0) > $available * 1000) {
@@ -190,6 +180,39 @@ final readonly class MarginDimension
         }
 
         return true;
+    }
+
+    private static function constrainRatios(array $constraints): ?array
+    {
+        $ratios = array_filter($constraints, static fn (array $constraint) => isset($constraint[3]));
+        if ($ratios === []) {
+            return $constraints;
+        }
+        // Narrowing one title can tighten the width ratio on the opposite edge.
+        $bounds = [];
+        do {
+            $changed = false;
+            foreach ($ratios as $constraint) {
+                $first = $constraint[0];
+                [$second, $x, $y] = $constraint[3];
+                $current = [...$constraints, ...$bounds];
+                $a = $first->feasibleRange($current);
+                $b = $second->feasibleRange($current);
+                if ($a === null || $b === null || $a[0] * $y > $b[1] * $x) {
+                    return null;
+                }
+                if ($x > 0 && $a[0] * $y > $b[0] * $x) {
+                    $bounds[spl_object_id($second)] = [$second, intdiv($a[0] * $y + $x - 1, $x), $b[1]];
+                    $changed = true;
+                }
+                if ($y > 0 && $a[1] * $y > $b[1] * $x) {
+                    $bounds[spl_object_id($first)] = [$first, $a[0], intdiv($b[1] * $x, $y)];
+                    $changed = true;
+                }
+            }
+        } while ($changed);
+
+        return [...$constraints, ...$bounds];
     }
 
     private function minimumOuterSize(): int

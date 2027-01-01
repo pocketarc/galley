@@ -12,6 +12,7 @@ use PocketArc\Galley\Css\TextSource;
 use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Html\HiddenStrings;
+use PocketArc\Galley\PdfWriter;
 use WeakMap;
 
 final class RunningStrings
@@ -42,6 +43,14 @@ final class RunningStrings
             if ($page > 0) {
                 unset($this->pages[$page]);
             }
+        }
+    }
+
+    public function collectInterrupted(int $page, array $rows): void
+    {
+        // A sheet can retain measured title text after layout fails.
+        if ($page > 0 && $page < PdfWriter::MAX_PAGES && $this->blocks !== []) {
+            $this->collectOpening($page, Paginator::place($rows, $rows[0]->paper));
         }
     }
 

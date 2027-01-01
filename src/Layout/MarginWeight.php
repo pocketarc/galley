@@ -333,9 +333,17 @@ final readonly class MarginWeight
     public function feasibleRange(array $constraints): ?array
     {
         [$minimum, $maximum] = $this->interval($constraints);
+        if ($minimum > $maximum) {
+            return null;
+        }
         foreach ($constraints as $constraint) {
             [$other, $low] = $constraint;
-            if ($other !== $this && !isset($constraint[2]) && $other->sharesGlyphs($this)
+            if ($other === $this || ($constraint[2] ?? $low) !== $low || !isset($this->pattern['glyphs'], $other->pattern['glyphs'])
+                || $this->pattern['glyphs'][0] !== $other->pattern['glyphs'][0]) {
+                continue;
+            }
+            // Both advances must come from the same characters, even when the fonts differ.
+            if (($minimum === $maximum || $other->sharesGlyphs($this))
                 && !$other->commonText($this, $low, $maximum, $minimum !== $maximum)) {
                 return null;
             }
@@ -374,7 +382,7 @@ final readonly class MarginWeight
         }
 
         // Only leading and trailing spaces can disappear when the surrounding text changes.
-        $spaces = isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']);
+        $spaces = $this->lostSpaces($other) ?? (isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']));
         $extra -= $spaces * $from['space'] + max($from['endings'] ?? [0]);
         if ($extra <= 0) {
             return 0;
@@ -385,6 +393,28 @@ final readonly class MarginWeight
         }
 
         return $this->scaledAdvance($other, $least);
+    }
+
+    private function lostSpaces(self $other): ?int
+    {
+        if (!isset($this->pattern['gaps'], $other->pattern['gaps']) || $this->pattern['sources'] !== $other->pattern['sources']) {
+            return null;
+        }
+        // A suffix can make a trailing space count toward the passage width.
+        $lost = 0;
+        foreach ($this->pattern['gaps'][1] as $gap => $from) {
+            $to = $other->pattern['gaps'][1][$gap] ?? null;
+            if ($to === null || $from[0] !== $to[0]) {
+                return null;
+            }
+            $most = 0;
+            foreach ($from as $i => $spaces) {
+                $most = max($most, $spaces - $to[$i]);
+            }
+            $lost += $most;
+        }
+
+        return $lost;
     }
 
     private function upperBound(self $other, int $high): int
@@ -465,6 +495,15 @@ final readonly class MarginWeight
         $left = $this->pattern['endings'];
         $right = $other->pattern['endings'];
         $pairs = [];
+        if ($this->pattern['start'] !== $other->pattern['start']) {
+            foreach ($left as $width) {
+                foreach ($right as $otherWidth) {
+                    $pairs[] = [$width, $otherWidth];
+                }
+            }
+
+            return $pairs;
+        }
         foreach ($left + $right as $ending => $_) {
             if (($ending !== 0 || ($left === [0] && $right === [0]))
                 && ($left === [0] || isset($left[$ending])) && ($right === [0] || isset($right[$ending]))) {
@@ -482,7 +521,9 @@ final readonly class MarginWeight
         }
         $left = $this->pattern;
         $right = $other->pattern;
+        $pairs = $this->sharesGlyphs($other) ? null : $this->advances->pairs($other->advances, $left, $right);
         $endings = $this->endings($other);
+        $checked = [];
         foreach ($left['joins'] as $i => $spaces) {
             $before = match ($i) {
                 'empty' => $left['start'],
@@ -490,7 +531,7 @@ final readonly class MarginWeight
                 default => null,
             };
             foreach ($endings as $ending => [$width, $otherWidth]) {
-                if ($ending !== 0 && $before !== null && $before !== $ending) {
+                if ($left['start'] === $right['start'] && $ending !== 0 && $before !== null && $before !== $ending) {
                     continue;
                 }
                 $x = $a - $this->base - $spaces * $left['space'] - $width;
@@ -506,7 +547,11 @@ final readonly class MarginWeight
                 }
                 $x = intdiv($x, $left['copies']);
                 $y = intdiv($y, $right['copies']);
-                if ($atMost ? self::fitsWithin($left, $right, $x, $y) : self::sameCounts($left, $right, $x, $y)) {
+                if (isset($checked[$x][$y])) {
+                    continue;
+                }
+                $checked[$x][$y] = true;
+                if ($pairs?->allows($x, $y) ?? ($atMost ? self::fitsWithin($left, $right, $x, $y) : self::sameCounts($left, $right, $x, $y))) {
                     return true;
                 }
             }

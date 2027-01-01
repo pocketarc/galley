@@ -7,6 +7,7 @@ namespace PocketArc\Galley\Layout;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\GlyphWidths;
 use SplPriorityQueue;
+use WeakMap;
 
 final class MarginAdvances
 {
@@ -22,6 +23,7 @@ final class MarginAdvances
     private readonly array $endings;
     private array $minimums = [];
     private ?SplPriorityQueue $pending = null;
+    private ?WeakMap $pairs = null;
 
     public function __construct(array $box, array $repetitions, array $case = [], array $spaceOffsets = [0])
     {
@@ -171,6 +173,13 @@ final class MarginAdvances
         }
 
         return $shortest;
+    }
+
+    public function pairs(self $other, array $left, array $right): MarginGlyphPairs
+    {
+        $this->pairs ??= new WeakMap();
+
+        return $this->pairs[$other] ??= new MarginGlyphPairs($left, $right);
     }
 
     public function allowsBetween(int $first, int $last): bool

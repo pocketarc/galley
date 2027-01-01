@@ -313,7 +313,7 @@ final class DeferredLabel
         }
         $pattern = ['sources' => $this->sources];
         if (isset($case['gaps']) && !isset($case['changes']) && !isset($case['suffix'])) {
-            $pattern['gaps'] = [$case['start'], $case['gaps']];
+            $pattern['gaps'] = [$case['start'], self::boundaries(...$case['gaps'])];
         }
         if (!isset($case['joins']) || isset($case['changes'])) {
             return $pattern + ['changes' => $case['changes'] ?? []];
@@ -330,6 +330,41 @@ final class DeferredLabel
             'endings' => $case['suffix'] ?? [0],
             'start' => $case['start'],
         ];
+    }
+
+    private static function boundaries(?string $head, array $inside, string $tail): array
+    {
+        $groups = [];
+        $record = static function (string $gap, int $count, bool $left, bool $right) use (&$groups): void {
+            $key = trim($gap);
+            if ($key === '') {
+                return;
+            }
+            if (!str_contains($key, '|')) {
+                $key .= ($left ? 'L' : '').($right ? 'R' : '');
+            }
+            // The measured width already includes fixed spaces between known words.
+            $fixed = $left && $right && str_contains($gap, ' ') ? $count : 0;
+            $widths = $groups[$key] ?? [0, 0, 0, 0, 0, 0];
+            $widths[0] += $count;
+            $widths[1] += ($left && $right ? $count : 0) - $fixed;
+            foreach ([2 => [false, false], [true, false], [false, true], [true, true]] as $i => [$leading, $trailing]) {
+                $before = $left && ($leading || str_starts_with($gap, ' ')) ? $count : 0;
+                $after = $right && ($trailing || str_ends_with($gap, ' ')) ? $count : 0;
+                $widths[$i] += $before + $after - $fixed;
+            }
+            $groups[$key] = $widths;
+        };
+        if ($head !== null) {
+            $record($head, 1, false, true);
+        }
+        foreach ($inside as $gap => $count) {
+            $record($gap, $count, true, true);
+        }
+        $record($tail, 1, $head !== null, false);
+        ksort($groups);
+
+        return $groups;
     }
 
     private static function join(array $left, array $right): array
@@ -517,7 +552,7 @@ final class DeferredLabel
                 if ($track) {
                     $case['joins'] = self::join($case['joins'] ?? [], self::CONTINUATIONS);
                 } elseif ($multiple) {
-                    self::mergeGaps($case, null, '|'.$part['pending'].'|');
+                    self::mergeGaps($case, null, '|'.rawurlencode($part['pending']).'|');
                 }
                 if ($this->transform === TextTransform::Capitalize && GlyphWidths::table($this->breaker->base->face) !== null) {
                     $context = $before === null ? 'unknown' : ($space ? '' : $before);
