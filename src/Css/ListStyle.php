@@ -43,19 +43,21 @@ final class ListStyle
             }
             $offset += strlen($token[0]);
             $word = strtolower($token[1]);
+            $position = $word === 'inside' || $word === 'outside';
             if ($word === 'none') {
                 ++$none;
-            } elseif (!isset($properties['list-style-position']) && ($word === 'inside' || $word === 'outside')) {
+            } elseif ($position && !isset($properties['list-style-position'])) {
                 $properties['list-style-position'] = $word;
             } else {
-                $type = self::type($token[1], $strings, $styles);
+                // A second position keyword names a counter style. Galley uses decimal numbering if that style is undefined.
+                $type = self::type($token[1], $strings, $styles) ?? ($position ? CounterStyle::Decimal : null);
                 if ($type === null || isset($properties['list-style-type'])) {
                     return [];
                 }
                 $properties['list-style-type'] = $type;
             }
         }
-        // A single `none` sets the missing marker type or image, or both if neither is specified.
+        // A single `none` sets whichever of the marker type or image is unspecified, or both if neither is specified.
         if ($none > (isset($properties['list-style-type']) ? 1 : 2)) {
             return [];
         }
@@ -68,9 +70,9 @@ final class ListStyle
 
     private static function type(
         string $value, array $strings, array $styles,
-    ): CounterStyle|CounterSymbols|ListSymbol|string|null {
+    ): CounterStyle|CounterSymbols|GeneratedText|ListSymbol|null {
         if (preg_match('/\A\x1f(\d+)\x1f\z/', $value, $token)) {
-            return $strings[$token[1]] ?? null;
+            return isset($strings[$token[1]]) ? GeneratedText::literal($strings[$token[1]]) : null;
         }
 
         return ListSymbol::tryFrom(strtolower($value)) ?? CounterStyle::resolve($value, $styles, $strings);

@@ -58,7 +58,7 @@ final class RowHeights
     {
         // The section's indexes exclude the cumulative offset from the few rows adjusted per trial.
         $trial = clone $this;
-        $trial->continued = $continued;
+        $trial->continued = $continued ?? $this->continued;
         foreach ($extra as $row => $space) {
             $trial->extra[$row] = ($trial->extra[$row] ?? 0) + $space;
         }
@@ -182,7 +182,7 @@ final class RowHeights
 
     private function firstStartAt(int $position): int
     {
-        // A page can start in the gap before a row because the break discards that gap.
+        // A page can start in the gap before a row because Galley discards that gap at the break.
         $row = $this->rowAt($position - 1);
 
         return isset($this->gaps[$row]) && $this->top($row) >= $position ? $row : $row + 1;
