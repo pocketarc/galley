@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\Selector;
 use PocketArc\Galley\Font;
+use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
 final class GeneratedListItemTest extends PaginationTestCase
@@ -36,6 +37,33 @@ final class GeneratedListItemTest extends PaginationTestCase
         $this->assertPdfPages(self::SIDES.$rule, '<ol reversed><li hidden>X<li>B</ol>', [$result]);
     }
 
+    public function testGeneratedItemsShareTheListInThePdf(): void
+    {
+        $pdf = Pdf::html('<style>'.self::SIDES.'</style><ol><li>B</ol>')->output();
+        $item = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L', $item, $item, $item]], $this->structure($pdf, [6]));
+    }
+
+    public function testGeneratedItemsWithoutHtmlListsUseTheFinalDisplayAndInheritedStyle(): void
+    {
+        $css = '::before::marker {color:red} p {list-style:decimal inside}'
+            .'p::before {content:"A";padding-top:2px} p::before,p::after {display:list-item}'
+            .'p::after {content:"C";display:block} @media screen {p::after {display:list-item;padding:2px}}';
+        $this->assertPdfPages($css, '<p>B</p>', ['1.ABC']);
+    }
+
+    public function testAnEmptyGeneratedItemWithAnInsideMarkerSelectsTheFirstPage(): void
+    {
+        $css = '@page {size:144px 96px;margin:12px} @page Label {size:168px 72px}'
+            .'p::before {content:"";display:flow-root list-item;page:Label;list-style:decimal inside}'
+            .'p::before::marker {content:attr(data-code)}';
+        $pdf = Pdf::html('<style>'.$css.'</style><p data-code="A">Order</p>');
+        self::assertEquals([new Paper(168, 72, 12), new Paper(144, 96, 12)], $pdf->papers);
+        self::assertSame(['Document', ['L', ['LI', 'Lbl']], 'P'], $this->structure($pdf->output(), [1, 1]));
+        $withoutMarker = Pdf::html('<style>'.$css.'</style><p>Order</p>');
+        self::assertEquals([new Paper(144, 96, 12)], $withoutMarker->papers);
+    }
+
     public function testGeneratedMarkersUseTheirOwnSelectors(): void
     {
         $css = self::SIDES.'::marker {content:"!"} ol::before::marker {content:"+";color:red}'
@@ -45,6 +73,18 @@ final class GeneratedListItemTest extends PaginationTestCase
         self::assertSame(['+', '!', '3.'], array_column($markers, 'text'));
         self::assertSame(['000080', '000000', '000000'], array_column($markers, 'color'));
         self::assertSame([Font::Courier, Font::Courier, Font::CourierBold], array_column($markers, 'font'));
+    }
+
+    public function testGeneratedMarkersInheritTheLanguageOfTheInlineElement(): void
+    {
+        $css = 'em {text-transform:capitalize} em::before {content:"ijs";display:list-item;list-style-position:inside}'
+            .'em::before::marker {content:"ijzer "}';
+        $body = '<p><em lang=nl>B</em></p>';
+        [$first] = $this->pages($body, $css, '')[0];
+        self::assertSame('IJs', $first->text);
+        self::assertSame('IJzer', $first->markers[0]->text);
+        $pdf = Pdf::html('<html lang=en><style>'.$css.'</style>'.$body)->output();
+        self::assertMatchesRegularExpression('~/S /Lbl /P \d+ 0 R /Lang \(nl\) /K ~', $pdf);
     }
 
     public function testGeneratedMarkersCanReadTheOriginatingElement(): void
@@ -101,7 +141,7 @@ final class GeneratedListItemTest extends PaginationTestCase
     {
         $html = '<style>h2::before {display:list-item;list-style:decimal inside;content:"Step"}</style><h2>Ship</h2>';
         $pdf = Pdf::html($html)->output();
-        self::assertSame(1, substr_count($pdf, '/S /H2 '));
+        self::assertSame(['Document', ['H2', ['L', ['LI', 'Lbl', ['LBody', 'P']]], 'P']], $this->structure($pdf, [3]));
         self::assertSame(1, substr_count($pdf, '/Title <'));
         self::assertStringContainsString('/Title <'.bin2hex('Ship').'>', $pdf);
     }

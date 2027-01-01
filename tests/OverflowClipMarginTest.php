@@ -46,7 +46,7 @@ final class OverflowClipMarginTest extends PaginationTestCase
             [$edge, $distance] = $style['overflow-clip-margin'];
             $canonical = $edge === 'padding-box' ? $distance.'px' : $edge.($distance === 0 ? '' : ' '.$distance.'px');
             $expected = $case[3] ?? $value;
-            // The parsing examples contain the serialized declaration. Galley reports the computed offset in pixels.
+            // WPT parsing tests expect serialized declarations, while Galley returns computed offsets in pixels.
             if ($kind === 'valid') {
                 $expected = match ($expected) {
                     'calc(50px)' => '50px',
@@ -77,6 +77,8 @@ final class OverflowClipMarginTest extends PaginationTestCase
     #[TestWith(['calc(1em / 4 - 1px) content-box', [13, 13, 147, 39]])]
     #[TestWith(['border-box/**/CALC(2px - 1em/4)', [12, 12, 148, 40]])]
     #[TestWith(['calc(1em - 16px)', [12, 12, 148, 40]])]
+    #[TestWith(['calc(2px +/**/ .5em)', [2, 2, 158, 50]])]
+    #[TestWith(['calc(2px - /**/.5em)', [18, 18, 142, 34]])]
     #[TestWith(['BORDER-BOX!important;overflow-clip-margin:content-box', [10, 10, 150, 42]])]
     public function testClipMarginUsesTheSelectedEdge(string $value, array $expected): void
     {
@@ -84,6 +86,16 @@ final class OverflowClipMarginTest extends PaginationTestCase
         $pages = $this->pages('<p>A</p>', $css, self::SHEET);
         self::assertEquals(new Clip(...$expected), $pages[0][4]->clip);
         self::assertSame([[['A', 16, 30]]], $this->lines($pages));
+    }
+
+    #[TestWith(['calc(1em - 1rem)', [6, 6, 154, 44]])]
+    #[TestWith(['calc(1rem - 1em)', [14, 14, 146, 36]])]
+    public function testCalculatedMarginsUseTheBlockAndRootFontSizes(string $value, array $expected): void
+    {
+        $css = 'html {font-size:20px} p {font-size:24px;overflow:clip;overflow-clip-margin:'.$value.'}';
+        $pages = $this->pages('<p>A</p>', $css, self::SHEET);
+        self::assertEquals(new Clip(...$expected), $pages[0][0]->clip);
+        self::assertSame([[['A', 10, 31]]], $this->lines($pages));
     }
 
     public function testCalculatedInsetsMatchTheVisibleRectangles(): void
@@ -109,15 +121,21 @@ final class OverflowClipMarginTest extends PaginationTestCase
         $rules = '@page {size:140px 85px;margin:10px}@page:first {size:120px 60px}';
         $css = 'div {overflow:clip;overflow-clip-margin:calc(5vw - 0.5em)}'
             .'p {overflow:clip;overflow-clip-margin:calc(2em + 4px)}';
-        $pages = $this->pages('<div><p>A<br>B<br>C<br>D</p></div>', $css, $rules);
+        $body = '<div><p>A<br>B<br>C<br>D</p></div>';
+        $pages = $this->pages($body, $css, $rules);
         self::assertCount(2, $pages);
-        self::assertEquals([new Clip(13, 13, 107, 47), new Clip(13, 13, 107, 47)], array_column($pages[0], 'clip'));
-        self::assertEquals([new Clip(13, 13, 127, 47), new Clip(13, 13, 127, 47)], array_column($pages[1], 'clip'));
+        self::assertSame(['A', 'B'], array_column($pages[0], 'text'));
+        self::assertSame(['C', 'D'], array_column($pages[1], 'text'));
+        $this->assertPdfPages($rules.$css, $body, ['AB', 'CD']);
+        self::assertEquals([new Clip(13, 13, 107, 50), new Clip(13, 13, 107, 50)], array_column($pages[0], 'clip'));
+        self::assertEquals([new Clip(13, 10, 127, 47), new Clip(13, 10, 127, 47)], array_column($pages[1], 'clip'));
     }
 
     #[TestWith(['calc(0% + 2px)'])]
     #[TestWith(['calc(2 * 10%) content-box'])]
     #[TestWith(['calc(2px +/**/1px)'])]
+    #[TestWith(['calc(2px +/**/.5em)'])]
+    #[TestWith(['calc(2px -/**/.5em)'])]
     #[TestWith(['calc(2px/**/+ 1px)'])]
     #[TestWith(['content-box calc(1em + 3px) padding-box'])]
     #[TestWith(['calc(2px) calc(1px)'])]
@@ -168,6 +186,34 @@ final class OverflowClipMarginTest extends PaginationTestCase
         self::assertEquals(new Clip(13, 7, 115, 53), $pages[1][3]->clip);
     }
 
+    #[TestWith(['A<br>B<br>C<br>D<br>E<br>F'])]
+    #[TestWith(['<p>A<br>B</p><p>C<br>D</p><p>E<br>F</p>'])]
+    public function testNegativeMarginsDoNotInsetPageBreaks(string $contents): void
+    {
+        $rules = '@page {size:120px 60px;margin:10px}';
+        $css = 'div {overflow:visible clip;overflow-clip-margin:-20px} p + p {break-before:page}';
+        $body = '<div>'.$contents.'</div>';
+        $pages = $this->pages($body, $css, $rules);
+        self::assertCount(3, $pages);
+        self::assertEquals(new Clip(0, 30, 120, 50), $pages[0][0]->clip);
+        self::assertEquals(new Clip(0, 10, 120, 50), $pages[1][0]->clip);
+        self::assertEquals(new Clip(0, 10, 120, 30), $pages[2][0]->clip);
+        $this->assertPdfPages($rules.$css, $body, ['AB', 'CD', 'EF']);
+    }
+
+    public function testAncestorClipTrimsTheRuleAndPreservesItsTag(): void
+    {
+        $css = 'div {overflow-x:clip;overflow-clip-margin:-6px}';
+        $body = '<div><hr></div>';
+        [[$rule]] = $this->pages($body, $css, self::SHEET);
+        self::assertEquals([
+            new Rectangle('808080', 16, 10, 128, 1),
+            new Rectangle('808080', 16, 11, 128, 1),
+        ], $rule->shapes);
+        $pdf = Pdf::html('<style>'.self::SHEET.$css.'</style>'.$body)->output();
+        self::assertSame(['Document', 'Figure'], $this->structure($pdf, [1]));
+    }
+
     public function testViewportUnitsKeepTheFirstSheetBasis(): void
     {
         $rules = '@page {size:140px 60px;margin:10px}@page :first {size:120px 60px}';
@@ -215,6 +261,8 @@ final class OverflowClipMarginTest extends PaginationTestCase
 
     #[TestWith(['div {overflow-clip-margin:1px 2px}'])]
     #[TestWith(['div {overflow-clip-margin:5%}'])]
+    #[TestWith(['div {overflow-clip-margin:calc(2px +/**/.5em)}'])]
+    #[TestWith(['div {overflow-clip-margin:calc(2px -/**/.5em)}'])]
     #[TestWith(['div {overflow-clip-margin:border-box content-box}'])]
     #[TestWith(['div {overflow-clip-margin:content-box 1px border-box}'])]
     #[TestWith(['div {overflow-clip-margin:.1px}'])]

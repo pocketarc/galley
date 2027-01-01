@@ -65,11 +65,32 @@ final class FontSizeKeywordTest extends PaginationTestCase
             ['Order 42', 24, 45], ['0123456789', 24, 69], ['0123456789', 24, 91], ['Ready to ship', 24, 109],
         ]], $this->lines($pages));
         self::assertSame([24, 17, 17, 13], array_column($pages[0], 'fontSizePx'));
-        $shorter = Flow::read(str_replace('139px', '138px', $html), new Paper());
-        $split = iterator_to_array(TextLayout::pages($shorter));
+    }
+
+    public function testOnlyTheFooterMovesToTheSecondPageAndKeepsItsFontSize(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/font-size-keywords-print.html');
+        self::assertIsString($html);
+        $shorter = str_replace('139px', '138px', $html);
+        $split = iterator_to_array(TextLayout::pages(Flow::read($shorter, new Paper())));
         self::assertCount(2, $split);
         self::assertSame(['Order 42', '0123456789', '0123456789'], array_column($split[0], 'text'));
         self::assertSame(['Ready to ship'], array_column($split[1], 'text'));
+
+        $pdf = Pdf::html($shorter)->output();
+        self::assertSame(2, preg_match_all('/^stream\n(.*?)endstream$/ms', $pdf, $streams));
+        $pages = [];
+        foreach ($streams[1] as $stream) {
+            preg_match_all('~/F\d+ ([\d.]+) Tf [\d. -]+ Tm <([0-9a-f]+)> Tj~', $stream, $lines, PREG_SET_ORDER);
+            $pages[] = array_map(static fn (array $line) => [hex2bin($line[2]), $line[1]], $lines);
+        }
+        self::assertSame([
+            [
+                ['Order 42', '18.00'], ['0123456789', '12.75'], ['0123456789', '12.75'],
+                ['Packing slip', '9.75'], ['1', '7.50'],
+            ],
+            [['Ready to ship', '9.75'], ['Packing slip', '9.75'], ['2', '7.50']],
+        ], $pages);
     }
 
     #[TestWith(['larger', 19])]

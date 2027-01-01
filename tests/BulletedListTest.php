@@ -46,11 +46,73 @@ final class BulletedListTest extends PaginationTestCase
         ], $this->bullets($pages[1]));
         $pdf = Pdf::html($html)->output();
         self::assertSame(6, substr_count($pdf, '/Artifact BMC'));
-        self::assertSame(6, substr_count($pdf, '/S /P '));
+        $item = ['LI', ['LBody', 'P']];
+        $formats = ['L', $item, $item];
+        $actions = ['L', $item, ['LI', ['LBody', 'P', $formats]]];
+        self::assertSame(['Document', ['L', ['LI', ['LBody', 'P', $actions]], $item]],
+            $this->structure($pdf, [3, 3]));
         self::assertSame(4, substr_count($pdf, "f*\n"));
         self::assertSame(2, substr_count($pdf, " re f\n"));
         self::assertSame(6, substr_count($pdf, " c h\n"));
         self::assertSame(6, substr_count($pdf, " Tj\n"));
+    }
+
+    public function testBulletPathsInThePageStream(): void
+    {
+        $html = file_get_contents(__DIR__.'/../proof/fixtures/bulleted-list-print.html');
+        self::assertIsString($html);
+        $pdf = Pdf::html($html)->output();
+
+        // The fixture and its reference share drawing code, so check the circle's position and both radii independently.
+        $outer = <<<'PDF'
+            1.000000 0 m
+            1.000000 0.552285 0.552285 1.000000 0 1.000000 c
+            -0.552285 1.000000 -1.000000 0.552285 -1.000000 0 c
+            -1.000000 -0.552285 -0.552285 -1.000000 0 -1.000000 c
+            0.552285 -1.000000 1.000000 -0.552285 1.000000 0 c h
+            PDF;
+        $inner = <<<'PDF'
+            0.666667 0 m
+            0.666667 0.368190 0.368190 0.666667 0 0.666667 c
+            -0.368190 0.666667 -0.666667 0.368190 -0.666667 0 c
+            -0.666667 -0.368190 -0.368190 -0.666667 0 -0.666667 c
+            0.368190 -0.666667 0.666667 -0.368190 0.666667 0 c h
+            PDF;
+        self::assertStringContainsString("2.25 0 0 2.25 28.50 45.75 cm\n{$outer}\nf*\nQ\nEMC", $pdf);
+        self::assertStringContainsString("2.25 0 0 2.25 58.50 30.75 cm\n{$outer}\n{$inner}\nf*\nQ\nEMC", $pdf);
+        self::assertStringContainsString("86.25 43.50 4.50 4.50 re f\nQ\nEMC", $pdf);
+    }
+
+    public function testMixedMarkersKeepTheHeadingAndNestedListInTheItemBody(): void
+    {
+        $pdf = Pdf::html('<ul><li><h2>Tools</h2><ol><li>Cut<li>Copy</ol><li hidden>Paste<li>Help</ul>')->output();
+        $numbered = ['LI', 'Lbl', ['LBody', 'P']];
+        self::assertSame(['Document', ['L',
+            ['LI', ['LBody', 'H2', ['L', $numbered, $numbered]]],
+            ['LI', ['LBody', 'P']],
+        ]], $this->structure($pdf, [6]));
+        self::assertStringContainsString('/Title <'.bin2hex('Tools').'>', $pdf);
+        self::assertSame(2, substr_count($pdf, '/Artifact BMC'));
+    }
+
+    public function testBulletAndNumberShareALineWithSeparateListItems(): void
+    {
+        $pdf = Pdf::html('<ol><li><ul><li>Item</ul></ol>')->output();
+        self::assertSame(['Document', ['L', ['LI', 'Lbl', ['LBody',
+            ['L', ['LI', ['LBody', 'P']]],
+        ]]]], $this->structure($pdf, [2]));
+        self::assertSame(1, substr_count($pdf, '/Artifact BMC'));
+    }
+
+    #[TestWith(['<ul><li><p style="text-indent:-10px">Box</p></ul>'])]
+    #[TestWith(['<ul><li><ul style="padding-left:4px"><li>Box</ul></ul>'])]
+    #[TestWith(['<ul><li><ol start="1000"><li>Box</ol></ul>'])]
+    #[TestWith(['<ol><li><menu style="padding-left:4px"><li>Box</menu></ol>'])]
+    public function testRejectsBulletCollisions(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('list indentation');
+        Pdf::html($html);
     }
 
     public function testUpstreamListTypeHints(): void

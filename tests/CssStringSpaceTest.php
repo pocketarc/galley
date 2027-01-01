@@ -25,6 +25,8 @@ final class CssStringSpaceTest extends PaginationTestCase
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
         $bytes = $pdf->output();
+        self::assertSame(['Document', 'H1', 'P'], $this->structure($bytes, [1, 1]));
+        self::assertSame(4, substr_count($bytes, '/Artifact << /Type /Pagination >> BDC'));
         self::assertStringContainsString('/Title <'.bin2hex('Box 1').'>', $bytes);
         foreach ([['One', '000080'], ['Two', '008000']] as $index => [$text, $color]) {
             $paper = $pdf->papers[$index];
@@ -34,7 +36,7 @@ final class CssStringSpaceTest extends PaginationTestCase
             self::assertSame($color, $pages[$index][0]->color);
             $number = $index + 1;
             $boxes = $flow->marginsFor('', $index)['boxes'];
-            $lines = iterator_to_array($layout->lines($paper, $boxes, $number, 2));
+            $lines = iterator_to_array($layout->lines($paper, $boxes, ['page' => $number, 'pages' => 2]));
             self::assertSame([[[' ORDERS', 0, 18], ["Page  $number ", 42, 68]]], $this->lines([$lines]));
             self::assertSame(' Orders', $lines[0]->original);
             self::assertNull($lines[1]->original);
@@ -57,7 +59,7 @@ final class CssStringSpaceTest extends PaginationTestCase
     {
         $flow = Flow::read('<style>@page { @top-left { content: '.$content.' } }</style><p>X</p>', new Paper());
         $box = $flow->marginsFor('', 0)['boxes']['top-left'];
-        self::assertSame($expected, $box['content']->text(3, 7));
+        self::assertSame($expected, $box['content']->text(['page' => 3, 'pages' => 7]));
     }
 
     public function testBothEdgeSpacesCountTowardsTheWidthLimit(): void

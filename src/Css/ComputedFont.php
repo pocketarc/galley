@@ -24,16 +24,13 @@ final readonly class ComputedFont
         ?self $root = null,
     ) {
         Length::checkFontSize($sizePx);
-        if ($height instanceof LengthSum) {
-            $height = $height->fontPixels(
-                $sizePx, $face, $parent->lineHeightPx ?? Length::normalLineHeight(Length::INITIAL_FONT_SIZE), $root,
-            );
-        }
+        $parentHeight = $parent->lineHeightPx ?? Length::normalLineHeight(Length::INITIAL_FONT_SIZE);
         $this->lineHeightPx = match (true) {
+            $height instanceof LengthSum => $height->fontPixels($sizePx, $face, $parentHeight, $root),
             $height instanceof Length => $height->resolve(
                 $sizePx,
                 percentOf: $sizePx,
-                lineHeightPx: $parent->lineHeightPx ?? Length::normalLineHeight(Length::INITIAL_FONT_SIZE),
+                lineHeightPx: $parentHeight,
                 font: $face,
                 rootFont: $root?->face,
                 rootFontSizePx: $root?->sizePx,
@@ -43,10 +40,11 @@ final readonly class ComputedFont
             default => Length::normalLineHeight($sizePx),
         };
         if ($this->lineHeightPx < 1) {
-            throw new InvalidArgumentException('Line-height values must be between 1 and 19200 pixels.');
+            throw new InvalidArgumentException('Line height must be between 1 and 19200 pixels.');
         }
-        // A unitless `line-height` value remains a multiplier when inherited. Length and percentage values are inherited as computed pixel values.
-        $this->inheritedHeight = $height instanceof Length && !$height->isNumber() ? $this->lineHeightPx : $height;
+        // Children inherit unitless line heights as multipliers and lengths or percentages as the parent's computed pixel value.
+        $this->inheritedHeight = is_string($height) || ($height instanceof Length && $height->isNumber())
+            ? $height : $this->lineHeightPx;
     }
 
     public static function root(array $style, Font $initial): self
@@ -70,7 +68,7 @@ final readonly class ComputedFont
         $sizePx = match (true) {
             $size === null => $this->sizePx,
             $size instanceof FontSizeKeyword => $size->pixels($this->sizePx),
-            $size instanceof LengthSum => $size->pixels($this, $root, $this->sizePx, null),
+            $size instanceof LengthSum => $size->fontPixels($this->sizePx, $this->face, $this->lineHeightPx, $root),
             default => $this->pixels($size, $root, $this->sizePx),
         };
         if ($face === $this->face && $slant === $this->style && $weight === $this->weight
