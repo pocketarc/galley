@@ -39,10 +39,10 @@ final readonly class FirstPageHeight
         $property = BlockHeight::heightProperty(array_map(self::pixels(...), $heights));
         $height = $heights['height'] === null ? 0 : $heights[$property];
         if (($values['box-sizing'] ?? null) === 'border-box') {
-            $borders = ($values['border-top-width'] ?? 0) + ($values['border-bottom-width'] ?? 0);
-            $height = self::remainingHeight($height, $borders);
-            $height = self::remainingHeight($height, $values['padding-top'] ?? 0);
-            $height = self::remainingHeight($height, $values['padding-bottom'] ?? 0);
+            foreach (['top', 'bottom'] as $side) {
+                $height = self::remainingHeight($height, $values['padding-'.$side] ?? 0);
+                $height = self::remainingHeight($height, $values['border-'.$side.'-width'] ?? 0);
+            }
         }
         // Known padding and borders alone can fill the block.
         $deferredError = $height === 0 ? null : ($deferredError ?? $parent?->deferredError);

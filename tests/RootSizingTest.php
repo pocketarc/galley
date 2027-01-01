@@ -270,6 +270,8 @@ final class RootSizingTest extends PaginationTestCase
 
     #[TestWith(['padding-bottom:1vw;border-top:solid 1px'])]
     #[TestWith(['border-top:solid calc(10vmin + 10vmax - 10vw - 10vh + 1px)'])]
+    #[TestWith(['border-top:solid calc(10vw - 9px)'])]
+    #[TestWith(['border-bottom:solid 1vw'])]
     public function testTheSelectedSheetValidatesEachInsetEvenWhenTheBlockIsFull(string $insets): void
     {
         $css = '@page {size:101px 100px;margin:0} @page Cover {size:100px 100px}'
@@ -294,14 +296,35 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><div></div>');
     }
 
-    public function testACoverBorderCanFillTheRemainingSpaceOnTheReplacementSheet(): void
+    #[TestWith([11, 'border-top:solid calc(10vw - 9px)'])]
+    #[TestWith([11, 'border-bottom:double calc(5dvmax * 2 - 9px)'])]
+    #[TestWith([11, 'border-bottom:solid 1vw'])]
+    #[TestWith([11, 'border-top:solid calc(9px - 10vw);border-bottom:solid 1vw'])]
+    #[TestWith([12, 'border-top:solid calc(10vw - 9px);border-bottom:solid calc(11px - 10vw)'])]
+    public function testFractionalBordersCanFillTheRemainingHeightOnTheCover(int $height, string $borders): void
     {
-        $css = '@page {size:120px 80px;margin:0} @page Cover {size:140px 100px}'
+        $css = '@page {size:100px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'div {height:'.$height.'px;box-sizing:border-box;padding-top:10vh;'.$borders.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(100, 80, 0)], Pdf::html($html)->papers);
+    }
+
+    #[TestWith([139, false])]
+    #[TestWith([140, true])]
+    #[TestWith([141, true])]
+    public function testACoverBorderCanFillTheRemainingSpaceOnTheReplacementSheet(int $width, bool $cycle): void
+    {
+        $css = '@page {size:120px 80px;margin:0} @page Cover {size:'.$width.'px 100px}'
             .'div {height:10px;box-sizing:border-box;padding-top:10vh;border-top:solid calc(10vw - 12px)}'
             .'div::before {content:"";display:block;page:Cover;height:100%}';
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('fixed border width');
-        Pdf::html('<style>'.$css.'</style><div></div>');
+        if ($cycle) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('fixed border width');
+        }
+        $html = '<style>'.$css.'</style><div></div>';
+        self::assertEquals([new Paper(120, 80, 0)], Pdf::html($html)->papers);
     }
 
     #[TestWith(['0vw'])]
@@ -391,7 +414,8 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['50%', '100%', '11px', '10vw - 11px', true])]
     #[TestWith(['50%', '80%', '11px', '10vw - 11px', true])]
     #[TestWith(['100%', '50%', '12px', '10vw - 10px', true])]
-    #[TestWith(['100%', '50%', '13px', '10vw - 9px', false])]
+    #[TestWith(['100%', '50%', '13px', '10vw - 9px', true])]
+    #[TestWith(['100%', '50%', '14px', '10vw - 10px', false])]
     public function testPaddingCanExhaustAFractionalUpperBound(
         string $outer, string $inner, string $height, string $border, bool $empty,
     ): void {
@@ -427,6 +451,8 @@ final class RootSizingTest extends PaginationTestCase
 
     #[TestWith([10, 220])]
     #[TestWith([9, 202])]
+    #[TestWith([2, 200])]
+    #[TestWith([9, 200])]
     #[TestWith([10, 200])]
     #[TestWith([32, 200])]
     public function testNestedPercentagesCanExhaustTheAvailableHeightOnAnUnusedSheet(int $depth, int $cover): void
@@ -440,7 +466,7 @@ final class RootSizingTest extends PaginationTestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('whole number of pixels');
-        Pdf::html(self::nestedPercentageCover(9, 200));
+        Pdf::html(self::nestedPercentageCover(1, 200));
     }
 
     public function testNestedPercentagesStillValidateTheSelectedSheetBorder(): void

@@ -231,6 +231,16 @@ final readonly class LengthSum
         return self::alwaysNonpositive($fixed, $totals) ? self::zero() : new self($terms, $fixed, $totals);
     }
 
+    public function viewportFraction(Paper $paper): ?LengthScale
+    {
+        if ($this->selectionTotals === []) {
+            return null;
+        }
+
+        return self::viewportSum($this->fixedPx, $this->selectionTotals,
+            $paper->printableWidthPx, $paper->printableHeightPx);
+    }
+
     private static function viewportSum(int $fixed, array $totals, int $width, int $height): ?LengthScale
     {
         $sum = new LengthScale(abs($fixed), 1, $fixed < 0 ? -1 : 1);
@@ -282,8 +292,7 @@ final readonly class LengthSum
     {
         $fixed = $this->fixedPx;
         if ($this->selectionTotals !== [] && $viewport !== null) {
-            $sum = self::viewportSum($fixed, $this->selectionTotals,
-                $viewport->printableWidthPx, $viewport->printableHeightPx);
+            $sum = $this->viewportFraction($viewport);
             if ($sum?->denominator === 1) {
                 self::check($sum->numerator);
 

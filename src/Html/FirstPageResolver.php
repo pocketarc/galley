@@ -216,6 +216,13 @@ final class FirstPageResolver
                             $values[$property] = $this->styles->lineWidth($font, $width, $paper);
                         } catch (InvalidArgumentException $error) {
                             $deferredError ??= $error;
+                            // A fractional border width can fill the block on either sheet after a swap.
+                            if ($paper !== null && $width?->usesViewport()) {
+                                $fraction = $width->viewportFraction($paper);
+                                if ($fraction !== null && $fraction->sign > 0) {
+                                    $values[$property] = $fraction;
+                                }
+                            }
                         }
                     }
                     foreach ($lengths as $property => $length) {
