@@ -9,6 +9,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Css\FirstPageHeight;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
 
@@ -266,6 +268,37 @@ final class NamedPageCssTest extends TestCase
         self::assertSame(['Label', ''], $calls);
         self::assertTrue($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: 'Narrow'));
         self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
+    }
+
+    public function testNestedBlocksProjectEachHeightOnceInEachDirection(): void
+    {
+        $calls = 0;
+        $fixed = static function () use (&$calls): int {
+            ++$calls;
+
+            return 0;
+        };
+        $page = new PageGeometry(new Paper(120, 90, 0), $fixed, $fixed);
+        $replacement = new PageGeometry(new Paper(120, 90, 0, borderLeftPx: 20), $fixed, $fixed);
+        $candidate = new FirstPageHeight(6);
+        $other = new FirstPageHeight(10);
+        $style = ['height' => Length::parse('200%', percentage: true), 'box-sizing' => 'border-box'];
+        $viewport = ['padding-top' => Length::parse('10vw', viewport: true)];
+        $pairs = [];
+        for ($i = 0; $i < 32; ++$i) {
+            $candidate = FirstPageHeight::forBlock($style + ['padding-top' => 12], $candidate, $viewport, false);
+            $other = FirstPageHeight::forBlock($style + ['padding-top' => 10], $other, $viewport, false);
+            $pairs[] = [$candidate, $other];
+        }
+        foreach (array_reverse($pairs) as [$candidate, $other]) {
+            self::assertFalse($candidate->rowDependsOnBorders($other, $page, $replacement));
+        }
+        self::assertSame(2 * count($pairs), $calls);
+
+        [$candidate, $other] = $pairs[0];
+        $flexible = new PageGeometry($page->paper, static fn (int $width) => -$width, $fixed);
+        $wider = new PageGeometry($replacement->paper, static fn (int $width) => 20 - $width, $fixed);
+        self::assertTrue($candidate->rowDependsOnBorders($other, $flexible, $wider));
     }
 
     public function testSpaceReservationUsesRawWinningLengthsBeforeViewportResolution(): void

@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Css;
 
 use PocketArc\Galley\Html\BlockHeight;
+use WeakMap;
 
 final readonly class FirstPageHeight
 {
+    private ?WeakMap $projections;
+
     public function __construct(
         public int $height,
         public bool $checkBorders = false,
         private ?self $parent = null,
         private array $values = [],
         private array $viewportLengths = [],
-    ) {}
+    ) {
+        $this->projections = $checkBorders ? new WeakMap() : null;
+    }
 
     public static function forBlock(array $values, ?self $parent, array $viewportLengths, bool $viewportBorder): self
     {
@@ -38,13 +43,23 @@ final readonly class FirstPageHeight
 
     private function heightWithBordersFrom(self $other, PageGeometry $page, PageGeometry $replacement): int|float
     {
-        if (!$this->checkBorders || $this->height === $other->height) {
+        if ($this->projections === null) {
             return $this->height;
         }
-        if ($this->values === []) {
-            return $page->heightWithBordersFrom($replacement);
+        $cached = $this->projections[$other] ?? null;
+        if ($cached !== null && $cached[0] === $page && $cached[1] === $replacement) {
+            return $cached[2];
         }
+        $height = $this->values === []
+            ? $page->heightWithBordersFrom($replacement)
+            : $this->projectBlockHeight($other, $page, $replacement);
+        $this->projections[$other] = [$page, $replacement, $height];
 
+        return $height;
+    }
+
+    private function projectBlockHeight(self $other, PageGeometry $page, PageGeometry $replacement): int|float
+    {
         $basis = $this->parent?->height;
         $otherBasis = $other->parent?->height;
         $heights = BlockHeight::resolvedHeights($this->values, $basis);

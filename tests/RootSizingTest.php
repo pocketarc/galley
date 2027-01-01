@@ -234,6 +234,43 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><section><div></div></section>');
     }
 
+    #[TestWith(['height:100%;padding-top:10vw;padding-bottom:6px'])]
+    #[TestWith(['height:50%;padding-top:5vw;padding-bottom:3px'])]
+    #[TestWith(['height:100%;padding-top:15vw'])]
+    public function testEqualParentHeightsCanHideABorderDependentFirstRow(string $size): void
+    {
+        $css = self::SHEET.'@page Label {size:140px 120px}'
+            .'section {height:20vh;box-sizing:border-box;border-top:solid calc(20vw - 24px)}'
+            .'div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
+    #[TestWith(['border-block:solid calc(10px)', 'height:20%;padding-top:10vw;padding-bottom:6px'])]
+    #[TestWith(['border-block:solid calc(10px)', 'height:20vh;padding-top:10vw;padding-bottom:6px'])]
+    #[TestWith(['border-inline:solid calc(10px)', 'height:10vw;padding-top:10vh'])]
+    public function testEqualPrintableDimensionsCanHideABorderDependentFirstRow(string $border, string $size): void
+    {
+        $css = self::SHEET.'@page Label {size:140px 120px;'.$border.'} html {height:100%}'
+            .'body {box-sizing:border-box;'.$size.'}'
+            .'body::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><body></body>');
+    }
+
+    public function testSwappingBordersCanLeaveTheFirstRowUnchangedWithEqualParentHeights(): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:160px 110px}'
+            .'section {height:20vh;box-sizing:border-box;border-top:solid calc(5vw - 6px)}'
+            .'div {height:100%;box-sizing:border-box;padding-top:15vw}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+        self::assertEquals([new Paper(100, 100, 0)], $pdf->papers);
+    }
+
     #[TestWith(['border-block:solid calc(10px)'])]
     #[TestWith(['font-size:20px;border-bottom:double calc(1em)'])]
     public function testPageBordersCanMakeTheRootPercentageHeightDependOnTheFirstPage(string $border): void
@@ -386,6 +423,7 @@ final class RootSizingTest extends PaginationTestCase
     #[TestWith(['', 'height:80px;border-block:solid calc(10px)', 'height:10vh;padding-block:4px'])]
     #[TestWith(['', 'max-height:80px;border-block:solid calc(10px)', 'height:10vmin;padding-block:4px'])]
     #[TestWith(['', 'height:80px;margin-block:auto;border-block:solid calc(5px)', 'height:10vh;padding-block:4px'])]
+    #[TestWith(['', 'size:140px 120px;height:100px;border-block:solid calc(10px)', 'height:20vh;padding-top:10vw;padding-bottom:6px'])]
     public function testPageBordersOutsideTheContentBoxLeaveTheViewportUnchanged(string $base, string $page, string $size): void
     {
         $css = self::SHEET.'@page {'.$base.'} @page Label {'.$page.'} div {box-sizing:border-box;'.$size.'}'

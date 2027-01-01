@@ -20,10 +20,6 @@ final readonly class PageGeometry
         $a = $this->paper;
         $b = $other->paper;
 
-        if ($a->printableWidthPx === $b->printableWidthPx) {
-            return 0;
-        }
-
         return self::borderDifference($this->widthChange, $a->borderLeftPx + $a->borderRightPx,
             $other->widthChange, $b->borderLeftPx + $b->borderRightPx);
     }
@@ -33,16 +29,15 @@ final readonly class PageGeometry
         $a = $this->paper;
         $b = $other->paper;
 
-        if ($a->printableHeightPx === $b->printableHeightPx) {
-            return 0;
-        }
-
         return self::borderDifference($this->heightChange, $a->borderTopPx + $a->borderBottomPx,
             $other->heightChange, $b->borderTopPx + $b->borderBottomPx);
     }
 
     private static function borderDifference(Closure $resize, int $width, Closure $otherResize, int $otherWidth): int
     {
+        if ($width === $otherWidth) {
+            return 0;
+        }
         $change = $resize($otherWidth);
 
         return $change < 0 ? max($change, -$otherResize($width)) : $change;
