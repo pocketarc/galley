@@ -201,16 +201,17 @@ final class TabSizeTest extends PaginationTestCase
         self::assertEquals(50, $line->decorations()['background'][0]->leftPx);
     }
 
-    #[TestWith(['1/7'])]
-    #[TestWith(['1.5px + .5px'])]
-    #[TestWith(['19200px + 1px'])]
-    #[TestWith(['20000 * 2'])]
-    #[TestWith(['9223372036854775807 + 1'])]
-    #[TestWith(['-9223372036854775807 - 1'])]
-    #[TestWith(['1/10000000000 + 1/10000000001'])]
-    public function testTheTabCalculationMustFitTheSupportedRange(string $value): void
+    #[TestWith(['1/7', 'tab interval'])]
+    #[TestWith(['1.5px + .5px', 'whole number of pixels'])]
+    #[TestWith(['19200px + 1px', 'calculated length'])]
+    #[TestWith(['20000 * 2', 'tab interval'])]
+    #[TestWith([PHP_INT_MAX.' + 1', 'Unsupported CSS declaration: tab-size'])]
+    #[TestWith(['-'.PHP_INT_MAX.' - 1', 'Unsupported CSS declaration: tab-size'])]
+    #[TestWith(['1/'.PHP_INT_MAX.' + 1/2', 'Unsupported CSS declaration: tab-size'])]
+    public function testTheTabCalculationMustFitTheSupportedRange(string $value, string $message): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
         Pdf::html('<pre style="font-size:20px;tab-size:calc('.$value.')">&#9;X</pre>');
     }
 
