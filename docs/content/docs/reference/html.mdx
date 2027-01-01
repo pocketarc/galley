@@ -2433,7 +2433,9 @@ The `outline` shorthand takes a width, style or color, or any combination of the
 
 Width and offset accept [`calc()`](#calculations-for-text) with up to 32 operands. Each term, including a completed product or quotient, and the final sum must resolve to whole CSS pixels from −19,200 through 19,200. Galley rejects percentages even inside `calc()`. Only block outlines can use [viewport units](#viewport-units).
 
-For each block, page and generated margin box, the calculated length limits apply to the `outline-width` and `outline-offset` values that win the cascade. Galley checks both even when `outline-style: none` or a zero width hides the outline.
+As Galley parses each declaration, it checks terms in absolute units against the pixel limits, including completed products and quotients. It rejects `outline-width: calc(1px / 2); outline-width: 2px` because the first declaration yields half a pixel. It accepts `outline-width: calc(1em / 3); outline-width: 2px` because the second declaration wins and Galley never needs to resolve `1em / 3`.
+
+After the cascade, Galley checks font-relative terms, viewport-relative terms on blocks and the final sum for the winning `outline-width` and `outline-offset` values. These checks apply to blocks, pages and generated margin boxes even when `outline-style: none` or a zero width hides the outline.
 
 With a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` draws a three-pixel line. A negative calculated width becomes zero. A negative calculated offset moves the outline inward. When you specify the width directly, Galley accepts `+2px` and `-0px` but rejects `-1px`.
 
