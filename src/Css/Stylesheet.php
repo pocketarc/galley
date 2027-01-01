@@ -176,17 +176,16 @@ final class Stylesheet
         string $prefix = '',
         ?Paper $viewport = null,
     ): ?array {
+        $length = $rules[$prefix.'outline-width'][1] ?? null;
+        $width = $length?->computed($font, $this->rootFont, $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        $offset = $rules[$prefix.'outline-offset'][1] ?? null;
+        // The inset depends on the final outline width, which a later shorthand or a more specific declaration can change.
+        $distance = $offset === 'inset' ? -$width : ($offset?->computed($font, $this->rootFont, $viewport) ?? 0);
         $style = $rules[$prefix.'outline-style'][1] ?? 'none';
-        if ($style === 'none') {
-            return null;
-        }
-        $width = $this->pixels($font, $rules[$prefix.'outline-width'][1] ?? null, viewport: $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
-        if ($width === 0) {
+        if ($style === 'none' || $width <= 0) {
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
-        $offset = $rules[$prefix.'outline-offset'][1] ?? null;
-        $distance = $offset?->resolveForFont($font, $this->rootFont, $viewport) ?? 0;
 
         return $color === Color::TRANSPARENT ? null : [$color, $width, $distance, $style];
     }
@@ -564,9 +563,9 @@ final class Stylesheet
         return $length?->isPercentage() ? $length : $this->pixels($font, $length);
     }
 
-    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null, ?Paper $viewport = null): ?int
+    private function pixels(ComputedFont $font, ?Length $length, ?int $percentOf = null): ?int
     {
-        return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf, $viewport);
+        return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
     }
 
     private static function reservesBorderWidth(?string $style): bool
@@ -904,7 +903,7 @@ final class Stylesheet
             $properties['font'] = $font;
         }
         $properties['color'] = Color::resolve($properties['color'] ?? null, $parentColor);
-        if (isset($style['outline-style'])) {
+        if (isset($style['outline-style']) || isset($style['outline-width']) || isset($style['outline-offset'])) {
             $outline = $this->outline($style, $font, $properties['color'], viewport: $paper);
             if ($outline !== null) {
                 $properties['outline'] = $outline;

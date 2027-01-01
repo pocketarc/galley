@@ -58,6 +58,7 @@ final class Declarations
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'line-height', 'font', 'vertical-align',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
+                'outline', 'outline-width', 'outline-offset',
             ], true)) {
                 $value = str_replace("\v", ' ', $value);
             }
@@ -273,25 +274,20 @@ final class Declarations
 
     private static function outline(string $name, string $value, bool $viewport): array
     {
-        if ($name === 'outline-offset') {
-            $offset = SignedLength::parse($value === 'initial' || $value === 'unset' ? '0' : $value, $viewport);
-
-            return $offset === null ? [] : [$name => $offset];
+        if ($name !== 'outline-offset') {
+            return self::borderOrOutline($name, $value, $viewport);
         }
+        $offset = match ($value) {
+            'initial', 'unset' => LengthSum::zero(),
+            'inset' => 'inset',
+            default => LengthSum::parse($value, $viewport, percentage: false),
+        };
 
-        return self::borderOrOutline($name, $value, $viewport);
+        return $offset === null ? [] : [$name => $offset];
     }
 
     private static function page(string $name, string $value): array
     {
-        if ($name === 'outline-offset') {
-            $offset = SignedLength::parse($value === 'initial' || $value === 'unset' ? '0' : $value, viewport: false);
-
-            return $offset === null ? [] : [$name => $offset];
-        }
-        if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::borderOrOutline($name, $value, viewport: false);
-        }
         if ($name === 'page-orientation') {
             $orientation = match ($value) {
                 'initial', 'unset' => PageOrientation::Upright,
@@ -550,9 +546,6 @@ final class Declarations
 
     private static function marginProperty(string $name, string $value, array $strings, array $counterStyles): array
     {
-        if ($name === 'outline' || str_starts_with($name, 'outline-')) {
-            return self::page($name, $value);
-        }
         if ($name === 'text-decoration' || str_starts_with($name, 'text-decoration-')) {
             return TextDecoration::parse($name, $value, viewport: false);
         }
@@ -954,21 +947,29 @@ final class Declarations
         };
     }
 
-    private static function lineWidth(string $value, bool $viewport): ?Length
+    private static function lineWidth(string $value, bool $viewport, bool $outline = false): Length|LengthSum|null
     {
-        return Length::parse(match ($value) {
+        $value = match ($value) {
             'thin' => '1px',
             'medium' => self::MEDIUM_LINE_WIDTH_PX.'px',
             'thick' => '5px',
             default => $value,
-        }, viewport: $viewport);
+        };
+        if (!$outline) {
+            return Length::parse($value, viewport: $viewport);
+        }
+        if (str_starts_with($value, '-')) {
+            return Length::parse($value, viewport: $viewport, signed: true)?->isZero() ? LengthSum::zero() : null;
+        }
+
+        return LengthSum::parse($value, $viewport, percentage: false);
     }
 
     private static function paintParts(string $value, int $limit): array
     {
         // Spaces inside a color function don't separate shorthand components.
         // The dot starts a width after the color in red.5em and #000080.5em but falls within the width in 0.5em.
-        $pattern = '/\([^()]*+\)(*SKIP)(*F)|\s+|(?=#)|(?<=\))|(?:[a-z]|#[0-9a-f]++)\K(?=\.\d)/';
+        $pattern = '/\([^()]*+\)(*SKIP)(*F)|\s+|(?=[#+])|(?<=\))|(?:[a-z]|#[0-9a-f]++)\K(?=\.\d)/';
         $parts = preg_split($pattern, $value, $limit + 1, PREG_SPLIT_NO_EMPTY);
 
         return !$parts || count($parts) > $limit ? [] : $parts;
@@ -1062,7 +1063,7 @@ final class Declarations
             $parsed = match ($name) {
                 'outline-style' => in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
                 'outline-color' => Color::parsePaint($value),
-                'outline-width' => self::lineWidth($value, $viewport),
+                'outline-width' => self::lineWidth($value, $viewport, outline: true),
                 default => null,
             };
 
@@ -1082,15 +1083,16 @@ final class Declarations
         if ($parts === []) {
             return [];
         }
-        $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
+        $outline = $name === 'outline';
+        $allowed = $outline ? self::OUTLINE_STYLES : self::LINE_STYLES;
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
-            } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
+            } elseif ($width === null && ($length = self::lineWidth($part, $viewport, $outline)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
-                $color = Color::parsePaint($part);
+                $color = Color::parsePaint(str_replace("\v", ' ', $part));
                 if ($color === null) {
                     return [];
                 }
@@ -1100,7 +1102,7 @@ final class Declarations
         }
 
         $components = [
-            'width' => $width ?? self::lineWidth('medium', $viewport),
+            'width' => $width ?? self::lineWidth('medium', $viewport, $outline),
             'style' => $style ?? 'none',
             'color' => $color ?? Color::CURRENT,
         ];

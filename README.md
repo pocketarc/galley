@@ -318,6 +318,8 @@ With a font size of 20 pixels, use `overflow-clip-margin: content-box calc(4px -
 
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. Set a negative offset to place the line inward, where it can cover text. Each sheet occupied by the section has a separate outline. A block with zero height has no outline.
 
+Use `outline-offset: inset` to set the offset to the negative of the final outline width. At a font size of 20 pixels, `outline: calc(0.2em + 2px) double navy` gives you a 6-pixel outline and a `-6px` offset. If you change the width in a later declaration, Galley recalculates the offset. Galley limits the horizontal inset to half the border box's width and the vertical inset to half its height. The outline keeps its full width. On a border box 10 pixels high, an 8-pixel outline extends 3 pixels above and below the box.
+
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A child's percentage height uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
 
 Set `height: 120px` and `max-height: 80px` to limit a block to 80 pixels. If `min-height` exceeds `max-height`, Galley uses `min-height`. With `height: auto`, Galley sizes the block to fit its contents. Galley rejects content that exceeds the height limit, even across multiple sheets. Set `max-block-size: none` to remove the limit.
@@ -703,7 +705,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-Galley uses unmodified test and reference files from the Web Platform Tests (WPT) for 115 of its 272 visual comparisons.
+For 115 of its 273 visual comparisons, Galley uses unmodified test and reference files from the Web Platform Tests (WPT).
 
 | WPT group | Tests |
 | --- | ---: |
@@ -784,7 +786,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-Proof's 272 comparisons use 115 WPT pairs, seven WPT inputs with local references, and 150 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof runs 273 comparisons with 115 WPT pairs, seven WPT inputs with local references, and 151 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

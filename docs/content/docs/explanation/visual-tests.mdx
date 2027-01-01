@@ -143,6 +143,8 @@ sources:
   - proof/fixtures/margin-box-negative-margins-ref.html
   - proof/fixtures/block-outlines-print.html
   - proof/fixtures/block-outlines-ref.html
+  - proof/fixtures/calculated-outlines-print.html
+  - proof/fixtures/calculated-outlines-ref.html
   - proof/fixtures/margin-box-outlines-print.html
   - proof/fixtures/margin-box-outlines-ref.html
   - proof/fixtures/margin-box-padding-print.html
@@ -656,6 +658,10 @@ sources:
   - proof/wpt/css/css-text/word-break/word-break-break-all-001.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002.html
   - proof/wpt/css/css-text/word-spacing/word-spacing-002-ref.html
+  - proof/wpt/css/css-ui/outline-offset-inset-001-ref.html
+  - proof/wpt/css/css-ui/outline-offset-inset-001.html
+  - proof/wpt/css/css-ui/parsing/outline-offset-computed.html
+  - proof/wpt/css/css-ui/parsing/outline-width-computed.html
   - proof/wpt/css/css-ui/parsing/outline-offset-invalid.html
   - proof/wpt/css/css-ui/parsing/outline-offset-valid.html
   - proof/wpt/css/css-ui/parsing/outline-style-invalid.html
@@ -781,7 +787,6 @@ sources:
   - src/Css/RelativeSelector.php
   - src/Css/Selector.php
   - src/Css/SelectorParser.php
-  - src/Css/SignedLength.php
   - src/Css/SrgbGamut.php
   - src/Css/Stylesheet.php
   - src/Css/TextAlign.php
@@ -1342,6 +1347,16 @@ At a font size of 16 pixels, `calc(200% + 10px)` gives 42 pixels. At 40 pixels, 
 In `block-outlines-print.html`, a 2-pixel navy [outline](/reference/html/#block-outlines) surrounds the invoice's maroon border. The border and outline are 4 pixels apart. In the reference, an extra block has a 2-pixel navy border and 4 pixels of padding. With a 6-pixel-smaller outer margin, the text stays in place.
 
 The total has a 6-pixel double green outline. In the reference, the total has a double border and adjusted margins. If an outline took up space, the text would move. `BlockOutlineTest.php` checks the baselines and the outline on each sheet when a block spans pages.
+
+## Why the header frame grows inward
+
+In `calculated-outlines-print.html`, the green outline around “Orders” uses the header's 16-pixel font. On the first sheet, `calc(1em / 8)` gives a width of 2 pixels. On the second sheet, the page rule changes only the width to `calc(.25em)`, or 4 pixels.
+
+The outer edge stays put because [`outline-offset: inset`](/reference/html/#page-outlines) follows the final width. The reference sets the offset to `-2px` on the first sheet and `-4px` on the second. If Galley kept the first offset, the extra two pixels would extend outside the header.
+
+Both sheets have a 3-pixel maroon outline 6 pixels outside the page area. A 6-pixel double navy outline frames the section on each sheet. Two 30-pixel lines fill the 60 pixels between the margins. The reference sets all widths and offsets in pixels and starts a new section on the second sheet. If the outline took up space, the lines would move or spill onto another sheet.
+
+Only PHPUnit runs the [WPT inset example](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/outline-offset-inset-001.html). `BlockOutlineTest.php` changes `inline-block` to `block` in both documents so the boxes stack vertically. It checks the three offsets against the reference's `-3px`, `-8px` and `-12px` and compares the two PDFs byte for byte.
 
 ## Why the blue frame stays visible
 
@@ -2161,7 +2176,7 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 272 visual comparisons. In 115 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 273 visual comparisons. In 115 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
 | WPT group | Test and reference pairs |
 | --- | ---: |
@@ -2176,7 +2191,7 @@ Proof runs 272 visual comparisons. In 115 of them, both the test and its referen
 | [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
 | [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
-Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 150 comparisons pair [local fixtures](/how-to/visual-test/) with local references.
+Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 151 comparisons pair [local fixtures](/how-to/visual-test/) with local references.
 
 Of the 45 CSS Page pairs, 15 check named pages, five check pagination, ten check page sizing, three check orientation after the first page and four check margins relative to the root font size. The remaining eight check [facing pages](#why-the-yellow-squares-change-corners), a print media query, [a background across body margins](#why-yellow-reaches-the-edges), [page backgrounds](/explanation/visual-tests/#why-only-the-margins-change-color), [background clipping](/explanation/visual-tests/#why-the-yellow-extends-past-the-border), [page padding](/explanation/visual-tests/#why-the-pink-strips-have-four-different-widths), [page outlines](/explanation/visual-tests/#why-the-green-line-reaches-the-sheet-edge) and [a page border with `display: none`](/explanation/visual-tests/#why-the-page-stays-visible).
 
@@ -2431,7 +2446,11 @@ In [`page-box-010`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf
 
 The [reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-box-010-print-ref.html) sets the page margins to zero. A block fills the sheet with a 10-pixel green border and 40 pixels of padding. The two measurements add up to the same 50 pixels. If Galley reserved space for the outline, the text would move in the test alone.
 
-`PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Galley accepts nine values and rejects eight invalid ones. The other three use `calc()` or `inset`, which Galley doesn't support.
+`PageOutlineTest.php` checks the four green strips and the position and wording of the sentence in each PDF. It also reads 20 width and offset cases from the [WPT parsing files](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-ui/parsing). Pages and margin boxes accept 11 of the 12 valid values and reject all eight invalid values. In 20-pixel Times, `calc(2em + 3ex)` gives a 67-pixel outline.
+
+The remaining valid offset, `calc(3rem + 4vw)`, uses a viewport unit. `BlockOutlineTest.php` applies it to blocks on sheets with printable widths of 200 and 400 pixels. The 16-pixel root font contributes 48 pixels. Both blocks use the first sheet's width for `4vw`, so each gets another 8 pixels for a total offset of 56 pixels.
+
+`PageOutlineTest.php` also checks eight widths and six offsets from the WPT computed value tests with a 40-pixel font and a solid outline. The expression `calc(10px - 0.5em)` gives `-10px`. As a width it becomes zero and hides the outline. As an offset it moves the line 10 pixels inward. Galley rejects both `2.5px` examples because widths and offsets must resolve to whole pixels.
 
 The test also checks 13 `outline-style` examples. Galley accepts `none`, `solid` and `double`. It rejects the other seven valid styles and all three invalid examples, including `hidden`. CSS allows `hidden` for borders and excludes it from [outline styles](https://www.w3.org/TR/css-ui-4/#outline-style).
 

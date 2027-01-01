@@ -87,7 +87,6 @@ sources:
   - src/Css/Length.php
   - src/Css/LengthScale.php
   - src/Css/LengthSum.php
-  - src/Css/SignedLength.php
   - src/Css/MediaFeature.php
   - src/Css/MediaMatch.php
   - src/Css/PageBreak.php
@@ -2426,11 +2425,19 @@ These properties apply to `@page`, individual [margin boxes](#margin-box-outline
 | Property | Values | Default |
 | --- | --- | --- |
 | `outline-style` | `solid`, `double` or `none` | `none` |
-| `outline-width` | A nonnegative [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
+| `outline-width` | A nonnegative [length](/reference/html/#lengths), a length calculation, `thin` (1 pixel), `medium` (3 pixels) or `thick` (5 pixels) | `medium` |
 | `outline-color` | One [color](/reference/html/#color) | `currentColor`, the text color of the page, margin box or block |
-| `outline-offset` | A signed or unsigned length | `0` |
+| `outline-offset` | A length with an optional sign, a length calculation or `inset` | `0` |
 
-The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline. Galley rejects percentages for outline width and offset. Viewport units are valid for block outlines and invalid for page and margin-box outlines.
+The `outline` shorthand takes a width, style or color, or any combination of the three in any order. It resets omitted values to their defaults and leaves `outline-offset` unchanged. A zero width, `outline-style: none` or `outline-color: transparent` hides the outline.
+
+Width and offset accept [`calc()`](#calculations-for-text) with up to 32 operands. Each term, including a completed product or quotient, and the final sum must resolve to whole CSS pixels from −19,200 through 19,200. Galley rejects percentages even inside `calc()`. Only block outlines can use [viewport units](#viewport-units).
+
+As Galley parses each declaration, it checks terms in absolute units against the pixel limits, including completed products and quotients. It rejects `outline-width: calc(1px / 2); outline-width: 2px` because the first declaration yields half a pixel. It accepts `outline-width: calc(1em / 3); outline-width: 2px` because the second declaration wins and Galley never needs to resolve `1em / 3`.
+
+After the cascade, Galley checks font-relative terms, viewport-relative terms on blocks and the final sum for the winning `outline-width` and `outline-offset` values. These checks apply to blocks, pages and generated margin boxes even when `outline-style: none` or a zero width hides the outline.
+
+With a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` draws a three-pixel line. A negative calculated width becomes zero. A negative calculated offset moves the outline inward. When you specify the width directly, Galley accepts `+2px` and `-0px` but rejects `-1px`.
 
 ```css
 @page { margin: 24px; outline: 2px solid navy; outline-offset: 6px }
@@ -2438,9 +2445,13 @@ The `outline` shorthand takes a width, style or color, or any combination of the
 
 At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the solid line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
 
-A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
+A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. The left and right sides move inward by at most half the border box's width, and the top and bottom by at most half its height. The line keeps its full thickness.
 
 `outline: 6px double navy` draws two navy lines, each 2 pixels thick, with a 2-pixel gap between them. With the same 24-pixel margin and 6-pixel offset as in the example, the outer edge is 12 pixels from the sheet edge. Galley divides the width into equal thirds even when the result is a fraction of a pixel. The gap shows whatever lies behind the outline. `outline-offset` moves both lines together.
+
+With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), Galley uses the negative of the final outline width, including both lines and the gap for a double outline. The six-pixel outline above gets an offset of `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. Only `outline-offset` accepts `inset`.
+
+The outline's outer edge follows the border wherever the full inset fits. On a border box 10 pixels high, the top and bottom of an 8-pixel inset outline move inward only 5 pixels. The outline extends 3 pixels above and below the box.
 
 Use `initial` or `unset` to restore the defaults in the table. `outline: initial` resets the style, width and color. To reset the offset too, add `outline-offset: initial`.
 
@@ -2524,7 +2535,7 @@ Each box accepts the properties in this table and their [logical equivalents](/r
 | [`max-width`, `max-height`](/reference/html/#margin-box-size-limits) | One nonnegative length, a percentage or `none` | `none` |
 | [`margin`](/reference/html/#spacing-between-margin-boxes) | One to four signed lengths, percentages or `auto`, or one value per physical side with `margin-top`, `margin-right`, `margin-bottom` and `margin-left` | `0` on every side |
 | [`outline`](/reference/html/#margin-box-outlines) | Width, style and color in any order, or `outline-width`, `outline-style` and `outline-color` separately | `medium none currentColor` |
-| [`outline-offset`](/reference/html/#margin-box-outlines) | One signed or unsigned length | `0` |
+| [`outline-offset`](/reference/html/#margin-box-outlines) | A length with an optional sign, a length calculation or `inset` | `0` |
 | [`padding`](/reference/html/#margin-box-padding) | One to four lengths or percentages, or one value per physical side with `padding-top`, `padding-right`, `padding-bottom` and `padding-left` | `0` on every side |
 | [`text-align`](/reference/html/#text-alignment) | A position, `justify`, `justify-all` or `match-parent` | See the table above |
 | `text-align-all` | A position, `justify` or `match-parent` | The box's default horizontal alignment |
@@ -3370,7 +3381,7 @@ In a 200-pixel parent the paragraph fills the width. In a 300-pixel parent it st
 
 ### Block outlines
 
-Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on any [block](#block-layout), including `html`, `body`, [content blocks](#content-blocks), [CSS list items](#css-list-items) and generated block boxes. Block outline widths and offsets use the block's own font size and line height, and the default color is its text color. Blocks also accept [viewport units](#viewport-units) for widths and offsets. Outlines are not inherited by children.
+Use [`outline`](https://www.w3.org/TR/css-ui-4/#outline-props) on any [block](#block-layout), including `html`, `body`, [content blocks](#content-blocks), [CSS list items](#css-list-items) and generated block boxes. Blocks accept the [same outline properties and values as the page](#page-outlines) plus [viewport units](#viewport-units) for widths and offsets. Block outline widths and offsets use the block's own font size and line height, and the default color is its text color. Outlines are not inherited by children.
 
 ```css
 section { border: 2px solid maroon; outline: 2px solid navy; outline-offset: 4px }

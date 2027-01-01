@@ -1,0 +1,28 @@
+<!doctype html>
+<link rel="match" href="calculated-outlines-ref.html">
+<style>
+  @page {
+    size: 220px 140px;
+    margin: 40px 20px;
+    font: 20px/24px Courier;
+    outline: calc(.1em + 1px) solid maroon;
+    outline-offset: calc(.25em + 1px);
+    @top-center {
+      content: "Orders";
+      width: 100px;
+      height: 24px;
+      margin: auto;
+      font: 16px/20px Courier;
+      outline-offset: inset;
+      outline: solid calc(1em / 8) green;
+    }
+  }
+  @page :left { @top-center { outline-width: calc(.25em) } }
+  section {
+    font: 20px/30px Courier;
+    padding: 0 10px;
+    outline-offset: inset;
+    outline: calc(.2em + 2px) double navy;
+  }
+</style>
+<section>Paper<br>Labels<br>Cards<br>Ink</section>
