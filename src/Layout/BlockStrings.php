@@ -36,11 +36,11 @@ final class BlockStrings
 
     public function text(string $buffer): string
     {
-        if ($this->start === null || $this->end === null) {
+        if ($this->start === null) {
             return '';
         }
 
-        $text = substr($buffer, $this->start, $this->end - $this->start);
+        $text = substr($buffer, $this->start, ($this->end ?? strlen($buffer)) - $this->start);
 
         return MarginContent::collapseWhitespace(trim($text, "\r"));
     }

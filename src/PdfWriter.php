@@ -13,12 +13,12 @@ use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
 use PocketArc\Galley\Layout\HorizontalRule;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Layout\PatternedLine;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\RunningStrings;
 use PocketArc\Galley\Layout\StructureGroup;
-use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Layout\TextLine;
 use RuntimeException;
 
@@ -298,35 +298,15 @@ final class PdfWriter
     }
 
     public static function checkOpeningMargins(
-        Paper $paper, array $rules, ?string $language, ?int $count = null, ?RunningStrings $titles = null,
+        Paper $paper, array $rules, ?string $language, ?OpeningPagination $pagination = null,
     ): void {
-        $counters = $count === null ? [] : ['pages' => $count];
+        $counters = ['pages' => $pagination->completedPages ?? 0];
         self::applyPageCounters($counters, $rules);
         if ($rules['boxes'] !== []) {
-            $strings = $titles?->openingValues($rules['boxes'], $counters);
+            $strings = $pagination?->titles?->openingValues($rules['boxes'], $counters, $pagination->complete);
             $layout = new MarginLayout($language, $strings);
-            iterator_count($layout->layers($paper, $rules['boxes'], $counters, beforePagination: $count === null));
+            iterator_count($layout->layers($paper, $rules['boxes'], $counters, beforePagination: !$pagination?->complete));
         }
-    }
-
-    public static function measurePagination(Flow $flow, bool $needsStrings): array
-    {
-        $strings = $needsStrings ? new RunningStrings($flow) : null;
-        $count = 0;
-        try {
-            foreach (TextLayout::sheets($flow) as [, $items]) {
-                if ($count >= self::MAX_PAGES) {
-                    return [null, $strings];
-                }
-                $strings?->collectOpening($count, $items);
-                ++$count;
-            }
-        } catch (InvalidArgumentException) {
-            // The first sheet's titles can be complete even if a later layout error leaves the page count unknown.
-            return [null, $count === 0 ? null : $strings];
-        }
-
-        return [$count, $strings];
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

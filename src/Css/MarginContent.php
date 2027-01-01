@@ -117,7 +117,7 @@ final readonly class MarginContent
             } elseif (is_array($part)) {
                 yield from $strings?->fragments($part['string'], $part['position']) ?? [];
             } elseif ($minimum && $part->name === 'pages') {
-                yield $part->minimumPageCountText();
+                yield $part->minimumPageCountText($counters['pages'] ?? 0);
             } else {
                 yield $part->format($counters);
             }

@@ -19,6 +19,7 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
@@ -82,7 +83,7 @@ final readonly class Flow implements IteratorAggregate
                 static fn (string $candidate, Paper $sheet) => TextLayout::checkOpeningRows($trial($candidate, $sheet)),
                 $languages[$root]->tag ?? null,
                 static fn (string $candidate, Paper $sheet) =>
-                    PdfWriter::measurePagination($trial($candidate, $sheet), $styles->stringNames !== []),
+                    OpeningPagination::measure($trial($candidate, $sheet)),
             );
             $name = $resolver->resolve($root, $body, $name);
         }
@@ -90,6 +91,16 @@ final readonly class Flow implements IteratorAggregate
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
 
         return new self($document, $styles, $first, $name, $languages, $document->title, $background);
+    }
+
+    public function needsStrings(): bool
+    {
+        return $this->styles->stringNames !== [];
+    }
+
+    public function bodyStringNames(): array
+    {
+        return $this->styles->bodyStringNames();
     }
 
     public function metadataStrings(): iterable

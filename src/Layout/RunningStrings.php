@@ -17,6 +17,7 @@ final class RunningStrings
     private array $pages = [];
     private array $current = [];
     private array $last = [];
+    private array $pendingNames = [];
     private array $blocks = [];
     private int $textDepth = 0;
     private string $text = '';
@@ -41,7 +42,7 @@ final class RunningStrings
         }
     }
 
-    public function openingValues(array $boxes, array $counters): self
+    public function openingValues(array $boxes, array $counters, bool $countKnown): self
     {
         $copy = clone $this;
         $copy->pages = [];
@@ -52,7 +53,12 @@ final class RunningStrings
                 }
             }
         }
-        $copy->advance(0, $counters);
+        $copy->advance(0, $counters, $countKnown);
+        if ($counters['pages'] === 0) {
+            // A body assignment can override the last metadata value before the first sheet ends.
+            $copy->pendingNames = $this->flow->bodyStringNames();
+            $copy->last = array_diff_key($copy->last, $copy->pendingNames);
+        }
 
         return $copy;
     }
@@ -173,7 +179,7 @@ final class RunningStrings
         }
     }
 
-    private static function capture(array $value, array $counters): array
+    private static function capture(array $value, array $counters, bool $countKnown): array
     {
         [$parts, $text, $initial] = $value;
         $known = true;
@@ -181,17 +187,17 @@ final class RunningStrings
             if ($part instanceof TextSource && (($text instanceof ElementStrings && !$text->isComplete())
                 || ($text instanceof BlockStrings && !$text->isComplete($part)))) {
                 $known = false;
-                $parts[$key] = '';
-            } elseif ($part === TextSource::FirstLetter) {
+            }
+            if ($part === TextSource::FirstLetter) {
                 $parts[$key] = match (true) {
                     $text instanceof BlockStrings => $text->initial,
                     $text instanceof ElementStrings => $text->initial(),
                     default => $initial,
                 };
             } elseif ($part instanceof CounterReference) {
-                if ($part->name === 'pages' && !isset($counters['pages'])) {
+                if ($part->name === 'pages' && !$countKnown) {
                     $known = false;
-                    $parts[$key] = $part->minimumPageCountText();
+                    $parts[$key] = $part->minimumPageCountText($counters['pages']);
                 } else {
                     $parts[$key] = $part->format($counters);
                 }
@@ -201,18 +207,18 @@ final class RunningStrings
         return [$parts, $text, $known];
     }
 
-    public function advance(int $page, array $counters): void
+    public function advance(int $page, array $counters, bool $countKnown = true): void
     {
         $this->current = [];
         foreach ($this->pages[$page] ?? [] as $name => $entry) {
             // A title takes its counter values from the sheet where its block starts.
-            $first = self::capture($entry['first'], $counters);
+            $first = self::capture($entry['first'], $counters, $countKnown);
             $this->current[$name] = [
                 'first' => $first,
                 'start' => $entry['atStart'] ? $first : ($this->last[$name] ?? []),
                 'first-except' => [],
             ];
-            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters);
+            $this->last[$name] = $entry['last'] === $entry['first'] ? $first : self::capture($entry['last'], $counters, $countKnown);
         }
         unset($this->pages[$page]);
     }
@@ -221,7 +227,7 @@ final class RunningStrings
     {
         $value = $this->current[$name][$position] ?? $this->last[$name] ?? [];
 
-        return $value[2] ?? true;
+        return $value[2] ?? ($position === 'first-except' || !isset($this->pendingNames[$name]));
     }
 
     public function fragments(string $name, string $position): iterable

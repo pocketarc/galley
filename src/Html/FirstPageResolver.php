@@ -26,7 +26,7 @@ use WeakMap;
 
 final class FirstPageResolver
 {
-    private const int HEIGHT_CACHE_LIMIT = 8;
+    private const int GEOMETRY_CACHE_LIMIT = 8;
 
     private bool $needsViewportCheck = false;
     private array $heightKeys = [];
@@ -214,18 +214,24 @@ final class FirstPageResolver
         }
 
         // Each cached page size can retain the heights of every ancestor block.
-        if (array_key_last($this->heightKeys) !== $key) {
-            unset($this->heightKeys[$key]);
-            if (count($this->heightKeys) >= self::HEIGHT_CACHE_LIMIT) {
-                unset($this->heightKeys[array_key_first($this->heightKeys)]);
-            }
-            $this->heightKeys[$key] = $entry;
-        }
+        self::rememberGeometry($this->heightKeys, $key, $entry);
         if ($entry instanceof InvalidArgumentException) {
             throw $entry;
         }
 
         return $entry;
+    }
+
+    private static function rememberGeometry(array &$cache, string $key, object $entry): void
+    {
+        if (array_key_last($cache) === $key) {
+            return;
+        }
+        unset($cache[$key]);
+        if (count($cache) >= self::GEOMETRY_CACHE_LIMIT) {
+            unset($cache[array_key_first($cache)]);
+        }
+        $cache[$key] = $entry;
     }
 
     public function firstPageContext(
@@ -686,8 +692,14 @@ final class FirstPageResolver
         if ($error === null && $this->measurePagination !== null && isset($this->deferredMargins[$name])) {
             return $this->checkOnce('labels:'.$name, function () use ($name, $paper, $geometry): void {
                 // Pages with different names can share a layout but use different counters for running titles.
-                $pagination = $this->pagination[$geometry] ??= ($this->measurePagination)($name, $paper);
-                PdfWriter::checkOpeningMargins($paper, $this->deferredMargins[$name], $this->language, ...$pagination);
+                $pagination = $this->pagination[$geometry] ?? ($this->measurePagination)($name, $paper);
+                if ($pagination->titles === null) {
+                    $this->pagination[$geometry] = $pagination;
+                } else {
+                    // Each cached layout can retain the full running title and trial document.
+                    self::rememberGeometry($this->pagination, $geometry, $pagination);
+                }
+                PdfWriter::checkOpeningMargins($paper, $this->deferredMargins[$name], $this->language, $pagination);
             });
         }
 

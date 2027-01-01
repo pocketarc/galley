@@ -49,6 +49,7 @@ final class Stylesheet
     public readonly bool $mayHavePageBorder;
     public private(set) bool $needsPageNumbers = false;
     public private(set) array $stringNames = [];
+    private ?array $bodyStringNames = null;
     public readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthSum|string $rootUnderlineOffset;
@@ -686,6 +687,22 @@ final class Stylesheet
     {
         return $element instanceof PseudoElement ? ($element->style['page'][1] ?? null)
             : ($this->styles[$element]['page'][1] ?? null);
+    }
+
+    public function bodyStringNames(): array
+    {
+        if ($this->bodyStringNames === null) {
+            $this->bodyStringNames = [];
+            foreach ($this->styles as $element) {
+                foreach ($this->stringSet($element) as [$name]) {
+                    if ($element->parentElement !== $this->document->head) {
+                        $this->bodyStringNames[$name] = true;
+                    }
+                }
+            }
+        }
+
+        return $this->bodyStringNames;
     }
 
     public function stringSet(Element $element): array

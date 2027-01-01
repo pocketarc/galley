@@ -14,9 +14,9 @@ final class ElementStrings
     public ?string $language;
     private InlineContent $content;
     private int $start;
-    private int $end;
+    private ?int $end = null;
     private int $initialStart;
-    private int $initialEnd;
+    private ?int $initialEnd;
     private int $firstRun;
 
     public static function end(): self
@@ -32,8 +32,8 @@ final class ElementStrings
         $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
 
-    public function finish(
-        InlineContent $content, int $start, int $end, int $initialStart, int $initialEnd, int $firstRun,
+    public function bind(
+        InlineContent $content, int $start, int $initialStart, int $firstRun, ?int $end = null, ?int $initialEnd = null,
     ): void {
         $this->content = $content;
         $this->start = $start;
@@ -45,7 +45,7 @@ final class ElementStrings
 
     public function isComplete(): bool
     {
-        return isset($this->content);
+        return $this->end !== null;
     }
 
     public function text(): string

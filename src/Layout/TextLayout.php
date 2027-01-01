@@ -47,6 +47,7 @@ final class TextLayout
     private array $pendingMarkers = [];
     private array $pendingHidden = [];
     private array $pendingInline = [];
+    private array $inlineRanges = [];
     private ?InlineContent $inlineContent = null;
     private int $stringDepth = 0;
     private int $stringOrder = 0;
@@ -814,9 +815,10 @@ final class TextLayout
                     $part->language = $language;
                     $this->pendingInline[] = $part;
                     $this->inlineContent ??= new InlineContent();
-                    $this->inlineContent->open($part);
+                    $this->inlineRanges[] = $this->inlineContent->open($part);
                 } else {
-                    if ($this->inlineContent->close()) {
+                    $this->inlineContent->close(array_pop($this->inlineRanges));
+                    if ($this->inlineRanges === []) {
                         $this->inlineContent = null;
                     }
                     if ($this->pendingInline !== []) {
