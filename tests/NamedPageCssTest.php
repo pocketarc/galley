@@ -335,6 +335,12 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([128, 'height:16px;min-height:0%'])]
     #[TestWith([128, 'height:0%;min-height:16px'])]
     #[TestWith([128, 'height:100%;max-height:0%;min-height:16px'])]
+    #[TestWith([128, 'height:16px;min-height:16px;max-height:100%'])]
+    #[TestWith([128, 'height:8px;min-height:1em;max-height:100%'])]
+    #[TestWith([128, 'font-size:8px;height:1rem;min-height:2em;max-height:100%'])]
+    #[TestWith([128, 'height:100%;min-height:16px;max-height:12pt'])]
+    #[TestWith([128, 'height:100%;min-height:1rem;max-height:12px'])]
+    #[TestWith([128, 'height:16px;min-height:16px;max-height:100vh'])]
     public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes, string $heightRule = 'height:16px'): void
     {
         $rules = $children = '';
@@ -349,9 +355,9 @@ final class NamedPageCssTest extends TestCase
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
         $resolver = new FirstPageResolver($styles);
         $basis = new HeightResolver(Length::VIEWPORT_HEIGHT, $styles->firstPageHeight(...));
-        [$root] = $resolver->firstPageContext($document->documentElement, $basis);
-        [$body] = $resolver->firstPageContext($document->body, $root);
-        [$height] = $resolver->firstPageContext($document->querySelector('section'), $body);
+        [$root, $font] = $resolver->firstPageContext($document->documentElement, $basis);
+        [$body, $font] = $resolver->firstPageContext($document->body, $root, $font);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), $body, $font);
         self::assertSame(4, $height('')->height);
         self::assertSame(0, $height('Cover0')->height);
         $calls = 0;
@@ -375,6 +381,14 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['height:0%;min-height:50%', [60, 60, 80, 60, 40], 3])]
     #[TestWith(['height:100px;max-height:0%;min-height:50%', [60, 60, 80, 60, 40], 3])]
     #[TestWith(['height:100px;min-height:0%;max-height:50%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:16px;min-height:10px;max-height:10%', [12, 12, 16, 12, 10], 3])]
+    #[TestWith(['height:10%;min-height:10px;max-height:16px', [12, 12, 16, 12, 10], 3])]
+    #[TestWith(['height:10vw;min-height:10vw;max-height:100%', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10vmin;min-height:10vw;max-height:100%', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10vh;min-height:10vw;max-height:100%', [12, 16, 16, 12, 12], 5])]
+    #[TestWith(['height:100%;min-height:12.5vw;max-height:12.50vi', [15, 20, 15, 10, 15], 3])]
+    #[TestWith(['height:100%;min-height:10vw;max-height:5vw', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10%;min-height:20%;max-height:10vw', [24, 24, 32, 24, 16], 3])]
     #[TestWith(['height:10vh', [12, 12, 16, 12, 8], 3])]
     #[TestWith(['height:10vw;border-top-width:calc(5vh)', [12, 16, 12, 8, 12], 3])]
     #[TestWith(['height:10vmin', [12, 12, 12, 8, 8], 5])]

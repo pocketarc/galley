@@ -150,7 +150,8 @@ final class FirstPageResolver
         Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null,
     ): array {
         $style = $this->styles->elementStyle($element);
-        $font = $inherited?->child($style, $this->styles->rootFont) ?? $this->styles->rootFont;
+        $root = $this->styles->rootFont;
+        $font = $inherited?->child($style, $root) ?? $root;
         if (!$this->styles->isBlock($element)) {
             return [$parent, $font];
         }
@@ -160,16 +161,26 @@ final class FirstPageResolver
         }
         $minimum = $style['min-height'][1] ?? null;
         $maximum = $style['max-height'][1] ?? null;
-        $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
-        $needsParent = $minimum?->isPercentage() && !$minimum->isZero();
-        if ($height->isZero() || $zeroLimit) {
+        if ($parent === null) {
+            $minimum = $minimum?->isPercentage() ? null : $minimum;
+            $maximum = $maximum?->isPercentage() ? null : $maximum;
+        }
+        // If either height or max-height never exceeds min-height, the other cannot affect the used height.
+        $useMinimum = $height->isZero() || $maximum?->isZero();
+        if (!$useMinimum && $minimum !== null && !$minimum->isZero()) {
+            $useMinimum = $height->alwaysAtMost($minimum, $font, $root)
+                || $maximum?->alwaysAtMost($minimum, $font, $root);
+        }
+        if ($useMinimum) {
             if ($minimum === null || $minimum->isZero()) {
                 return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
             }
-            $style['height'] = [[], 0];
-            unset($style['max-height']);
+            $style['height'] = $style['min-height'];
+            unset($style['min-height'], $style['max-height']);
+            $needsParent = $minimum->isPercentage();
         } else {
-            $needsParent = $needsParent || $height->isPercentage() || $maximum?->isPercentage();
+            $needsParent = $height->isPercentage() || $maximum?->isPercentage()
+                || ($minimum?->isPercentage() && !$minimum->isZero());
         }
         if (!$needsParent) {
             $parent = null;

@@ -139,6 +139,19 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(128, 96, 0)], $pdf->papers);
     }
 
+    #[TestWith(['height:16px;min-height:16px;max-height:50%'])]
+    #[TestWith(['height:50%;min-height:16px;max-height:16px'])]
+    public function testTheSelectedSheetStillValidatesRedundantHeightConstraints(string $size): void
+    {
+        $css = self::SHEET.'@page Label {size:120px 101px} html, body {height:100%}'
+            .'section {'.$size.'} div {page:Label;height:100%}';
+        $html = '<style>'.$css.'</style><section><div></div></section>';
+        self::assertSame('Label', Flow::read($html, new Paper())->firstPageName);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
     public function testAnEmptyChildSkipsACoverWithAFractionalParentBorder(): void
     {
         $css = self::SHEET.'@page Cover:first {size:101px 60px}'

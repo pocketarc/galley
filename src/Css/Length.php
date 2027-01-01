@@ -151,6 +151,28 @@ final class Length
         };
     }
 
+    public function alwaysAtMost(self $other, ComputedFont $font, ComputedFont $root): bool
+    {
+        if ($this->isPercentage() || $other->isPercentage() || $this->usesViewport() || $other->usesViewport()) {
+            $ordered = $this->unit === $other->unit || ($this->usesViewport() && $other->usesViewport()
+                && ($this->unit === 'vmin' || $other->unit === 'vmax'));
+            if (!$ordered || $this->denominator !== $other->denominator || $this->sign < 0 || $other->sign < 0) {
+                return false;
+            }
+            $order = (strlen($this->whole) <=> strlen($other->whole))
+                ?: strcmp($this->whole, $other->whole)
+                ?: strcmp($this->fraction, $other->fraction);
+
+            return $order <= 0;
+        }
+
+        try {
+            return $font->pixels($this, $root) <= $font->pixels($other, $root);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
     public function viewportBasis(int $width, int $height): int
     {
         return match ($this->unit) {
