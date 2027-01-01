@@ -39,9 +39,9 @@ final class InlineBaselineTest extends PaginationTestCase
             if ($expected === null) {
                 try {
                     $this->pages('A<span>B</span>C', $css, '@page {margin:0}');
-                    self::fail('Unexpected `vertical-align` support. '.$value);
+                    self::fail('Galley should have rejected the vertical-align value '.$value);
                 } catch (InvalidArgumentException $error) {
-                    self::assertNotEmpty($error->getMessage());
+                    self::assertStringContainsString('Unsupported CSS declaration', $error->getMessage(), $value);
                 }
                 continue;
             }
@@ -58,12 +58,15 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertIsString($html);
         $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
         self::assertSame([[['A12B34C', 0, 28]], [['Next', 0, 22]]], $this->lines($pages));
+        $this->assertPdfPages('', $html, ['A12B34C', 'Next']);
         $first = $pages[0][0];
         self::assertSame([1 => 6, 3 => 0, 4 => -8, 6 => 0], $first->riseChanges);
         self::assertEquals([new Rectangle('000080', 12, 24, 24, 1)], $first->decorations()['underline']);
         self::assertEquals([new Rectangle('ffff00', 48, 21, 24, 20)], $first->decorations()['background']);
-        $taller = Flow::read(str_replace('77px', '78px', $html), new Paper());
+        $tallerHtml = str_replace('77px', '78px', $html);
+        $taller = Flow::read($tallerHtml, new Paper());
         self::assertSame([[['A12B34C', 0, 28], ['Next', 0, 68]]], $this->lines(iterator_to_array(TextLayout::pages($taller))));
+        $this->assertPdfPages('', $tallerHtml, ['A12B34CNext']);
     }
 
     public function testOneRuleUsesEachInlineElementsLineHeight(): void
@@ -86,6 +89,12 @@ final class InlineBaselineTest extends PaginationTestCase
     }
 
     #[TestWith(['first first'])]
+    #[TestWith(['calc(25% - 2px)last first'])]
+    #[TestWith(['25%baseline alphabetic'])]
+    #[TestWith(['25%super'])]
+    #[TestWith(['2pxlast'])]
+    #[TestWith(['firstbaseline'])]
+    #[TestWith(['calc(25% - 2px)lastbaseline'])]
     #[TestWith(['last 1em first'])]
     #[TestWith(['alphabetic baseline'])]
     #[TestWith(['inherit baseline'])]
@@ -96,12 +105,13 @@ final class InlineBaselineTest extends PaginationTestCase
     #[TestWith(['calc(10px + 1)'])]
     #[TestWith(['calc(10px / 0)'])]
     #[TestWith(['calc(10px +/**/.5em)'])]
-    #[TestWith(['calc(1% - 2px)'])]
-    #[TestWith(['calc(19200px + 1px)'])]
-    #[TestWith(['calc(-19200px - 1px)'])]
-    public function testInvalidVerticalAlignCombinations(string $value): void
+    #[TestWith(['calc(1% - 2px)', 'whole number of pixels'])]
+    #[TestWith(['calc(19200px + 1px)', 'calculated length must be between'])]
+    #[TestWith(['calc(-19200px - 1px)', 'calculated length must be between'])]
+    public function testInvalidVerticalAlignCombinations(string $value, string $message = 'Unsupported CSS declaration'): void
     {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
         Pdf::html('<span style="vertical-align:'.$value.'">X</span>');
     }
 
@@ -147,6 +157,12 @@ final class InlineBaselineTest extends PaginationTestCase
     }
 
     #[TestWith(['calc(25% - 2px)', 6])]
+    #[TestWith(['calc(25% - 2px) last', 6])]
+    #[TestWith(['calc(25% - 2px)last', 6])]
+    #[TestWith(['25% baseline', 8])]
+    #[TestWith(['25%baseline', 8])]
+    #[TestWith(['first -25%alphabetic', -8])]
+    #[TestWith(['baseline calc(25% - 2px)LAST', 6])]
     #[TestWith(['calc(-25% + 2px)', -6])]
     #[TestWith(['first calc(2 * 1ch / 3) alphabetic', 8])]
     #[TestWith(['CaLc(10vw - .5em) LAST', 10])]
@@ -183,14 +199,32 @@ final class InlineBaselineTest extends PaginationTestCase
         self::assertSame([0 => $outer, 1 => $inner, 2 => $outer, 3 => 0], $line->riseChanges);
     }
 
-    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(): void
+    #[TestWith([40, 54])]
+    #[TestWith([-40, 14])]
+    public function testTrimmingASpaceKeepsTheHeightOfAShiftedSpan(int $rise, int $baseline): void
+    {
+        $css = '@page {size:100px 60px; margin:0} p {text-align:right} span {vertical-align:'.$rise.'px}';
+        $style = '<style>'.$css.'</style>';
+        $empty = Pdf::html($style.'<p>A<span></span><br>B</p>')->output();
+        foreach ([' ', " \t  "] as $space) {
+            $body = '<p>A<span>'.$space.'</span><br>B</p>';
+            $pages = $this->pages($body, $css, '');
+            self::assertSame([[['A', 90.4, $baseline]], [['B', 90.4, 14]]], $this->lines($pages));
+            self::assertSame([], $pages[0][0]->riseChanges);
+            self::assertSame($empty, Pdf::html($style.$body)->output());
+        }
+    }
+
+    #[TestWith(['green', '008000'])]
+    #[TestWith(['navy', '000080'])]
+    public function testDecorationsStayWithTheBaselineOfTheElementThatStartedThem(string $color, string $hex): void
     {
         $css = 'p {font:20px Courier; text-decoration:underline navy}'
-            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline green}';
+            .'sup {font-size:inherit; vertical-align:5px; text-decoration:underline '.$color.'}';
         [[$line]] = $this->pages('<p>A<sup>B</sup>C</p>', $css, '@page {margin:0}');
         self::assertEquals([
             new Rectangle('000080', 0, 25, 36, 1),
-            new Rectangle('008000', 12, 20, 12, 1),
+            new Rectangle($hex, 12, 20, 12, 1),
         ], $line->decorations()['underline']);
     }
 
@@ -211,8 +245,9 @@ final class InlineBaselineTest extends PaginationTestCase
         $html = '<h1 style="text-transform:uppercase">m<sup lang="fr">a</sup></h1><p>b</p>';
         $pdf = Pdf::html($html)->output();
         self::assertStringContainsString('/Title <6d61>', $pdf);
-        self::assertStringContainsString('/XYZ 0 756.00 null', $pdf);
-        self::assertStringContainsString("/Span << /Lang (fr) >> BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
+        self::assertStringContainsString('/XYZ 36.00 756.00 null', $pdf);
+        self::assertStringContainsString('/Properties << /L1 << /Lang (fr) >> >>', $pdf);
+        self::assertStringContainsString("/Span /L1 BDC\n3.75 Ts /F2 9.75 Tf <41> Tj", $pdf);
         self::assertSame(1, substr_count($pdf, "0 Ts\n"));
     }
 

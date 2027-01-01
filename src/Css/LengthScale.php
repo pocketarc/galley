@@ -16,9 +16,13 @@ final readonly class LengthScale
     {
         $pieces = explode('.', $number, 2);
         $fraction = rtrim($pieces[1] ?? '', '0');
-        $digits = ltrim($pieces[0].$fraction, '0');
-        $value = $digits === '' ? 0 : filter_var($digits, FILTER_VALIDATE_INT);
-        if (!is_int($value) || ($divide && $value === 0) || strlen($fraction) >= strlen(sprintf('%d', PHP_INT_MAX))) {
+        $digits = ltrim($pieces[0].$fraction, '0') ?: '0';
+        $limit = strlen(sprintf('%d', PHP_INT_MAX));
+        if (strlen($fraction) >= $limit || strlen($digits) > $limit) {
+            return null;
+        }
+        [$value] = sscanf($digits, '%d');
+        if (!is_int($value) || sprintf('%d', $value) !== $digits || ($divide && $value === 0)) {
             return null;
         }
         $base = 10 ** strlen($fraction);
@@ -26,12 +30,12 @@ final readonly class LengthScale
         return $divide ? $this->multiply($base, $value, $negative) : $this->multiply($value, $base, $negative);
     }
 
-    public function multiply(int $top, int $bottom, bool $negative = false): ?self
+    private function multiply(int $top, int $bottom, bool $negative): ?self
     {
         if ($this->numerator === 0 || $top === 0) {
             return new self(0);
         }
-        // Cancel common factors before multiplication to prevent intermediate overflow when the final result fits in an integer.
+        // Cancel common factors before multiplying to avoid intermediate overflow when the reduced fraction fits in an integer.
         $common = self::gcd($top, $bottom);
         $top = intdiv($top, $common);
         $bottom = intdiv($bottom, $common);

@@ -14,7 +14,9 @@ use PocketArc\Galley\Paper;
 final class MarginLayout
 {
     private const string WIDTH_ERROR = 'The text in the page margin must fit on one line. The page margin box must fit within the available width.';
-    private const string HEIGHT_ERROR = 'The text and its page margin box must both fit within the available height.';
+    private const string LABEL_LENGTH_ERROR = 'The text in the page margin must fit on one line. The complete label exceeds the %d-character limit.';
+    private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
+        .' Any label must fit within the height of the box\'s content area.';
 
     private array $breakers = [];
 
@@ -23,25 +25,25 @@ final class MarginLayout
         private readonly ?RunningStrings $strings = null,
     ) {}
 
-    public function lines(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function lines(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->items($paper, $boxes, $page, $pages, $counters) as $item) {
+        foreach ($this->items($paper, $boxes, $counters) as $item) {
             if ($item instanceof TextLine) {
                 yield $item;
             }
         }
     }
 
-    public function items(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function items(Paper $paper, array $boxes, array $counters): Generator
     {
-        foreach ($this->layers($paper, $boxes, $page, $pages, $counters) as [, $items]) {
+        foreach ($this->layers($paper, $boxes, $counters) as [, $items]) {
             foreach ($items as $item) {
                 yield $item;
             }
         }
     }
 
-    public function layers(Paper $paper, array $boxes, int $page, int $pages, array $counters = []): Generator
+    public function layers(Paper $paper, array $boxes, array $counters): Generator
     {
         $rows = [
             'top' => [0, $paper->marginTopPx],
@@ -63,9 +65,10 @@ final class MarginLayout
             $key = implode(':', [$font->value, $size, $box['line-height'], $word, $letter]);
             $breaker = $this->breakers[$key] ??= new LineBreaker($font, $size, $box['line-height'], $word, $letter);
             // A word can span several strings and counter values.
-            $original = $box['content']->text($page, $pages, $counters, $this->strings,
-                $breaker->maxCharactersPerLine($paper->widthPx) + 2)
-                ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
+            $content = $box['content'];
+            $limit = $content->stringNames === [] ? PHP_INT_MAX : $breaker->maxMarginCharacters($paper->widthPx);
+            $original = $content->text($counters, $this->strings, $limit)
+                ?? throw new InvalidArgumentException(sprintf(self::LABEL_LENGTH_ERROR, $limit));
             $run = new TextRun($original, $box['text-transform'], $box['color'] ?? Color::BLACK);
             $text = $run->display('', $this->language);
             [$edge, $position] = explode('-', $name);
@@ -80,8 +83,8 @@ final class MarginLayout
             $advance = $breaker->advanceIfFits($text, $paper->widthPx * 1000)
                 ?? throw new InvalidArgumentException(self::WIDTH_ERROR);
             $advances[$name] = max(0, $advance);
-            // A percentage contributes zero to the intrinsic width, so use only the fixed part of the indent when dividing space between labels.
-            $indent = $box['text-align']->indent?->offsets($box['text-indent'], true, false)[0] ?? 0;
+            // Percentage indents count as zero during intrinsic sizing because the final box width is still unknown.
+            $indent = $box['text-align']->indent?->labelOffset() ?? 0;
             $measured = $text === '' ? 0 : max(0, $advances[$name] + $indent * 1000);
             $x = self::dimension($box, 'width', $width, $insets[$name], $measured);
             $y = self::dimension($box, 'height', $height, $insets[$name], $text === '' ? 0 : $box['line-height'] * 1000);
@@ -100,7 +103,7 @@ final class MarginLayout
                     color: $run->color, wordSpacingPx: str_contains($text, ' ') ? $word : 0,
                     letterSpacingPx: strlen($text) > 1 ? $letter : 0, original: $text === $original ? null : $original,
                     font: $font, baselineOffsetPx: $breaker->baseline,
-                    decorationChanges: $box['decorations'] === [] ? [] : [0 => $box['decorations']]);
+                    decorationChanges: $box['decorations'] === null ? [] : [0 => $box['decorations']]);
             }
         }
 
@@ -147,15 +150,8 @@ final class MarginLayout
                     throw new InvalidArgumentException(self::HEIGHT_ERROR);
                 }
                 $content = $numerator - ($insetLeft + $insetRight) * $scale;
-                $indent = $box['text-indent'];
-                $rule = $box['text-align']->indent;
-                if ($rule !== null) {
-                    if ($rule->length->hasPercentage) {
-                        $indent = $rule->length->withPercentages($indent, $content, $scale);
-                    }
-                    $indent = $rule->offsets($indent, true, false)[0];
-                }
-                $remaining = ($content - $indent * $scale) * 1000 - $advances[$name] * $scale;
+                $indent = $box['text-align']->indent?->labelOffset($content, $scale) ?? 0;
+                $remaining = $content * 1000 - ($advances[$name] + $indent * 1000) * $scale;
                 if ($remaining < 0) {
                     throw new InvalidArgumentException(self::WIDTH_ERROR);
                 }

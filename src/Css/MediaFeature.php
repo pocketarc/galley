@@ -116,14 +116,13 @@ final readonly class MediaFeature
             return AspectRatio::compare($paper, $value)
                 ?? throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
-        $signed = str_starts_with($value, '-') || str_starts_with($value, '+');
         if (($name !== 'width' && $name !== 'height')
-            || ($limit = Length::parse($signed ? substr($value, 1) : $value)?->resolve(font: $font)) === null) {
+            || ($limit = Length::parse($value, signed: true)) === null) {
             throw new InvalidArgumentException("Unsupported CSS media query: {$term}.");
         }
         $actual = $name === 'width' ? $paper->widthPx : $paper->heightPx;
 
-        return $actual <=> (str_starts_with($value, '-') ? -$limit : $limit);
+        return $actual <=> $limit->resolve(font: $font);
     }
 
     private static function matches(int $comparison, string $operator): bool

@@ -7,14 +7,13 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
-use PHPUnit\Framework\TestCase;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Outline;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
-final class MarginBoxOutlineTest extends TestCase
+final class MarginBoxOutlineTest extends PaginationTestCase
 {
     public function testTheLabelUsesItsOwnFontForCalculatedOutlines(): void
     {
@@ -55,6 +54,7 @@ final class MarginBoxOutlineTest extends TestCase
         $rule = 'font:20px Times;outline:6px solid navy;'.$css;
         if (!$supported) {
             $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage('page margin box');
         }
         $flow = Flow::read('<style>@page {@top-left {content:"A";'.$rule.'}}</style>X', new Paper());
         if (!$supported) {
@@ -71,23 +71,28 @@ final class MarginBoxOutlineTest extends TestCase
         self::assertIsString($html);
         $pdf = Pdf::html($html);
         self::assertCount(2, $pdf->papers);
-        preg_match_all('/^stream\n(.*?)endstream/ms', $pdf->output(), $streams);
+        $bytes = $pdf->output();
+        self::assertSame(['Document', 'P', 'P'], $this->structure($bytes, [1, 1]));
+        preg_match_all('/^stream\n(.*?)endstream/ms', $bytes, $streams);
         foreach (['North', 'South'] as $i => $body) {
             $stream = $streams[1][$i];
+            $page = 'P'.($i + 1);
+            preg_match_all('/<([0-9a-f]*)>\s+Tj\b/i', $stream, $text);
+            self::assertSame([$body, 'Orders', $page], array_map(hex2bin(...), $text[1]));
             self::assertSame(1, substr_count($stream, '/MCID '));
             self::assertSame(2, substr_count($stream, '/Type /Pagination'));
             self::assertSame(4, substr_count($stream, '/Artifact BMC'));
             self::assertSame(13, substr_count($stream, ' re f'));
             self::assertStringContainsString('15.00 46.50 Tm <'.bin2hex($body).'> Tj', $stream);
             self::assertStringContainsString('48.00 70.50 Tm <'.bin2hex('Orders').'> Tj', $stream);
-            self::assertStringContainsString('66.00 10.50 Tm <'.bin2hex('P'.($i + 1)).'> Tj', $stream);
+            self::assertStringContainsString('66.00 10.50 Tm <'.bin2hex($page).'> Tj', $stream);
             self::assertStringContainsString('34.500 85.500 81.000 1.500 re f', $stream);
             self::assertStringContainsString('51.000 4.500 48.000 1.500 re f', $stream);
             self::assertStringContainsString('48.000 1.500 54.000 1.500 re f', $stream);
         }
         $plain = Pdf::html(str_replace(['outline: 2px solid navy;', 'outline: 6px double maroon;'], '', $html));
         self::assertEquals($plain->papers, $pdf->papers);
-        preg_match_all('/^.* Tj$/m', $pdf->output(), $outlined);
+        preg_match_all('/^.* Tj$/m', $bytes, $outlined);
         preg_match_all('/^.* Tj$/m', $plain->output(), $original);
         self::assertSame($original, $outlined);
     }
@@ -128,7 +133,8 @@ final class MarginBoxOutlineTest extends TestCase
             .' border:2px solid; outline:1px double navy; outline-offset:2px}}</style>X';
         $flow = Flow::read($html, new Paper());
         $layout = new MarginLayout(null);
-        $items = iterator_to_array($layout->items($flow->paper, $flow->marginsFor('', 0)['boxes'], 1, 1));
+        $boxes = $flow->marginsFor('', 0)['boxes'];
+        $items = iterator_to_array($layout->items($flow->paper, $boxes, ['page' => 1, 'pages' => 1]));
         self::assertEquals(new Outline(51.5, 10.5, 48, 20, '000080', 1, 2, 'double'), array_pop($items));
         self::assertStringContainsString('36.875 68.625 39.500 0.250 re f', Pdf::html($html)->output());
     }
