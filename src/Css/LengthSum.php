@@ -187,29 +187,46 @@ final readonly class LengthSum
 
     public function forBorderSelection(ComputedFont $font, ComputedFont $root): self
     {
-        if (!$this->usesViewport()) {
+        $totals = $this->viewportTotals();
+        if ($totals === null) {
             return $this;
         }
-        $totals = $terms = [];
+        $terms = [];
         $fixed = $this->fixedPx;
+        foreach ($this->terms as [$sign, $term]) {
+            if ($term->usesViewport()) {
+                $terms[] = [$sign, $term];
+            } elseif (!$term->isZero()) {
+                try {
+                    $fixed += $sign * $font->pixels($term, $root);
+                } catch (InvalidArgumentException) {
+                    return $this;
+                }
+            }
+        }
+        if ($totals === []) {
+            return new self([], max(0, $fixed));
+        }
+
+        return self::withinViewportRange($fixed, $totals, null, 0) ? self::zero() : new self($terms, $fixed, $totals);
+    }
+
+    private function viewportTotals(): ?array
+    {
+        $totals = [];
         foreach ($this->terms as [$sign, $term]) {
             $viewport = $term->viewportTerm();
             if ($viewport === null) {
-                if (!$term->isZero()) {
-                    try {
-                        $fixed += $sign * $font->pixels($term, $root);
-                    } catch (InvalidArgumentException) {
-                        return $this;
-                    }
-                }
                 continue;
             }
             [$unit, $scale] = $viewport;
             $total = $totals[$unit] ?? new LengthScale(0);
             if ($scale === null || ($totals[$unit] = $total->plus($scale, $sign)) === null) {
-                return $this;
+                return null;
             }
-            $terms[] = [$sign, $term];
+        }
+        if ($totals === []) {
+            return null;
         }
 
         // 1vmin + 1vmax equals 1vw + 1vh in either orientation.
@@ -217,18 +234,13 @@ final readonly class LengthSum
             foreach (['vw', 'vh'] as $unit) {
                 $totals[$unit] = $totals['vmin']->plus($totals[$unit] ?? new LengthScale(0), 1);
                 if ($totals[$unit] === null) {
-                    return $this;
+                    return null;
                 }
             }
             unset($totals['vmin'], $totals['vmax']);
         }
 
-        $totals = array_filter($totals, static fn (LengthScale $scale) => $scale->numerator !== 0);
-        if ($totals === []) {
-            return new self([], max(0, $fixed));
-        }
-
-        return self::alwaysNonpositive($fixed, $totals) ? self::zero() : new self($terms, $fixed, $totals);
+        return array_filter($totals, static fn (LengthScale $scale) => $scale->numerator !== 0);
     }
 
     public function viewportFraction(Paper $paper): ?LengthScale
@@ -254,13 +266,21 @@ final readonly class LengthSum
         return $sum;
     }
 
-    private static function alwaysNonpositive(int $fixed, array $totals): bool
+    public function withinPixelLimit(int $fixed): bool
+    {
+        $totals = $this->viewportTotals();
+
+        return $totals !== null && self::withinViewportRange($fixed, $totals, -Length::MAX_PIXELS, Length::MAX_PIXELS);
+    }
+
+    private static function withinViewportRange(int $fixed, array $totals, ?int $minimum, int $maximum): bool
     {
         // The sum peaks at a corner because it's linear on either side of the diagonal where width equals height.
         $limit = Paper::MAX_DIMENSION_PX;
         foreach ([[1, 1], [1, $limit], [$limit, 1], [$limit, $limit]] as [$width, $height]) {
             $sum = self::viewportSum($fixed, $totals, $width, $height);
-            if ($sum === null || ($sum->sign > 0 && $sum->numerator !== 0)) {
+            if ($sum === null || $sum->sign * $sum->numerator > $maximum * $sum->denominator
+                || ($minimum !== null && $sum->sign * $sum->numerator < $minimum * $sum->denominator)) {
                 return false;
             }
         }

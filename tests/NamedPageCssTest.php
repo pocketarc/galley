@@ -13,9 +13,9 @@ use PocketArc\Galley\Css\FirstPageHeight;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
-use PocketArc\Galley\Html\BorderValidator;
 use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\HeightResolver;
+use PocketArc\Galley\Html\ViewportValidator;
 use PocketArc\Galley\Paper;
 use WeakMap;
 use WeakReference;
@@ -337,7 +337,7 @@ final class NamedPageCssTest extends TestCase
                 ++$calls[$name];
 
                 return $height->upperBound($name);
-            }, $height->borderValidators);
+            }, $height->viewportValidators);
             [$height] = $resolver->firstPageContext($block, $parent);
             $heights[] = $height;
         }
@@ -437,7 +437,7 @@ final class NamedPageCssTest extends TestCase
         };
         $validator = null;
         for ($i = 0; $i < 128; ++$i) {
-            $validator = BorderValidator::extend($validator, 'width'.($i % $distinct), $sheetKey, $check);
+            $validator = ViewportValidator::extend($validator, 'width'.($i % $distinct), $sheetKey, $check);
         }
         for ($i = 0; $i < 64; ++$i) {
             $validator('Cover'.$i);
@@ -448,6 +448,8 @@ final class NamedPageCssTest extends TestCase
     }
 
     #[TestWith(['', 'font-size'])]
+    #[TestWith([' - 1em', 'font-size'])]
+    #[TestWith([' - 1lh', 'line-height'])]
     #[TestWith([' + 1em - 1em', 'line-height'])]
     #[TestWith([' + 1ic - 1ic', 'line-height'])]
     #[TestWith([' + 1lh - 1lh', 'font-size'])]
@@ -475,7 +477,7 @@ final class NamedPageCssTest extends TestCase
             [$height, $font] = $resolver->firstPageContext($block, $height, $font);
             $bounds = $height->upperBound('Cover0');
             self::assertSame(2, $bounds->height);
-            $validators[] = $height->borderValidators[Length::VIEWPORT_HEIGHT];
+            $validators[] = $height->viewportValidators['box'][Length::VIEWPORT_HEIGHT];
         }
         self::assertCount(1, array_unique(array_map(spl_object_id(...), $validators)));
         $child = $document->querySelector('p');
@@ -492,6 +494,7 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['font-size:10px', 'font-size:11px', '0.5em - 0.5em', 16])]
     #[TestWith(['line-height:10px', 'line-height:11px', '0.5lh - 0.5lh', 16])]
     #[TestWith(['font-size:10px', 'font-size:11px', '-19190px - 1em', 16, 'between -19200 and 19200'])]
+    #[TestWith(['font-size:10px', 'font-size:11px', '-19090px - 1em - 100vh', 16, 'between -19200 and 19200'])]
     public function testBorderChecksDependOnTheFontMetricsUsedByTheTerms(
         string $outer, string $inner, string $length, int $expected = 11, string $message = 'whole number of pixels',
     ): void {
@@ -503,7 +506,7 @@ final class NamedPageCssTest extends TestCase
         [$parent, $font] = $resolver->firstPageContext($document->querySelector('section'), null, $styles->rootFont);
         [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent, $font);
         self::assertSame($expected, $parent('')->height);
-        self::assertNotSame($parent->borderValidators, $height->borderValidators);
+        self::assertNotSame($parent->viewportValidators['box'], $height->viewportValidators['box']);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage($message);
         $height('');

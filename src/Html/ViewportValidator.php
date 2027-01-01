@@ -8,7 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use WeakMap;
 
-final readonly class BorderValidator
+final readonly class ViewportValidator
 {
     private WeakMap $results;
 

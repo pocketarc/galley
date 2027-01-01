@@ -15,6 +15,87 @@ final class FirstPageSelectionTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:120px 100px; margin:0}';
 
+    #[TestWith(['height:50%'])]
+    #[TestWith(['height:50%;max-height:0'])]
+    #[TestWith(['height:8px;min-height:50%'])]
+    #[TestWith(['min-height:50%'])]
+    #[TestWith(['max-height:50%'])]
+    public function testAnAutoHeightWrapperKeepsTheAncestorsPercentageChecks(string $size): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} main {height:10vw} section {'.$size.'}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><main><section><aside><div></div></aside></section></main>A';
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
+    #[TestWith(['height:5vw'])]
+    #[TestWith(['height:5vw;max-height:0'])]
+    #[TestWith(['height:12px;min-height:5vw'])]
+    #[TestWith(['min-height:5vi'])]
+    #[TestWith(['max-height:5vw'])]
+    #[TestWith(['height:12px;box-sizing:border-box;padding-top:5vw'])]
+    #[TestWith(['height:12px;padding-inline-end:5vw'])]
+    #[TestWith(['margin-inline-start:5vw'])]
+    #[TestWith(['width:15vw'])]
+    public function testAChildBorderCanOnlySelectACoverWithValidAncestorLengths(string $style): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} section {'.$style.'}';
+        foreach (['', 'max-height:100%;'] as $limit) {
+            foreach (['<div></div>', '<main><div></div></main>'] as $body) {
+                $html = '<style>'.$css.'div {page:Cover;'.$limit.'border-top:solid calc(12px - 10vw)}'
+                    .'</style><section>'.$body.'</section>A';
+                self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+                self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+            }
+        }
+    }
+
+    #[TestWith(['padding-left:5vw'])]
+    #[TestWith(['padding-inline-end:5vw'])]
+    #[TestWith(['padding-inline:0 5vi'])]
+    #[TestWith(['margin-inline-start:5vw'])]
+    #[TestWith(['max-width:15vw'])]
+    #[TestWith(['inline-size:15vw'])]
+    #[TestWith(['outline:solid calc(5vw - 6px)'])]
+    #[TestWith(['overflow-clip-margin:5vw'])]
+    #[TestWith(['text-indent:5vw'])]
+    #[TestWith(['letter-spacing:calc(5vw - 6px)'])]
+    public function testViewportLengthsMustResolveWhenABorderGivesTheBlockARow(string $spacing): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px}';
+        foreach (['div' => '<div></div>A', 'div::before' => '<div>A</div>'] as $selector => $body) {
+            $generated = $selector === 'div' ? '' : 'content:"";display:block;';
+            $html = '<style>'.$css.$selector.' {'.$generated.'page:Cover;border-top:solid calc(12px - 10vw);'
+                .$spacing.'}</style>'.$body;
+            self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith(['padding-left:5vw', 'padding-left:10vw'])]
+    #[TestWith(['padding-inline-end:5vi', 'padding-right:10vw'])]
+    #[TestWith(['max-inline-size:15vw', 'max-width:20vw'])]
+    #[TestWith(['line-height:11px;vertical-align:calc(10vw + 50%)', 'line-height:12px;vertical-align:calc(10vw + 50%)'])]
+    public function testARequiredCoverValidatesTheInlineLengthsOfBothSiblings(string $first, string $second): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} section {height:10px}'
+            .'span {display:block;page:Cover;border-top:solid calc(12px - 10vw)}';
+        $html = '<style>'.$css.'</style><section><span style="'.$first.'"></span><span style="'.$second.'"></span></section>';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Flow::read($html, new Paper());
+    }
+
+    public function testDifferentBorderWidthsCanShareATermCheckWithoutSharingARow(): void
+    {
+        $css = self::SHEET.'@page Cover {size:100px} section {height:12px}'
+            .'div {page:Cover;border-top:solid calc(50vh - 50vh + 1em - 10px)}';
+        $html = '<style>'.$css.'</style><section><div style="font-size:10px"></div><div style="font-size:11px"></div></section>';
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(100, 100, 0)], Pdf::html($html)->papers);
+    }
+
     #[TestWith(['height:100%'])]
     #[TestWith(['min-height:50%'])]
     #[TestWith(['height:1px;max-height:50%'])]
