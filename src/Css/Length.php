@@ -93,12 +93,12 @@ final class Length
             ], true) => $unit,
             $unitless && $unit === '' => 'number',
             $percentage && $unit === '%' => '%',
-            $viewport => self::normalizeViewportUnit($unit),
+            $viewport => self::viewportUnit($unit),
             default => null,
         };
     }
 
-    private static function normalizeViewportUnit(string $unit): ?string
+    private static function viewportUnit(string $unit): ?string
     {
         // Galley uses a fixed print viewport and horizontal writing mode.
         return match ($unit) {
@@ -132,30 +132,10 @@ final class Length
 
     public function usesViewport(): bool
     {
-        return $this->viewportUnit() !== null;
+        return !$this->isZero() && str_starts_with($this->unit, 'v');
     }
 
-    public function viewportUnit(): ?string
-    {
-        return !$this->isZero() && str_starts_with($this->unit, 'v') ? $this->unit : null;
-    }
-
-    public function viewportBorderChanged(Paper $first, Paper $second): bool
-    {
-        if (!$this->usesViewport()) {
-            return false;
-        }
-        $dx = ($first->borderLeftPx + $first->borderRightPx) - ($second->borderLeftPx + $second->borderRightPx);
-        $dy = ($first->borderTopPx + $first->borderBottomPx) - ($second->borderTopPx + $second->borderBottomPx);
-        $before = $this->viewportBasis($first->printableWidthPx, $first->printableHeightPx);
-        $after = $this->viewportBasis($second->printableWidthPx, $second->printableHeightPx);
-
-        return $before !== $after
-            && ($before !== $this->viewportBasis($first->printableWidthPx + $dx, $first->printableHeightPx + $dy)
-                || $after !== $this->viewportBasis($second->printableWidthPx - $dx, $second->printableHeightPx - $dy));
-    }
-
-    private function viewportBasis(int $width, int $height): int
+    public function viewportBasis(int $width, int $height): int
     {
         return match ($this->unit) {
             'vw' => $width,
