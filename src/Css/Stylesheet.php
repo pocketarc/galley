@@ -68,7 +68,6 @@ final class Stylesheet
     private array $pageStyles = [];
     private array $papers = [];
     private array $heightKeys = [];
-    private array $remainingPages = [];
     private readonly WeakMap $fixedHeights;
     private readonly WeakMap $percentageRows;
     private SplObjectStorage $styles;
@@ -783,53 +782,31 @@ final class Stylesheet
 
     private function heightKey(string $name): stdClass
     {
-        if (!isset($this->pageRules[$name])) {
-            $name = '';
-        }
-        $entry = $this->heightKeys[$name] ?? null;
+        $key = 'error:'.$name;
+        $entry = $this->heightKeys[$key] ?? null;
         if ($entry === null) {
             try {
                 $paper = $this->paperFor($name, 0);
-                $size = [$paper->printableWidthPx, $paper->printableHeightPx];
-                $entry = array_find($this->heightKeys, static fn (array $item) => $item[0] === $size)
-                    ?? [$size, new stdClass()];
+                $key = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
+                $entry = $this->heightKeys[$key] ?? new stdClass();
             } catch (InvalidArgumentException $error) {
-                $entry = [null, $error];
+                $entry = $error;
             }
-            // Each cached page size can retain an entire chain of ancestor heights.
+        }
+
+        // Each cached page size can retain an entire chain of ancestor heights.
+        if (array_key_last($this->heightKeys) !== $key) {
+            unset($this->heightKeys[$key]);
             if (count($this->heightKeys) >= self::HEIGHT_CACHE_LIMIT) {
                 unset($this->heightKeys[array_key_first($this->heightKeys)]);
             }
-            $this->heightKeys[$name] = $entry;
-        } elseif (array_key_last($this->heightKeys) !== $name) {
-            unset($this->heightKeys[$name]);
-            $this->heightKeys[$name] = $entry;
+            $this->heightKeys[$key] = $entry;
         }
-        if ($entry[1] instanceof InvalidArgumentException) {
-            throw $entry[1];
+        if ($entry instanceof InvalidArgumentException) {
+            throw $entry;
         }
 
-        return $entry[1];
-    }
-
-    public function finishPageCandidate(string $name, ?string $firstPage): void
-    {
-        if ($name === '' || $name === $firstPage || !isset($this->pageRules[$name])) {
-            return;
-        }
-        $pass = $firstPage === null ? 0 : 1;
-        if (!isset($this->remainingPages[$pass])) {
-            $this->remainingPages[$pass] = [];
-            foreach ($this->layoutStyles() as $style) {
-                $page = $style['page'][1] ?? null;
-                if ($page !== null && isset($this->pageRules[$page])) {
-                    $this->remainingPages[$pass][$page] = ($this->remainingPages[$pass][$page] ?? 0) + 1;
-                }
-            }
-        }
-        if (--$this->remainingPages[$pass][$name] === 0) {
-            unset($this->remainingPages[$pass][$name], $this->heightKeys[$name]);
-        }
+        return $entry;
     }
 
     public function firstPageContext(

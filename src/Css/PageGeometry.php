@@ -48,13 +48,13 @@ final readonly class PageGeometry
         return max(0, $this->paper->printableHeightPx + $this->blockDifference($other));
     }
 
-    public function projectionKey(self $other): array
+    public function projectionKey(self $other): string
     {
-        return [
+        return implode(':', [
             $this->paper->printableWidthPx, $this->paper->printableHeightPx,
             $other->paper->printableWidthPx, $other->paper->printableHeightPx,
             $this->inlineDifference($other), $this->blockDifference($other),
-        ];
+        ]);
     }
 
     public function withBordersFrom(Length $length, int $pixels, self $other): int|LengthScale

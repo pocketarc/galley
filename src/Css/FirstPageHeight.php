@@ -9,6 +9,8 @@ use WeakMap;
 
 final readonly class FirstPageHeight
 {
+    private const int PROJECTION_LIMIT = 8;
+
     private ?WeakMap $projections;
 
     public function __construct(
@@ -78,25 +80,33 @@ final readonly class FirstPageHeight
         return max(0, self::pixels($height) - self::pixels($inset));
     }
 
-    private function heightWithBordersFrom(self $other, PageGeometry $page, PageGeometry $replacement): int|float|LengthScale
+    private function heightWithBordersFrom(
+        self $other, PageGeometry $page, PageGeometry $replacement, ?string $key = null,
+    ): int|float|LengthScale
     {
         if ($this->projections === null) {
             return $this->height;
         }
-        $cached = $this->projections[$other] ?? null;
-        if ($cached !== null && (($cached[0] === $page && $cached[1] === $replacement)
-            || $cached[0]->projectionKey($cached[1]) === $page->projectionKey($replacement))) {
-            return $cached[2];
+        $key ??= $page->projectionKey($replacement);
+        $cached = $this->projections[$other] ?? [];
+        if (isset($cached[$key])) {
+            return $cached[$key];
         }
         $height = $this->values === []
             ? $page->heightWithBordersFrom($replacement)
-            : $this->projectBlockHeight($other, $page, $replacement);
-        $this->projections[$other] = [$page, $replacement, $height];
+            : $this->projectBlockHeight($other, $page, $replacement, $key);
+        if (count($cached) >= self::PROJECTION_LIMIT) {
+            unset($cached[array_key_first($cached)]);
+        }
+        $cached[$key] = $height;
+        $this->projections[$other] = $cached;
 
         return $height;
     }
 
-    private function projectBlockHeight(self $other, PageGeometry $page, PageGeometry $replacement): int|float|LengthScale
+    private function projectBlockHeight(
+        self $other, PageGeometry $page, PageGeometry $replacement, string $key,
+    ): int|float|LengthScale
     {
         $basis = $this->parent?->height;
         $otherBasis = $other->parent?->height;
@@ -104,7 +114,7 @@ final readonly class FirstPageHeight
         $otherHeights = BlockHeight::resolvedHeights($other->values, $otherBasis);
         $binding = BlockHeight::bindingHeights($heights) + BlockHeight::bindingHeights($otherHeights);
         $before = $heights[BlockHeight::heightProperty($heights)];
-        $projected = $this->parent?->heightWithBordersFrom($other->parent, $page, $replacement);
+        $projected = $this->parent?->heightWithBordersFrom($other->parent, $page, $replacement, $key);
         foreach ($heights as $name => $pixels) {
             if (isset($this->viewportLengths[$name])) {
                 $heights[$name] = $page->withBordersFrom($this->viewportLengths[$name], $pixels, $replacement);

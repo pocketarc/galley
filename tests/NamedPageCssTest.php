@@ -324,6 +324,37 @@ final class NamedPageCssTest extends TestCase
         }
     }
 
+    #[TestWith([1])]
+    #[TestWith([3])]
+    public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes): void
+    {
+        $rules = $children = '';
+        for ($i = 0; $i < 128; ++$i) {
+            $rules .= '@page Cover'.$i.' {size:160px '.(100 + $i % $sizes).'px}';
+            $children .= '<p style="page:Cover'.$i.'"></p>';
+        }
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$rules
+            .'section {height:16px;box-sizing:border-box;padding-block:5vw;border-top:solid calc(5vw - 10px)}'
+            .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
+            .$children.str_repeat('</div>', 32).'</section>');
+        $styles = new Stylesheet($document, new Paper(120, 100, 0));
+        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        $calls = 0;
+        foreach ($document->querySelectorAll('div') as $block) {
+            $parent = static function (string $name) use ($height, &$calls): FirstPageHeight {
+                ++$calls;
+
+                return $height($name);
+            };
+            [$height] = $styles->firstPageContext($block, $parent);
+        }
+        foreach ($document->querySelectorAll('p') as $child) {
+            $name = $styles->pageName($child);
+            self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: $name, firstPage: ''));
+        }
+        self::assertSame(32 * ($sizes + 1), $calls);
+    }
+
     #[TestWith([false])]
     #[TestWith([true])]
     public function testManyLivePageNamesKeepABoundedNumberOfAncestorHeights(bool $varySize): void
@@ -343,20 +374,12 @@ final class NamedPageCssTest extends TestCase
             [$height] = $styles->firstPageContext($block, $height);
         }
         $heights = new WeakMap();
-        $visit = static function () use ($styles, $height, $heights): void {
-            for ($i = 0; $i < 128; ++$i) {
-                $name = 'Cover'.$i;
-                $heights[$height($name)] = true;
-                $styles->finishPageCandidate($name, '');
-            }
-        };
-        $visit();
-        if ($varySize) {
-            self::assertLessThanOrEqual(8, count($heights));
-        } else {
-            self::assertCount(1, $heights);
+        foreach ($document->querySelectorAll('p') as $child) {
+            $heights[$height($styles->pageName($child))] = true;
+            self::assertLessThanOrEqual($varySize ? 8 : 1, count($heights));
         }
-        $visit();
+        self::assertCount($varySize ? 8 : 1, $heights);
+        unset($height);
         self::assertCount(0, $heights);
     }
 
@@ -375,28 +398,24 @@ final class NamedPageCssTest extends TestCase
         self::assertTrue($styles->reservesSpace($child, parentHeight: $height, pageName: 'Limited', firstPage: ''));
     }
 
-    #[TestWith([null])]
-    #[TestWith([''])]
-    #[TestWith(['B'])]
-    public function testTheLastBlockUsingAPageReleasesItsHeight(?string $firstPage): void
+    public function testUsingAnotherNameForASizeKeepsItsHeightInTheCache(): void
     {
-        $document = HTMLDocument::createFromString('<!doctype html><style>@page A {size:100px} @page B {size:120px}'
-            .'div {height:10vw} section {page:A} p {page:B} div::after {display:block;content:"";page:A}</style>'
-            .'<div><section></section><p></p><section hidden></section></div>');
+        $pages = '@page A {size:100px} @page B {size:120px} @page Alias {size:100px}';
+        for ($i = 0; $i < 7; ++$i) {
+            $pages .= '@page Other'.$i.' {size:'.(130 + 10 * $i).'px}';
+        }
+        $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages.'div {height:10vw}</style><div></div>');
         $styles = new Stylesheet($document, new Paper(140, 100, 0));
         [$height] = $styles->firstPageContext($document->querySelector('div'), null);
         $first = WeakReference::create($height('A'));
         $second = WeakReference::create($height('B'));
-        $styles->finishPageCandidate('A', $firstPage);
-        self::assertSame($first->get(), $height('A'));
-        $styles->finishPageCandidate('B', $firstPage);
-        if ($firstPage === 'B') {
-            self::assertSame($second->get(), $height('B'));
-        } else {
-            self::assertNull($second->get());
+        for ($i = 0; $i < 7; ++$i) {
+            self::assertSame($first->get(), $height('Alias'));
+            $height('Other'.$i);
         }
+        self::assertNull($second->get());
         self::assertSame(10, $first->get()?->height);
-        $styles->finishPageCandidate('A', $firstPage);
+        unset($height);
         self::assertNull($first->get());
     }
 
@@ -423,12 +442,48 @@ final class NamedPageCssTest extends TestCase
         foreach (array_reverse($pairs) as [$candidate, $other]) {
             self::assertFalse($candidate->rowDependsOnBorders($other, $page, $replacement));
         }
-        self::assertSame(2 * count($pairs), $calls);
+        $keyLookups = 2 * count($pairs);
+        self::assertSame(2 * count($pairs), $calls - $keyLookups);
 
         [$candidate, $other] = $pairs[0];
         $flexible = new PageGeometry($page->paper, static fn (int $width) => -$width, $fixed);
         $wider = new PageGeometry($replacement->paper, static fn (int $width) => 20 - $width, $fixed);
         self::assertTrue($candidate->rowDependsOnBorders($other, $flexible, $wider));
+    }
+
+    public function testNestedBlocksReuseAlternatingProjectionsOfTheSamePrintableSize(): void
+    {
+        $calls = 0;
+        $fixed = static function () use (&$calls): int {
+            ++$calls;
+
+            return 0;
+        };
+        $flexible = static function (int $width) use (&$calls): int {
+            ++$calls;
+
+            return 20 - $width;
+        };
+        $paper = new Paper(180, 100, 0, borderRightPx: 10, borderLeftPx: 10);
+        $pages = [new PageGeometry($paper, $fixed, $fixed), new PageGeometry($paper, $flexible, $fixed)];
+        $replacement = new PageGeometry(new Paper(120, 100, 0), $fixed, $fixed);
+        $candidate = new FirstPageHeight(4);
+        $other = new FirstPageHeight(6);
+        $style = ['height' => Length::parse('200%', percentage: true), 'box-sizing' => 'border-box'];
+        $viewport = ['padding-top' => Length::parse('5vw', viewport: true)];
+        $pairs = [];
+        for ($i = 0; $i < 32; ++$i) {
+            $candidate = FirstPageHeight::forBlock($style + ['padding-top' => 8], $candidate, $viewport, false);
+            $other = FirstPageHeight::forBlock($style + ['padding-top' => 6], $other, $viewport, false);
+            $pairs[] = [$candidate, $other];
+        }
+        foreach (array_reverse($pairs) as $index => [$candidate, $other]) {
+            self::assertFalse($candidate->rowDependsOnBorders($other, $pages[$index % 2], $replacement));
+        }
+        $keyLookups = 2 * count($pairs);
+        $forward = count($pairs) + count($pairs) - 1;
+        $reverse = count($pairs);
+        self::assertSame($forward + $reverse, $calls - $keyLookups);
     }
 
     public function testSpaceReservationUsesRawWinningLengthsBeforeViewportResolution(): void
