@@ -4,112 +4,52 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
-use Dom\Element;
-use Dom\Text;
-use PocketArc\Galley\Css\FirstLetter;
-use PocketArc\Galley\Css\GeneratedText;
-use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Css\TextSource;
 
-final readonly class ElementStrings
+final class ElementStrings
 {
-    public string $text;
-    public ?string $initial;
+    public readonly bool $needsText;
+    public readonly bool $needsInitial;
+    public int $order;
+    public ?string $language;
+    private InlineContent $content;
+    private int $start;
+    private int $end;
+    private int $initialStart;
+    private int $initialEnd;
+    private int $firstRun;
 
-    public function __construct(
-        public array $assignments,
-        Element $element,
-        Stylesheet $styles,
-        public bool $inline = false,
-        string $collapse = 'collapse',
-    ) {
-        $needsText = $needsInitial = false;
-        foreach ($assignments as [, $parts]) {
-            $needsText = $needsText || in_array(TextSource::Text, $parts, true);
-            $needsInitial = $needsInitial || in_array(TextSource::FirstLetter, $parts, true);
-        }
-        $text = '';
-        $languages = [];
-        $base = '';
-        if ($needsInitial) {
-            for ($parent = $element; $parent !== null; $parent = $parent->parentElement) {
-                if ($parent->hasAttribute('lang')) {
-                    $base = $parent->getAttribute('lang') ?? '';
-                    break;
-                }
-            }
-        }
-        if ($needsText || $needsInitial) {
-            self::append($element, $styles, $text, $languages, null, $needsInitial, $collapse);
-        }
-        $this->text = $needsText ? trim(preg_replace('/[ \r\n]+/', ' ', $text)) : '';
-        if ($needsInitial) {
-            $start = strspn($text, " \r");
-            $end = $start + strcspn($text, "\r\n", $start);
-            $this->initial = FirstLetter::from(str_replace("\r", ' ', substr($text, 0, $end)), $base, $languages);
-        } else {
-            $this->initial = null;
-        }
-    }
-
-    public static function originalText(Element $element, Stylesheet $styles, string $collapse): string
+    public static function end(): self
     {
-        $text = '';
-        $languages = [];
-        self::append($element, $styles, $text, $languages, null, false, $collapse, original: true);
-        $text = trim(preg_replace('/[ \r\n]+/', ' ', $text), ' ');
+        static $end = new self([]);
 
-        return str_replace(["\t", "\u{00a0}"], ' ', $text);
+        return $end;
     }
 
-    private static function append(
-        Element $parent,
-        Stylesheet $styles,
-        string &$text,
-        array &$languages,
-        ?Language $language,
-        bool $needsInitial,
-        string $collapse,
-        bool $original = false,
+    public function __construct(public readonly array $assignments)
+    {
+        $this->needsText = array_any($assignments, static fn (array $set) => in_array(TextSource::Text, $set[1], true));
+        $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
+    }
+
+    public function finish(
+        InlineContent $content, int $start, int $end, int $initialStart, int $initialEnd, int $firstRun,
     ): void {
-        $children = $needsInitial ? $styles->childNodes($parent) : $parent->childNodes;
-        foreach ($children as $node) {
-            if ($node instanceof Text) {
-                if ($original) {
-                    $value = str_replace(["\u{00ad}", "\u{200b}"], '', $node->data);
-                    $text .= match ($collapse) {
-                        'collapse' => strtr($value, "\t\r\n\f", '    '),
-                        'preserve-breaks' => strtr($value, "\t\r\f", '   '),
-                        default => strtr($value, " \r\f", "\t\t\t"),
-                    };
-                    continue;
-                }
-                if ($needsInitial) {
-                    $languages[strlen($text)] = $language;
-                }
-                if ($needsInitial && $collapse !== 'collapse' && str_contains($node->data, "\n")) {
-                    $lines = explode("\n", $node->data);
-                    $text .= implode("\n", array_map(static fn (string $line) => GeneratedText::normalize($line, true), $lines));
-                } else {
-                    $text .= GeneratedText::normalize($node->data, true);
-                }
-            } elseif ($node instanceof Element && !$styles->hidesSubtree($node)) {
-                if ($node->localName === 'br') {
-                    $text .= "\n";
-                } elseif (Markup::isInlineText($node->localName) || Markup::isContentBlock($node->localName)) {
-                    $block = $styles->isBlock($node);
-                    if ($block) {
-                        $text .= "\r";
-                    }
-                    $lang = $needsInitial ? $node->getAttribute('lang') : null;
-                    self::append($node, $styles, $text, $languages,
-                        $lang === null ? $language : new Language($lang), $needsInitial,
-                        $styles->whiteSpaceCollapse($node, $collapse), $original);
-                    if ($block) {
-                        $text .= "\r";
-                    }
-                }
-            }
-        }
+        $this->content = $content;
+        $this->start = $start;
+        $this->end = $end;
+        $this->initialStart = $initialStart;
+        $this->initialEnd = $initialEnd;
+        $this->firstRun = $firstRun;
+    }
+
+    public function text(): string
+    {
+        return $this->content->text($this->start, $this->end);
+    }
+
+    public function initial(): string
+    {
+        return $this->content->initial($this->initialStart, $this->initialEnd, $this->firstRun, $this->language);
     }
 }

@@ -7,6 +7,9 @@ namespace PocketArc\Galley\Tests;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\ComputedFont;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\TextLayout;
@@ -122,6 +125,18 @@ final class TextIndentTest extends TestCase
         self::assertSame(1, substr_count(Pdf::html($html)->output(), '/S /P '));
     }
 
+    public function testCoverCanBreakInsideTheFirstLineMeasuredOnAWiderSheet(): void
+    {
+        $html = '<style>@page {size:96px 25px;margin:0} @page :first {size:48px 100px}'
+            .'html {font-size:20px}</style>A<div style="break-inside:avoid">B'
+            .'<p style="text-indent:75% hanging">abcdefghij</p></div>';
+        $pages = iterator_to_array(TextLayout::pages(Flow::read($html, new Paper())));
+
+        self::assertSame([['A', 'B', 'abcd', 'e'], ['fg'], ['hi'], ['j']],
+            array_map(static fn (array $page) => array_column($page, 'text'), $pages));
+        self::assertSame([0, 0, 0, 36, 72, 72, 72], array_column(array_merge(...$pages), 'leftPx'));
+    }
+
     #[TestWith([Font::Courier, ['Wi', 'ii Wi', 'ii Wi', 'ii'], [12, 0, 0, 0], [0, 10, 10, 0], [29, 5, 5, 23]])]
     #[TestWith([Font::TimesRoman, ['Wi ii', 'Wi ii Wi', 'ii'], [12, 0, 0], [17.44, 0, 0], [20.72, 0, 29.44]])]
     public function testWrappingAndAlignmentUseTheSpaceAfterIndentation(
@@ -196,7 +211,57 @@ final class TextIndentTest extends TestCase
         self::assertSame(['', 'X'], array_column($this->lines($input), 'text'));
     }
 
+    #[TestWith(['<div style="text-indent:2000em"></div>'])]
+    #[TestWith(['<div style="text-indent:2000em"><br></div>'])]
+    #[TestWith(['<div style="text-indent:2000em"><p style="text-indent:0">X</p></div>'])]
+    #[TestWith(['<html style="text-indent:-2000rem"><body style="text-indent:0">X</body>'])]
+    #[TestWith(['<p style="text-indent:-3000vw"></p>'])]
+    #[TestWith(['<div style="width:51px;text-indent:50%"><p style="text-indent:0">X</p></div>'])]
+    #[TestWith(['<div style="width:100px;text-indent:50%"><p style="width:51px"></p></div>'])]
+    #[TestWith(['<div style="width:100px;text-indent:calc(1px + 50%)"><p style="width:51px"></p></div>'])]
+    #[TestWith(['<div style="width:100px;text-indent:calc(1px + 50.5% - .5%)"></div>'])]
+    public function testBlocksWithoutDirectTextStillRequireValidLengths(string $html): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html($html);
+    }
+
+    public function testOnlyWinningVisibleIndentsNeedValidLengthsAndOnlyTextNeedsRoom(): void
+    {
+        $html = '<style>div {text-indent:2000em}</style><div hidden><p>X</p></div>'
+            .'<div style="text-indent:1200em"></div><div style="text-indent:-1200em"><br></div>'
+            .'<div style="text-indent:-1200em"><p style="text-indent:0">X</p></div>';
+        $lines = $this->lines($html);
+        self::assertSame(['', 'X'], array_column($lines, 'text'));
+        self::assertSame([0, 0], array_column($lines, 'leftPx'));
+    }
+
+    public function testEachEmptyChildUsesItsDestinationSheetForPercentageIndents(): void
+    {
+        $html = '<style>@page {size:100px 40px;margin:0} @page :first {size:51px 20px}</style>'
+            .'A<div><p style="text-indent:50%"></p><p style="text-indent:100%"></p>B</div>';
+        self::assertCount(2, Pdf::html($html)->papers);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html(str_replace('100px', '101px', $html));
+    }
+
+    #[TestWith(['calc(19200px + 1%)', 'calc(19200px - 1%)'])]
+    #[TestWith(['calc(19200px + 1%)', 'calc(1px + 1%)'])]
+    #[TestWith(['calc(1px + 1% + 0.5%)', 'calc(1px + 1% + 2%)'])]
+    public function testEmptySiblingsValidateEveryDistinctSum(string $invalid, string $valid): void
+    {
+        $html = 'A<div style="width:100px;break-before:page"><p style="text-indent:'.$invalid.'"></p>'
+            .'<p style="text-indent:'.$valid.'"></p>X</div>';
+        self::assertCount(2, Pdf::html(str_replace($invalid, $valid, $html))->papers);
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html);
+    }
+
     #[TestWith(['<p style="text-indent:100%">X</p>'])]
+    #[TestWith(['<div style="text-indent:calc(19200px + 1px)"></div>'])]
     #[TestWith(['<p style="text-indent:100% hanging">X<br>X</p>'])]
     #[TestWith(['<p style="text-indent:-1px">X</p>'])]
     #[TestWith(['<p style="text-indent:-50%;width:50px;margin-left:24px">X</p>'])]
@@ -244,6 +309,23 @@ final class TextIndentTest extends TestCase
         self::assertSame([32, 22], array_column($this->lines($html), 'leftPx'));
     }
 
+    public function testOnlyThePercentageChangesOnTheSecondSheet(): void
+    {
+        $html = '<style>@page {size:200px 100px;margin:0} @page :first {size:120px 25px}'
+            .'html {font-size:20px;text-indent:calc(10vw + 10%) each-line}</style><p>A<br>B</p>';
+        self::assertSame([24, 32], array_column($this->lines($html), 'leftPx'));
+    }
+
+    #[TestWith(['CALC(30% - 1ch)'])]
+    #[TestWith(['EaCh-LiNe CaLc(30% - 1CH)'])]
+    public function testTheIndentParserIgnoresCase(string $value): void
+    {
+        $indent = TextIndent::parse($value);
+        self::assertNotNull($indent);
+        $font = ComputedFont::root(['font-size' => [false, Length::parse('20px')]], Font::Courier);
+        self::assertSame([24, 0], $indent->computed($font, $font)->offsets(120, true, false));
+    }
+
     public function testCalculatedIndentsCanChangeSign(): void
     {
         $html = '<style>@page {size:104px 100px;margin:0} @page :first {size:224px 25px}'
@@ -265,6 +347,9 @@ final class TextIndentTest extends TestCase
 
     #[TestWith(['calc(1em/**/+ 2px)'])]
     #[TestWith(['calc(1em -/**/2px)'])]
+    #[TestWith(['calc(1px +/**/.5em)'])]
+    #[TestWith(['calc(1px -/**/.5em)'])]
+    #[TestWith(['calc(10% + .00)'])]
     #[TestWith(['calc(10% + 0)'])]
     #[TestWith(['calc(10% + 1px)hanging'])]
     #[TestWith(['each-line calc(10% + 1px) each-line'])]

@@ -109,6 +109,34 @@ final class OverflowClipMarginTest extends PaginationTestCase
         self::assertEquals(new Clip(13, 7, 115, 53), $pages[1][3]->clip);
     }
 
+    #[TestWith(['A<br>B<br>C<br>D<br>E<br>F'])]
+    #[TestWith(['<p>A<br>B</p><p>C<br>D</p><p>E<br>F</p>'])]
+    public function testNegativeMarginsDoNotInsetPageBreaks(string $contents): void
+    {
+        $rules = '@page {size:120px 60px;margin:10px}';
+        $css = 'div {overflow:visible clip;overflow-clip-margin:-20px} p + p {break-before:page}';
+        $body = '<div>'.$contents.'</div>';
+        $pages = $this->pages($body, $css, $rules);
+        self::assertCount(3, $pages);
+        self::assertEquals(new Clip(0, 30, 120, 50), $pages[0][0]->clip);
+        self::assertEquals(new Clip(0, 10, 120, 50), $pages[1][0]->clip);
+        self::assertEquals(new Clip(0, 10, 120, 30), $pages[2][0]->clip);
+        $this->assertPdfPages($rules.$css, $body, ['AB', 'CD', 'EF']);
+    }
+
+    public function testAncestorClipTrimsTheRuleAndPreservesItsTag(): void
+    {
+        $css = 'div {overflow-x:clip;overflow-clip-margin:-6px}';
+        $body = '<div><hr></div>';
+        [[$rule]] = $this->pages($body, $css, self::SHEET);
+        self::assertEquals([
+            new Rectangle('808080', 16, 10, 128, 1),
+            new Rectangle('808080', 16, 11, 128, 1),
+        ], $rule->shapes);
+        $pdf = Pdf::html('<style>'.self::SHEET.$css.'</style>'.$body)->output();
+        self::assertSame(['Document', 'Figure'], $this->structure($pdf, [1]));
+    }
+
     public function testViewportUnitsKeepTheFirstSheetBasis(): void
     {
         $rules = '@page {size:140px 60px;margin:10px}@page :first {size:120px 60px}';
