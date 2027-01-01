@@ -17,10 +17,11 @@ final class MarginAdvances
     public readonly int $step;
     private readonly int $smallest;
     private readonly array $increments;
-    private array $minimums = [[], []];
+    private readonly array $endings;
+    private array $minimums = [];
     private ?SplPriorityQueue $pending = null;
 
-    public function __construct(array $box, array $repetitions, int $case = 0, array $spaceOffsets = [0])
+    public function __construct(array $box, array $repetitions, array $case = [], array $spaceOffsets = [0])
     {
         $table = GlyphWidths::table($box['font']);
         $transform = $box['text-transform'];
@@ -47,9 +48,11 @@ final class MarginAdvances
             $glyphs[$space] = max($glyphs[$space] ?? self::BOUNDARY, self::BOUNDARY);
         }
 
-        $variableCase = $table !== null && $case === DeferredLabel::VARIABLE_CASE;
+        $start = $case['start'] ?? 'a';
+        $suffix = $case['suffix'] ?? [];
+        $changes = $case['changes'] ?? [];
         $widths = [];
-        foreach ($variableCase ? [1] : $repetitions as $count) {
+        foreach ($changes !== [] ? [1] : $repetitions as $count) {
             foreach ($glyphs as $glyph => $state) {
                 $width = $count * $glyph;
                 $widths[$width] = max($widths[$width] ?? self::LOWERCASE_ONLY, $state);
@@ -57,29 +60,59 @@ final class MarginAdvances
         }
         $offsets = array_map(static fn (int $spaces) => $spaces * $space, $spaceOffsets);
         $step = 0;
-        foreach ([...array_keys($widths), ...$offsets] as $width) {
+        foreach ([...array_keys($widths), ...$offsets, ...$suffix, ...$changes] as $width) {
             while ($width !== 0) {
                 [$step, $width] = [$width, $step % $width];
             }
         }
         $this->step = $step;
-        if ($variableCase) {
-            $widths = [$step => self::IN_WORD];
-        }
-
-        // With 'capitalize', only the first letter of a word must be uppercase.
-        // Grouping all letters in one word before any punctuation preserves the sum of their glyph widths.
-        $initial = $table !== null && $case === DeferredLabel::WORD_START ? self::BOUNDARY : self::IN_WORD;
-        $increments = [[], []];
-        foreach ($widths as $width => $state) {
-            $units = intdiv($width, $step);
-            $increments[self::IN_WORD][$units] = self::IN_WORD;
-            if ($initial === self::BOUNDARY && $state !== self::LOWERCASE_ONLY) {
-                $increments[self::BOUNDARY][$units] = $state;
+        if ($table !== null && $suffix) {
+            // The suffix's capitalization can change only if the continuation adds or removes a word boundary before it.
+            $initial = $start;
+            $this->increments = $this->transitions($table, $box, $repetitions[0], $space, $case['dutch']);
+            $this->smallest = $this->cycle($initial);
+            $endings = [];
+            foreach ($suffix as $state => $width) {
+                foreach ($offsets as $index => $offset) {
+                    $endings[] = [$state, intdiv($width + $offset, $step)];
+                    if ($spaceOffsets[$index] > 0 && isset($suffix['']) && $suffix[''] !== $width) {
+                        $endings[] = [$state, intdiv($suffix[''] + $offset, $step)];
+                    }
+                }
             }
+            $this->endings = $endings;
+            $offsets = [0];
+        } else {
+            // With 'capitalize', only the first letter of a word must be uppercase.
+            // Grouping all letters in one word before any punctuation preserves the sum of their glyph widths.
+            $initial = $table !== null && $start === '' ? self::BOUNDARY : self::IN_WORD;
+            $endings = [[self::BOUNDARY, 0], [self::IN_WORD, 0]];
+            $increments = [[], []];
+            foreach ($widths as $width => $state) {
+                $units = intdiv($width, $step);
+                $increments[self::IN_WORD][] = [$units, self::IN_WORD];
+                if ($initial === self::BOUNDARY && $state !== self::LOWERCASE_ONLY) {
+                    $increments[self::BOUNDARY][] = [$units, $state];
+                }
+            }
+            if ($changes !== []) {
+                $initial = self::BOUNDARY;
+                $increments[$initial] = $increments[self::IN_WORD];
+                $endings = [[self::IN_WORD, 0]];
+                if (isset($case['empty'])) {
+                    $endings[] = [$initial, intdiv($case['empty'], $step)];
+                }
+                if ($space === 0) {
+                    $increments[$initial][] = [0, self::IN_WORD];
+                }
+                foreach ($changes as $change) {
+                    $increments[self::IN_WORD][] = [intdiv($change, $step), self::IN_WORD];
+                }
+            }
+            $this->endings = $endings;
+            $this->increments = $increments;
+            $this->smallest = min(array_filter(array_column($increments[$initial], 0)));
         }
-        $this->increments = $increments;
-        $this->smallest = min(array_keys($increments[$initial]));
         foreach ($offsets as $offset) {
             $units = intdiv($offset, $step);
             $key = $units % $this->smallest;
@@ -87,12 +120,55 @@ final class MarginAdvances
         }
     }
 
+    private function transitions(array $table, array $box, int $copies, int $space, bool $dutch): array
+    {
+        $transitions = [];
+        foreach ($dutch ? ['', 'a', "a'", 'i'] : ['', 'a', "a'"] as $before) {
+            $steps = [];
+            foreach ($table as $code => $width) {
+                $char = chr($code);
+                if (($before === '' && $char >= 'a' && $char <= 'z') || ($before === 'i' && $char === 'j')) {
+                    continue;
+                }
+                $after = match (true) {
+                    $dutch && $before === '' && $char === 'I' => 'i',
+                    $char === "'" && ($before === 'a' || $before === 'i') => "a'",
+                    preg_match('/[A-Za-z0-9_]/', $char) === 1 => 'a',
+                    default => '',
+                };
+                $advance = $code === 32 ? $space : $width * $box['font-size'] + 1000 * $box['letter-spacing'];
+                $units = intdiv($advance * $copies, $this->step);
+                $steps[$after.':'.$units] = [$units, $after];
+            }
+            $transitions[$before] = array_values($steps);
+        }
+
+        return $transitions;
+    }
+
+    private function cycle(string $start): int
+    {
+        $shortest = PHP_INT_MAX;
+        foreach ($this->increments[$start] as [$width, $next]) {
+            if ($next === $start && $width > 0) {
+                $shortest = min($shortest, $width);
+            }
+            foreach ($this->increments[$next] as [$extra, $end]) {
+                if ($end === $start && $width + $extra > 0) {
+                    $shortest = min($shortest, $width + $extra);
+                }
+            }
+        }
+
+        return $shortest;
+    }
+
     public function allowsBetween(int $first, int $last): bool
     {
-        if ($last - $first >= $this->smallest - 1) {
+        if ($last - $first >= $this->smallest - 1 && $this->reached(0)) {
             return true;
         }
-        for ($n = $first; $n <= $last; ++$n) {
+        for ($n = max($first, $last - $this->smallest + 1); $n <= $last; ++$n) {
             if ($this->allows($n)) {
                 return true;
             }
@@ -103,15 +179,18 @@ final class MarginAdvances
 
     private function reached(int $units): bool
     {
-        $key = $units % $this->smallest;
+        foreach ($this->endings as [$state, $offset]) {
+            $width = $units - $offset;
+            if (($this->minimums[$state][$width % $this->smallest] ?? PHP_INT_MAX) <= $width) {
+                return true;
+            }
+        }
 
-        return ($this->minimums[self::BOUNDARY][$key] ?? PHP_INT_MAX) <= $units
-            || ($this->minimums[self::IN_WORD][$key] ?? PHP_INT_MAX) <= $units;
+        return false;
     }
 
     public function allows(int $units): bool
     {
-        // Copies of the narrowest glyph can fill any gap between widths with the same remainder.
         if ($this->reached($units)) {
             return true;
         }
@@ -128,7 +207,7 @@ final class MarginAdvances
             if ($this->minimums[$state][$width % $this->smallest] < $width) {
                 continue;
             }
-            foreach ($this->increments[$state] as $increment => $nextState) {
+            foreach ($this->increments[$state] as [$increment, $nextState]) {
                 $next = $width + $increment;
                 $key = $next % $this->smallest;
                 if (($this->minimums[$nextState][$key] ?? PHP_INT_MAX) > $next) {

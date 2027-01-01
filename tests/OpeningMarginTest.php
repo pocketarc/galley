@@ -241,6 +241,28 @@ final class OpeningMarginTest extends PaginationTestCase
         }
     }
 
+    #[TestWith(['height:1px', ''])]
+    #[TestWith(['max-height:1px', ''])]
+    #[TestWith(['padding-top:32px', ''])]
+    #[TestWith(['height:16px;padding-top:6px;box-sizing:border-box', ''])]
+    #[TestWith(['height:16px', 'Cover'])]
+    #[TestWith(['height:1px;min-height:16px', 'Cover'])]
+    #[TestWith(['height:1px', 'Cover', '10%', ''])]
+    public function testAnEmptyTitleCannotClaimWidthIfNoLineFits(
+        string $right, string $page, string $indent = '2%', string $title = 'iiiiii',
+    ): void {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-left {content:"XXXXX";font:10px Courier;text-indent:'.$indent.'}'
+            .'@top-right {content:string(title);font:10px Courier;'.$right.'}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title "'.$title.'"} p {padding-left:5vw}';
+        $html = '<style>'.$css.'</style><div></div><p>A</p>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertSame($page, Flow::read(str_replace('5vw', '6px', $html), new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
     #[TestWith(['first', '', ''])]
     #[TestWith(['start', '', ''])]
     #[TestWith(['last', '', ''])]
@@ -469,6 +491,9 @@ final class OpeningMarginTest extends PaginationTestCase
     }
 
     #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier', ''])]
+    #[TestWith(['counter(page) string(title) "X" string(title) "X"', 'font:5px Courier', ''])]
+    #[TestWith(['counter(page) string(title) "X" string(title)', 'font:5px Courier', 'Cover'])]
+    #[TestWith(['"X" string(title) counter(page) string(title) "X"', 'font:5px Courier', ''])]
     #[TestWith(['string(title) " X " string(title)', 'font:5px Courier', ''])]
     #[TestWith(['string(title) " " string(title)', 'font:5px Courier', ''])]
     #[TestWith(['string(title) "XX" string(title)', 'font:5px Courier', 'Cover'])]
@@ -498,6 +523,33 @@ final class OpeningMarginTest extends PaginationTestCase
             .'text-transform:capitalize;text-indent:5%}';
         $this->assertOpeningMargins($rules, $page);
         $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith([5, ''])]
+    #[TestWith([12, 'Cover'])]
+    #[TestWith([5, '', 2, 1])]
+    #[TestWith([5, '', 1, 1])]
+    #[TestWith([11, '', 1, 1])]
+    #[TestWith([12, 'Cover', 1, 1, ''])]
+    #[TestWith([12, 'Cover', 5, 6])]
+    public function testTheSameTitleScalesWithTheFont(
+        int $size, string $page, int $leftSpacing = 0, int $rightSpacing = 0, ?string $complete = null,
+    ): void {
+        $rules = '@top-left {content:string(title);font:10px Helvetica;text-indent:2%;letter-spacing:'.$leftSpacing.'px}'
+            .'@top-right {content:string(title);font:'.$size.'px Helvetica;text-indent:5%;letter-spacing:'.$rightSpacing.'px}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $complete ?? $page, complete: true);
+    }
+
+    #[TestWith(['XXXXi..', ''])]
+    #[TestWith(['XXXX...', 'Cover'])]
+    #[TestWith(['XXXX.i', 'Cover'])]
+    public function testAChangedSuffixNeedsAnAttainableContinuation(string $prefix, string $page): void
+    {
+        $rules = '@top-left {content:"XXXXX";font:10px Helvetica;text-indent:2%}'
+            .'@top-right {content:"'.$prefix.'" string(title) "i";font:10px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, '', complete: true);
     }
 
     #[TestWith(['first', 'last'])]

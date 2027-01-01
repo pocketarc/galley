@@ -19,10 +19,6 @@ use PocketArc\Galley\PdfWriter;
 
 final class DeferredLabel
 {
-    public const int WORD_START = 1;
-    private const int INSIDE_WORD = 2;
-    public const int VARIABLE_CASE = 3;
-
     public private(set) array $counterNames = [];
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
@@ -31,6 +27,7 @@ final class DeferredLabel
     private array $spaceCounts = [];
     private array $occurrences = [];
     private array $titles = [];
+    private array $assignments = [];
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
@@ -99,6 +96,7 @@ final class DeferredLabel
     {
         $label = clone $this;
         $label->titles = $titles;
+        $label->assignments = $assignments;
         $label->fixed = null;
         $label->runs = null;
         $label->lastCounters = [];
@@ -107,9 +105,38 @@ final class DeferredLabel
         foreach ($titles as $title) {
             $label->counterNames += $title->counterNames;
         }
-        $label->titlePattern = $label->unfinished() ? $label->titlePattern($assignments) : null;
+        $label->titlePattern = $label->unfinished() && $this->ownCounterNames === [] ? $label->titlePattern() : null;
 
         return $label;
+    }
+
+    public function withFixedCounters(array $values): self
+    {
+        if ($this->ownCounterNames === [] || !$this->unfinished()) {
+            return $this;
+        }
+
+        // Fixed counters can appear or disappear between copies of a running title.
+        $label = clone $this;
+        $label->fixed = $label->runs = null;
+        $label->parts = iterator_to_array($this->fixedParts($values), false);
+        $label->titlePattern = $label->titlePattern();
+
+        return $label;
+    }
+
+    private function fixedParts(array $values): iterable
+    {
+        foreach ($this->parts as $part) {
+            if ($part instanceof CounterReference && $part->name !== 'pages') {
+                $text = $part->format($values);
+                if ($text === '') {
+                    continue;
+                }
+                $part = $this->fragment($text, $this->limit, null);
+            }
+            yield $part;
+        }
     }
 
     private function pageStyles(): iterable
@@ -191,13 +218,44 @@ final class DeferredLabel
 
     private function measureParts(array $parts, array $values, bool $incomplete): array
     {
-        [$width, $length, $spaces, , , $case] = $this->append($parts, $values, [0, 0, 0, false, '', 0]);
+        $initial = [0, 0, 0, false, '', []];
+        [$width, $length, $spaces, , , $case] = $this->append($parts, $values, $initial);
         $measurement = [max(0, $width), $length, $spaces, $incomplete];
         if ($incomplete) {
-            $measurement[] = $case;
+            $starts = $case['starts'] ?? [];
+            $start = count($starts) === 1 ? array_key_first($starts) : 'a';
+            $continuation = ['start' => $start];
+            if (isset($case['changes'])) {
+                if (count($starts) === 1 && ($starts[$start] === 1 || $this->repetitions() === [$starts[$start]])) {
+                    $continuation['suffix'] = $this->suffixWidths($parts, $values, $initial, $width);
+                    $continuation['dutch'] = $this->dutch;
+                } else {
+                    $continuation['changes'] = array_keys($case['changes']);
+                    try {
+                        $continuation['empty'] = $this->append($parts, $values, $initial, false)[0] - $width;
+                    } catch (InvalidArgumentException) {
+                        $continuation['empty'] = null;
+                    }
+                }
+            }
+            $measurement[] = $continuation;
         }
 
         return $measurement;
+    }
+
+    private function suffixWidths(array $parts, array $values, array $initial, int $minimum): array
+    {
+        $widths = [];
+        foreach ($this->dutch ? ['', 'a', "a'", 'i'] : ['', 'a', "a'"] as $ending) {
+            try {
+                $widths[$ending] = $this->append($parts, $values, $initial, $ending)[0] - $minimum;
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        return $widths ?: throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
     }
 
     private function unfinished(): bool
@@ -205,19 +263,26 @@ final class DeferredLabel
         return $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
     }
 
-    private function titlePattern(array $assignments): string
+    private function titlePattern(): string
     {
         // A shared title has the same text in labels that collapse whitespace at the same boundaries.
         $pattern = hash_init('sha256');
         $copies = [];
         foreach ($this->parts as $i => $part) {
             if (is_array($part)) {
+                $case = null;
+                if ($this->transform === TextTransform::Capitalize) {
+                    $minimum = min($part['widths']);
+                    $case = [$part['suffix'], array_map(
+                        fn (int $width) => intdiv($width - $minimum, $this->breaker->base->sizePx), $part['widths'],
+                    )];
+                }
                 hash_update($pattern, serialize([$part['leading'], $part['length'] > 0, $part['trailing'],
-                    $this->transform === TextTransform::Capitalize ? [$part['suffix'], $part['widths']] : null]));
+                    $case]));
             } elseif ($part instanceof CounterReference) {
                 hash_update($pattern, serialize([$part->name, spl_object_id($part->style)]));
             } elseif (is_string($part)) {
-                $id = $assignments[$part] ?? $part;
+                $id = $this->assignments[$part] ?? $part;
                 $copies[$id] = ($copies[$id] ?? 0) + 1;
                 hash_update($pattern, serialize($id));
                 $title = $this->titles[$part];
@@ -228,7 +293,7 @@ final class DeferredLabel
                 hash_update($pattern, serialize($part));
             }
         }
-        if (count($copies) === 1 && reset($copies) > 1 && $this->styles === [] && $this->ownCounterNames === []
+        if (count($copies) === 1 && reset($copies) > 1 && $this->styles === []
             && $this->repeatsWithSameCase(reset($this->titles))) {
             $this->spaceCounts = $this->repeatedSpaces(reset($this->titles), reset($copies));
         }
@@ -364,7 +429,7 @@ final class DeferredLabel
         // A fixed counter can be empty or separate repeated page counts.
         $titles = $styles = $groups = $fixed = [];
         $variable = null;
-        foreach ($this->parts as $part) {
+        foreach ($this->fixedParts($values) as $part) {
             if (is_string($part)) {
                 // Expanding the same title for each reference would duplicate its fragments.
                 $title = $this->titles[$part];
@@ -374,16 +439,9 @@ final class DeferredLabel
                     $fixed[] = $part;
                     continue;
                 }
-            } elseif ($part instanceof CounterReference && $part->name === 'pages') {
+            } elseif ($part instanceof CounterReference) {
                 $part = $styles[spl_object_id($part->style)] ??= $part;
             } else {
-                if ($part instanceof CounterReference) {
-                    $text = $part->format($values);
-                    if ($text === '') {
-                        continue;
-                    }
-                    $part = $this->fragment($text, $this->limit, null);
-                }
                 $fixed[] = $part;
                 continue;
             }
@@ -397,41 +455,37 @@ final class DeferredLabel
         if ($groups[0][1] !== []) {
             $runs[] = self::run($groups[0][1]);
         }
-        for ($i = 1; $i < count($groups); $i += $count) {
-            $count = 1;
-            while (($groups[$i + $count] ?? null) === $groups[$i]) {
-                ++$count;
-            }
+        $sequence = $distinct = [];
+        for ($i = 1; $i < count($groups); ++$i) {
             [$part, $separator] = $groups[$i];
-            $runs[] = self::variableRun($part, $separator, $count);
+            $key = spl_object_id($part).':'.serialize(array_map(
+                static fn ($piece) => $piece instanceof Closure ? spl_object_id($piece) : $piece, $separator,
+            ));
+            $sequence[] = $distinct[$key] ??= $separator === [] ? $part : self::run([$part, self::run($separator)], true);
         }
 
-        return $runs;
-    }
-
-    private static function variableRun(CounterReference|Closure $part, array $separator, int $count): CounterReference|Closure
-    {
-        if ($count === 1 && $separator === []) {
-            return $part;
-        }
-
-        // The last character of one page counter can determine whether the next starts a word.
-        $run = self::run($separator === [] ? [$part] : [$part, self::run($separator)], true);
-        $runs = [];
-        while ($count > 1) {
-            if ($count % 2 === 1) {
-                $runs[] = $run;
+        // Pairs of adjacent runs can repeat even when the separators alternate.
+        while (count($distinct) < count($sequence)) {
+            $pairs = $distinct = [];
+            for ($i = 0; $i < count($sequence); $i += 2) {
+                $first = $sequence[$i];
+                $second = $sequence[$i + 1] ?? null;
+                if ($second === null) {
+                    $pairs[] = $first;
+                    break;
+                }
+                $key = spl_object_id($first).':'.spl_object_id($second);
+                $pairs[] = $distinct[$key] ??= self::run([$first, $second], true);
             }
-            $run = self::run([$run, $run], true);
-            $count = intdiv($count, 2);
+            $sequence = $pairs;
         }
 
-        return $runs === [] ? $run : self::run([...$runs, $run], true);
+        return [...$runs, ...$sequence];
     }
 
     private static function run(array $parts, bool $variable = false): Closure
     {
-        return static function (self $label, array $state, int $pages) use ($parts, $variable): array {
+        return static function (self $label, array $state, int $pages, string|false|null $ending) use ($parts, $variable): array {
             static $cache = [];
             static $last = null;
             // Running titles can depend on the page count, which is constant across the sheet.
@@ -442,10 +496,10 @@ final class DeferredLabel
             [$width, $length, $spaces, $space, $before, $case] = $state;
             // The page count can affect the next word's capitalization and whether the first space is needed.
             $prefix = $length > 0 ? 1 : 0;
-            $key = serialize([$prefix, $space, $before]);
+            $key = serialize([$prefix, $space, $before, $ending]);
             if (!isset($cache[$key])) {
                 try {
-                    $cache[$key] = $label->append($parts, ['pages' => $pages], [0, $prefix, 0, $space, $before, 0]);
+                    $cache[$key] = $label->append($parts, ['pages' => $pages], [0, $prefix, 0, $space, $before, []], $ending);
                 } catch (InvalidArgumentException $error) {
                     $cache[$key] = $error->getMessage();
                 }
@@ -460,23 +514,34 @@ final class DeferredLabel
                 throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
             }
 
-            return [$width, $length, $spaces + $extra, $space, $before, max($case, $runCase)];
+            foreach ($runCase['starts'] ?? [] as $context => $count) {
+                $case['starts'][$context] = ($case['starts'][$context] ?? 0) + $count;
+            }
+            if (isset($runCase['changes'])) {
+                $case['changes'] = ($case['changes'] ?? []) + $runCase['changes'];
+            }
+
+            return [$width, $length, $spaces + $extra, $space, $before, $case];
         };
     }
 
-    private function append(iterable $parts, array $counters, array $state): array
+    private function append(iterable $parts, array $counters, array $state, string|false|null $ending = null): array
     {
         [$width, $length, $spaces, $space, $before, $case] = $state;
         $letter = 1000 * $this->breaker->letterSpacingPx;
         foreach ($parts as $part) {
             if ($part instanceof Closure) {
                 [$width, $length, $spaces, $space, $before, $case] = $part($this,
-                    [$width, $length, $spaces, $space, $before, $case], $counters['pages'] ?? 1);
+                    [$width, $length, $spaces, $space, $before, $case], $counters['pages'] ?? 1, $ending);
                 continue;
             }
             if ($part === null) {
+                if ($ending === false) {
+                    continue;
+                }
                 if ($this->transform === TextTransform::Capitalize) {
-                    $case = max($case, $space || $before === '' ? self::WORD_START : self::INSIDE_WORD);
+                    $context = $space ? '' : ($before ?? 'a');
+                    $case['starts'][$context] = ($case['starts'][$context] ?? 0) + 1;
                 }
                 $before = null;
                 continue;
@@ -505,13 +570,22 @@ final class DeferredLabel
                     $width += $this->spaceWidth + $letter;
                 }
             }
+            if (is_string($ending)) {
+                $before ??= $ending;
+            }
             $context = $this->transform === TextTransform::Capitalize ? $before : '';
             // Missing text can shift a word boundary and change which letter gets capitalized.
-            if ($context === null && min($part['widths']) !== max($part['widths'])) {
-                $case = self::VARIABLE_CASE;
+            if ($context === null) {
+                $minimum = min($part['widths']);
+                foreach ($part['widths'] as $advance) {
+                    if ($advance > $minimum) {
+                        $case['changes'][$advance - $minimum] = true;
+                    }
+                }
+                $width += $minimum;
+            } else {
+                $width += $part['widths'][$context] ?? throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
             }
-            $width += $context === null ? min($part['widths'])
-                : ($part['widths'][$context] ?? throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR));
             $length += $part['length'];
             $spaces += $part['spaces'];
             if ($width > $this->widthPx * 1000 || $length > $this->limit) {

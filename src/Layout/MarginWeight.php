@@ -26,12 +26,15 @@ final readonly class MarginWeight
     {
         $indent = ($box['text-align']->indent?->labelOffset() ?? 0) * 1000;
         $letter = $box['letter-spacing'] * 1000;
-        $mono = GlyphWidths::table($box['font']) === null;
+        $table = GlyphWidths::table($box['font']);
         $advances = $box['advances'] ?? new MarginAdvances($box, [1]);
         $pattern = $box['title-pattern'] ?? null;
         if ($pattern !== null) {
-            $pattern = $mono && $box['word-spacing'] === 0 ? [$pattern] : [$pattern, $box['font'], $box['font-size'], $letter,
-                $box['word-spacing'], $box['text-transform']];
+            $pattern = [
+                'glyphs' => [$pattern, $table === null ? null : $box['text-transform']],
+                'widths' => $table,
+                'spacing' => [$box['font-size'], $letter, $box['word-spacing'] * 1000],
+            ];
         }
 
         return new self($length === 0 ? 0 : max(0, $advance + $indent), max(0, $sheet * 1000 + $indent),
@@ -45,9 +48,25 @@ final readonly class MarginWeight
             $this->base + $edges, $this->step, $this->pattern, $this->indent, intdiv($edges, 1000), $this->advances);
     }
 
-    private function sharesTitle(?self $other): bool
+    private function sharesGlyphs(self $other): bool
     {
-        return $this->pattern !== null && $this->pattern === $other?->pattern;
+        return $this->pattern !== null && $other->pattern !== null
+            && $this->pattern['glyphs'] === $other->pattern['glyphs'] && $this->pattern['widths'] === $other->pattern['widths'];
+    }
+
+    private function scalesWith(?self $other): bool
+    {
+        if ($other === null || !$this->sharesGlyphs($other)) {
+            return false;
+        }
+        [$size, $letter, $word] = $this->pattern['spacing'];
+        [$otherSize, $otherLetter, $otherWord] = $other->pattern['spacing'];
+        if ($this->pattern['widths'] === null && $word === 0 && $otherWord === 0) {
+            return true;
+        }
+
+        // Glyph advances scale with the font size when both spacing values scale by the same factor.
+        return $letter * $otherSize === $otherLetter * $size && $word * $otherSize === $otherWord * $size;
     }
 
     private function increments(int $limit): int
@@ -79,8 +98,21 @@ final readonly class MarginWeight
     public function range(self $other, int $available, int $copies): array
     {
         $share = static fn (int $a, int $b) => $a + $b === 0 ? $available / (1 + $copies) : $available * $a / ($copies * $a + $b);
-        if (!$this->sharesTitle($other)) {
-            return [$share($this->minimum, $other->maximum), $share($this->maximum, $other->minimum)];
+        if (!$this->scalesWith($other)) {
+            if (!$this->sharesGlyphs($other) || $this->minimum !== $this->base || $other->minimum !== $other->base) {
+                return [$share($this->minimum, $other->maximum), $share($this->maximum, $other->minimum)];
+            }
+            $table = $this->pattern['widths'];
+            [$size, $letter, $word] = $this->pattern['spacing'];
+            [$otherSize, $otherLetter, $otherWord] = $other->pattern['spacing'];
+            $space = $table[32] ?? GlyphWidths::COURIER;
+            $shares = [$share($this->minimum, $other->minimum), $share($size, $otherSize),
+                $share($space * $size + $letter + $word, $space * $otherSize + $otherLetter + $otherWord)];
+            foreach ($table === null ? [GlyphWidths::COURIER] : [min($table), max($table)] as $glyph) {
+                $shares[] = $share($glyph * $size + $letter, $glyph * $otherSize + $otherLetter);
+            }
+
+            return [min($shares), max($shares)];
         }
 
         $last = min($this->increments($this->maximum), $other->increments($other->maximum));
@@ -147,9 +179,9 @@ final readonly class MarginWeight
             return false;
         }
         $oppositeLimit = $opposite?->limit($available * $p, $fraction->denominator);
-        if ($this->sharesTitle($other)) {
+        if ($this->scalesWith($other)) {
             $last = min($this->increments($left), $other->increments($right));
-            if ($this->sharesTitle($opposite)) {
+            if ($this->scalesWith($opposite)) {
                 $last = min($last, $opposite->increments($oppositeLimit));
             } else {
                 $opposite = null;
@@ -167,7 +199,7 @@ final readonly class MarginWeight
             if ($a === $p * $k && $b === $q * $k) {
                 $side = $a === $this->minimum ? 0 : $this->increments($a);
                 $center = $b === $other->minimum ? 0 : $other->increments($b);
-                $against = $this->sharesTitle($opposite) ? $side : ($other->sharesTitle($opposite) ? $center : 0);
+                $against = $this->scalesWith($opposite) ? $side : ($other->scalesWith($opposite) ? $center : 0);
                 if (($opposite === null || $opposite->at($against) <= min($a, $oppositeLimit))
                     && ($this->advances?->allows($side) ?? true) && ($other->advances?->allows($center) ?? true)) {
                     return true;

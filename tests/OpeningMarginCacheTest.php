@@ -378,13 +378,16 @@ final class OpeningMarginCacheTest extends PaginationTestCase
     #[TestWith(['fallback:alternate;'])]
     #[TestWith(['', 'counter(page, empty)'])]
     #[TestWith(['', 'counter(page, empty) " " counter(page, empty)', 2047])]
-    public function testRepeatedPageCountersShareOneCyclicStyle(string $fallback, string $separator = '', int $length = 1024): void
-    {
+    #[TestWith(['', 'counter(pages, cycle) " "', 1535, 512])]
+    #[TestWith(['', '" " counter(pages, cycle) counter(pages, cycle) " " counter(pages, cycle)', 1536, 256])]
+    public function testRepeatedPageCountersShareOneCyclicStyle(
+        string $fallback, string $separator = '', int $length = 1024, int $copies = 1024,
+    ): void {
         $html = '<style>@counter-style alternate {system:cyclic;symbols:"Y"}'
             .'@counter-style empty {system:cyclic;symbols:""}'
             .'@counter-style cycle {system:cyclic;'.$fallback.'symbols:'.str_repeat('"" ', 1023).'"X"}'
             .'@page {size:110px 140px;margin:40px 0 0;@top-left {font:10px Courier;content:'
-            .str_repeat('counter(pages, cycle) '.$separator.' ', 1024).';width:9px}'
+            .str_repeat('counter(pages, cycle) '.$separator.' ', $copies).';width:9px}'
             .'@top-right {content:counter(pages);width:1px}}</style>A';
         $paper = new Paper(110, 140, 0, 40);
         $boxes = Flow::read($html, $paper)->marginsFor('', 0)['boxes'];

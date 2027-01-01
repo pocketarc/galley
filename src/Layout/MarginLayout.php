@@ -70,6 +70,7 @@ final class MarginLayout
     ): void {
         $limits = $variable = $measurements = $measure = $repetitions = $advances = [];
         foreach ($labels as $name => $label) {
+            $labels[$name] = $label = $label->withFixedCounters($counters);
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
@@ -182,6 +183,18 @@ final class MarginLayout
                 $insets[$name][$i] += self::pixels($padding, $i % 2 === 0 ? $height : $width);
             }
             $lineHeight = $length === 0 ? ($deferred ? null : 0) : $box['line-height'];
+            $y = self::dimension($box, 'height', $height, $insets[$name], $lineHeight === null ? null : $lineHeight * 1000,
+                ($lineHeight ?? 0) * 1000, $lineHeight === null ? new MarginWeight(0, $box['line-height'] * 1000) : null);
+            if (isset($rows[$edge])) {
+                $vertical[$name] = $y->across($rows[$edge][0], $height, $edge === 'top', self::HEIGHT_ERROR);
+                // If one line is too tall for the box, only an empty label fits.
+                if ($lineHeight === null && $vertical[$name][1] < $insets[$name][0] + $insets[$name][2] + $box['line-height']) {
+                    $lineHeight = 0;
+                    $deferred = false;
+                }
+            } else {
+                $heights[$name] = $y;
+            }
             $advances[$name] = max(0, $advance);
             // Percentage indents count as zero during intrinsic sizing because the final box width is still unknown.
             $indent = $box['text-align']->indent;
@@ -193,8 +206,6 @@ final class MarginLayout
             // The known text sets a minimum label width before adding fixed indents and margins, which can be negative.
             $x = self::dimension($box, 'width', $width, $insets[$name], $deferred ? null : $measured, $minimum,
                 $deferred ? MarginWeight::label($box, $advance, $length, $paper->widthPx) : null);
-            $y = self::dimension($box, 'height', $height, $insets[$name], $lineHeight === null ? null : $lineHeight * 1000,
-                ($lineHeight ?? 0) * 1000, $lineHeight === null ? new MarginWeight(0, $box['line-height'] * 1000) : null);
             // The space across the margin is fixed even when the final label determines how boxes share the page edge.
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
@@ -204,11 +215,6 @@ final class MarginLayout
                     $shift = $box['text-align']->labelShift($length, $measurements[$name][2], 1);
                     $indents[$name] = [$indent, $insets[$name][3], $advances[$name], $shift];
                 }
-            }
-            if (isset($rows[$edge])) {
-                $vertical[$name] = $y->across($rows[$edge][0], $height, $edge === 'top', self::HEIGHT_ERROR);
-            } else {
-                $heights[$name] = $y;
             }
         }
 
