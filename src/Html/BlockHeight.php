@@ -22,20 +22,37 @@ final readonly class BlockHeight
         $this->bottomInset = ($style['border-bottom-width'] ?? 0) + ($style['padding-bottom'] ?? 0);
         $insets = $this->topInset + $this->bottomInset;
         $includedHeight = $borderBox ? $insets : 0;
-        $height = self::resolveHeight($style['height'] ?? null, $containingHeight);
-        $minimum = self::resolveHeight($style['min-height'] ?? null, $containingHeight) ?? 0;
-        $maximum = self::resolveHeight($style['max-height'] ?? null, $containingHeight);
-        if ($height !== null) {
-            $minimum = max($minimum, min($height, $maximum ?? $height));
-        }
+        $heights = self::resolvedHeights($style, $containingHeight);
+        $minimum = $heights[self::heightProperty($heights)];
+        $maximum = $heights['max-height'];
         $this->minimumHeight = max(0, $minimum - $includedHeight);
         $this->maximumHeight = $maximum === null ? null : max($this->minimumHeight, $maximum - $includedHeight);
         // A block can grow with its content beyond its minimum height, so
         // Galley cannot use that minimum alone to resolve its children's percentage heights.
-        $this->height = $height === null ? null : $this->minimumHeight;
+        $this->height = $heights['height'] === null ? null : $this->minimumHeight;
         $this->reservedHeight = $minimum > 0 && !$borderBox
             ? $minimum + $insets
             : $minimum;
+    }
+
+    public static function resolvedHeights(array $style, ?int $basis): array
+    {
+        return [
+            'height' => self::resolveHeight($style['height'] ?? null, $basis),
+            'min-height' => self::resolveHeight($style['min-height'] ?? null, $basis) ?? 0,
+            'max-height' => self::resolveHeight($style['max-height'] ?? null, $basis),
+        ];
+    }
+
+    public static function heightProperty(array $heights): string
+    {
+        $height = $heights['height'];
+        $maximum = $heights['max-height'];
+        if ($height === null || $heights['min-height'] > min($height, $maximum ?? $height)) {
+            return 'min-height';
+        }
+
+        return $maximum !== null && $maximum < $height ? 'max-height' : 'height';
     }
 
     private static function resolveHeight(int|Length|null $value, ?int $basis): ?int

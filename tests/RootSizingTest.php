@@ -206,6 +206,34 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><section><div><p></p></div></section>');
     }
 
+    #[TestWith([120, 120, 'height:10vh;padding-block:4px', ''])]
+    #[TestWith([120, 120, 'height:10vh;padding-block:4px', 'height:100%'])]
+    #[TestWith([120, 120, 'height:20vh', 'height:50%;padding-block:4px'])]
+    #[TestWith([130, 115, 'height:20vh', 'height:50%;padding-block:4px'])]
+    public function testChangingAPositiveHeightDoesNotChangeTheFirstRow(
+        int $width, int $height, string $size, string $nested,
+    ): void
+    {
+        $css = '@page {size:'.$width.'px '.$height.'px;margin:0} @page Label {size:100px 80px}'
+            .'div {box-sizing:border-box;border-top:solid calc(10vw - 10px);'.$size.'}'
+            .'section {box-sizing:border-box;'.$nested.'}'
+            .($nested === '' ? 'div' : 'section').'::before {content:"";display:block;page:Label;min-height:100%}';
+        $body = $nested === '' ? '<div></div>' : '<div><section></section></div>';
+        $html = '<style>'.$css.'</style>'.$body;
+        self::assertEquals([new Paper($width, $height, 0)], Pdf::html($html)->papers);
+    }
+
+    public function testAnAncestorBorderCanLeaveNoRoomForAPercentageHeightAfterPadding(): void
+    {
+        $css = self::SHEET.'@page Label {size:140px 100px}'
+            .'section {box-sizing:border-box;height:20px;border-top:solid calc(10vw - 8px)}'
+            .'div {box-sizing:border-box;height:50%;padding-top:7px}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
     #[TestWith(['border-block:solid calc(10px)'])]
     #[TestWith(['font-size:20px;border-bottom:double calc(1em)'])]
     public function testPageBordersCanMakeTheRootPercentageHeightDependOnTheFirstPage(string $border): void
@@ -225,6 +253,16 @@ final class RootSizingTest extends PaginationTestCase
             .'body::before {content:"";display:block;page:Label;min-height:100%}';
         $pdf = Pdf::html('<style>'.$css.'</style><body></body>');
         self::assertEquals([new Paper(120, 100, 0, borderTopPx: 5, borderBottomPx: 5)], $pdf->papers);
+    }
+
+    public function testExchangingPageBordersCanLeaveTheSamePercentageHeightsAtZero(): void
+    {
+        $css = '@page {size:120px 116px;margin:0;border-block:solid calc(10px)}'
+            .'@page Label {size:120px 92px;border-block:solid calc(4px)}'
+            .'html {height:100%} body {height:50%;box-sizing:border-box;padding-block:22px}'
+            .'body::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><body></body>');
+        self::assertEquals([new Paper(120, 116, 0, borderTopPx: 10, borderBottomPx: 10)], $pdf->papers);
     }
 
     #[TestWith(['border-block:solid calc(10px)', 'height:10vh;padding-block:4px'])]
@@ -258,6 +296,9 @@ final class RootSizingTest extends PaginationTestCase
 
     #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px'])]
     #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px;max-height:100vw'])]
+    #[TestWith(['size:110px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px;max-height:10vw'])]
+    #[TestWith(['size:100px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px;max-height:10vw'])]
+    #[TestWith(['size:110px 80px;border-inline:solid calc(10px)', 'height:10vw;padding-block:4px;max-height:10vh'])]
     #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:10vh;padding-block:4px;min-height:5vw'])]
     #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:100vw;max-height:10vh;padding-block:4px'])]
     #[TestWith(['size:120px 80px;border-inline:solid calc(10px)', 'height:5vw;min-height:10vh;padding-block:4px'])]
@@ -267,6 +308,39 @@ final class RootSizingTest extends PaginationTestCase
     public function testPageBordersOnTheOtherAxisDoNotCauseACycle(string $page, string $size): void
     {
         $css = self::SHEET.'@page Label {'.$page.'} div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['height:10vh;min-height:10vw'])]
+    #[TestWith(['height:10vw;min-height:10vh'])]
+    public function testAnInactiveHeightCannotRaiseTheMinimumOnAnotherSheet(string $size): void
+    {
+        $css = '@page {size:90px 100px;margin:0} @page Label {size:90px 80px;border-inline:solid calc(10px)}'
+            .'div {box-sizing:border-box;padding-block:4px;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(90, 100, 0)], $pdf->papers);
+    }
+
+    public function testAPageBorderCanChangeTheViewportWithoutChangingTheFirstRow(): void
+    {
+        $css = self::SHEET.'@page Label {size:80px 100px;border-inline:solid calc(10px)}'
+            .'div {box-sizing:border-box;height:10vw;padding-block:4px}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['height:100px'])]
+    #[TestWith(['min-height:100px'])]
+    #[TestWith(['size:120px 130px;max-height:100px'])]
+    public function testTheReplacementSheetKeepsItsOwnHeightLimits(string $base): void
+    {
+        $css = self::SHEET.'@page {'.$base.'} @page Label {height:auto;min-height:auto;max-height:none;'
+            .'size:120px 80px;border-block:solid calc(10px)}'
+            .'div {box-sizing:border-box;height:10vh;padding-block:4px}'
             .'div::before {content:"";display:block;page:Label;min-height:100%}';
         $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
         self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);

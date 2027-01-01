@@ -626,9 +626,9 @@ final class Stylesheet
         $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
         $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
-        [$width, $left, $right, $widthLost] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
+        [$width, $left, $right, $widthChange] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
             $paddingLeft + $paddingRight, $borderLeft + $borderRight);
-        [$height, $top, $bottom, $heightLost] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
+        [$height, $top, $bottom, $heightChange] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
             $paddingTop + $paddingBottom, $borderTop + $borderBottom);
 
         $paper = new Paper($width, $height, 0, $top, $right, $bottom, $left,
@@ -637,7 +637,7 @@ final class Stylesheet
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
             orientation: $orientation);
 
-        return new PageGeometry($paper, $widthLost, $heightLost);
+        return new PageGeometry($paper, $widthChange, $heightChange);
     }
 
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
@@ -664,11 +664,13 @@ final class Stylesheet
             return $minimum === null ? $extent : max($extent, $minimum);
         };
         $used = $constrain($size - $outside);
-        $lost = $borderBox || $borders === 0 ? $borders : $constrain($size - $outside + $borders) - $used;
+        $change = $borderBox
+            ? static fn (int $other) => $borders - $other
+            : static fn (int $other) => $constrain($size - $outside + $borders - $other) - $used;
 
         $required = $outside + $used;
         if ($start !== null && $end !== null) {
-            return [$required, $start, $end, $lost];
+            return [$required, $start, $end, $change];
         }
 
         $free = max(0, $size - $required);
@@ -682,7 +684,7 @@ final class Stylesheet
             $free = intdiv($free, 2);
         }
 
-        return [max($required, $size), $start ?? $free, $end ?? $free, $lost];
+        return [max($required, $size), $start ?? $free, $end ?? $free, $change];
     }
 
     public function pageName(Element|PseudoElement $element): ?string
@@ -909,10 +911,8 @@ final class Stylesheet
         if ($firstPage === null || $firstPage === $pageName) {
             return false;
         }
-        $replacement = $parentHeight($firstPage);
-
-        return $replacement->height > 0 && $candidate->changedByBorders(
-            $replacement, $this->pageGeometry($pageName, 0), $this->pageGeometry($firstPage, 0),
+        return $candidate->rowDependsOnBorders(
+            $parentHeight($firstPage), $this->pageGeometry($pageName, 0), $this->pageGeometry($firstPage, 0),
         );
     }
 
