@@ -333,6 +333,15 @@ final class PageOutlineTest extends TestCase
         self::assertSame(Pdf::html('A', $paper)->output(), Pdf::html($html, $paper)->output());
     }
 
+    #[TestWith(['outline-width:calc(19200px + 1px)', 'calculated length must be between'])]
+    #[TestWith(['outline:solid 0;outline-offset:calc(1em / 3)', 'whole number of pixels'])]
+    public function testInvisiblePageOutlinesStillValidateLengths(string $css, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html('<style>@page {'.$css.'}</style>A');
+    }
+
     #[TestWith(['@page {outline:double solid}'])]
     #[TestWith(['@page {outline:double initial}'])]
     #[TestWith(['@page {outline:double hidden}'])]

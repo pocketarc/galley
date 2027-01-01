@@ -2433,6 +2433,8 @@ The `outline` shorthand takes a width, style or color, or any combination of the
 
 Width and offset accept [`calc()`](#calculations-for-text) with up to 32 operands. Each term, including a completed product or quotient, and the final sum must resolve to whole CSS pixels from −19,200 through 19,200. Galley rejects percentages even inside `calc()`. Only block outlines can use [viewport units](#viewport-units).
 
+For each block, page and generated margin box, the calculated length limits apply to the `outline-width` and `outline-offset` values that win the cascade. Galley checks both even when `outline-style: none` or a zero width hides the outline.
+
 With a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` draws a three-pixel line. A negative calculated width becomes zero. A negative calculated offset moves the outline inward. When you specify the width directly, Galley accepts `+2px` and `-0px` but rejects `-1px`.
 
 ```css
@@ -2441,11 +2443,13 @@ With a 20-pixel font, `outline: calc(.1em + 1px) solid maroon` draws a three-pix
 
 At offset zero the line starts just outside the area enclosed by the margins. A positive offset moves it toward the sheet edge. In this example the solid line's inner edge is 18 pixels from the sheet edge and its outer edge is 16 pixels away. Galley clips each side at the sheet edge. With these margins an offset of `24px` puts the whole outline outside the sheet.
 
-A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. If opposite sides meet, they stop at the center of that axis. The other two sides can keep moving inward.
+A negative offset moves the line inward, where it can cover text. Changing the example to `outline-offset: -2px` puts the outer edge 24 pixels from the sheet edge and the inner edge 26 pixels away. The left and right sides move inward by at most half the border box's width, and the top and bottom by at most half its height. The line keeps its full thickness.
 
 `outline: 6px double navy` draws two navy lines, each 2 pixels thick, with a 2-pixel gap between them. With the same 24-pixel margin and 6-pixel offset as in the example, the outer edge is 12 pixels from the sheet edge. Galley divides the width into equal thirds even when the result is a fraction of a pixel. The gap shows whatever lies behind the outline. `outline-offset` moves both lines together.
 
-With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), the outline's outer edge follows the outer edge of the border. Galley uses the negative of the final outline width, including both lines and the gap for a double outline. The six-pixel outline above gets an offset of `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. Only `outline-offset` accepts `inset`.
+With [`outline-offset: inset`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/outline-offset), Galley uses the negative of the final outline width, including both lines and the gap for a double outline. The six-pixel outline above gets an offset of `-6px`. If a later rule changes the width to four pixels, the offset becomes `-4px`. Only `outline-offset` accepts `inset`.
+
+The outline's outer edge follows the border wherever the full inset fits. On a border box 10 pixels high, the top and bottom of an 8-pixel inset outline move inward only 5 pixels. The outline extends 3 pixels above and below the box.
 
 Use `initial` or `unset` to restore the defaults in the table. `outline: initial` resets the style, width and color. To reset the offset too, add `outline-offset: initial`.
 

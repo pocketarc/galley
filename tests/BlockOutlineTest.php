@@ -137,6 +137,7 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['outline:solid green;outline:initial'])]
     #[TestWith(['outline-width:2px;outline-color:red'])]
     #[TestWith(['outline-offset:5px'])]
+    #[TestWith(['outline-width:calc(19200px + 1px);outline:none;outline-offset:calc(1em / 3);outline-offset:inset'])]
     public function testBlocksWithoutVisibleOutlinesKeepTheSamePdf(string $style): void
     {
         $body = '<div></div><p>A</p>';
@@ -167,6 +168,16 @@ final class BlockOutlineTest extends PaginationTestCase
         self::assertSame(1, substr_count($pdf, ' re f'));
     }
 
+    public function testThickInsetOutlineExtendsAboveAndBelowAShortBox(): void
+    {
+        $css = 'div {width:40px;height:10px;outline:8px solid navy;outline-offset:inset}';
+        $html = '<style>'.self::SHEET.$css.'</style><div></div>';
+        $pdf = Pdf::html($html)->output();
+        self::assertSame(Pdf::html(str_replace('inset', '-8px', $html))->output(), $pdf);
+        self::assertStringContainsString('7.500 72.750 30.000 12.000 re f', $pdf);
+        self::assertSame(1, substr_count($pdf, ' re f'));
+    }
+
     public function testOutlinedBlocksKeepTheirMargins(): void
     {
         $css = 'p {margin:8px 0 12px}';
@@ -183,6 +194,11 @@ final class BlockOutlineTest extends PaginationTestCase
     #[TestWith(['p {outline:solid calc(2px +/**/1px)}'])]
     #[TestWith(['p {outline:solid calc(2px + 1px) 3px}'])]
     #[TestWith(['p {outline-offset:calc(0 + 2px)}'])]
+    #[TestWith(['p {outline-width:calc(19200px + 1px)}', 'calculated length must be between'])]
+    #[TestWith(['p {outline-offset:calc(1em / 3)}', 'whole number of pixels'])]
+    #[TestWith(['p {outline:none calc(1em / 3)}', 'whole number of pixels'])]
+    #[TestWith(['p {outline:solid 0;outline-offset:calc(1em / 3)}', 'whole number of pixels'])]
+    #[TestWith(['p {outline:solid calc(2px - 1em);outline-offset:calc(1em / 3)}', 'whole number of pixels'])]
     #[TestWith(['p {outline:solid;outline-offset:calc(1em / 3)}', 'whole number of pixels'])]
     #[TestWith(['p {outline:solid calc(19200px + 1px)}', 'calculated length must be between'])]
     #[TestWith(['p {outline:solid;outline-offset:calc(-19200px - 1px)}', 'calculated length must be between'])]

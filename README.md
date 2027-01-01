@@ -318,7 +318,7 @@ With a font size of 20 pixels, use `overflow-clip-margin: content-box calc(4px -
 
 Use `section { outline: 2px solid navy; outline-offset: 4px }` to frame a section while keeping its text in place. The outline starts 4 pixels outside the border. Set a negative offset to place the line inward, where it can cover text. Each sheet occupied by the section has a separate outline. A block with zero height has no outline.
 
-Use `outline-offset: inset` to draw the outline just inside the border edge. At a font size of 20 pixels, `outline: calc(0.2em + 2px) double navy` gives you a 6-pixel outline. If you change the width in a later declaration, Galley uses the new width to calculate the offset.
+Use `outline-offset: inset` to set the offset to the negative of the final outline width. At a font size of 20 pixels, `outline: calc(0.2em + 2px) double navy` gives you a 6-pixel outline and a `-6px` offset. If you change the width in a later declaration, Galley recalculates the offset. Galley limits the horizontal inset to half the border box's width and the vertical inset to half its height. The outline keeps its full width. On a border box 10 pixels high, an 8-pixel outline extends 3 pixels above and below the box.
 
 To frame one sheet, use `html { box-sizing: border-box; height: 100%; border: 1px solid }`. The border fits inside the printable area. A child's percentage height uses its containing block's content height. If that height depends on the content, a percentage `height` behaves like `auto` and a percentage `min-height` adds no minimum. A fixed height must fit on one sheet.
 

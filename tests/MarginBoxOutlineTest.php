@@ -160,6 +160,15 @@ final class MarginBoxOutlineTest extends PaginationTestCase
         self::assertSame(Pdf::html('X')->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['outline-width:calc(19200px + 1px)', 'calculated length must be between'])]
+    #[TestWith(['outline:solid 0;outline-offset:calc(1em / 3)', 'whole number of pixels'])]
+    public function testInvisibleMarginBoxOutlinesStillValidateLengths(string $css, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        Pdf::html('<style>@page {@top-left {content:"X";'.$css.'}}</style>A');
+    }
+
     #[TestWith(['outline-color:#0001'])]
     #[TestWith(['outline-width:calc(1vw + 3px)'])]
     #[TestWith(['outline-offset:calc(1px + 1%)'])]
