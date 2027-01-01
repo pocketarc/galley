@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\LengthScale;
 
@@ -45,7 +46,7 @@ final readonly class MarginRange
         return $multiple !== null && $multiple->sign > 0 && $multiple->denominator === 1;
     }
 
-    public static function intersect(array $ranges): bool
+    public static function intersect(array $ranges, ?Closure $canShare = null): bool
     {
         $lower = max(array_column($ranges, 'minimum'));
         $upper = min(array_column($ranges, 'maximum'));
@@ -85,7 +86,8 @@ final readonly class MarginRange
             $point = $step->multiply($i, 1)
                 ?->plus(new LengthScale(abs($source->offset)), $source->offset < 0 ? 1 : -1)
                 ?->multiply(1, abs($source->factor), $source->factor < 0);
-            if ($point !== null && array_all($ranges, static fn (self $range) => $range->contains($point))) {
+            if ($point !== null && array_all($ranges, static fn (self $range) => $range->contains($point))
+                && ($canShare === null || $canShare($point))) {
                 return true;
             }
         }

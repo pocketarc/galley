@@ -22,6 +22,7 @@ final class DeferredLabel
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
     private readonly array $ownCounterNames;
+    public readonly ?string $titlePattern;
     private array $titles = [];
     private array $parts = [];
     private array $styles = [];
@@ -49,12 +50,12 @@ final class DeferredLabel
         foreach ($fragments as $part) {
             // A cyclic counter with one symbol can fall back to decimal if the symbol exceeds the length limit.
             if ($part instanceof CounterReference && $part->name === 'pages'
-                && $part->style instanceof CounterSymbols && $part->style->period() === 1) {
+                && $part->style instanceof CounterSymbols && $part->style->isConstantCycle()) {
                 $part = $part->format(['pages' => 1]);
             }
             if ($part instanceof CounterReference) {
                 if ($part->name === 'pages') {
-                    $this->styles[] = $part->style;
+                    $this->styles[spl_object_id($part->style)] = $part->style;
                 } else {
                     $this->counterNames[$part->name] = true;
                 }
@@ -81,6 +82,7 @@ final class DeferredLabel
         }
         $this->minimumAdvance = $minimum;
         $this->ownCounterNames = $this->counterNames;
+        $this->titlePattern = $this->references === [] ? null : $this->titlePattern();
         if ($standalone && $this->references === [] && $this->styles === [] && $this->counterNames === []) {
             $this->fixed = $this->measure(1);
             $this->parts = [];
@@ -121,8 +123,13 @@ final class DeferredLabel
         $period = 1;
         $decimal = false;
         $variableUntil = 1;
+        $seen = [];
         foreach ($labels as $label) {
-            foreach ($label->pageStyles() as $style) {
+            foreach ($label->pageStyles() as $id => $style) {
+                if (isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
                 if ($style === CounterStyle::Decimal || $style === CounterStyle::LeadingZero) {
                     $decimal = true;
                 } elseif ($style === CounterStyle::LowerRoman || $style === CounterStyle::UpperRoman) {
@@ -177,6 +184,24 @@ final class DeferredLabel
     private function unfinished(): bool
     {
         return $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
+    }
+
+    private function titlePattern(): string
+    {
+        // A shared title has the same text in labels that collapse whitespace at the same boundaries.
+        $pattern = hash_init('sha256');
+        foreach ($this->parts as $part) {
+            if (is_array($part)) {
+                hash_update($pattern, serialize([$part['leading'], $part['length'] > 0, $part['trailing'],
+                    $this->transform === TextTransform::Capitalize ? [$part['suffix'], $part['widths']] : null]));
+            } elseif ($part instanceof CounterReference) {
+                hash_update($pattern, serialize([$part->name, spl_object_id($part->style)]));
+            } else {
+                hash_update($pattern, serialize($part));
+            }
+        }
+
+        return hash_final($pattern);
     }
 
     public function bindCounters(array $counters): Closure

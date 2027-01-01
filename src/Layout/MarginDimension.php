@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
+use PocketArc\Galley\Css\LengthScale;
 
 final readonly class MarginDimension
 {
     private int $requiredPx;
     private ?int $weight;
-    private ?array $weightBounds;
+    private ?MarginWeight $weightBounds;
     private ?int $borderBoxPx;
     private ?int $outerPx;
     private ?int $minimumOuterPx;
@@ -26,7 +27,7 @@ final readonly class MarginDimension
         ?int $maximumPx = null,
         private int $minimumThousandths = 0,
         private ?array $intrinsic = null,
-        ?array $measurementBounds = null,
+        ?MarginWeight $measurementBounds = null,
     ) {
         $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
@@ -47,8 +48,7 @@ final readonly class MarginDimension
         $this->requiredPx = $this->outerPx ?? max(0, $insetsPx + $margins);
         $extra = ($insetsPx + $margins) * 1000;
         $this->weight = $measuredThousandths === null ? null : max(0, $measuredThousandths + $extra);
-        $this->weightBounds = $measurementBounds === null ? null
-            : [max(0, $measurementBounds[0] + $extra), max(0, $measurementBounds[1] + $extra)];
+        $this->weightBounds = $measurementBounds?->withEdges($extra);
     }
 
     public function across(int $origin, int $available, bool $startsAtSheetEdge, string $error): array
@@ -150,20 +150,26 @@ final readonly class MarginDimension
 
             return [$equal, $equal];
         }
-        $bounds = $this->weight === null ? $this->weightBounds : [$this->weight, $this->weight];
-        $otherBounds = $other->weight === null ? $other->weightBounds : [$other->weight, $other->weight];
+        $bounds = $this->weights();
+        $otherBounds = $other->weights();
         if ($bounds === null || $otherBounds === null) {
             return [0, $available / $copies];
         }
-        [$low, $high] = $bounds;
-        [$otherLow, $otherHigh] = $otherBounds;
-        $lowerTotal = $copies * $low + $otherHigh;
-        $upperTotal = $copies * $high + $otherLow;
 
-        return [
-            $lowerTotal === 0 ? $available / (1 + $copies) : $available * $low / $lowerTotal,
-            $upperTotal === 0 ? $available / (1 + $copies) : $available * $high / $upperTotal,
-        ];
+        return $bounds->range($otherBounds, $available, $copies);
+    }
+
+    private function weights(): ?MarginWeight
+    {
+        return $this->weight === null ? $this->weightBounds : new MarginWeight($this->weight, $this->weight);
+    }
+
+    private function canShare(self $other, LengthScale $width, int $available, int $copies): bool
+    {
+        $a = $this->weights();
+        $b = $other->weights();
+
+        return $a === null || $b === null || $a->canShare($b, $width, $available, $copies);
     }
 
     private static function partialBounds(
@@ -248,7 +254,11 @@ final readonly class MarginDimension
             [$low, $high] = $boxes[0]->proportionalRange($boxes[2], $available, 1);
             $share = new MarginRange(max($least, min($most, $low)), max($least, min($most, $high)));
 
-            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total), $share]);
+            // A minimum or maximum width can force a split that label widths alone rule out.
+            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total), $share],
+                static fn (LengthScale $width) => ($width->denominator === 1
+                    && (($width->numerator === $least && $low <= $least) || ($width->numerator === $most && $high >= $most)))
+                    || $boxes[0]->canShare($boxes[2], $width, $available, 1));
         }
 
         return self::centerFits($boxes, $ranges, $available);
@@ -305,9 +315,28 @@ final readonly class MarginDimension
                         $constraints[] = $i === 1 ? $range->remaining($available, 2) : $range;
                     }
                 }
-                if (MarginRange::intersect($constraints)) {
+                if (MarginRange::intersect($constraints, static fn (LengthScale $width) =>
+                    self::centerShare($boxes, $fixed, $width, $available))) {
                     return true;
                 }
+            }
+        }
+
+        return false;
+    }
+
+    private static function centerShare(array $boxes, array $fixed, LengthScale $width, int $available): bool
+    {
+        if (isset($fixed[1])) {
+            return true;
+        }
+        foreach ([0, 2] as $side) {
+            if (isset($fixed[$side])) {
+                if ($width->denominator === 1 && $width->numerator === $fixed[$side]) {
+                    return true;
+                }
+            } elseif (isset($boxes[$side]) && $boxes[$side]->canShare($boxes[1], $width, $available, 2)) {
+                return true;
             }
         }
 

@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Css\TextIndent;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\FirstPageResolver;
@@ -285,10 +286,19 @@ final class OpeningMarginTest extends PaginationTestCase
         }
     }
 
+    public function testAnExactFractionalWidthCanResolveALongDecimalIndent(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><p>X</p>');
+        $font = (new Stylesheet($document, new Paper()))->rootFont;
+        $indent = TextIndent::parse('6.25000095367431640625%')->computed($font, $font);
+        [, , $step] = $indent->labelWidths(0, 9600, 0, 15000, 17000, 0);
+        self::assertSame([104857600, 6553601], [$step->numerator, $step->denominator]);
+    }
+
     #[TestWith(['min-width:19px;max-width:21px;text-indent:calc(5.000000000000000001% + 1%)', ''])]
     #[TestWith(['min-width:19px;max-width:21px;text-indent:calc(1% + 5.000000000000000001%)', ''])]
     #[TestWith(['min-width:19px;max-width:21px;text-indent:5.000000000000000001%', ''])]
-    #[TestWith(['min-width:15px;max-width:17px;text-indent:6.25000095367431640625%', 'Cover'])]
+    #[TestWith(['min-width:15px;max-width:17px;text-indent:6.25000095367431640625%', ''])]
     #[TestWith(['min-width:31px;max-width:31px;text-indent:50%', ''])]
     #[TestWith(['min-width:31px;max-width:30px;text-indent:50%', ''])]
     #[TestWith(['min-width:32px;max-width:32px;text-indent:50%', 'Cover'])]
@@ -301,7 +311,8 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['min-width:31px;max-width:32px;text-indent:0.0000000000000000000000%', 'Cover'])]
     #[TestWith(['min-width:31px;max-width:32px;text-indent:1% hanging', ''])]
     #[TestWith(['min-width:31px;max-width:32px;text-indent:50%', 'Cover'])]
-    #[TestWith(['min-width:31px;max-width:32px;text-indent:64%', 'Cover'])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:64%', ''])]
+    #[TestWith(['min-width:31px;max-width:32px;font:15px Courier;text-indent:calc(64% + 1px)', 'Cover', 'X', 'font:7px Courier'])]
     #[TestWith(['min-width:31px;max-width:32px;text-indent:calc(1% - 1%)', ''])]
     #[TestWith(['min-width:24px;max-width:26px;text-indent:calc(50% - 20%)', ''])]
     #[TestWith(['min-width:24px;max-width:30px;text-indent:calc(50% - 20%)', 'Cover'])]
@@ -334,7 +345,8 @@ final class OpeningMarginTest extends PaginationTestCase
     #[TestWith(['text-align:left;text-indent:-1px;padding-left:1px', 'Cover'])]
     #[TestWith(['text-align:left;text-indent:-1px;border-left:solid 1px', 'Cover'])]
     #[TestWith(['text-align:left;text-indent:-1px hanging', 'Cover'])]
-    #[TestWith(['text-align:left;text-indent:calc(50% - 1px)', 'Cover'])]
+    #[TestWith(['text-align:left;text-indent:calc(50% - 1px)', ''])]
+    #[TestWith(['text-align:left;text-indent:calc(50% - 1px);min-width:20px', 'Cover'])]
     #[TestWith(['text-align:center;text-indent:-1px', 'Cover'])]
     #[TestWith(['text-align:left;text-align-last:right;text-indent:-1px', 'Cover'])]
     #[TestWith(['text-align-last:justify;text-indent:-1px', 'Cover'])]
@@ -381,6 +393,54 @@ final class OpeningMarginTest extends PaginationTestCase
     {
         $this->assertOpeningMargins('@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
             .'@top-right {content:"Y" string(title);font:10px Courier;text-indent:'.$indent.'}', $page);
+    }
+
+    #[TestWith(['left', 'XX', 'X', ''])]
+    #[TestWith(['right', 'XX', 'X', ''])]
+    #[TestWith(['left', 'XX', 'X', '', 'Helvetica'])]
+    #[TestWith(['left', 'X', 'XX', 'Cover'])]
+    #[TestWith(['right', 'X', 'XX', 'Cover'])]
+    public function testBothLabelsIncludeTheSameUnfinishedTitle(
+        string $side, string $first, string $second, string $page, string $font = 'Courier',
+    ): void {
+        $other = $side === 'left' ? 'right' : 'left';
+        $this->assertOpeningMargins('@top-'.$side.' {content:"'.$first.'" string(title);font:10px '.$font.';text-indent:2%}'
+            .'@top-'.$other.' {content:"'.$second.'" string(title);font:10px '.$font.';text-indent:5%}', $page);
+    }
+
+    #[TestWith(['left', '2.5%', '10%', ''])]
+    #[TestWith(['right', '2.5%', '10%', ''])]
+    #[TestWith(['left', '2%', '5%', '', 'letter-spacing:1px'])]
+    #[TestWith(['left', '2%', '45%', ''])]
+    #[TestWith(['left', '2%', '5%', 'Cover'])]
+    #[TestWith(['right', '2%', '5%', 'Cover'])]
+    public function testAProportionalSplitNeedsAWholeNumberOfGlyphs(
+        string $side, string $first, string $second, string $page, string $style = '',
+    ): void {
+        $other = $side === 'left' ? 'right' : 'left';
+        $rules = '@top-'.$side.' {content:"XXXXX";font:10px Courier;text-indent:'.$first.'}'
+            .'@top-'.$other.' {content:"Y" string(title);font:10px Courier;text-indent:'.$second.';'.$style.'}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    public function testAWidthLimitCanOverrideTheOrderOfLabelsWithASharedTitle(): void
+    {
+        $rules = '@top-left {content:"XX" string(title);font:10px Courier;text-indent:2%;max-width:50px}'
+            .'@top-right {content:"X" string(title);font:10px Courier;text-indent:5%}';
+        $this->assertOpeningMargins($rules, 'Cover');
+        $this->assertOpeningMargins($rules, 'Cover', complete: true);
+    }
+
+    #[TestWith(['"XXXXX"', '2.5%', '"Y" string(title)', '10%', ''])]
+    #[TestWith(['"XXX"', '10%', 'string(title)', '2%', 'Cover'])]
+    public function testACenteredTitleNeedsAnAttainableShare(
+        string $side, string $first, string $center, string $second, string $page,
+    ): void {
+        $rules = '@top-left {content:'.$side.';font:10px Courier;text-indent:'.$first.'}'
+            .'@top-center {content:'.$center.';font:10px Courier;text-indent:'.$second.'}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
     }
 
     #[TestWith(['left', '2%', ''])]
