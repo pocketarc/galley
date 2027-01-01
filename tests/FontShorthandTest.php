@@ -37,14 +37,19 @@ final class FontShorthandTest extends PaginationTestCase
         self::assertSame(Pdf::html($explicit)->output(), Pdf::html($html)->output());
     }
 
+    #[TestWith(['calc(3 / 2)', 15, '10px'])]
+    #[TestWith(['calc(100% + 10px)', 30, '10px'])]
     #[TestWith(['calc(3 / 2)', 15])]
     #[TestWith(['calc(1/3 + 2/3 + .5)', 15])]
     #[TestWith(['calc(100% + 10px)', 30])]
     #[TestWith(['calc(1em + 50%)', 30])]
     #[TestWith(['calc(1lh + 10px)', 30])]
-    public function testAChildInheritsTheMultiplierOrTheComputedHeight(string $height, int $expected): void
-    {
-        $css = 'html {font:20px/'.$height.' Courier} p {font-size:calc(50%)}';
+    public function testAChildInheritsTheMultiplierOrTheComputedHeight(
+        string $height,
+        int $expected,
+        string $size = 'calc(50%)',
+    ): void {
+        $css = 'html {font:20px/'.$height.' Courier} p {font-size:'.$size.'}';
         [[$a, $b]] = $this->pages('<p>A<br>B</p>', $css, '@page {margin:0}');
         self::assertSame(10, $a->fontSizePx);
         self::assertSame($expected, $b->baselinePx - $a->baselinePx);
@@ -112,18 +117,21 @@ final class FontShorthandTest extends PaginationTestCase
         Pdf::html('<style media="screen">p {'.$css.'}</style>X');
     }
 
-    #[TestWith(['font-size:calc(1em - 16px)'])]
-    #[TestWith(['font-size:calc(10% + 1px)'])]
-    #[TestWith(['font-size:calc(1px - 2px)'])]
-    #[TestWith(['font-size:calc(19200px + 1px)'])]
-    #[TestWith(['line-height:calc(1.5 - 1.5)'])]
-    #[TestWith(['line-height:calc(1 - 2)'])]
-    #[TestWith(['line-height:calc(1em - 20px)'])]
-    #[TestWith(['line-height:calc(4 / 3)'])]
-    #[TestWith(['line-height:calc(19200px + 1px)'])]
-    public function testTheFontSizeAndLineHeightMustResolveToPositiveWholePixels(string $css): void
-    {
+    #[TestWith(['font-size:calc(1em - 16px)', 'font size must be between'])]
+    #[TestWith(['font-size:calc(10% + 1px)', 'whole number of pixels'])]
+    #[TestWith(['font-size:calc(1px - 2px)', 'font size must be between'])]
+    #[TestWith(['font-size:calc(19200px + 1px)', 'calculated length must be between'])]
+    #[TestWith(['line-height:calc(1.5 - 1.5)', 'Line height must be between'])]
+    #[TestWith(['line-height:calc(1 - 2)', 'Line height must be between'])]
+    #[TestWith(['line-height:calc(1em - 20px)', 'Line height must be between'])]
+    #[TestWith(['line-height:calc(4 / 3)', 'whole number of pixels'])]
+    #[TestWith(['line-height:calc(19200px + 1px)', 'calculated length must be between'])]
+    public function testTheFontSizeAndLineHeightMustResolveToPositiveWholePixels(
+        string $css,
+        string $message,
+    ): void {
         $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
         Pdf::html('<p style="'.$css.'">A</p>');
     }
 
@@ -148,6 +156,11 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['calc(2em / 2)/calc(5 / 4) serif', Font::TimesRoman, 20])]
     #[TestWith(['16px/calc(1 +/**/ .25) serif', Font::TimesRoman, 20])]
     #[TestWith(['BoLd/**/CALC(50% + 8px) / CALC(100% + 4px) Helvetica', Font::HelveticaBold, 20])]
+    #[TestWith(['700.0.5em serif', Font::TimesBold, 10, 8])]
+    #[TestWith(['7e2.5em serif', Font::TimesBold, 10, 8])]
+    #[TestWith(['+7E+2.5em/150%"Times"', Font::TimesBold, 12, 8])]
+    #[TestWith(['500.00000000000000001.5em/2 serif', Font::TimesBold, 16, 8])]
+    #[TestWith(['1.5em serif', Font::TimesRoman, 30, 24])]
     #[TestWith(['100%serif', Font::TimesRoman, 20])]
     #[TestWith(['12pt"Times Roman"', Font::TimesRoman, 20])]
     #[TestWith(['ITalic bOld 1em/1.5 "A/B, C", sans-serif', Font::HelveticaBoldOblique, 24])]
@@ -158,12 +171,12 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['500.00000000000000001 16px /1"Courier"', Font::CourierBold, 16])]
     #[TestWith(['16px/125%monospace', Font::Courier, 20])]
     #[TestWith(['16px "serif", "Hel\76 etica"', Font::Helvetica, 20])]
-    public function testRootFont(string $value, Font $face, int $height): void
+    public function testRootFont(string $value, Font $face, int $height, int $size = 16): void
     {
         $html = '<style>html {font:'.$value.'}</style>X';
         $flow = Flow::read($html, new Paper(), Font::CourierBoldOblique);
         self::assertSame($face, $flow->font);
-        self::assertSame(16, $flow->fontSizePx);
+        self::assertSame($size, $flow->fontSizePx);
         self::assertSame($height, $flow->lineHeightPx);
     }
 
@@ -217,6 +230,10 @@ final class FontShorthandTest extends PaginationTestCase
     #[TestWith(['small-caps 12px serif'])]
     #[TestWith(['condensed 12px serif'])]
     #[TestWith(['1001 12px serif'])]
+    #[TestWith(['700..5em serif'])]
+    #[TestWith(['7e.5em serif'])]
+    #[TestWith(['700.0.5emTimes, serif'])]
+    #[TestWith(['12px/2-times, serif'])]
     #[TestWith(['12px Unknown'])]
     #[TestWith(['12px "serif"'])]
     #[TestWith(['12px Courier,'])]
