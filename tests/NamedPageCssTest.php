@@ -290,7 +290,7 @@ final class NamedPageCssTest extends TestCase
             $pages .= '@page Cover'.$index.' {size:'.$width.' 100px}';
             $calls['Cover'.$index] = 0;
         }
-        $insets = $fractional ? 'padding-block:8px;border-top:solid calc(10vw - 20px)'
+        $insets = $fractional ? 'padding-block:7px;border-top:solid calc(10vw - 10px)'
             : 'padding-block:5vw;border-top:solid calc(5vw - 10px)';
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
             .'section {height:16px;box-sizing:border-box;'.$insets.'}'
@@ -344,8 +344,14 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([128, 'height:10vw;max-height:15vmax', 0])]
     #[TestWith([128, 'height:15vmax;max-height:10vw', 0])]
     #[TestWith([128, 'height:10vw;min-height:5vmin', 0])]
+    #[TestWith([128, 'height:16px', 4, '100vh - 100vh'])]
+    #[TestWith([128, 'height:16px', 4, '100vh - 100vb + 5vw - 10px'])]
+    #[TestWith([128, 'height:16px', 4, '50vh + 50svh - 100vh'])]
+    #[TestWith([128, 'height:16px', 4, '100vh / 2 + -50dvh'])]
+    #[TestWith([128, 'height:16px', 4, '12.5vmin * 2 - 25lvmin + 100vmax - 100vmax'])]
     public function testSingleUsePageNamesResolveEachAncestorOncePerSize(
         int $sizes, string $heightRule = 'height:16px', int $defaultHeight = 4,
+        string $border = '5vw - 10px',
     ): void {
         $rules = $children = '';
         for ($i = 0; $i < 128; ++$i) {
@@ -353,7 +359,7 @@ final class NamedPageCssTest extends TestCase
             $children .= '<p style="page:Cover'.$i.'"></p>';
         }
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$rules
-            .'section {'.$heightRule.';box-sizing:border-box;padding-block:5vw;border-top:solid calc(5vw - 10px)}'
+            .'section {'.$heightRule.';box-sizing:border-box;padding-block:5vw;border-top:solid calc('.$border.')}'
             .'html, body, div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
             .$children.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
@@ -377,6 +383,7 @@ final class NamedPageCssTest extends TestCase
             $name = $styles->pageName($child);
             self::assertFalse($resolver->reservesSpace($child, parentHeight: $height, pageName: $name, firstPage: ''));
         }
+        self::assertSame($defaultHeight, $height('')->height);
         self::assertSame(64, $calls);
     }
 
@@ -406,6 +413,9 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['height:50%;padding-top:10vw', [48, 44, 68, 52, 28], 5])]
     #[TestWith(['height:150px;border-top:solid calc(5vw + 10vh)', [132, 130, 128, 134, 136], 5])]
     #[TestWith(['height:150px;border-top:solid calc(0vw + 10vh)', [138, 138, 134, 138, 142], 3])]
+    #[TestWith(['height:150px;border-bottom:solid calc(5vw + 10vh - 10vb)', [144, 142, 144, 146, 144], 3])]
+    #[TestWith(['height:150px;border-top:solid calc(10vmax - 10vmin)', [150, 146, 146, 146, 146], 5])]
+    #[TestWith(['height:150px;border-top:solid calc(25vh / 2 - 12.5vh + 1em)', [134, 134, 134, 134, 134], 1])]
     public function testPercentageDescendantsReuseOnlyTheDimensionsTheirAncestorsNeed(
         string $style, array $expected, int $distinct,
     ): void {

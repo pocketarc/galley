@@ -19,10 +19,6 @@ use WeakMap;
 final class FirstPageResolver
 {
     private const int HEIGHT_CACHE_LIMIT = 8;
-    private const array INSET_PROPERTIES = [
-        'box-sizing', 'padding-top', 'padding-bottom',
-        'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
-    ];
 
     private bool $needsViewportCheck = false;
     private array $heightKeys = [];
@@ -169,32 +165,35 @@ final class FirstPageResolver
         if ($heights === []) {
             return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
         }
-        $style = array_intersect_key($style, array_flip(self::INSET_PROPERTIES));
+        $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
+        $properties = $borderBox
+            ? array_intersect_key($style, array_flip(['box-sizing', 'padding-top', 'padding-bottom']))
+            : [];
         $needsParent = false;
         foreach ($heights as $property => $length) {
-            $style[$property] = [[], $length];
+            $properties[$property] = [[], $length];
             $needsParent = $needsParent || $length->isPercentage();
         }
         if (!$needsParent) {
             $parent = null;
         }
-        $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
+        $borders = [];
         $borderAxes = 0;
         foreach (['top', 'bottom'] as $side) {
-            if (!$borderBox) {
-                unset($style['padding-'.$side]);
-            }
-            $width = 'border-'.$side.'-width';
             if (!$borderBox || !Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                unset($style[$width], $style['border-'.$side.'-style']);
-            } elseif (isset($style[$width])) {
-                $borderAxes |= $style[$width][1]->viewportAxes();
+                continue;
             }
+            $property = 'border-'.$side.'-width';
+            $width = $style[$property][1] ?? null;
+            // Layout must still validate each term on the selected sheet, even when the terms cancel out.
+            $width = $width instanceof LengthSum ? $width->withoutCancellingViewportTerms() : $width;
+            $borders[$property] = $width;
+            $borderAxes |= $width?->viewportAxes() ?? 0;
         }
         $axes = $borderAxes | ($parent->axes ?? 0);
         $viewportLengths = [];
-        foreach ($style as $property => [, $length]) {
-            if (!$length instanceof Length || str_starts_with($property, 'border-')) {
+        foreach ($properties as $property => [, $length]) {
+            if (!$length instanceof Length) {
                 continue;
             }
             $dependencies = $length->viewportAxes();
@@ -205,16 +204,26 @@ final class FirstPageResolver
         }
 
         $resolve = function (string $name) use (
-            $element, $style, $font, $parent, $viewportLengths, $borderAxes, $axes,
+            $element, $properties, $font, $parent, $viewportLengths, $borders, $borderAxes, $axes,
         ): FirstPageHeight {
             static $content = new WeakMap();
             $key = $axes === 0 ? $this : $this->heightKey($name, $axes);
             if (!isset($content[$key])) {
                 try {
                     $paper = $borderAxes !== 0 || $viewportLengths !== [] ? $this->styles->paperFor($name, 0) : null;
-                    $values = $this->styles->heightProperties($element, $style, $font, $paper);
-                    $content[$key] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
+                    $values = $this->styles->heightProperties($element, $properties, $font, $paper);
+                    $borderError = null;
+                    foreach ($borders as $property => $width) {
+                        try {
+                            $values[$property] = $this->styles->lineWidth($font, $width, $paper);
+                        } catch (InvalidArgumentException $error) {
+                            $borderError ??= $error;
+                        }
+                    }
+                    $block = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
                         $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0);
+                    // Content height is zero even if the unresolved border has zero width.
+                    $content[$key] = $borderError !== null && $block->height > 0 ? $borderError : $block;
                 } catch (InvalidArgumentException $error) {
                     $content[$key] = $error;
                 }

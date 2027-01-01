@@ -177,6 +177,35 @@ final readonly class LengthSum
         return $axes;
     }
 
+    public function withoutCancellingViewportTerms(): self
+    {
+        if (count($this->terms) < 2) {
+            return $this;
+        }
+        $totals = $units = [];
+        foreach ($this->terms as $index => [$sign, $term]) {
+            $viewport = $term->viewportTerm();
+            if ($viewport === null) {
+                continue;
+            }
+            [$unit, $scale] = $viewport;
+            $total = $totals[$unit] ?? new LengthScale(0);
+            if ($scale === null || ($totals[$unit] = $total->plus($scale, $sign)) === null) {
+                return $this;
+            }
+            $units[$index] = $unit;
+        }
+
+        $terms = $this->terms;
+        foreach ($units as $index => $unit) {
+            if ($totals[$unit]->numerator === 0) {
+                unset($terms[$index]);
+            }
+        }
+
+        return count($terms) === count($this->terms) ? $this : new self(array_values($terms), $this->fixedPx);
+    }
+
     public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
     {
         $total = $this->fixedPx;

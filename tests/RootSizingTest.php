@@ -180,6 +180,41 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
     }
 
+    #[TestWith(['height:10px;padding-top:10vh;border-top:solid calc(10vw - 10vw)'])]
+    #[TestWith(['height:10px;padding-bottom:10vh;border-bottom:double calc(10vw - 12px)'])]
+    #[TestWith(['height:12px;padding-block:5vh;border-top:solid calc(10vw - 12px);border-bottom:2px solid'])]
+    #[TestWith(['height:12px;padding-block:5vh;border-bottom:solid 10vw;border-top:2px solid'])]
+    public function testNoRoomRemainsForTheChildOnACoverWithAFractionalBorder(string $insets): void
+    {
+        $css = '@page {size:120px 80px;margin:0} @page Cover {size:101px 100px}'
+            .'div {box-sizing:border-box;'.$insets.'}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(120, 80, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['10vw - 10vw'])]
+    #[TestWith(['10vw - 12px'])]
+    public function testTheSelectedSheetValidatesBordersEvenWhenPaddingFillsTheBlock(string $width): void
+    {
+        $css = '@page {size:101px 100px;margin:0} @page Cover {size:120px 100px}'
+            .'div {height:10px;box-sizing:border-box;padding-top:10vh;border-top:solid calc('.$width.')}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    public function testACoverBorderCanFillTheRemainingSpaceOnTheReplacementSheet(): void
+    {
+        $css = '@page {size:120px 80px;margin:0} @page Cover {size:140px 100px}'
+            .'div {height:10px;box-sizing:border-box;padding-top:10vh;border-top:solid calc(10vw - 12px)}'
+            .'div::before {content:"";display:block;page:Cover;height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
     public function testAPositiveChildHeightRequiresAValidParentBorderOnTheCover(): void
     {
         $css = self::SHEET.'@page Cover:first {size:101px 60px}'

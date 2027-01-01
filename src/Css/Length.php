@@ -137,6 +137,17 @@ final class Length
         return $this->viewportAxes() !== 0;
     }
 
+    public function viewportTerm(): ?array
+    {
+        if (!$this->usesViewport()) {
+            return null;
+        }
+
+        $scale = new LengthScale(1, $this->denominator, $this->sign);
+
+        return [$this->unit, $scale->by($this->whole.'.'.$this->fraction, false, false)];
+    }
+
     public function viewportAxes(): int
     {
         if ($this->isZero()) {
