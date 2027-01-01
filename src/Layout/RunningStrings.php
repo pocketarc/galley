@@ -220,7 +220,7 @@ final class RunningStrings
             if ($part instanceof TextSource && (($text instanceof ElementStrings && !$text->isComplete())
                 || ($text instanceof BlockStrings && !$text->isComplete($part)))) {
                 $known = false;
-                $parts[] = null;
+                $parts[] = ['pending' => $text->order.':'.$part->value];
             }
         }
 
@@ -258,6 +258,10 @@ final class RunningStrings
         } elseif ($value !== []) {
             [$parts, $text] = $value;
             foreach ($parts as $part) {
+                if (is_array($part)) {
+                    yield $ranges ? $part : null;
+                    continue;
+                }
                 if ($part instanceof CounterValue) {
                     foreach ($part->fragments() as $fragment) {
                         yield MarginContent::collapseWhitespace($fragment);

@@ -19,13 +19,21 @@ use PocketArc\Galley\PdfWriter;
 
 final class DeferredLabel
 {
+    private const array CONTINUATIONS = [
+        'empty' => [false, false, false, 0],
+        'space' => [true, false, true, 0],
+        'text' => [false, true, false, 0],
+        'trailing' => [false, true, true, 0],
+        'leading' => [true, true, false, 0],
+        'both' => [true, true, true, 0],
+    ];
+
     public private(set) array $counterNames = [];
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
     private readonly array $ownCounterNames;
-    public private(set) ?string $titlePattern = null;
-    private array $spaceCounts = [];
-    private array $occurrences = [];
+    public private(set) array $sources = [];
+    private array $missing = [];
     private array $titles = [];
     private array $assignments = [];
     private array $parts = [];
@@ -35,7 +43,6 @@ final class DeferredLabel
     private array $lastCounters = [];
     private readonly int $spaceWidth;
     private readonly bool $dutch;
-    private bool $incomplete = false;
 
     public function __construct(
         private readonly LineBreaker $breaker,
@@ -63,12 +70,13 @@ final class DeferredLabel
                 } else {
                     $this->counterNames[$part->name] = true;
                 }
+            } elseif ($part === null || (is_array($part) && isset($part['pending']))) {
+                $this->missing[count($this->parts)] = $part['pending'] ?? null;
+                $part = null;
             } elseif (is_array($part)) {
                 $key = $part['string'].' '.$part['position'];
                 $this->references[$key] = [$part['string'], $part['position']];
                 $part = $key;
-            } elseif ($part === null) {
-                $this->incomplete = true;
             } elseif ($part === '') {
                 continue;
             } else {
@@ -101,28 +109,43 @@ final class DeferredLabel
         $label->runs = null;
         $label->lastCounters = [];
         $label->counterNames = $this->ownCounterNames;
-        $label->spaceCounts = $label->occurrences = [];
-        foreach ($titles as $title) {
-            $label->counterNames += $title->counterNames;
+        $label->sources = [];
+        $copies = [];
+        foreach ($this->parts as $part) {
+            if (is_string($part)) {
+                $copies[$part] = ($copies[$part] ?? 0) + 1;
+            }
         }
-        $label->titlePattern = $label->unfinished() && $this->ownCounterNames === [] ? $label->titlePattern() : null;
+        // Each copy of a passage grows by the same amount, even within one string assignment.
+        foreach ($titles as $reference => $title) {
+            $label->counterNames += $title->counterNames;
+            foreach ($title->missing as $source) {
+                $id = $source ?? $assignments[$reference] ?? $reference;
+                $label->sources[$id] = ($label->sources[$id] ?? 0) + $copies[$reference];
+            }
+        }
 
         return $label;
     }
 
-    public function withFixedCounters(array $values): self
+    public function withoutSources(array $empty): self
     {
-        if ($this->ownCounterNames === [] || !$this->unfinished()) {
+        if (array_intersect_key($this->sources, $empty) === []) {
             return $this;
         }
+        $titles = $this->titles;
+        foreach ($titles as $reference => $title) {
+            $copy = clone $title;
+            foreach ($title->missing as $index => $source) {
+                $id = $source ?? $this->assignments[$reference] ?? $reference;
+                if (isset($empty[$id])) {
+                    unset($copy->parts[$index], $copy->missing[$index]);
+                }
+            }
+            $titles[$reference] = $copy;
+        }
 
-        // Fixed counters can appear or disappear between copies of a running title.
-        $label = clone $this;
-        $label->fixed = $label->runs = null;
-        $label->parts = iterator_to_array($this->fixedParts($values), false);
-        $label->titlePattern = $label->titlePattern();
-
-        return $label;
+        return $this->withTitles($titles, $this->assignments);
     }
 
     private function fixedParts(array $values): iterable
@@ -223,10 +246,16 @@ final class DeferredLabel
         $measurement = [max(0, $width), $length, $spaces, $incomplete];
         if ($incomplete) {
             $starts = $case['starts'] ?? [];
-            $start = count($starts) === 1 ? array_key_first($starts) : 'a';
-            $continuation = ['start' => $start];
+            $uniform = count($starts) <= 1 && !isset($starts['unknown']);
+            $start = $uniform ? array_key_first($starts) ?? 'a' : 'a';
+            $copies = count($this->sources) === 1 && $uniform ? $this->sources[array_key_first($this->sources)] : 1;
+            $continuation = ['start' => $start, 'copies' => $copies];
+            if ($uniform && isset($case['joins'])) {
+                $known = $case['joins']['empty'][3];
+                $continuation['joins'] = array_map(static fn (array $join) => $join[3] - $known, $case['joins']);
+            }
             if (isset($case['changes'])) {
-                if (count($starts) === 1 && ($starts[$start] === 1 || $this->repetitions() === [$starts[$start]])) {
+                if ($uniform && $starts[$start] === $copies) {
                     $continuation['suffix'] = $this->suffixWidths($parts, $values, $initial, $width);
                     $continuation['dutch'] = $this->dutch;
                 } else {
@@ -260,150 +289,42 @@ final class DeferredLabel
 
     private function unfinished(): bool
     {
-        return $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
+        return $this->missing !== [] || $this->sources !== [];
     }
 
-    private function titlePattern(): string
+    public function titlePattern(array $case): ?array
     {
-        // A shared title has the same text in labels that collapse whitespace at the same boundaries.
-        $pattern = hash_init('sha256');
-        $copies = [];
-        foreach ($this->parts as $i => $part) {
-            if (is_array($part)) {
-                $case = null;
-                if ($this->transform === TextTransform::Capitalize) {
-                    $minimum = min($part['widths']);
-                    $case = [$part['suffix'], array_map(
-                        fn (int $width) => intdiv($width - $minimum, $this->breaker->base->sizePx), $part['widths'],
-                    )];
-                }
-                hash_update($pattern, serialize([$part['leading'], $part['length'] > 0, $part['trailing'],
-                    $case]));
-            } elseif ($part instanceof CounterReference) {
-                hash_update($pattern, serialize([$part->name, spl_object_id($part->style)]));
-            } elseif (is_string($part)) {
-                $id = $this->assignments[$part] ?? $part;
-                $copies[$id] = ($copies[$id] ?? 0) + 1;
-                hash_update($pattern, serialize($id));
-                $title = $this->titles[$part];
-                if ($title->incomplete) {
-                    $this->recordOccurrence($id, $i, $title);
-                }
-            } else {
-                hash_update($pattern, serialize($part));
+        if (!isset($case['joins']) || isset($case['changes'])) {
+            return null;
+        }
+
+        // A fixed prefix changes the known width even when the title's width stays the same.
+        $suffix = array_map(fn (int $width) => intdiv($width, $this->breaker->base->sizePx), $case['suffix'] ?? []);
+
+        return [
+            'glyphs' => [$this->sources, $case['start'], $suffix],
+            'joins' => $case['joins'],
+            'copies' => $case['copies'],
+            'endings' => $case['suffix'] ?? [0],
+            'start' => $case['start'],
+        ];
+    }
+
+    private static function join(array $left, array $right): array
+    {
+        if ($left === []) {
+            return $right;
+        }
+        // A space beside the unknown passage counts only if it falls inside the label.
+        foreach ($right as $i => [$leading, $text, $trailing, $spaces]) {
+            [$start, $before, $end, $count] = $left[$i];
+            if ($before && $text && ($end || $leading)) {
+                ++$count;
             }
-        }
-        if (count($copies) === 1 && reset($copies) > 1 && $this->styles === []
-            && $this->repeatsWithSameCase(reset($this->titles))) {
-            $this->spaceCounts = $this->repeatedSpaces(reset($this->titles), reset($copies));
+            $left[$i] = [$start || (!$before && $leading), $before || $text, $trailing || (!$text && $end), $count + $spaces];
         }
 
-        return hash_final($pattern);
-    }
-
-    private function repeatsWithSameCase(self $title): bool
-    {
-        if ($this->transform !== TextTransform::Capitalize || GlyphWidths::table($this->breaker->base->face) === null) {
-            return true;
-        }
-
-        $first = $title->parts[0] ?? null;
-
-        return is_array($first) && ($first['leading']
-            || ($first['length'] > 0 && $this->context(null, $first['suffix']) !== null));
-    }
-
-    private function repeatedSpaces(self $title, int $copies): array
-    {
-        // Adjacent copies of a title have spaces at every boundary or none at all.
-        $first = $title->parts[0] ?? null;
-        $last = $title->parts[array_key_last($title->parts)] ?? null;
-        $leading = is_array($first) ? [$first['leading']] : [false, true];
-        $trailing = is_array($last) ? [$last['trailing']] : [false, true];
-        $counts = [];
-        foreach ($leading as $left) {
-            foreach ($trailing as $right) {
-                $counts[] = $this->spacesWithTitle($left, $right, true);
-            }
-        }
-        if ($title->minimumAdvance === 0) {
-            $counts[] = $this->spacesWithTitle(false, false, false);
-            $counts[] = $this->spacesWithTitle(true, true, false);
-        }
-
-        return [$copies, array_unique($counts)];
-    }
-
-    private function spacesWithTitle(bool $leading, bool $trailing, bool $nonempty): int
-    {
-        $spaces = 0;
-        $text = $pending = false;
-        foreach ($this->parts as $part) {
-            $literal = is_array($part);
-            $pending = $pending || ($literal ? $part['leading'] : $leading);
-            if ($literal ? $part['length'] === 0 : !$nonempty) {
-                continue;
-            }
-            if ($text && $pending) {
-                ++$spaces;
-            }
-            $spaces += $literal ? $part['spaces'] : 0;
-            $text = true;
-            $pending = $literal ? $part['trailing'] : $trailing;
-        }
-
-        return $spaces;
-    }
-
-    public function spaceOffsets(int $known): array
-    {
-        if ($this->spaceCounts === []) {
-            return [0];
-        }
-        [$copies, $counts] = $this->spaceCounts;
-
-        return array_unique(array_map(static fn (int $n) => ($n + $copies - $known % $copies) % $copies, $counts));
-    }
-
-    private function recordOccurrence(string $reference, int $i, self $title): void
-    {
-        // Leading and trailing spaces in a title add no width at a label edge or next to a fixed space.
-        $before = $this->parts[$i - 1] ?? null;
-        $after = $this->parts[$i + 1] ?? null;
-        if (($before !== null && !is_array($before)) || ($after !== null && !is_array($after))
-            || ($title->minimumAdvance === 0 && (($before['length'] ?? null) === 0 || ($after['length'] ?? null) === 0))) {
-            $this->occurrences[$reference]['unconstrained'] = 1;
-            return;
-        }
-        $leading = $before['trailing'] ?? true;
-        $case = '';
-        if ($this->transform === TextTransform::Capitalize && !$leading) {
-            $case = $this->context(null, $before['suffix']);
-            if ($case === null) {
-                $this->occurrences[$reference]['unconstrained'] = 1;
-                return;
-            }
-        }
-        $context = serialize([$leading, $after['leading'] ?? true, $case]);
-        $this->occurrences[$reference][$context] = ($this->occurrences[$reference][$context] ?? 0) + 1;
-    }
-
-    public function repetitions(): array
-    {
-        if ($this->spaceCounts !== []) {
-            return [$this->spaceCounts[0]];
-        }
-        $counts = [];
-        foreach ($this->occurrences as $contexts) {
-            foreach ($contexts as $count) {
-                if ($count === 1) {
-                    return [1];
-                }
-                $counts[$count] = true;
-            }
-        }
-
-        return array_keys($counts);
+        return $left;
     }
 
     public function bindCounters(array $counters): Closure
@@ -517,6 +438,9 @@ final class DeferredLabel
             foreach ($runCase['starts'] ?? [] as $context => $count) {
                 $case['starts'][$context] = ($case['starts'][$context] ?? 0) + $count;
             }
+            if (isset($runCase['joins'])) {
+                $case['joins'] = self::join($case['joins'] ?? [], $runCase['joins']);
+            }
             if (isset($runCase['changes'])) {
                 $case['changes'] = ($case['changes'] ?? []) + $runCase['changes'];
             }
@@ -529,6 +453,7 @@ final class DeferredLabel
     {
         [$width, $length, $spaces, $space, $before, $case] = $state;
         $letter = 1000 * $this->breaker->letterSpacingPx;
+        $track = $ending === null && count($this->sources) === 1;
         foreach ($parts as $part) {
             if ($part instanceof Closure) {
                 [$width, $length, $spaces, $space, $before, $case] = $part($this,
@@ -539,8 +464,11 @@ final class DeferredLabel
                 if ($ending === false) {
                     continue;
                 }
-                if ($this->transform === TextTransform::Capitalize) {
-                    $context = $space ? '' : ($before ?? 'a');
+                if ($track) {
+                    $case['joins'] = self::join($case['joins'] ?? [], self::CONTINUATIONS);
+                }
+                if ($this->transform === TextTransform::Capitalize && GlyphWidths::table($this->breaker->base->face) !== null) {
+                    $context = $before === null ? 'unknown' : ($space ? '' : $before);
                     $case['starts'][$context] = ($case['starts'][$context] ?? 0) + 1;
                 }
                 $before = null;
@@ -552,6 +480,11 @@ final class DeferredLabel
                     continue;
                 }
                 $part = $this->fragment($value, $this->limit - $length, $space && $before !== null ? '' : $before);
+            }
+            // The page counter can determine whether a word boundary falls between copies of a title.
+            if ($track) {
+                $boundary = [$part['leading'], $part['length'] > 0, $part['trailing'], 0];
+                $case['joins'] = self::join($case['joins'] ?? [], array_fill_keys(array_keys(self::CONTINUATIONS), $boundary));
             }
             $join = $space || $part['leading'];
             $space = $part['trailing'];

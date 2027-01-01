@@ -68,17 +68,14 @@ final class MarginLayout
     public function checkOpening(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
     ): void {
-        $limits = $variable = $measurements = $measure = $repetitions = $advances = [];
+        $empty = self::emptySources($paper, $boxes, $labels);
+        $limits = $variable = $measurements = $measure = $advances = [];
         foreach ($labels as $name => $label) {
-            $labels[$name] = $label = $label->withFixedCounters($counters);
+            $labels[$name] = $label = $label->withoutSources($empty);
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
             $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
-            $boxes[$name]['title-pattern'] = $label->titlePattern;
-            if (($counts = $label->repetitions()) !== []) {
-                $repetitions[$name] = $counts;
-            }
             if ($label->dependsOnPageCount()) {
                 $measure[$name] = $label->bindCounters($counters);
                 $variable[$name] = $label;
@@ -101,11 +98,17 @@ final class MarginLayout
                     continue;
                 }
                 $checked[$key] = true;
-                foreach ($repetitions as $name => $copies) {
-                    $case = $measurements[$name][4];
-                    $offsets = $labels[$name]->spaceOffsets($measurements[$name][2]);
-                    $boxes[$name]['advances'] = $advances[$name][serialize([$case, $offsets])]
-                        ??= new MarginAdvances($boxes[$name], $copies, $case, $offsets);
+                foreach ($measurements as $name => $measurement) {
+                    if (!$measurement[3]) {
+                        continue;
+                    }
+                    $case = $measurement[4];
+                    $copies = $case['copies'];
+                    $joins = $case['joins'] ?? [0];
+                    $offsets = array_unique(array_map(static fn (int $n) => $n % $copies, $joins));
+                    $boxes[$name]['title-pattern'] = $labels[$name]->titlePattern($case);
+                    $boxes[$name]['advances'] = $advances[$name][serialize($case)]
+                        ??= new MarginAdvances($boxes[$name], [$copies], $case, $offsets);
                 }
                 iterator_count($this->layout($paper, $boxes, [], $measurements));
 
@@ -116,6 +119,38 @@ final class MarginLayout
         }
 
         throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
+    }
+
+    private static function emptySources(Paper $paper, array $boxes, array $labels): array
+    {
+        // If any box is too short for one line, every copy of that title on the sheet must be empty.
+        $empty = [];
+        foreach ($labels as $name => $label) {
+            if ($label->sources === []) {
+                continue;
+            }
+            [$edge] = explode('-', $name);
+            $height = match ($edge) {
+                'top' => $paper->marginTopPx,
+                'bottom' => $paper->marginBottomPx,
+                default => null,
+            };
+            if ($height === null) {
+                continue;
+            }
+            $box = $boxes[$name];
+            $insets = $box['border-width'];
+            foreach ([0, 2] as $i) {
+                $insets[$i] += self::pixels($box['padding'][$i], $height);
+            }
+            $y = self::dimension($box, 'height', $height, $insets, null, 0);
+            [, $size] = $y->across(0, $height, $edge === 'top', self::HEIGHT_ERROR);
+            if ($size < $insets[0] + $insets[2] + $box['line-height']) {
+                $empty += $label->sources;
+            }
+        }
+
+        return $empty;
     }
 
     private static function checkedMeasurement(array $measurement, int $limit, int $width): array
@@ -187,11 +222,6 @@ final class MarginLayout
                 ($lineHeight ?? 0) * 1000, $lineHeight === null ? new MarginWeight(0, $box['line-height'] * 1000) : null);
             if (isset($rows[$edge])) {
                 $vertical[$name] = $y->across($rows[$edge][0], $height, $edge === 'top', self::HEIGHT_ERROR);
-                // If one line is too tall for the box, only an empty label fits.
-                if ($lineHeight === null && $vertical[$name][1] < $insets[$name][0] + $insets[$name][2] + $box['line-height']) {
-                    $lineHeight = 0;
-                    $deferred = false;
-                }
             } else {
                 $heights[$name] = $y;
             }

@@ -30,11 +30,10 @@ final readonly class MarginWeight
         $advances = $box['advances'] ?? new MarginAdvances($box, [1]);
         $pattern = $box['title-pattern'] ?? null;
         if ($pattern !== null) {
-            $pattern = [
-                'glyphs' => [$pattern, $table === null ? null : $box['text-transform']],
-                'widths' => $table,
-                'spacing' => [$box['font-size'], $letter, $box['word-spacing'] * 1000],
-            ];
+            $pattern['glyphs'][] = $table === null ? null : $box['text-transform'];
+            $pattern['widths'] = $table;
+            $pattern['spacing'] = [$box['font-size'], $letter, $box['word-spacing'] * 1000];
+            $pattern['space'] = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
         }
 
         return new self($length === 0 ? 0 : max(0, $advance + $indent), max(0, $sheet * 1000 + $indent),
@@ -56,7 +55,7 @@ final readonly class MarginWeight
 
     private function scalesWith(?self $other): bool
     {
-        if ($other === null || !$this->sharesGlyphs($other)) {
+        if ($other === null || !$this->sharesGlyphs($other) || $this->pattern['joins'] !== $other->pattern['joins']) {
             return false;
         }
         [$size, $letter, $word] = $this->pattern['spacing'];
@@ -103,11 +102,13 @@ final readonly class MarginWeight
                 return [$share($this->minimum, $other->maximum), $share($this->maximum, $other->minimum)];
             }
             $table = $this->pattern['widths'];
-            [$size, $letter, $word] = $this->pattern['spacing'];
-            [$otherSize, $otherLetter, $otherWord] = $other->pattern['spacing'];
-            $space = $table[32] ?? GlyphWidths::COURIER;
-            $shares = [$share($this->minimum, $other->minimum), $share($size, $otherSize),
-                $share($space * $size + $letter + $word, $space * $otherSize + $otherLetter + $otherWord)];
+            [$size, $letter] = $this->pattern['spacing'];
+            [$otherSize, $otherLetter] = $other->pattern['spacing'];
+            $shares = [$share($size, $otherSize), $share($this->pattern['space'], $other->pattern['space'])];
+            foreach ($this->pattern['joins'] as $i => $spaces) {
+                $shares[] = $share($this->minimum + $spaces * $this->pattern['space'],
+                    $other->minimum + $other->pattern['joins'][$i] * $other->pattern['space']);
+            }
             foreach ($table === null ? [GlyphWidths::COURIER] : [min($table), max($table)] as $glyph) {
                 $shares[] = $share($glyph * $size + $letter, $glyph * $otherSize + $otherLetter);
             }
@@ -190,6 +191,7 @@ final readonly class MarginWeight
             return $this->sharedSplit($other, $p, $q, $last, max(1, $floor), $opposite);
         }
 
+        $shared = $this->sharesGlyphs($other);
         // A growing box's share must fit a whole number of glyphs exactly.
         $high = min(intdiv($left, $p), intdiv($right, $q));
         $k = max(1, intdiv($floor + $p - 1, $p), intdiv($other->minimum + $q - 1, $q));
@@ -201,6 +203,7 @@ final readonly class MarginWeight
                 $center = $b === $other->minimum ? 0 : $other->increments($b);
                 $against = $this->scalesWith($opposite) ? $side : ($other->scalesWith($opposite) ? $center : 0);
                 if (($opposite === null || $opposite->at($against) <= min($a, $oppositeLimit))
+                    && (!$shared || $this->commonText($other, $a, $b))
                     && ($this->advances?->allows($side) ?? true) && ($other->advances?->allows($center) ?? true)) {
                     return true;
                 }
@@ -208,6 +211,88 @@ final readonly class MarginWeight
                 continue;
             }
             $k = max(intdiv($a + $p - 1, $p), intdiv($b + $q - 1, $q));
+        }
+
+        return false;
+    }
+
+    private function commonText(self $other, int $a, int $b): bool
+    {
+        if (($a === $this->minimum && $a !== $this->base) || ($b === $other->minimum && $b !== $other->base)) {
+            return true;
+        }
+        $left = $this->pattern;
+        $right = $other->pattern;
+        $copies = $left['copies'];
+        foreach ($left['joins'] as $i => $spaces) {
+            $before = match ($i) {
+                'empty' => $left['start'],
+                'space', 'trailing', 'both' => '',
+                default => null,
+            };
+            foreach ($left['endings'] as $ending => $width) {
+                if ($ending !== 0 && $before !== null && $before !== $ending) {
+                    continue;
+                }
+                $x = $a - $this->base - $spaces * $left['space'] - $width;
+                $y = $b - $other->base - $right['joins'][$i] * $right['space'] - $right['endings'][$ending];
+                if ($x < 0 || $y < 0 || $x % $copies !== 0 || $y % $copies !== 0) {
+                    continue;
+                }
+                if ($i === 'empty' || $i === 'space') {
+                    if ($x === 0 && $y === 0) {
+                        return true;
+                    }
+                    continue;
+                }
+                if (self::sameCounts($left, $right, intdiv($x, $copies), intdiv($y, $copies))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function sameCounts(array $left, array $right, int $x, int $y): bool
+    {
+        // Both labels have the same extra characters and spaces even when their spacing differs.
+        [$size, $letter] = $left['spacing'];
+        [$otherSize, $otherLetter] = $right['spacing'];
+        $table = $left['widths'];
+        if ($table === null) {
+            $size = GlyphWidths::COURIER * $size + $letter;
+            $otherSize = GlyphWidths::COURIER * $otherSize + $otherLetter;
+            $letter = $otherLetter = 0;
+        }
+        $difference = $x * $otherSize - $y * $size;
+        $perGlyph = $letter * $otherSize - $otherLetter * $size;
+        $perSpace = $left['space'] * $otherSize - $right['space'] * $size;
+        if ($perGlyph === 0) {
+            if ($perSpace === 0) {
+                return $difference === 0;
+            }
+            if ($difference % $perSpace !== 0 || ($spaces = intdiv($difference, $perSpace)) < 0) {
+                return false;
+            }
+            $width = $x - $spaces * $left['space'];
+
+            return $width >= 0 && ($letter !== 0 || $width % $size === 0);
+        }
+        $limit = max($left['space'], $right['space']) === 0 ? 0 : min(
+            $left['space'] === 0 ? PHP_INT_MAX : intdiv($x, $left['space']),
+            $right['space'] === 0 ? PHP_INT_MAX : intdiv($y, $right['space']),
+        );
+        for ($spaces = 0; $spaces <= $limit; ++$spaces) {
+            $remaining = $difference - $spaces * $perSpace;
+            if ($remaining % $perGlyph !== 0 || ($glyphs = intdiv($remaining, $perGlyph)) < 0) {
+                continue;
+            }
+            $width = $x - $spaces * $left['space'] - $glyphs * $letter;
+            if ($width % $size === 0 && $width >= $glyphs * min($table) * $size
+                && $width <= $glyphs * max($table) * $size) {
+                return true;
+            }
         }
 
         return false;
