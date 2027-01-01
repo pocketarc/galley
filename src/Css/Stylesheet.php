@@ -17,6 +17,7 @@ use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
+use WeakMap;
 
 final class Stylesheet
 {
@@ -64,6 +65,7 @@ final class Stylesheet
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
+    private readonly WeakMap $percentageRows;
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
     private SplObjectStorage $labelCounters;
@@ -82,6 +84,7 @@ final class Stylesheet
         $this->styles = new SplObjectStorage();
         $this->pseudo = new SplObjectStorage();
         $this->labelCounters = new SplObjectStorage();
+        $this->percentageRows = new WeakMap();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
@@ -819,16 +822,20 @@ final class Stylesheet
         $resolve = function (string $name) use (
             $element, $style, $font, $parent, $viewportLengths, $viewportBorder,
         ): FirstPageHeight {
-            static $page = null, $content = null;
-            if ($page !== $name) {
-                $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
-                $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                $content = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
-                    $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
-                $page = $name;
+            static $content = [];
+            if (isset($content[$name])) {
+                return $content[$name];
+            }
+            $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
+            $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
+            $height = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
+                $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
+            // The second pass compares the candidate page with its replacement.
+            if (count($content) === 2) {
+                unset($content[array_key_first($content)]);
             }
 
-            return $content;
+            return $content[$name] = $height;
         };
 
         return [$resolve, $font];
@@ -891,6 +898,19 @@ final class Stylesheet
         if (!$percentage || $parentHeight === null) {
             return false;
         }
+        $cached = $this->percentageRows[$parentHeight][$pageName] ?? null;
+        if ($cached !== null && $cached[0] === $firstPage) {
+            return $cached[1];
+        }
+        $reserves = $this->percentageReservesSpace($parentHeight, $pageName, $firstPage);
+        $this->percentageRows[$parentHeight] ??= [];
+        $this->percentageRows[$parentHeight][$pageName] = [$firstPage, $reserves];
+
+        return $reserves;
+    }
+
+    private function percentageReservesSpace(Closure $parentHeight, string $pageName, ?string $firstPage): bool
+    {
         try {
             $candidate = $parentHeight($pageName);
         } catch (InvalidArgumentException $error) {

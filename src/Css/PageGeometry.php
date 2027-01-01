@@ -20,8 +20,12 @@ final readonly class PageGeometry
         $a = $this->paper;
         $b = $other->paper;
 
-        return $a->printableWidthPx === $b->printableWidthPx ? 0
-            : ($this->widthChange)($b->borderLeftPx + $b->borderRightPx);
+        if ($a->printableWidthPx === $b->printableWidthPx) {
+            return 0;
+        }
+
+        return self::borderDifference($this->widthChange, $a->borderLeftPx + $a->borderRightPx,
+            $other->widthChange, $b->borderLeftPx + $b->borderRightPx);
     }
 
     private function blockDifference(self $other): int
@@ -29,38 +33,39 @@ final readonly class PageGeometry
         $a = $this->paper;
         $b = $other->paper;
 
-        return $a->printableHeightPx === $b->printableHeightPx ? 0
-            : ($this->heightChange)($b->borderTopPx + $b->borderBottomPx);
+        if ($a->printableHeightPx === $b->printableHeightPx) {
+            return 0;
+        }
+
+        return self::borderDifference($this->heightChange, $a->borderTopPx + $a->borderBottomPx,
+            $other->heightChange, $b->borderTopPx + $b->borderBottomPx);
+    }
+
+    private static function borderDifference(Closure $resize, int $width, Closure $otherResize, int $otherWidth): int
+    {
+        $change = $resize($otherWidth);
+
+        return $change < 0 ? max($change, -$otherResize($width)) : $change;
     }
 
     public function heightWithBordersFrom(self $other): int
     {
-        $change = $this->blockDifference($other);
-        if ($change < 0) {
-            $change = max($change, -$other->blockDifference($this));
-        }
-
-        return max(0, $this->paper->printableHeightPx + $change);
+        return max(0, $this->paper->printableHeightPx + $this->blockDifference($other));
     }
 
     public function withBordersFrom(Length $length, int $pixels, self $other): int|float
     {
-        $dx = $this->inlineDifference($other);
-        $dy = $this->blockDifference($other);
+        $before = $this->basis($length);
+        $after = $other->basis($length);
+        $dx = $before === $this->paper->printableWidthPx || $after === $other->paper->printableWidthPx
+            ? $this->inlineDifference($other) : 0;
+        $dy = $before === $this->paper->printableHeightPx || $after === $other->paper->printableHeightPx
+            ? $this->blockDifference($other) : 0;
         if ($dx === 0 && $dy === 0) {
             return $pixels;
         }
-        $before = $this->basis($length);
-        $after = $other->basis($length);
 
-        $otherX = max(0, $other->inlineDifference($this));
-        $otherY = max(0, $other->blockDifference($this));
-        if ($before === $after || ($before === $this->basis($length, max(0, $dx), max(0, $dy))
-            && $after === $other->basis($length, $otherX, $otherY))) {
-            return $pixels;
-        }
-
-        return $pixels * $this->basis($length, max($dx, -$otherX), max($dy, -$otherY)) / $before;
+        return $pixels * $this->basis($length, $dx, $dy) / $before;
     }
 
     private function basis(Length $length, int $dx = 0, int $dy = 0): int

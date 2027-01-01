@@ -284,6 +284,39 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><div></div>');
     }
 
+    #[TestWith(['height:10vh;min-height:10vw'])]
+    #[TestWith(['height:10vw;min-height:10vh'])]
+    #[TestWith(['height:10vh;max-height:10vw'])]
+    #[TestWith(['height:10vw;max-height:10vh'])]
+    #[TestWith(['height:10vmin'])]
+    #[TestWith(['height:10vmax'])]
+    #[TestWith(['height:10vh;min-height:10vw;max-height:10vh'])]
+    #[TestWith(['height:20px;min-height:10vw;max-height:10vh'])]
+    public function testTiedHeightConstraintsCanMakeTheFirstRowDependOnPageBorders(string $size): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:100px 80px;border-inline:solid calc(10px)}'
+            .'div {box-sizing:border-box;padding-block:4px;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    #[TestWith(['height:10vh;min-height:100%'])]
+    #[TestWith(['height:100%;min-height:10vh'])]
+    #[TestWith(['height:10vh;max-height:100%'])]
+    #[TestWith(['height:100%;max-height:10vh'])]
+    public function testATiedPercentageHeightKeepsTheParentBorderDependency(string $size): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:120px 80px}'
+            .'section {height:20px;box-sizing:border-box;border-top:solid calc(10vw)}'
+            .'div {box-sizing:border-box;padding-block:4px;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
     public function testPageBordersCanCauseACycleThroughViewportPadding(): void
     {
         $css = self::SHEET.'@page {border-inline:solid calc(10px)} @page Label {border:none}'

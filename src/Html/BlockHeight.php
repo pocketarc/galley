@@ -55,6 +55,16 @@ final readonly class BlockHeight
         return $maximum !== null && $maximum < $height ? 'max-height' : 'height';
     }
 
+    public static function bindingHeights(array $heights): array
+    {
+        $property = self::heightProperty($heights);
+        if ($property === 'min-height') {
+            return ['min-height' => $heights['min-height']];
+        }
+
+        return array_filter($heights, static fn (?int $value) => $value === $heights[$property]);
+    }
+
     private static function resolveHeight(int|Length|null $value, ?int $basis): ?int
     {
         if (!$value instanceof Length) {

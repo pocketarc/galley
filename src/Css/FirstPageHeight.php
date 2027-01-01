@@ -49,9 +49,9 @@ final readonly class FirstPageHeight
         $otherBasis = $other->parent?->height;
         $heights = BlockHeight::resolvedHeights($this->values, $basis);
         $otherHeights = BlockHeight::resolvedHeights($other->values, $otherBasis);
-        $properties = [BlockHeight::heightProperty($heights), BlockHeight::heightProperty($otherHeights)];
+        $binding = BlockHeight::bindingHeights($heights) + BlockHeight::bindingHeights($otherHeights);
         $projected = $this->parent?->heightWithBordersFrom($other->parent, $page, $replacement);
-        foreach (array_unique($properties) as $name) {
+        foreach (array_keys($binding) as $name) {
             if (isset($this->viewportLengths[$name])) {
                 $heights[$name] = $page->withBordersFrom($this->viewportLengths[$name], $heights[$name], $replacement);
             } elseif (($this->values[$name] ?? null) instanceof Length && $projected != $basis) {

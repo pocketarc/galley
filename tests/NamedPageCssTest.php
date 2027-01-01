@@ -8,6 +8,7 @@ use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PocketArc\Galley\Css\FirstPageHeight;
 use PocketArc\Galley\Css\Stylesheet;
 use PocketArc\Galley\Paper;
 
@@ -226,6 +227,45 @@ final class NamedPageCssTest extends TestCase
         self::assertEquals(new Paper(400, 600, 0, 30, 20, 30, 20), $styles->paperFor('', 0));
         self::assertEquals(new Paper(200, 300, 10), $styles->paperFor('', 1));
         self::assertSame($styles->paperFor('', 0), $styles->paperFor('', 2));
+    }
+
+    public function testPercentageHeightsReuseBothSheetsForTheSameParent(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>@page Label {size:120px 100px}'
+            .'div {height:10vh;box-sizing:border-box;padding-block:4px;border-top:solid calc(10vw - 10px)}'
+            .'section {height:100%}</style><div><section></section></div>');
+        $styles = new Stylesheet($document, new Paper(120, 120, 0));
+        [$parent] = $styles->firstPageContext($document->querySelector('div'), null);
+        [$height] = $styles->firstPageContext($document->querySelector('section'), $parent);
+        $candidate = $height('Label');
+        $replacement = $height('');
+        self::assertSame([0, 2], [$candidate->height, $replacement->height]);
+        self::assertSame($candidate, $height('Label'));
+        self::assertSame($replacement, $height(''));
+    }
+
+    public function testEmptySiblingsShareTheDecisionForEachPairOfSheets(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>@page Label {size:120px 100px}'
+            .'@page Narrow {size:100px} div {height:10vh;box-sizing:border-box;padding-block:4px;'
+            .'border-top:solid calc(10vw - 10px)} p {min-height:100%}</style><div>'.str_repeat('<p></p>', 64).'</div>');
+        $styles = new Stylesheet($document, new Paper(120, 120, 0));
+        [$parent] = $styles->firstPageContext($document->querySelector('div'), null);
+        $calls = [];
+        $height = static function (string $name) use ($parent, &$calls): FirstPageHeight {
+            $calls[] = $name;
+
+            return $parent($name);
+        };
+        $first = $document->querySelector('p');
+        self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label'));
+        $calls = [];
+        foreach ($document->querySelectorAll('p') as $child) {
+            self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: 'Label', firstPage: ''));
+        }
+        self::assertSame(['Label', ''], $calls);
+        self::assertTrue($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: 'Narrow'));
+        self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
     }
 
     public function testSpaceReservationUsesRawWinningLengthsBeforeViewportResolution(): void
