@@ -19,8 +19,8 @@ use WeakMap;
 final class FirstPageResolver
 {
     private const int HEIGHT_CACHE_LIMIT = 8;
-    private const array HEIGHT_PROPERTIES = [
-        'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
+    private const array INSET_PROPERTIES = [
+        'box-sizing', 'padding-top', 'padding-bottom',
         'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
     ];
 
@@ -165,27 +165,19 @@ final class FirstPageResolver
             $minimum = $minimum?->isPercentage() ? null : $minimum;
             $maximum = $maximum?->isPercentage() ? null : $maximum;
         }
-        // If either height or max-height never exceeds min-height, the other cannot affect the used height.
-        $useMinimum = $height->isZero() || $maximum?->isZero();
-        if (!$useMinimum && $minimum !== null && !$minimum->isZero()) {
-            $useMinimum = $height->alwaysAtMost($minimum, $font, $root)
-                || $maximum?->alwaysAtMost($minimum, $font, $root);
+        $heights = $this->heightConstraints($height, $minimum, $maximum, $font);
+        if ($heights === []) {
+            return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
         }
-        if ($useMinimum) {
-            if ($minimum === null || $minimum->isZero()) {
-                return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
-            }
-            $style['height'] = $style['min-height'];
-            unset($style['min-height'], $style['max-height']);
-            $needsParent = $minimum->isPercentage();
-        } else {
-            $needsParent = $height->isPercentage() || $maximum?->isPercentage()
-                || ($minimum?->isPercentage() && !$minimum->isZero());
+        $style = array_intersect_key($style, array_flip(self::INSET_PROPERTIES));
+        $needsParent = false;
+        foreach ($heights as $property => $length) {
+            $style[$property] = [[], $length];
+            $needsParent = $needsParent || $length->isPercentage();
         }
         if (!$needsParent) {
             $parent = null;
         }
-        $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
         $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
         $borderAxes = 0;
         foreach (['top', 'bottom'] as $side) {
@@ -235,6 +227,38 @@ final class FirstPageResolver
         };
 
         return [new HeightResolver($axes, $resolve), $font];
+    }
+
+    private function heightConstraints(
+        Length $height, ?Length $minimum, ?Length $maximum, ComputedFont $font,
+    ): array {
+        $root = $this->styles->rootFont;
+        if ($minimum?->isZero()) {
+            $minimum = null;
+        }
+        if ($height->isZero() || $maximum?->isZero()) {
+            return $minimum === null ? [] : ['height' => $minimum];
+        }
+        // If either height or max-height never exceeds min-height, the other cannot affect the used height.
+        if ($minimum !== null && ($height->alwaysAtMost($minimum, $font, $root)
+            || $maximum?->alwaysAtMost($minimum, $font, $root))) {
+            return ['height' => $minimum];
+        }
+
+        if ($maximum !== null) {
+            if ($height->alwaysAtMost($maximum, $font, $root)) {
+                $maximum = null;
+            } elseif ($maximum->alwaysAtMost($height, $font, $root)) {
+                $height = $maximum;
+                $maximum = null;
+            }
+        }
+        if ($minimum !== null && $minimum->alwaysAtMost($height, $font, $root)
+            && ($maximum === null || $minimum->alwaysAtMost($maximum, $font, $root))) {
+            $minimum = null;
+        }
+
+        return array_filter(['height' => $height, 'min-height' => $minimum, 'max-height' => $maximum]);
     }
 
     public function reservesSpace(

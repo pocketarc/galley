@@ -139,11 +139,30 @@ final class RootSizingTest extends PaginationTestCase
         self::assertEquals([new Paper(128, 96, 0)], $pdf->papers);
     }
 
+    #[TestWith(['height:10vw;max-height:15vmax', 110])]
+    #[TestWith(['height:15vmax;max-height:10vw', 110])]
+    #[TestWith(['height:10vw;min-height:5vmin', 90])]
+    #[TestWith(['height:20%;max-height:25%', 50])]
+    #[TestWith(['height:25%;max-height:20%', 50])]
+    #[TestWith(['height:20%;min-height:15%', 50])]
+    public function testTheUnusedSheetCanGiveARedundantHeightAFractionalValue(string $size, int $height): void
+    {
+        $css = self::SHEET.'@page Label {size:100px '.$height.'px}'
+            .(str_contains($size, '%') ? 'html, body {height:100%}' : '')
+            .'div {'.$size.';box-sizing:border-box;padding-top:9px;border-top:solid calc(1px)}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(120, 100, 0)], $pdf->papers);
+    }
+
+    #[TestWith(['height:10vw;max-height:15vmax'])]
+    #[TestWith(['height:15vmax;max-height:10vw'])]
+    #[TestWith(['height:10vw;min-height:5.5vmin'])]
     #[TestWith(['height:16px;min-height:16px;max-height:50%'])]
     #[TestWith(['height:50%;min-height:16px;max-height:16px'])]
     public function testTheSelectedSheetStillValidatesRedundantHeightConstraints(string $size): void
     {
-        $css = self::SHEET.'@page Label {size:120px 101px} html, body {height:100%}'
+        $css = self::SHEET.'@page Label {size:100px 101px} html, body {height:100%}'
             .'section {'.$size.'} div {page:Label;height:100%}';
         $html = '<style>'.$css.'</style><section><div></div></section>';
         self::assertSame('Label', Flow::read($html, new Paper())->firstPageName);

@@ -341,8 +341,12 @@ final class NamedPageCssTest extends TestCase
     #[TestWith([128, 'height:100%;min-height:16px;max-height:12pt'])]
     #[TestWith([128, 'height:100%;min-height:1rem;max-height:12px'])]
     #[TestWith([128, 'height:16px;min-height:16px;max-height:100vh'])]
-    public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes, string $heightRule = 'height:16px'): void
-    {
+    #[TestWith([128, 'height:10vw;max-height:15vmax', 0])]
+    #[TestWith([128, 'height:15vmax;max-height:10vw', 0])]
+    #[TestWith([128, 'height:10vw;min-height:5vmin', 0])]
+    public function testSingleUsePageNamesResolveEachAncestorOncePerSize(
+        int $sizes, string $heightRule = 'height:16px', int $defaultHeight = 4,
+    ): void {
         $rules = $children = '';
         for ($i = 0; $i < 128; ++$i) {
             $rules .= '@page Cover'.$i.' {size:160px '.(100 + $i % $sizes).'px}';
@@ -358,7 +362,7 @@ final class NamedPageCssTest extends TestCase
         [$root, $font] = $resolver->firstPageContext($document->documentElement, $basis);
         [$body, $font] = $resolver->firstPageContext($document->body, $root, $font);
         [$height] = $resolver->firstPageContext($document->querySelector('section'), $body, $font);
-        self::assertSame(4, $height('')->height);
+        self::assertSame($defaultHeight, $height('')->height);
         self::assertSame(0, $height('Cover0')->height);
         $calls = 0;
         foreach ($document->querySelectorAll('div') as $block) {
@@ -389,6 +393,12 @@ final class NamedPageCssTest extends TestCase
     #[TestWith(['height:100%;min-height:12.5vw;max-height:12.50vi', [15, 20, 15, 10, 15], 3])]
     #[TestWith(['height:100%;min-height:10vw;max-height:5vw', [12, 16, 12, 8, 12], 3])]
     #[TestWith(['height:10%;min-height:20%;max-height:10vw', [24, 24, 32, 24, 16], 3])]
+    #[TestWith(['height:10vw;max-height:15vmax', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:15vmax;max-height:10vw', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10vw;min-height:5vmin', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10vw;max-height:10vh;min-height:5vmin', [12, 12, 12, 8, 8], 5])]
+    #[TestWith(['height:10vw;max-height:10vh;min-height:7.5vw', [12, 12, 12, 8, 9], 5])]
+    #[TestWith(['height:20vw;max-height:10vh;min-height:10px', [12, 12, 16, 12, 10], 5])]
     #[TestWith(['height:10vh', [12, 12, 16, 12, 8], 3])]
     #[TestWith(['height:10vw;border-top-width:calc(5vh)', [12, 16, 12, 8, 12], 3])]
     #[TestWith(['height:10vmin', [12, 12, 12, 8, 8], 5])]
