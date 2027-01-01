@@ -24,6 +24,7 @@ final class DeferredLabel
     private readonly array $ownCounterNames;
     public readonly ?string $titlePattern;
     private array $occurrences = [];
+    private array $spaceSeparators = [];
     private array $titles = [];
     private array $parts = [];
     private array $styles = [];
@@ -200,20 +201,37 @@ final class DeferredLabel
             } else {
                 hash_update($pattern, serialize($part));
                 if (is_string($part)) {
-                    // Surrounding whitespace can change how much width each occurrence of a title adds.
-                    $before = $this->parts[$i - 1] ?? null;
-                    $after = $this->parts[$i + 1] ?? null;
-                    if (!is_array($before) || !$before['length'] || !is_array($after) || !$after['length']) {
-                        $this->occurrences[$part]['unconstrained'] = 1;
-                        continue;
-                    }
-                    $context = serialize([$before['trailing'], $after['leading']]);
-                    $this->occurrences[$part][$context] = ($this->occurrences[$part][$context] ?? 0) + 1;
+                    $this->recordOccurrence($part, $i);
                 }
             }
         }
 
         return hash_final($pattern);
+    }
+
+    private function recordOccurrence(string $reference, int $i): void
+    {
+        // Leading and trailing spaces in a title add no width at a label edge or next to a fixed space.
+        $before = $this->parts[$i - 1] ?? null;
+        $after = $this->parts[$i + 1] ?? null;
+        if (($before !== null && !is_array($before)) || ($after !== null && !is_array($after))) {
+            $this->occurrences[$reference]['unconstrained'] = 1;
+            return;
+        }
+        if (($before['length'] ?? null) === 0 || ($after['length'] ?? null) === 0) {
+            $this->spaceSeparators[$reference] = true;
+        }
+        $leading = $before['trailing'] ?? true;
+        $case = '';
+        if ($this->transform === TextTransform::Capitalize && !$leading) {
+            $case = $this->context(null, $before['suffix']);
+            if ($case === null) {
+                $this->occurrences[$reference]['unconstrained'] = 1;
+                return;
+            }
+        }
+        $context = serialize([$leading, $after['leading'] ?? true, $case]);
+        $this->occurrences[$reference][$context] = ($this->occurrences[$reference][$context] ?? 0) + 1;
     }
 
     public function repetitions(): array
@@ -222,6 +240,9 @@ final class DeferredLabel
         foreach ($this->titles as $reference => $title) {
             if (!$title->incomplete) {
                 continue;
+            }
+            if (isset($this->spaceSeparators[$reference]) && $title->minimumAdvance === 0) {
+                return [1];
             }
             foreach ($this->occurrences[$reference] as $count) {
                 if ($count === 1) {
@@ -232,6 +253,42 @@ final class DeferredLabel
         }
 
         return array_keys($counts);
+    }
+
+    public function hasVariableCase(bool $unknown = false): bool
+    {
+        if ($this->transform !== TextTransform::Capitalize) {
+            return false;
+        }
+
+        // Missing text can shift a word boundary and change which letter gets capitalized.
+        $titles = [];
+        foreach ($this->parts as $part) {
+            if (is_string($part)) {
+                $title = $this->titles[$part];
+                if ($titles[$part][$unknown] ??= $title->hasVariableCase($unknown)) {
+                    return true;
+                }
+                $unknown = $unknown || $title->incomplete;
+            } elseif ($part === null) {
+                $unknown = true;
+            } elseif ($unknown) {
+                if ($part instanceof CounterReference) {
+                    if (in_array($part->style, [CounterStyle::LowerRoman, CounterStyle::LowerAlpha], true)
+                        || $part->style instanceof CounterSymbols) {
+                        return true;
+                    }
+                    $unknown = false;
+                    continue;
+                }
+                if (min($part['widths']) !== max($part['widths'])) {
+                    return true;
+                }
+                $unknown = !$part['leading'] && $this->context(null, $part['suffix']) === null;
+            }
+        }
+
+        return false;
     }
 
     public function bindCounters(array $counters): Closure
@@ -260,7 +317,8 @@ final class DeferredLabel
     {
         // Ordinary counter values on this sheet are independent of the total page count.
         $runs = $parts = $titles = [];
-        foreach ($this->parts as $part) {
+        for ($i = 0; $i < count($this->parts); ++$i) {
+            $part = $this->parts[$i];
             $variable = false;
             if (is_string($part)) {
                 // Expanding the same title for each reference would duplicate its fragments.
@@ -282,7 +340,7 @@ final class DeferredLabel
                     $runs[] = self::run($parts);
                     $parts = [];
                 }
-                $runs[] = $part;
+                $runs[] = $this->variableRun($i, $part);
             } else {
                 $parts[] = $part;
             }
@@ -292,6 +350,42 @@ final class DeferredLabel
         }
 
         return $runs;
+    }
+
+    private function variableRun(int &$i, CounterReference|Closure $part): CounterReference|Closure
+    {
+        $reference = $this->parts[$i];
+        $separator = $this->parts[$i + 1] ?? null;
+        $stride = is_array($separator) ? 2 : 1;
+        $count = 1;
+        while (isset($this->parts[$i + $stride])) {
+            $next = $this->parts[$i + $stride];
+            $same = $reference instanceof CounterReference
+                ? $next instanceof CounterReference && $next->name === 'pages' && $next->style === $reference->style
+                : $next === $reference;
+            if (!$same || ($stride === 2 && ($this->parts[$i + $stride + 1] ?? null) !== $separator)) {
+                break;
+            }
+            $i += $stride;
+            ++$count;
+        }
+        if ($count === 1) {
+            return $part;
+        }
+        $i += $stride - 1;
+
+        // The last character of one page counter can determine whether the next starts a word.
+        $run = self::run($stride === 1 ? [$part] : [$part, $separator], true);
+        $runs = [];
+        while ($count > 1) {
+            if ($count % 2 === 1) {
+                $runs[] = $run;
+            }
+            $run = self::run([$run, $run], true);
+            $count = intdiv($count, 2);
+        }
+
+        return $runs === [] ? $run : self::run([...$runs, $run], true);
     }
 
     private static function run(array $parts, bool $variable = false): Closure

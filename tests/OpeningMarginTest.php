@@ -469,6 +469,9 @@ final class OpeningMarginTest extends PaginationTestCase
     }
 
     #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier', ''])]
+    #[TestWith(['string(title) " X " string(title)', 'font:5px Courier', ''])]
+    #[TestWith(['string(title) " " string(title)', 'font:5px Courier', ''])]
+    #[TestWith(['string(title) "XX" string(title)', 'font:5px Courier', 'Cover'])]
     #[TestWith(['"X" string(title) "X" string(title) "X"', 'font:5px Courier;word-spacing:1px', ''])]
     #[TestWith(['"XX" string(title) "X" string(title) "XXX"', 'font:5px Courier;word-spacing:-3px', 'Cover'])]
     #[TestWith(['"X" string(title) "X" string(title)', 'font:5px Courier', 'Cover'])]
@@ -478,6 +481,34 @@ final class OpeningMarginTest extends PaginationTestCase
     {
         $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
             .'@top-right {content:'.$content.';'.$style.';text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['"0000"', '11px Times', '" "', '4px Courier', 'Cover'])]
+    #[TestWith(['"XXXXX"', '10px Helvetica', '" X "', '10px Helvetica', ''])]
+    public function testRepeatedTitlesShareWordBoundariesAtBothEndsOfALabel(
+        string $text, string $left, string $separator, string $right, string $page,
+    ): void {
+        $rules = '@top-left {content:'.$text.';font:'.$left.';text-indent:2%}'
+            .'@top-right {content:string(title) '.$separator.' string(title);font:'.$right.';'
+            .'text-transform:capitalize;text-indent:5%}';
+        $this->assertOpeningMargins($rules, $page);
+        $this->assertOpeningMargins($rules, $page, complete: true);
+    }
+
+    #[TestWith(['uppercase', '"XXXX..."', ''])]
+    #[TestWith(['uppercase', '"xgg"', 'Cover'])]
+    #[TestWith(['lowercase', '"M"', '', 'CM', 'letter-spacing:1px'])]
+    #[TestWith(['lowercase', '"a==w"', 'Cover'])]
+    #[TestWith(['capitalize', '\'XXXXX"\'', ''])]
+    #[TestWith(['capitalize', '"I==M"', 'Cover'])]
+    public function testTheRemainingWidthMustFitTheTransformedGlyphs(
+        string $transform, string $prefix, string $page, string $left = 'XXXXX', string $style = '',
+    ): void {
+        $rules = '@top-left {content:"'.$left.'";font:10px Helvetica;text-indent:2%}'
+            .'@top-right {content:'.$prefix.' string(title);font:10px Helvetica;text-indent:5%;'
+            .'text-transform:'.$transform.';'.$style.'}';
         $this->assertOpeningMargins($rules, $page);
         $this->assertOpeningMargins($rules, $page, complete: true);
     }

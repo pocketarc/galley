@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Tests;
 
 use Dom\HTMLDocument;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\Stylesheet;
@@ -380,13 +381,67 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         $html = '<style>@counter-style alternate {system:cyclic;symbols:"Y"}'
             .'@counter-style cycle {system:cyclic;'.$fallback.'symbols:'.str_repeat('"" ', 1023).'"X"}'
             .'@page {size:110px 140px;margin:40px 0 0;@top-left {content:'
-            .str_repeat('counter(pages, cycle) ', 1024).';width:9px}}</style>A';
-        $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
-        $label = (new MarginLayout(null))->openingLabel($box);
+            .str_repeat('counter(pages, cycle) ', 1024).';width:9px}@top-right {content:counter(pages);width:1px}}</style>A';
+        $paper = new Paper(110, 140, 0, 40);
+        $boxes = Flow::read($html, $paper)->marginsFor('', 0)['boxes'];
+        $layout = new MarginLayout(null);
+        $labels = array_map($layout->openingLabel(...), $boxes);
+        $label = $labels['top-left'];
         self::assertCount(1, (new ReflectionProperty($label, 'styles'))->getValue($label));
         self::assertSame(1024, iterator_count(DeferredLabel::counts([$label], 0)));
+        try {
+            $layout->checkOpening($paper, $boxes, 0, $labels, [], false);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(MarginLayout::WIDTH_ERROR, $error->getMessage());
+        }
+        self::assertCount(1, (new ReflectionProperty($label, 'runs'))->getValue($label));
         self::assertSame(0, $label->measure(1)[1]);
         self::assertSame(1024, $label->measure(1024)[1]);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['" "'])]
+    #[TestWith(['" w"'])]
+    public function testRepeatedCountersPreserveWordBoundariesAcrossPageCounts(string $separator): void
+    {
+        $html = '<style>@counter-style cycle {system:cyclic;symbols:"i" "j" " w " " " "" "x\'"}'
+            .'@page {size:110px 140px;margin:40px 0 0;@top-left {font:10px Helvetica;letter-spacing:1px;'
+            .'text-transform:capitalize;content:"i" '.str_repeat('counter(pages, cycle) '.$separator.' ', 13).' "j"}}</style>A';
+        $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout('nl');
+        $label = $layout->openingLabel($box);
+        foreach ([1, 2, 3, 4, 5, 6, 7, 2] as $pages) {
+            $text = $box['content']->text(['pages' => $pages]);
+            self::assertSame($layout->openingLabel($box, [$text])->measure(1), $label->measure($pages));
+        }
+    }
+
+    public function testDistinctCounterStylesCanShareAFallbackInARunningTitle(): void
+    {
+        $styles = '@counter-style alternate {system:cyclic;symbols:"Y"}';
+        $content = '';
+        for ($i = 0; $i < 256; ++$i) {
+            $styles .= '@counter-style cycle'.$i.' {system:cyclic;symbols:"" "X";fallback:alternate}';
+            $content .= 'counter(pages, cycle'.$i.') ';
+        }
+        $html = '<style>'.$styles.'@page {size:110px 140px;margin:40px 0 0;@top-left {content:string(title)}}'
+            .'p {string-set:title '.$content.'}</style><p>A</p>';
+        $flow = Flow::read($html, new Paper());
+        $labels = new OpeningLabels(new MarginLayout(null));
+        $pagination = OpeningPagination::measure($flow);
+        [, , $snapshot] = $labels->snapshot($pagination);
+        $keys = (new ReflectionProperty($labels, 'styleKeys'))->getValue($labels);
+        self::assertCount(256, $keys);
+        $ids = iterator_to_array($keys, false);
+        self::assertContainsOnlyInt($ids);
+        self::assertCount(256, array_unique($ids));
+        self::assertSame($snapshot, $labels->snapshot($pagination)[2]);
+        $box = $flow->marginsFor('', 0)['boxes']['top-left'];
+        [, , $measure] = $labels->forBox($box, $snapshot);
+        $label = $measure();
+        self::assertSame(0, $label->measure(1)[1]);
+        self::assertSame(256, $label->measure(2)[1]);
     }
 
     public function testARepeatedCounterStyleIsCapturedOncePerRunningTitle(): void

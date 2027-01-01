@@ -15,15 +15,19 @@ final class MarginAdvances
     private array $minimums = [0 => 0];
     private ?SplPriorityQueue $pending = null;
 
-    public function __construct(array $box, array $repetitions)
+    public function __construct(array $box, array $repetitions, bool $variableCase = false)
     {
         $table = GlyphWidths::table($box['font']);
+        $transform = $box['text-transform'];
         $letter = $box['letter-spacing'] * 1000;
         $glyphs = [];
         foreach ($table ?? [GlyphWidths::COURIER] as $code => $width) {
-            if ($code !== 32) {
-                $glyphs[$width * $box['font-size'] + $letter] = true;
+            if ($code === 32
+                || ($transform === TextTransform::Uppercase && $code >= ord('a') && $code <= ord('z'))
+                || ($transform === TextTransform::Lowercase && $code >= ord('A') && $code <= ord('Z'))) {
+                continue;
             }
+            $glyphs[$width * $box['font-size'] + $letter] = true;
         }
         // A space occupies one glyph position and adds word spacing to its own width.
         $space = ($table[32] ?? GlyphWidths::COURIER) * $box['font-size'] + $letter + $box['word-spacing'] * 1000;
@@ -31,10 +35,10 @@ final class MarginAdvances
             $glyphs[$space] = true;
         }
 
-        $capitalize = $table !== null && $box['text-transform'] === TextTransform::Capitalize;
+        $variableCase = $table !== null && $variableCase;
         $widths = [];
         $step = 0;
-        foreach ($capitalize ? [1] : $repetitions as $count) {
+        foreach ($variableCase ? [1] : $repetitions as $count) {
             foreach ($glyphs as $glyph => $_) {
                 $width = $count * $glyph;
                 $widths[$width] = true;
@@ -44,7 +48,7 @@ final class MarginAdvances
             }
         }
         $this->step = $step;
-        if ($capitalize) {
+        if ($variableCase) {
             $this->increments = [1];
         } else {
             ksort($widths);

@@ -77,7 +77,7 @@ final class MarginLayout
             $boxes[$name]['title-pattern'] = $label->titlePattern;
             $repetitions = $label->repetitions();
             if ($repetitions !== []) {
-                $boxes[$name]['advances'] = new MarginAdvances($boxes[$name], $repetitions);
+                $boxes[$name]['advances'] = new MarginAdvances($boxes[$name], $repetitions, $label->hasVariableCase());
             }
             if ($label->dependsOnPageCount()) {
                 $measure[$name] = $label->bindCounters($counters);

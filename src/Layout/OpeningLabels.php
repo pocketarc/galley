@@ -17,6 +17,7 @@ final class OpeningLabels
 
     private readonly WeakMap $contentKeys;
     private readonly WeakMap $styleKeys;
+    private int $nextStyleKey = 0;
     private array $measurements = [];
     private array $passages = [];
     private array $slots = [];
@@ -173,7 +174,8 @@ final class OpeningLabels
 
     private function counterKey(CounterReference $counter): string
     {
-        $style = $this->styleKeys[$counter->style] ??= hash('sha256', serialize($counter->style), true);
+        // Serializing a named counter style with a custom fallback also serializes the entire style map.
+        $style = $this->styleKeys[$counter->style] ??= ++$this->nextStyleKey;
 
         return serialize([$counter->name, $style, $counter->separator]);
     }
