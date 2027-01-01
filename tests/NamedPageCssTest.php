@@ -447,22 +447,32 @@ final class NamedPageCssTest extends TestCase
         self::assertSame(64 * $distinct, $checks);
     }
 
-    public function testRepeatedFractionalBorderTermsShareOneCheckAcrossAncestors(): void
-    {
-        $pages = '';
+    #[TestWith(['', 'font-size'])]
+    #[TestWith([' + 1em - 1em', 'line-height'])]
+    #[TestWith([' + 1ic - 1ic', 'line-height'])]
+    #[TestWith([' + 1lh - 1lh', 'font-size'])]
+    #[TestWith([' + 1em - 1em', 'font-size'])]
+    #[TestWith([' + 1lh - 1lh', 'line-height'])]
+    #[TestWith([' + 1em - 1em + 1lh - 1lh', 'line-height'])]
+    public function testRepeatedFractionalBorderTermsShareOneCheckAcrossAncestors(
+        string $terms, string $property,
+    ): void {
+        $pages = $blocks = '';
         for ($i = 0; $i < 64; ++$i) {
             $pages .= '@page Cover'.$i.' {size:140px '.(101 + 2 * $i).'px}';
+            $blocks .= '<div style="'.$property.':'.(16 + $i).'px">';
         }
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
             .'section {height:16px;box-sizing:border-box;padding-top:10vw}'
-            .'div {height:100%;box-sizing:border-box;border-top:solid calc(50vh - 50vh)}'
-            .'div div {font-size:12px;border-bottom:solid calc(50dvb - 50svh)} p {height:100%}'
-            .'</style><section>'.str_repeat('<div>', 64).'<p></p>'.str_repeat('</div>', 64).'</section>');
+            .'div {height:100%;box-sizing:border-box;font-size:16px;line-height:20px;'
+            .'border-top:solid calc(50vh - 50vh'.$terms.')}'
+            .'div div {border-bottom:solid calc(50dvb - 50svh'.$terms.')} p {height:100%}'
+            .'</style><section>'.$blocks.'<p></p>'.str_repeat('</div>', 64).'</section>');
         $resolver = new FirstPageResolver(new Stylesheet($document, new Paper(160, 100, 0)));
-        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
+        [$height, $font] = $resolver->firstPageContext($document->querySelector('section'), null);
         $validators = [];
         foreach ($document->querySelectorAll('div') as $block) {
-            [$height] = $resolver->firstPageContext($block, $height);
+            [$height, $font] = $resolver->firstPageContext($block, $height, $font);
             $bounds = $height->upperBound('Cover0');
             self::assertSame(2, $bounds->height);
             $validators[] = $bounds->borderValidators[Length::VIEWPORT_HEIGHT];
@@ -479,8 +489,11 @@ final class NamedPageCssTest extends TestCase
 
     #[TestWith(['font-size:10px', 'font-size:11px', '0.5em'])]
     #[TestWith(['line-height:10px', 'line-height:11px', '0.5lh'])]
+    #[TestWith(['font-size:10px', 'font-size:11px', '0.5em - 0.5em', 16])]
+    #[TestWith(['line-height:10px', 'line-height:11px', '0.5lh - 0.5lh', 16])]
+    #[TestWith(['font-size:10px', 'font-size:11px', '-19190px - 1em', 16, 'between -19200 and 19200'])]
     public function testBorderChecksDependOnTheFontMetricsUsedByTheTerms(
-        string $outer, string $inner, string $length,
+        string $outer, string $inner, string $length, int $expected = 11, string $message = 'whole number of pixels',
     ): void {
         $document = HTMLDocument::createFromString('<!doctype html><style>'
             .'section, div {box-sizing:border-box;border-top:solid calc(10vh - 10vh + '.$length.')}'
@@ -489,10 +502,10 @@ final class NamedPageCssTest extends TestCase
         $resolver = new FirstPageResolver($styles);
         [$parent, $font] = $resolver->firstPageContext($document->querySelector('section'), null, $styles->rootFont);
         [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent, $font);
-        self::assertSame(11, $parent('')->height);
+        self::assertSame($expected, $parent('')->height);
         self::assertNotSame($parent('')->borderValidators, $height->upperBound('')->borderValidators);
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('whole number of pixels');
+        $this->expectExceptionMessage($message);
         $height('');
     }
 

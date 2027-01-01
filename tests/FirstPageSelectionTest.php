@@ -15,6 +15,49 @@ final class FirstPageSelectionTest extends PaginationTestCase
 {
     private const string SHEET = '@page {size:120px 100px; margin:0}';
 
+    #[TestWith(['border-top:solid calc(5vw - 6px);border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['border-top:solid calc(12px - 10vw);border-bottom:solid calc(5vw - 6px)'])]
+    #[TestWith(['border-block:double;border-block-width:calc(5vi - 5vi) calc(12px - 10dvw)'])]
+    #[TestWith(['border-block:solid;border-block-width:calc(12px - 10vi) calc(5vw + 5vw - 12px)'])]
+    #[TestWith(['border-top:solid calc(12px - 10vw);max-height:5vw'])]
+    #[TestWith(['border-bottom:solid calc(12px - 10vw);height:5vw;max-height:0'])]
+    #[TestWith(['border-top:solid calc(12px - 10vw);border-inline-end:solid calc(5vw - 6px)'])]
+    #[TestWith(['border-bottom:solid calc(12px - 10vw);border-left:double 5vw'])]
+    public function testBothBordersMustBeValidBeforeAnEmptyBlockSelectsACover(string $style): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px}';
+        foreach (['div' => '<div></div>A', 'div::before' => '<div>A</div>'] as $selector => $body) {
+            $generated = $selector === 'div' ? '' : 'content:"";display:block;';
+            $html = '<style>'.$css.$selector.' {'.$generated.'page:Cover;'.$style.'}</style>'.$body;
+            self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+            self::assertEquals([new Paper(120, 100, 0)], Pdf::html($html)->papers);
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    #[TestWith(['border-top:solid calc(5vw - 6px);border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['border-top:solid calc(12px - 10vw);border-bottom:solid calc(5vw - 6px)'])]
+    public function testBothBordersStillNeedWholePixelsOnARequiredCover(string $style): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} div {page:Cover;'.$style.'} p {page:Cover}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        Flow::read('<style>'.$css.'</style><div></div><p>A</p>', new Paper());
+    }
+
+    #[TestWith(['border-top:solid calc(12px - 10vw);border-bottom:solid calc(10vw - 11px)'])]
+    #[TestWith(['border-top:solid calc(10vw - 11px);border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['border-top:solid calc(12px - 10vw);border-bottom:none calc(5vw - 6px)'])]
+    #[TestWith(['border-top:hidden calc(5vw - 6px);border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['border-inline:none calc(5vw - 6px);border-top:solid calc(12px - 10vw)'])]
+    public function testEitherValidBorderCanSelectTheCover(string $style): void
+    {
+        $css = self::SHEET.'@page Cover {size:110px 100px} div {page:Cover;'.$style.'}';
+        $html = '<style>'.$css.'</style><div></div>A';
+        self::assertSame('Cover', Flow::read($html, new Paper())->firstPageName);
+        self::assertEquals([new Paper(110, 100, 0), new Paper(120, 100, 0)], Pdf::html($html)->papers);
+    }
+
     #[TestWith(['height:50%'])]
     #[TestWith(['min-height:50%'])]
     #[TestWith(['height:1px;max-height:50%'])]
@@ -26,6 +69,10 @@ final class FirstPageSelectionTest extends PaginationTestCase
     #[TestWith(['height:5vw;max-height:100%'])]
     #[TestWith(['min-height:100%;border-top:solid calc(5vw - 6px)'])]
     #[TestWith(['height:100%;border-bottom:solid calc(5vw - 5vw)'])]
+    #[TestWith(['height:50%;border-top:solid calc(12px - 10vw)'])]
+    #[TestWith(['min-height:50%;border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['height:100%;max-height:5vw;border-bottom:solid calc(12px - 10vw)'])]
+    #[TestWith(['height:100%;border-left:solid calc(5vw - 6px)'])]
     public function testAnEmptyChildCanSkipASheetWhereItsHeightOrBorderHasFractionalTerms(string $size): void
     {
         $css = self::SHEET.'@page Cover {size:110px 100px}'

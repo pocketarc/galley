@@ -270,12 +270,21 @@ final class FirstPageResolver
 
     private function borderKey(LengthSum $width, ComputedFont $font): string
     {
-        $key = $width->usesPageFont() ? $font->face->value.':'.$font->sizePx.':'.$font->lineHeightPx : '';
+        $fixed = $width->fixedPx;
+        $key = '';
         foreach ($width->terms as [$sign, $term]) {
-            $key .= ':'.$sign.':'.$term->key();
+            if ($term->usesViewport()) {
+                $key .= ':'.$sign.':'.$term->key();
+            } elseif (!$term->isZero()) {
+                try {
+                    $fixed += $sign * $font->pixels($term, $this->styles->rootFont);
+                } catch (InvalidArgumentException) {
+                    $key .= ':invalid:'.$term->key();
+                }
+            }
         }
 
-        return $key;
+        return $fixed.$key;
     }
 
     private function heightConstraints(
@@ -348,36 +357,38 @@ final class FirstPageResolver
                 continue;
             }
             $width = $style['border-'.$side.'-width'][1] ?? null;
-            if ($width instanceof LengthSum) {
-                $usesViewport = $width->usesViewport();
-                if ($usesViewport) {
-                    $constraints[$side] = $width;
+            if ($width instanceof LengthSum && $width->usesViewport()) {
+                $constraints[$side] = $width;
+            } elseif ($width instanceof LengthSum) {
+                if ($this->styles->lineWidth($font, $width) > 0) {
+                    return true;
                 }
-                try {
-                    $viewport = $usesViewport ? $this->styles->paperFor($firstPage ?? $pageName, 0) : null;
-                    if ($this->styles->lineWidth($font, $width, $viewport) > 0) {
-                        return true;
-                    }
-                } catch (InvalidArgumentException $error) {
-                    if (!$usesViewport || $firstPage !== null) {
-                        throw $error;
-                    }
-                }
-                $this->needsViewportCheck = $this->needsViewportCheck || $usesViewport;
             } elseif (!$width?->isZero()) {
                 return true;
             }
         }
 
-        if (!$percentage || $parentHeight === null) {
+        if (!$percentage) {
+            $parentHeight = null;
+        }
+        if ($constraints === [] && $parentHeight === null) {
             return false;
+        }
+        foreach (['left', 'right'] as $side) {
+            $width = $style['border-'.$side.'-width'][1] ?? null;
+            if ($width?->usesViewport() && Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                $constraints[$side] = $width;
+            }
         }
         // Siblings on the same sheet can have different percentage heights and height limits.
         foreach (['height', 'min-height', 'max-height'] as $property) {
             $length = $style[$property][1] ?? null;
-            if ($length?->isPercentage() || $length?->usesViewport()) {
+            if (($parentHeight !== null && $length?->isPercentage()) || $length?->usesViewport()) {
                 $constraints[$property] = $length;
             }
+        }
+        if ($parentHeight === null) {
+            return $this->viewportReservesSpace(null, $pageName, $firstPage, $constraints, $font);
         }
         $this->percentageRows[$parentHeight] ??= [];
         $rows = &$this->percentageRows[$parentHeight];
@@ -389,19 +400,47 @@ final class FirstPageResolver
         if ($cached !== null && $cached[0] === $firstPage) {
             return $cached[1];
         }
-        $reserves = $this->percentageReservesSpace($parentHeight, $pageName, $firstPage, $constraints, $font);
+        $reserves = $this->viewportReservesSpace($parentHeight, $pageName, $firstPage, $constraints, $font);
         $rows['sheets'][$pageName] = [$firstPage, $reserves];
 
         return $reserves;
     }
 
-    private function percentageReservesSpace(
-        HeightResolver $parentHeight, string $pageName, ?string $firstPage, array $constraints, ComputedFont $font,
+    private function viewportReservesSpace(
+        ?HeightResolver $parentHeight, string $pageName, ?string $firstPage, array $constraints, ComputedFont $font,
     ): bool {
+        $border = false;
+        $paper = null;
+        // A fractional term in either border width can allow skipping the sheet even when the opposite border has a positive width.
+        foreach (['top', 'bottom'] as $side) {
+            if (!isset($constraints[$side])) {
+                continue;
+            }
+            $this->needsViewportCheck = true;
+            try {
+                $paper ??= $this->styles->paperFor($firstPage ?? $pageName, 0);
+                if ($this->styles->lineWidth($font, $constraints[$side], $paper) > 0) {
+                    $border = true;
+                }
+            } catch (InvalidArgumentException $error) {
+                if ($firstPage !== null) {
+                    throw $error;
+                }
+
+                return false;
+            }
+        }
+        if ($firstPage !== null && $firstPage !== $pageName) {
+            if ($border) {
+                return true;
+            }
+            $paper = null;
+        } else {
+            unset($constraints['top'], $constraints['bottom']);
+        }
         try {
-            $candidate = $parentHeight($pageName);
-            if ($candidate->height !== 0) {
-                $paper = null;
+            $candidate = $parentHeight?->__invoke($pageName);
+            if ($border || $candidate?->height > 0) {
                 foreach ($constraints as $length) {
                     if ($length->usesViewport()) {
                         $paper ??= $this->styles->paperFor($pageName, 0);
@@ -409,7 +448,7 @@ final class FirstPageResolver
                     if ($length instanceof LengthSum) {
                         $this->styles->lineWidth($font, $length, $paper);
                     } else {
-                        $font->pixels($length, $this->styles->rootFont, $candidate->height, $paper);
+                        $font->pixels($length, $this->styles->rootFont, $candidate?->height, $paper);
                     }
                 }
 
@@ -420,13 +459,13 @@ final class FirstPageResolver
                 $this->needsViewportCheck = true;
                 return false;
             }
-            if ($firstPage === $pageName || $parentHeight($firstPage)->height > 0) {
+            if ($firstPage === $pageName || $parentHeight?->__invoke($firstPage)->height > 0) {
                 throw $error;
             }
 
             return false;
         }
-        if (!$candidate->checkBorders) {
+        if (!$candidate?->checkBorders) {
             return false;
         }
         $this->needsViewportCheck = true;
