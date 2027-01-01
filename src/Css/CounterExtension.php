@@ -25,12 +25,13 @@ final readonly class CounterExtension
             $chain = [];
             while (($styles[$name] ?? null) instanceof self && !isset($chain[$name])) {
                 $chain[$name] = $styles[$name];
-                $name = $styles[$name]->base;
+                $name = CounterStyle::resolveName($styles[$name]->base, $styles);
             }
 
             // CSS breaks an extends cycle by resetting the direct base to decimal only for styles in the cycle.
             $cycle = isset($chain[$name]);
-            $base = $cycle ? CounterSymbols::predefined('decimal') : ($styles[$name] ?? CounterSymbols::predefined($name));
+            $style = $cycle ? CounterStyle::Decimal : ($styles[$name] ?? CounterStyle::tryFrom($name));
+            $base = CounterSymbols::fromStyle($style ?? CounterStyle::Decimal);
             foreach (array_reverse($chain, true) as $key => $extension) {
                 $styles[$key] = $base->extend($extension);
                 if ($key === $name) {

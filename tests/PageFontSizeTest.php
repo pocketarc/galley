@@ -98,6 +98,16 @@ final class PageFontSizeTest extends PaginationTestCase
         self::assertSame(30, $flow->marginsFor('Orders', 1)['boxes']['top-right']['line-height']);
     }
 
+    public function testOutlineWidthsAndSignedOffsetsUsePageAndRootMetrics(): void
+    {
+        $html = '<style>html {font-size:20px; line-height:30px}'
+            .'@page {font-size:16px; line-height:24px; outline:1em solid; outline-offset:-1lh}'
+            .'@page :left {outline-width:1rem; outline-offset:-1rlh}</style>X';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame(['000000', 16, -24, 'solid'], $flow->pageOutlineFor('', 0));
+        self::assertSame(['000000', 20, -30, 'solid'], $flow->pageOutlineFor('', 1));
+    }
+
     public function testOneLabelCanResetTheLineHeightAfterAFontSizeOverride(): void
     {
         $html = '<style>html {line-height:42px} @page {font-size:12px;line-height:150%;'
@@ -117,6 +127,18 @@ final class PageFontSizeTest extends PaginationTestCase
         Pdf::html($html, new Paper(19, 60, 0));
     }
 
+    #[TestWith(['top-left', 23, 12])]
+    #[TestWith(['bottom-right-corner', 12, 23])]
+    public function testRowLabelsUseTheirOwnLineHeightAndMargin(string $box, int $top, int $bottom): void
+    {
+        $html = '<style>@page {line-height:30px; @'.$box.' {content:"A"; line-height:23px}}</style>X';
+        $pdf = Pdf::html($html, new Paper(120, 100, 20, marginTopPx: $top, marginBottomPx: $bottom));
+        self::assertSame(1, substr_count($pdf->output(), '/Type /Pagination'));
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(120, 100, 20, marginTopPx: $top - 1, marginBottomPx: $bottom - 1));
+    }
+
     public function testSideLabelsShareHeightInProportionToTheirLineHeights(): void
     {
         $html = '<style>@page {margin:0 20px; @left-top {content:"A";line-height:10px;vertical-align:bottom}'
@@ -126,6 +148,22 @@ final class PageFontSizeTest extends PaginationTestCase
         self::assertStringContainsString('1 0 0 1 3.90 30.75 Tm <42>', $pdf);
         $this->expectException(InvalidArgumentException::class);
         Pdf::html($html, new Paper(120, 39, 0));
+    }
+
+    #[TestWith([43, '@left-top {content:"A";line-height:23px}', ['A' => '20.25', 'B' => '4.50']])]
+    #[TestWith([71, '@left-top {content:"A"} @left-middle {content:"C";line-height:31px}',
+        ['A' => '42.75', 'C' => '23.25', 'B' => '4.50']])]
+    public function testSideLabelsFitTheirExactCombinedHeight(int $height, string $boxes, array $baselines): void
+    {
+        $html = '<style>@page {margin:0 20px; line-height:20px;'.$boxes.' @left-bottom {content:"B"}}</style>X';
+        $pdf = Pdf::html($html, new Paper(120, $height, 0))->output();
+        self::assertSame(count($baselines), substr_count($pdf, '/Type /Pagination'));
+        foreach ($baselines as $label => $baseline) {
+            self::assertStringContainsString('1 0 0 1 3.90 '.$baseline.' Tm <'.bin2hex($label).'> Tj', $pdf);
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        Pdf::html($html, new Paper(120, $height - 1, 0));
     }
 
     #[TestWith(['font-size:0'])]
