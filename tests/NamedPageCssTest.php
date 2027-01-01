@@ -13,6 +13,8 @@ use PocketArc\Galley\Css\FirstPageHeight;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageGeometry;
 use PocketArc\Galley\Css\Stylesheet;
+use PocketArc\Galley\Html\FirstPageResolver;
+use PocketArc\Galley\Html\HeightResolver;
 use PocketArc\Galley\Paper;
 use WeakMap;
 use WeakReference;
@@ -240,8 +242,9 @@ final class NamedPageCssTest extends TestCase
             .'div {height:10vh;box-sizing:border-box;padding-block:4px;border-top:solid calc(10vw - 10px)}'
             .'section {height:100%}</style><div><section></section></div>');
         $styles = new Stylesheet($document, new Paper(120, 120, 0));
-        [$parent] = $styles->firstPageContext($document->querySelector('div'), null);
-        [$height] = $styles->firstPageContext($document->querySelector('section'), $parent);
+        $resolver = new FirstPageResolver($styles);
+        [$parent] = $resolver->firstPageContext($document->querySelector('div'), null);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), $parent);
         $candidate = $height('Label');
         $replacement = $height('');
         self::assertSame([0, 2], [$candidate->height, $replacement->height]);
@@ -255,22 +258,23 @@ final class NamedPageCssTest extends TestCase
             .'@page Narrow {size:100px} div {height:10vh;box-sizing:border-box;padding-block:4px;'
             .'border-top:solid calc(10vw - 10px)} p {min-height:100%}</style><div>'.str_repeat('<p></p>', 64).'</div>');
         $styles = new Stylesheet($document, new Paper(120, 120, 0));
-        [$parent] = $styles->firstPageContext($document->querySelector('div'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$parent] = $resolver->firstPageContext($document->querySelector('div'), null);
         $calls = [];
-        $height = static function (string $name) use ($parent, &$calls): FirstPageHeight {
+        $height = new HeightResolver($parent->axes, static function (string $name) use ($parent, &$calls): FirstPageHeight {
             $calls[] = $name;
 
             return $parent($name);
-        };
+        });
         $first = $document->querySelector('p');
-        self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label'));
+        self::assertFalse($resolver->reservesSpace($first, parentHeight: $height, pageName: 'Label'));
         $calls = [];
         foreach ($document->querySelectorAll('p') as $child) {
-            self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: 'Label', firstPage: ''));
+            self::assertFalse($resolver->reservesSpace($child, parentHeight: $height, pageName: 'Label', firstPage: ''));
         }
         self::assertSame(['Label', ''], $calls);
-        self::assertTrue($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: 'Narrow'));
-        self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
+        self::assertTrue($resolver->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: 'Narrow'));
+        self::assertFalse($resolver->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
     }
 
     #[TestWith([['101px'], true])]
@@ -292,21 +296,22 @@ final class NamedPageCssTest extends TestCase
             .'section {height:16px;box-sizing:border-box;'.$insets.'}'
             .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32).'<p></p>'.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
-        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
         $heights = [];
         foreach ($document->querySelectorAll('div') as $block) {
-            $parent = static function (string $name) use ($height, &$calls): FirstPageHeight {
+            $parent = new HeightResolver($height->axes, static function (string $name) use ($height, &$calls): FirstPageHeight {
                 ++$calls[$name];
 
                 return $height($name);
-            };
-            [$height] = $styles->firstPageContext($block, $parent);
+            });
+            [$height] = $resolver->firstPageContext($block, $parent);
             $heights[] = $height;
         }
         $child = $document->querySelector('p');
         foreach ([null, ''] as $first) {
             foreach (array_reverse($heights) as $index => $parentHeight) {
-                self::assertFalse($styles->reservesSpace($child, parentHeight: $parentHeight,
+                self::assertFalse($resolver->reservesSpace($child, parentHeight: $parentHeight,
                     pageName: 'Cover'.($index % count($widths)), firstPage: $first));
             }
         }
@@ -326,6 +331,7 @@ final class NamedPageCssTest extends TestCase
 
     #[TestWith([1])]
     #[TestWith([3])]
+    #[TestWith([128])]
     public function testSingleUsePageNamesResolveEachAncestorOncePerSize(int $sizes): void
     {
         $rules = $children = '';
@@ -338,21 +344,64 @@ final class NamedPageCssTest extends TestCase
             .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
             .$children.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
-        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
         $calls = 0;
         foreach ($document->querySelectorAll('div') as $block) {
-            $parent = static function (string $name) use ($height, &$calls): FirstPageHeight {
+            $parent = new HeightResolver($height->axes, static function (string $name) use ($height, &$calls): FirstPageHeight {
                 ++$calls;
 
                 return $height($name);
-            };
-            [$height] = $styles->firstPageContext($block, $parent);
+            });
+            [$height] = $resolver->firstPageContext($block, $parent);
         }
         foreach ($document->querySelectorAll('p') as $child) {
             $name = $styles->pageName($child);
-            self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: $name, firstPage: ''));
+            self::assertFalse($resolver->reservesSpace($child, parentHeight: $height, pageName: $name, firstPage: ''));
         }
-        self::assertSame(32 * ($sizes + 1), $calls);
+        self::assertSame(64, $calls);
+    }
+
+    #[TestWith(['height:50%', [60, 60, 80, 60, 40], 3])]
+    #[TestWith(['height:10vh', [12, 12, 16, 12, 8], 3])]
+    #[TestWith(['height:10vw;border-top-width:calc(5vh)', [12, 16, 12, 8, 12], 3])]
+    #[TestWith(['height:10vmin', [12, 12, 12, 8, 8], 5])]
+    #[TestWith(['height:10vmax', [12, 16, 16, 12, 12], 5])]
+    #[TestWith(['height:50%;padding-top:10vw', [48, 44, 68, 52, 28], 5])]
+    #[TestWith(['height:150px;border-top:solid calc(5vw + 10vh)', [132, 130, 128, 134, 136], 5])]
+    #[TestWith(['height:150px;border-top:solid calc(0vw + 10vh)', [138, 138, 134, 138, 142], 3])]
+    public function testPercentageDescendantsReuseOnlyTheDimensionsTheirAncestorsNeed(
+        string $style, array $expected, int $distinct,
+    ): void {
+        $document = HTMLDocument::createFromString('<!doctype html><style>'
+            .'@page Wide {size:160px 120px} @page Tall {size:120px 160px}'
+            .'@page Narrow {size:80px 120px} @page Short {size:120px 80px}'
+            .'section {box-sizing:border-box;'.$style.'} div {height:100%}</style><section><div></div></section>');
+        $styles = new Stylesheet($document, new Paper(120, 120, 0));
+        $resolver = new FirstPageResolver($styles);
+        $basis = new HeightResolver(Length::VIEWPORT_HEIGHT, $styles->firstPageHeight(...));
+        [$parent] = $resolver->firstPageContext($document->querySelector('section'), $basis);
+        [$height] = $resolver->firstPageContext($document->querySelector('div'), $parent);
+        $heights = array_map($height, ['', 'Wide', 'Tall', 'Narrow', 'Short']);
+        self::assertSame($expected, array_column($heights, 'height'));
+        self::assertCount($distinct, array_unique(array_map(spl_object_id(...), $heights)));
+    }
+
+    #[TestWith(['size:160px 100px'])]
+    #[TestWith(['size:161px 100px'])]
+    #[TestWith(['size:160px 100px;margin:90px'])]
+    public function testTheStylesheetDoesNotRetainTheFirstPageResolver(string $rule): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>@page Label {'.$rule.'}'
+            .'section {height:16px;box-sizing:border-box;padding-block:8px;border-top:solid calc(5vw - 10px)}'
+            .'div, p {height:100%} p {page:Label}</style><section><div><p></p></div></section>');
+        $styles = new Stylesheet($document, new Paper(120, 100, 0));
+        $resolver = new FirstPageResolver($styles);
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        $reference = WeakReference::create($resolver);
+        unset($resolver);
+        self::assertNull($reference->get());
+        self::assertSame(120, $styles->paperFor('', 0)->printableWidthPx);
     }
 
     #[TestWith([false])]
@@ -361,7 +410,7 @@ final class NamedPageCssTest extends TestCase
     {
         $pages = $children = '';
         for ($i = 0; $i < 128; ++$i) {
-            $pages .= '@page Cover'.$i.' {size:160px '.($varySize ? 100 + $i : 100).'px}';
+            $pages .= '@page Cover'.$i.' {size:'.($varySize ? 160 + 20 * $i : 160).'px 100px}';
             $children .= '<p style="page:Cover'.$i.'"></p>';
         }
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages
@@ -369,9 +418,10 @@ final class NamedPageCssTest extends TestCase
             .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32)
             .$children.$children.str_repeat('</div>', 32).'</section>');
         $styles = new Stylesheet($document, new Paper(120, 100, 0));
-        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$height] = $resolver->firstPageContext($document->querySelector('section'), null);
         foreach ($document->querySelectorAll('div') as $block) {
-            [$height] = $styles->firstPageContext($block, $height);
+            [$height] = $resolver->firstPageContext($block, $height);
         }
         $heights = new WeakMap();
         foreach ($document->querySelectorAll('p') as $child) {
@@ -391,11 +441,12 @@ final class NamedPageCssTest extends TestCase
             .'div {height:10vw;box-sizing:border-box;padding-top:10vh} p {min-height:100%}'
             .'</style><div><p></p></div>');
         $styles = new Stylesheet($document, new Paper(100, 80, 0));
-        [$height] = $styles->firstPageContext($document->querySelector('div'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$height] = $resolver->firstPageContext($document->querySelector('div'), null);
         self::assertSame($height('Fixed'), $height('Limited'));
         $child = $document->querySelector('p');
-        self::assertFalse($styles->reservesSpace($child, parentHeight: $height, pageName: 'Fixed', firstPage: ''));
-        self::assertTrue($styles->reservesSpace($child, parentHeight: $height, pageName: 'Limited', firstPage: ''));
+        self::assertFalse($resolver->reservesSpace($child, parentHeight: $height, pageName: 'Fixed', firstPage: ''));
+        self::assertTrue($resolver->reservesSpace($child, parentHeight: $height, pageName: 'Limited', firstPage: ''));
     }
 
     public function testUsingAnotherNameForASizeKeepsItsHeightInTheCache(): void
@@ -406,7 +457,8 @@ final class NamedPageCssTest extends TestCase
         }
         $document = HTMLDocument::createFromString('<!doctype html><style>'.$pages.'div {height:10vw}</style><div></div>');
         $styles = new Stylesheet($document, new Paper(140, 100, 0));
-        [$height] = $styles->firstPageContext($document->querySelector('div'), null);
+        $resolver = new FirstPageResolver($styles);
+        [$height] = $resolver->firstPageContext($document->querySelector('div'), null);
         $first = WeakReference::create($height('A'));
         $second = WeakReference::create($height('B'));
         for ($i = 0; $i < 7; ++$i) {
@@ -419,7 +471,9 @@ final class NamedPageCssTest extends TestCase
         self::assertNull($first->get());
     }
 
-    public function testNestedBlocksProjectEachHeightOnceInEachDirection(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testNestedBlocksProjectEachHeightOnceInEachDirection(bool $varyHeight): void
     {
         $calls = 0;
         $fixed = static function () use (&$calls): int {
@@ -439,7 +493,10 @@ final class NamedPageCssTest extends TestCase
             $other = FirstPageHeight::forBlock($style + ['padding-top' => 10], $other, $viewport, false);
             $pairs[] = [$candidate, $other];
         }
-        foreach (array_reverse($pairs) as [$candidate, $other]) {
+        foreach (array_reverse($pairs) as $index => [$candidate, $other]) {
+            if ($varyHeight) {
+                $page = new PageGeometry(new Paper(120, 90 + $index, 0, borderTopPx: 1), $fixed, $fixed);
+            }
             self::assertFalse($candidate->rowDependsOnBorders($other, $page, $replacement));
         }
         $keyLookups = 2 * count($pairs);
@@ -496,10 +553,11 @@ final class NamedPageCssTest extends TestCase
             .'<div id="height" style="height: 1vh"></div><div id="min" style="min-height: 1vw"></div>'
             .'<div id="border" style="border: 1vh solid blue"></div>');
         $styles = new Stylesheet($document, new Paper(101, 103, 0));
+        $resolver = new FirstPageResolver($styles);
 
-        self::assertFalse($styles->reservesSpace($document->querySelector('#empty')));
+        self::assertFalse($resolver->reservesSpace($document->querySelector('#empty')));
         foreach (['#height', '#min', '#border'] as $selector) {
-            self::assertTrue($styles->reservesSpace($document->querySelector($selector)));
+            self::assertTrue($resolver->reservesSpace($document->querySelector($selector)));
         }
         $element = $document->querySelector('p');
         self::assertSame('Wide', $styles->pageName($element));

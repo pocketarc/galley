@@ -48,21 +48,30 @@ final readonly class PageGeometry
         return max(0, $this->paper->printableHeightPx + $this->blockDifference($other));
     }
 
-    public function projectionKey(self $other): string
+    public function projectionKey(self $other, int $axes): string
     {
-        return implode(':', [
-            $this->paper->printableWidthPx, $this->paper->printableHeightPx,
-            $other->paper->printableWidthPx, $other->paper->printableHeightPx,
-            $this->inlineDifference($other), $this->blockDifference($other),
-        ]);
+        $key = [];
+        if ($axes & Length::VIEWPORT_WIDTH) {
+            $key[] = $this->paper->printableWidthPx;
+            $key[] = $other->paper->printableWidthPx;
+            $key[] = $this->inlineDifference($other);
+        }
+        if ($axes & Length::VIEWPORT_HEIGHT) {
+            $key[] = $this->paper->printableHeightPx;
+            $key[] = $other->paper->printableHeightPx;
+            $key[] = $this->blockDifference($other);
+        }
+
+        return implode(':', $key);
     }
 
     public function withBordersFrom(Length $length, int $pixels, self $other): int|LengthScale
     {
         $before = $this->basis($length);
         $after = $other->basis($length);
-        $dx = $this->inlineDifference($other);
-        $dy = $this->blockDifference($other);
+        $axes = $length->viewportAxes();
+        $dx = $axes & Length::VIEWPORT_WIDTH ? $this->inlineDifference($other) : 0;
+        $dy = $axes & Length::VIEWPORT_HEIGHT ? $this->blockDifference($other) : 0;
         if ($dx === 0 && $dy === 0) {
             return $pixels;
         }

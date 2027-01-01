@@ -1,0 +1,316 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Html;
+
+use Dom\Element;
+use Dom\Text;
+use InvalidArgumentException;
+use PocketArc\Galley\Css\ComputedFont;
+use PocketArc\Galley\Css\FirstPageHeight;
+use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Css\PseudoElement;
+use PocketArc\Galley\Css\Stylesheet;
+use stdClass;
+use WeakMap;
+
+final class FirstPageResolver
+{
+    private const int HEIGHT_CACHE_LIMIT = 8;
+    private const array HEIGHT_PROPERTIES = [
+        'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
+        'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
+    ];
+
+    private bool $needsViewportCheck = false;
+    private array $heightKeys = [];
+    private readonly WeakMap $percentageRows;
+
+    public function __construct(private readonly Stylesheet $styles)
+    {
+        $this->percentageRows = new WeakMap();
+    }
+
+    public function resolve(Element $root, Element $body, string $name): string
+    {
+        // The first page's dimensions determine the size of viewport units.
+        $basis = new HeightResolver(Length::VIEWPORT_HEIGHT, $this->styles->firstPageHeight(...));
+        [$height, $font] = $this->firstPageContext($root, $basis);
+        $select = fn (?string $firstPage = null) => $this->firstPageName(
+            $body, $name, $height, $font, firstPage: $firstPage,
+        ) ?? $name;
+        try {
+            $name = $select();
+            // A border with zero width on one page can become visible on its replacement.
+            if ($this->needsViewportCheck && $select($name) !== $name) {
+                throw new InvalidArgumentException(
+                    'The first page depends on a border width that differs between sheets.'
+                    .' Use the same fixed border width on both sheets.'
+                );
+            }
+
+            return $name;
+        } finally {
+            $this->heightKeys = [];
+            $this->needsViewportCheck = false;
+        }
+    }
+
+    private function firstPageName(
+        Element|PseudoElement $parent,
+        string $name,
+        ?HeightResolver $parentHeight,
+        ComputedFont $font,
+        string $collapse = 'collapse',
+        bool &$hasMargins = false,
+        ?string $firstPage = null,
+    ): ?string {
+        $styles = $this->styles;
+        $childMargins = false;
+        if ($styles->hasInsideMarker($parent)) {
+            return $name;
+        }
+        [$height, $font] = $this->firstPageContext($parent, $parentHeight, $font);
+        $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
+        $content = match ($collapse) {
+            'collapse' => '/\S/',
+            'preserve-breaks' => '/\S|\n/',
+            default => '/./s',
+        };
+        foreach (Markup::nodes($parent, $styles) as $node) {
+            if ($node instanceof Text || is_string($node)) {
+                $text = is_string($node) ? $node : $node->data;
+                if (preg_match($content, str_replace([TextRun::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
+                    return $name;
+                }
+                continue;
+            }
+            if ($node instanceof Element) {
+                if ($styles->hidesSubtree($node)) {
+                    continue;
+                }
+                if ($node->localName === 'br') {
+                    return $name;
+                }
+                if (!Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName)) {
+                    continue;
+                }
+            }
+            if ($node instanceof Element || $node instanceof PseudoElement) {
+                $first = $this->firstPageName($node, $styles->pageName($node) ?? $name,
+                    $height, $font, $collapse, $childMargins, $firstPage);
+                if ($first !== null) {
+                    return $first;
+                }
+            }
+        }
+
+        if ($this->reservesSpace($parent, $childMargins, $parentHeight, $name, $font, $firstPage)) {
+            return $name;
+        }
+        $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
+
+        return null;
+    }
+
+    private function heightKey(string $name, int $axes): stdClass
+    {
+        $key = 'error:'.$name;
+        $entry = $this->heightKeys[$key] ?? null;
+        if ($entry === null) {
+            try {
+                $paper = $this->styles->paperFor($name, 0);
+                $width = $axes & Length::VIEWPORT_WIDTH ? $paper->printableWidthPx : 0;
+                $height = $axes & Length::VIEWPORT_HEIGHT ? $paper->printableHeightPx : 0;
+                $key = $width.'x'.$height;
+                $entry = $this->heightKeys[$key] ?? new stdClass();
+            } catch (InvalidArgumentException $error) {
+                $entry = $error;
+            }
+        }
+
+        // Each cached page size can retain the heights of every ancestor block.
+        if (array_key_last($this->heightKeys) !== $key) {
+            unset($this->heightKeys[$key]);
+            if (count($this->heightKeys) >= self::HEIGHT_CACHE_LIMIT) {
+                unset($this->heightKeys[array_key_first($this->heightKeys)]);
+            }
+            $this->heightKeys[$key] = $entry;
+        }
+        if ($entry instanceof InvalidArgumentException) {
+            throw $entry;
+        }
+
+        return $entry;
+    }
+
+    public function firstPageContext(
+        Element|PseudoElement $element, ?HeightResolver $parent, ?ComputedFont $inherited = null,
+    ): array {
+        $style = $this->styles->elementStyle($element);
+        $font = $inherited?->child($style, $this->styles->rootFont) ?? $this->styles->rootFont;
+        if (!$this->styles->isBlock($element)) {
+            return [$parent, $font];
+        }
+        $height = $style['height'][1] ?? null;
+        if ($height === null || ($height->isPercentage() && $parent === null)) {
+            return [null, $font];
+        }
+        $minimum = $style['min-height'][1] ?? null;
+        $maximum = $style['max-height'][1] ?? null;
+        $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
+        if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
+            return [new HeightResolver(0, static fn (string $name) => new FirstPageHeight(0)), $font];
+        }
+        if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
+            $parent = null;
+        }
+        $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
+        $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
+        $borderAxes = 0;
+        foreach (['top', 'bottom'] as $side) {
+            if (!$borderBox) {
+                unset($style['padding-'.$side]);
+            }
+            $width = 'border-'.$side.'-width';
+            if (!$borderBox || !Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                unset($style[$width], $style['border-'.$side.'-style']);
+            } elseif (isset($style[$width])) {
+                $borderAxes |= $style[$width][1]->viewportAxes();
+            }
+        }
+        $axes = $borderAxes | ($parent->axes ?? 0);
+        $viewportLengths = [];
+        foreach ($style as $property => [, $length]) {
+            if (!$length instanceof Length || str_starts_with($property, 'border-')) {
+                continue;
+            }
+            $dependencies = $length->viewportAxes();
+            if ($dependencies !== 0) {
+                $viewportLengths[$property] = $length;
+                $axes |= $dependencies;
+            }
+        }
+
+        $resolve = function (string $name) use (
+            $element, $style, $font, $parent, $viewportLengths, $borderAxes, $axes,
+        ): FirstPageHeight {
+            static $content = new WeakMap();
+            $key = $axes === 0 ? $this : $this->heightKey($name, $axes);
+            if (!isset($content[$key])) {
+                try {
+                    $paper = $borderAxes !== 0 || $viewportLengths !== [] ? $this->styles->paperFor($name, 0) : null;
+                    $values = $this->styles->heightProperties($element, $style, $font, $paper);
+                    $content[$key] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
+                        $this->styles->mayHavePageBorder ? $viewportLengths : [], $borderAxes !== 0);
+                } catch (InvalidArgumentException $error) {
+                    $content[$key] = $error;
+                }
+            }
+            if ($content[$key] instanceof InvalidArgumentException) {
+                throw $content[$key];
+            }
+
+            return $content[$key];
+        };
+
+        return [new HeightResolver($axes, $resolve), $font];
+    }
+
+    public function reservesSpace(
+        Element|PseudoElement $element,
+        bool $childMargins = false,
+        ?HeightResolver $parentHeight = null,
+        string $pageName = '',
+        ?ComputedFont $font = null,
+        ?string $firstPage = null,
+    ): bool {
+        $style = $this->styles->elementStyle($element);
+        if ($childMargins && Stylesheet::isFlowRoot($style['display'][1] ?? null)) {
+            return true;
+        }
+        if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->styles->hasInsideMarker($element))) {
+            return true;
+        }
+        $percentage = false;
+        $maximum = $style['max-height'][1] ?? null;
+        if ($maximum?->isPercentage() && $parentHeight === null) {
+            $maximum = null;
+        }
+        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
+            $length = $style[$name][1] ?? null;
+            if ($length === null || $length->isZero() || ($name === 'height' && $maximum?->isZero())) {
+                continue;
+            }
+            if (!$length->isPercentage() && !($name === 'height' && $maximum?->isPercentage())) {
+                return true;
+            }
+            $percentage = true;
+        }
+
+        foreach (['top', 'bottom'] as $side) {
+            if (!Stylesheet::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
+                continue;
+            }
+            $width = $style['border-'.$side.'-width'][1] ?? null;
+            if ($width instanceof LengthSum) {
+                $usesViewport = $width->usesViewport();
+                try {
+                    $viewport = $usesViewport ? $this->styles->paperFor($firstPage ?? $pageName, 0) : null;
+                    if ($this->styles->lineWidth($font ?? $this->styles->rootFont, $width, $viewport) > 0) {
+                        return true;
+                    }
+                } catch (InvalidArgumentException $error) {
+                    if (!$usesViewport || $firstPage !== null) {
+                        throw $error;
+                    }
+                }
+                $this->needsViewportCheck = $this->needsViewportCheck || $usesViewport;
+            } elseif (!$width?->isZero()) {
+                return true;
+            }
+        }
+
+        if (!$percentage || $parentHeight === null) {
+            return false;
+        }
+        $cached = $this->percentageRows[$parentHeight][$pageName] ?? null;
+        if ($cached !== null && $cached[0] === $firstPage) {
+            return $cached[1];
+        }
+        $reserves = $this->percentageReservesSpace($parentHeight, $pageName, $firstPage);
+        $this->percentageRows[$parentHeight] ??= [];
+        $this->percentageRows[$parentHeight][$pageName] = [$firstPage, $reserves];
+
+        return $reserves;
+    }
+
+    private function percentageReservesSpace(HeightResolver $parentHeight, string $pageName, ?string $firstPage): bool
+    {
+        try {
+            $candidate = $parentHeight($pageName);
+        } catch (InvalidArgumentException $error) {
+            if ($firstPage === null) {
+                $this->needsViewportCheck = true;
+                return false;
+            }
+            if ($firstPage === $pageName || $parentHeight($firstPage)->height > 0) {
+                throw $error;
+            }
+
+            return false;
+        }
+        if ($candidate->height > 0 || !$candidate->checkBorders) {
+            return $candidate->height > 0;
+        }
+        $this->needsViewportCheck = true;
+        if ($firstPage === null || $firstPage === $pageName) {
+            return false;
+        }
+        return $candidate->rowDependsOnBorders(
+            $parentHeight($firstPage), $this->styles->pageGeometry($pageName, 0), $this->styles->pageGeometry($firstPage, 0),
+        );
+    }
+}

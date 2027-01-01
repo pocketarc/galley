@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
@@ -17,8 +16,6 @@ use PocketArc\Galley\Layout\StructureGroup;
 use PocketArc\Galley\PageOrientation;
 use PocketArc\Galley\Paper;
 use SplObjectStorage;
-use stdClass;
-use WeakMap;
 
 final class Stylesheet
 {
@@ -44,20 +41,15 @@ final class Stylesheet
 
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
-    private const int HEIGHT_CACHE_LIMIT = 8;
-    private const array HEIGHT_PROPERTIES = [
-        'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
-        'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
-    ];
 
     public readonly Font $font;
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
+    public readonly bool $mayHavePageBorder;
     public private(set) bool $needsPageNumbers = false;
-    public private(set) bool $needsViewportCheck = false;
     public private(set) array $stringNames = [];
-    private readonly ComputedFont $rootFont;
+    public readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthSum|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
@@ -67,9 +59,6 @@ final class Stylesheet
     // Sheets with the same size and margins can have different backgrounds and margin labels.
     private array $pageStyles = [];
     private array $papers = [];
-    private array $heightKeys = [];
-    private readonly WeakMap $fixedHeights;
-    private readonly WeakMap $percentageRows;
     private SplObjectStorage $styles;
     private SplObjectStorage $pseudo;
     private SplObjectStorage $labelCounters;
@@ -77,7 +66,6 @@ final class Stylesheet
     private bool $needsDocumentOrder = false;
     private array $blockProperties = [];
     private int $quoteDepth = 0;
-    private readonly bool $mayHavePageBorder;
 
     public function __construct(
         private readonly HTMLDocument $document,
@@ -88,8 +76,6 @@ final class Stylesheet
         $this->styles = new SplObjectStorage();
         $this->pseudo = new SplObjectStorage();
         $this->labelCounters = new SplObjectStorage();
-        $this->fixedHeights = new WeakMap();
-        $this->percentageRows = new WeakMap();
         foreach ($document->querySelectorAll('style') as $style) {
             $type = $style->getAttribute('type') ?? '';
             if ($type !== '' && strcasecmp($type, 'text/css') !== 0) {
@@ -140,7 +126,7 @@ final class Stylesheet
         return $this->pageGeometry($name, $index)->paper;
     }
 
-    private function pageGeometry(string $name, int $index): PageGeometry
+    public function pageGeometry(string $name, int $index): PageGeometry
     {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
         $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
@@ -579,7 +565,7 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
     }
 
-    private function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
+    public function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
     {
         return match (true) {
             $width instanceof LengthSum => max(0, $width->computed($font, $this->rootFont, $viewport)),
@@ -588,7 +574,7 @@ final class Stylesheet
         };
     }
 
-    private static function reservesBorderWidth(?string $style): bool
+    public static function reservesBorderWidth(?string $style): bool
     {
         return $style === 'solid' || $style === 'double';
     }
@@ -733,8 +719,12 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
-    private function elementStyle(Element $element): array
+    public function elementStyle(Element|PseudoElement $element): array
     {
+        if ($element instanceof PseudoElement) {
+            return $element->style;
+        }
+
         return ($this->styles[$element] ?? []) + match ($element->localName) {
             'hr' => [
                 'color' => [[], '808080'],
@@ -769,7 +759,7 @@ final class Stylesheet
 
     public function hasVerticalMargin(Element|PseudoElement $element): bool
     {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        $style = $this->elementStyle($element);
 
         return (isset($style['margin-top'][1]) && !$style['margin-top'][1]->isZero())
             || (isset($style['margin-bottom'][1]) && !$style['margin-bottom'][1]->isZero());
@@ -780,204 +770,10 @@ final class Stylesheet
         return new FirstPageHeight($this->paperFor($name, 0)->printableHeightPx, $this->mayHavePageBorder);
     }
 
-    private function heightKey(string $name): stdClass
-    {
-        $key = 'error:'.$name;
-        $entry = $this->heightKeys[$key] ?? null;
-        if ($entry === null) {
-            try {
-                $paper = $this->paperFor($name, 0);
-                $key = $paper->printableWidthPx.'x'.$paper->printableHeightPx;
-                $entry = $this->heightKeys[$key] ?? new stdClass();
-            } catch (InvalidArgumentException $error) {
-                $entry = $error;
-            }
-        }
-
-        // Each cached page size can retain an entire chain of ancestor heights.
-        if (array_key_last($this->heightKeys) !== $key) {
-            unset($this->heightKeys[$key]);
-            if (count($this->heightKeys) >= self::HEIGHT_CACHE_LIMIT) {
-                unset($this->heightKeys[array_key_first($this->heightKeys)]);
-            }
-            $this->heightKeys[$key] = $entry;
-        }
-        if ($entry instanceof InvalidArgumentException) {
-            throw $entry;
-        }
-
-        return $entry;
-    }
-
-    public function firstPageContext(
-        Element|PseudoElement $element, ?Closure $parent, ?ComputedFont $inherited = null,
+    public function heightProperties(
+        Element|PseudoElement $element, array $style, ComputedFont $font, ?Paper $paper,
     ): array {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
-        $font = $inherited?->child($style, $this->rootFont) ?? $this->rootFont;
-        if (!$this->isBlock($element)) {
-            return [$parent, $font];
-        }
-        $height = $style['height'][1] ?? null;
-        if ($height === null || ($height->isPercentage() && $parent === null)) {
-            return [null, $font];
-        }
-        $minimum = $style['min-height'][1] ?? null;
-        $maximum = $style['max-height'][1] ?? null;
-        $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
-        if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            $zero = static fn (string $name) => new FirstPageHeight(0);
-            $this->fixedHeights[$zero] = true;
-
-            return [$zero, $font];
-        }
-        if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
-            $parent = null;
-        }
-        $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
-        $borderBox = ($style['box-sizing'][1] ?? null) === 'border-box';
-        $viewportBorder = false;
-        foreach (['top', 'bottom'] as $side) {
-            if (!$borderBox) {
-                unset($style['padding-'.$side]);
-            }
-            $width = 'border-'.$side.'-width';
-            if (!$borderBox || !self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                unset($style[$width], $style['border-'.$side.'-style']);
-            } elseif (isset($style[$width]) && $style[$width][1]->usesViewport()) {
-                $viewportBorder = true;
-            }
-        }
-        $viewportLengths = [];
-        foreach ($style as $property => [, $length]) {
-            if (!str_starts_with($property, 'border-') && $length instanceof Length && $length->usesViewport()) {
-                $viewportLengths[$property] = $length;
-            }
-        }
-
-        // An empty block can name the first page only if it generates a row.
-        // Its height may depend on the candidate page's dimensions.
-        $fixed = !$viewportBorder && $viewportLengths === [] && ($parent === null || isset($this->fixedHeights[$parent]));
-        $resolve = function (string $name) use (
-            $element, $style, $font, $parent, $viewportLengths, $viewportBorder, $fixed,
-        ): FirstPageHeight {
-            static $content = new WeakMap();
-            $key = $fixed ? $this : $this->heightKey($name);
-            if (!isset($content[$key])) {
-                try {
-                    $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
-                    $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                    $content[$key] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
-                        $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
-                } catch (InvalidArgumentException $error) {
-                    $content[$key] = $error;
-                }
-            }
-            if ($content[$key] instanceof InvalidArgumentException) {
-                throw $content[$key];
-            }
-
-            return $content[$key];
-        };
-        if ($fixed) {
-            $this->fixedHeights[$resolve] = true;
-        }
-
-        return [$resolve, $font];
-    }
-
-    public function reservesSpace(
-        Element|PseudoElement $element,
-        bool $childMargins = false,
-        ?Closure $parentHeight = null,
-        string $pageName = '',
-        ?ComputedFont $font = null,
-        ?string $firstPage = null,
-    ): bool {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
-        if ($childMargins && self::isFlowRoot($style['display'][1] ?? null)) {
-            return true;
-        }
-        if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
-            return true;
-        }
-        $percentage = false;
-        $maximum = $style['max-height'][1] ?? null;
-        if ($maximum?->isPercentage() && $parentHeight === null) {
-            $maximum = null;
-        }
-        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
-            $length = $style[$name][1] ?? null;
-            if ($length === null || $length->isZero() || ($name === 'height' && $maximum?->isZero())) {
-                continue;
-            }
-            if (!$length->isPercentage() && !($name === 'height' && $maximum?->isPercentage())) {
-                return true;
-            }
-            $percentage = true;
-        }
-
-        foreach (['top', 'bottom'] as $side) {
-            if (!self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null)) {
-                continue;
-            }
-            $width = $style['border-'.$side.'-width'][1] ?? null;
-            if ($width instanceof LengthSum) {
-                $usesViewport = $width->usesViewport();
-                try {
-                    $viewport = $usesViewport ? $this->paperFor($firstPage ?? $pageName, 0) : null;
-                    if ($this->lineWidth($font ?? $this->rootFont, $width, $viewport) > 0) {
-                        return true;
-                    }
-                } catch (InvalidArgumentException $error) {
-                    if (!$usesViewport || $firstPage !== null) {
-                        throw $error;
-                    }
-                }
-                $this->needsViewportCheck = $this->needsViewportCheck || $usesViewport;
-            } elseif (!$width?->isZero()) {
-                return true;
-            }
-        }
-
-        if (!$percentage || $parentHeight === null) {
-            return false;
-        }
-        $cached = $this->percentageRows[$parentHeight][$pageName] ?? null;
-        if ($cached !== null && $cached[0] === $firstPage) {
-            return $cached[1];
-        }
-        $reserves = $this->percentageReservesSpace($parentHeight, $pageName, $firstPage);
-        $this->percentageRows[$parentHeight] ??= [];
-        $this->percentageRows[$parentHeight][$pageName] = [$firstPage, $reserves];
-
-        return $reserves;
-    }
-
-    private function percentageReservesSpace(Closure $parentHeight, string $pageName, ?string $firstPage): bool
-    {
-        try {
-            $candidate = $parentHeight($pageName);
-        } catch (InvalidArgumentException $error) {
-            if ($firstPage === null) {
-                $this->needsViewportCheck = true;
-                return false;
-            }
-            if ($firstPage === $pageName || $parentHeight($firstPage)->height > 0) {
-                throw $error;
-            }
-
-            return false;
-        }
-        if ($candidate->height > 0 || !$candidate->checkBorders) {
-            return $candidate->height > 0;
-        }
-        $this->needsViewportCheck = true;
-        if ($firstPage === null || $firstPage === $pageName) {
-            return false;
-        }
-        return $candidate->rowDependsOnBorders(
-            $parentHeight($firstPage), $this->pageGeometry($pageName, 0), $this->pageGeometry($firstPage, 0),
-        );
+        return $this->computedProperties($element, $style, $paper ?? $this->defaults, Color::BLACK, new TextAlignment($font));
     }
 
     public function properties(
@@ -986,7 +782,7 @@ final class Stylesheet
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
     ): array {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        $style = $this->elementStyle($element);
 
         return $this->computedProperties($element, $style, $paper, $parentColor, $parent ?? $this->rootDefaults);
     }

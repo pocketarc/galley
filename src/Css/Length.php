@@ -13,6 +13,8 @@ final class Length
 {
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
+    public const int VIEWPORT_WIDTH = 1;
+    public const int VIEWPORT_HEIGHT = 2;
 
     private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
 
@@ -132,7 +134,21 @@ final class Length
 
     public function usesViewport(): bool
     {
-        return !$this->isZero() && str_starts_with($this->unit, 'v');
+        return $this->viewportAxes() !== 0;
+    }
+
+    public function viewportAxes(): int
+    {
+        if ($this->isZero()) {
+            return 0;
+        }
+
+        return match ($this->unit) {
+            'vw' => self::VIEWPORT_WIDTH,
+            'vh' => self::VIEWPORT_HEIGHT,
+            'vmin', 'vmax' => self::VIEWPORT_WIDTH | self::VIEWPORT_HEIGHT,
+            default => 0,
+        };
     }
 
     public function viewportBasis(int $width, int $height): int

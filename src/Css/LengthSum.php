@@ -164,7 +164,17 @@ final readonly class LengthSum
 
     public function usesViewport(): bool
     {
-        return array_any($this->terms, static fn (array $term) => $term[1]->usesViewport());
+        return $this->viewportAxes() !== 0;
+    }
+
+    public function viewportAxes(): int
+    {
+        $axes = 0;
+        foreach ($this->terms as [, $term]) {
+            $axes |= $term->viewportAxes();
+        }
+
+        return $axes;
     }
 
     public function fontPixels(int $size, Font $face, int $lineHeight, ?ComputedFont $root): int
