@@ -261,7 +261,7 @@ final class MarginLayout
         if ($numerator === null) {
             $alignment = $box['text-align'];
             $shift = $alignment->labelShift($measurement[1], $measurement[2], 1);
-            if ($alignment->indent?->startsBeforeSheet($left + $insetLeft, $advance, $shift,
+            if ($alignment->indent !== null && !$alignment->indent->labelFits($left + $insetLeft, $advance, $shift,
                 $horizontal['minimum'], $horizontal['maximum'], $horizontal['anchor'])) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }

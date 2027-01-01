@@ -14,7 +14,8 @@ final class OpeningLabels
 
     private readonly WeakMap $contentKeys;
     private array $measurements = [];
-    private array $captures = [];
+    private array $passages = [];
+    private array $assignments = [];
     private array $sharedTitles = [];
 
     public function __construct(private readonly MarginLayout $layout)
@@ -51,7 +52,13 @@ final class OpeningLabels
         $hash = hash_init('sha256');
         $parts = [];
         foreach ($fragments as $part) {
-            hash_update($hash, serialize($part));
+            if (is_string($part)) {
+                // Titles with different prefixes or suffixes can share a long passage.
+                [$id, $part] = $this->passages[$part] ??= [count($this->passages), $part];
+                hash_update($hash, 'text'.$id.';');
+            } else {
+                hash_update($hash, serialize($part));
+            }
             $parts[] = $part;
         }
         $key = hash_final($hash);
@@ -60,7 +67,17 @@ final class OpeningLabels
         return $key;
     }
 
-    public function forBox(array $box, ?string $geometry, ?Closure $paginate): array
+    public function snapshot(OpeningPagination $pagination): array
+    {
+        // A later candidate may need a different title from the same opening sheet.
+        $titles = $pagination->titles?->openingAssignments($pagination->completedPages, $this->capture(...)) ?? [];
+        $key = hash('sha256', serialize($titles));
+        $this->assignments[$key] ??= $titles;
+
+        return [$pagination->completedPages, $pagination->complete, $this->assignments[$key]];
+    }
+
+    public function forBox(array $box, ?array $assignments): array
     {
         // Changing one label leaves the text in other boxes unchanged.
         $content = $box['content'];
@@ -74,23 +91,14 @@ final class OpeningLabels
         }
 
         $titles = [];
-        $strings = null;
-        foreach ($label->references as $reference => [$title, $position]) {
+        foreach ($label->references as $reference => $_) {
             // Pagination determines the title text. Font and spacing determine its width.
-            $capture = $geometry.'|'.$reference;
-            if (!isset($this->captures[$capture])) {
-                if ($paginate !== null && $strings === null) {
-                    $pagination = $paginate();
-                    $strings = $pagination->titles?->openingValues([$box], [], $pagination->completedPages);
-                }
-                $parts = $paginate === null ? [null] : ($strings?->fragments($title, $position) ?? []);
-                $this->captures[$capture] = $this->capture($parts);
-            }
-            $titleKey = $this->captures[$capture];
+            $titleKey = $assignments[$reference] ?? $this->capture($assignments === null ? [null] : []);
+            $key .= $titleKey;
             $titles[$reference] = $this->measured('title:'.$titleKey.$metrics,
                 fn () => $this->layout->openingLabel($box, $this->sharedTitles[$titleKey]));
         }
 
-        return [$key.'|'.$geometry, $label->withTitles($titles)];
+        return [$key, $label->withTitles($titles)];
     }
 }

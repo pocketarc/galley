@@ -81,32 +81,70 @@ final readonly class TextIndent
         return $percentage;
     }
 
-    public function startsBeforeSheet(
+    private function labelSteps(): ?array
+    {
+        if (is_int($this->length)) {
+            return [1, 0, Length::MAX_PIXELS];
+        }
+        // Each percentage term must resolve to whole pixels at the same width, even when terms cancel out.
+        $first = null;
+        $multiple = 1;
+        $change = 0;
+        $limit = Length::MAX_PIXELS;
+        foreach ($this->length->terms as [$sign, $term]) {
+            try {
+                $percentage = $term->percentageScale();
+            } catch (InvalidArgumentException) {
+                return null;
+            }
+            if ($percentage->numerator === 0) {
+                continue;
+            }
+            $first ??= $percentage;
+            $ratio = $percentage->multiply($first->denominator, $first->numerator)?->multiply($multiple, 1);
+            if ($ratio === null || $ratio->denominator > $limit || $ratio->numerator > Length::MAX_PIXELS) {
+                return [0, 0, 0];
+            }
+            $multiple *= $ratio->denominator;
+            $change = $change * $ratio->denominator + $sign * $ratio->sign * $ratio->numerator;
+            $limit = min(intdiv($limit, $ratio->denominator), intdiv(Length::MAX_PIXELS, $ratio->numerator));
+        }
+
+        return $first === null ? [1, 0, $limit] : [$multiple * ($first->denominator / $first->numerator), $change, $limit];
+    }
+
+    public function labelFits(
         int|float $left, int $advance, int|float $alignment, int $minimum, int $maximum, int|float $anchor,
     ): bool {
-        $percentage = $this->hanging || is_int($this->length) ? new LengthScale(0) : $this->labelPercentage();
-        if ($percentage === null) {
-            return false;
-        }
-        $lower = $anchor === 0 && is_int($left) ? max($minimum, $advance - $left * 1000) : $minimum;
-        if ($lower > $maximum) {
+        $steps = $this->labelSteps();
+        if ($steps === null) {
             return true;
         }
-        // The text start varies linearly with content width, so it falls farthest right at one of the two width limits.
-        foreach ([$lower, $maximum] as $width) {
-            $offset = $percentage->multiply($width, 1000);
-            if ($offset === null) {
-                return false;
-            }
-            $indent = $this->labelOffset() + $offset->sign * ($offset->numerator / $offset->denominator);
-            $origin = $left - $anchor * (($width - $minimum) / 1000);
-            $start = $origin + $indent + $alignment * (($width - $advance) / 1000 - $indent);
-            if (round($start, 9) >= 0) {
+        [$width, $change, $upper] = $steps;
+        $fixed = is_int($this->length) ? $this->length : $this->length->fixedPx;
+        $indent = $this->labelOffset();
+        $growth = $this->hanging ? 0 : $change;
+        // The text's starting position and remaining space both vary linearly with the box width.
+        $space = -$advance / 1000 - $indent;
+        $gain = $width - $growth;
+        $start = $left + $anchor * $minimum / 1000 + $indent + $alignment * $space;
+        $shift = $growth - $anchor * $width + $alignment * $gain;
+        $lower = 0;
+        foreach ([
+            [-$minimum / 1000, $width], [$maximum / 1000, -$width],
+            [Length::MAX_PIXELS + $fixed, $change], [Length::MAX_PIXELS - $fixed, -$change],
+            [$space, $gain], [$start, $shift],
+        ] as [$value, $slope]) {
+            if ($slope > 0) {
+                $lower = max($lower, (-$value - 1e-9) / $slope);
+            } elseif ($slope < 0) {
+                $upper = min($upper, (-$value - 1e-9) / $slope);
+            } elseif (round($value, 9) < 0) {
                 return false;
             }
         }
 
-        return true;
+        return is_int($this->length) ? $lower <= $upper : ceil($lower) <= floor($upper);
     }
 
     public function minimumLabelWidth(int $measuredThousandths): ?int

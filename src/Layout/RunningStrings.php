@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use PocketArc\Galley\Css\CounterReference;
 use PocketArc\Galley\Css\CounterValue;
 use PocketArc\Galley\Css\MarginContent;
@@ -44,19 +45,11 @@ final class RunningStrings
         }
     }
 
-    public function openingValues(array $boxes, array $knownCounters, int $completedPages): self
+    public function openingValues(array $knownCounters, int $completedPages): self
     {
         // The same running title can appear under different page names with different page counters.
         $this->openingText ??= new WeakMap();
         $copy = clone $this;
-        $copy->pages = [];
-        foreach ($boxes as $box) {
-            foreach ($box['content']->stringNames as $name => $_) {
-                if (isset($this->pages[0][$name])) {
-                    $copy->pages[0][$name] = $this->pages[0][$name];
-                }
-            }
-        }
         $copy->advance(0, $knownCounters, deferMissing: true);
         if ($completedPages === 0) {
             // A body assignment can override the last metadata value before the first sheet ends.
@@ -65,6 +58,23 @@ final class RunningStrings
         }
 
         return $copy;
+    }
+
+    public function openingAssignments(int $completedPages, Closure $capture): array
+    {
+        $copy = $this->openingValues([], $completedPages);
+        $assignments = [];
+        foreach ($copy->current + $copy->pendingNames as $name => $_) {
+            $first = $copy->current[$name]['first'] ?? [];
+            $key = $capture($copy->fragments($name, 'first'));
+            $assignments[$name.' first'] = $key;
+            $assignments[$name.' start'] = ($copy->current[$name]['start'] ?? []) === $first
+                ? $key : $capture($copy->fragments($name, 'start'));
+            $assignments[$name.' last'] = ($copy->last[$name] ?? []) === $first
+                ? $key : $capture($copy->fragments($name, 'last'));
+        }
+
+        return $assignments;
     }
 
     public function collect(int $page, iterable $items): iterable

@@ -295,6 +295,17 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith(['min-width:31px;max-width:31px;text-indent:50%', ''])]
     #[TestWith(['min-width:31px;max-width:30px;text-indent:50%', ''])]
     #[TestWith(['min-width:32px;max-width:32px;text-indent:50%', 'Cover'])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:1%', ''])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:1% hanging', ''])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:50%', 'Cover'])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:64%', 'Cover'])]
+    #[TestWith(['min-width:31px;max-width:32px;text-indent:calc(1% - 1%)', ''])]
+    #[TestWith(['min-width:24px;max-width:26px;text-indent:calc(50% - 20%)', ''])]
+    #[TestWith(['min-width:24px;max-width:30px;text-indent:calc(50% - 20%)', 'Cover'])]
+    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 15px)', ''])]
+    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 32px)', 'Cover'])]
+    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 50px)', 'Cover'])]
+    #[TestWith(['text-align:left;min-width:20px;max-width:30px;text-indent:calc(200% - 65px)', ''])]
     #[TestWith(['text-align:left;text-indent:-1px', ''])]
     #[TestWith(['text-align:left;text-indent:-10%', ''])]
     #[TestWith(['text-align:left;text-indent:calc(20% - 1px - 20%)', ''])]
@@ -436,6 +447,31 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertSame(1, $calls);
     }
 
+    public function testOpeningAssignmentsKeepEachTitleAndPositionSeparate(): void
+    {
+        $html = '<!doctype html><style>@page {size:110px 140px;margin:40px 0 0;'
+            .'@top-center {font:16px Helvetica;width:9px}}'
+            .'@page First {@top-center {content:string(title)}} @page Last {@top-center {content:string(title, last)}}'
+            .'@page Short {@top-center {content:string(short)}} @page Late {@top-center {content:string(late)}}'
+            .'@page Start {@top-center {content:string(late, start)}} @page Missing {@top-center {content:string(missing)}}'
+            .'div {border-top:solid calc(12px - 10vw);string-set:title "WW", short "i"}'
+            .'p {string-set:title "i", late "WW"}</style><div></div>A<p>B</p>';
+        $document = HTMLDocument::createFromString($html);
+        $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
+        $calls = 0;
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
+            static function () use (&$calls, $trial): OpeningPagination {
+                ++$calls;
+
+                return OpeningPagination::measure($trial);
+            });
+        $block = $document->querySelector('div');
+        foreach (['First' => false, 'Last' => true, 'Short' => true, 'Late' => false, 'Start' => true, 'Missing' => true] as $name => $fits) {
+            self::assertSame($fits, $resolver->reservesSpace($block, pageName: $name), $name);
+        }
+        self::assertSame(1, $calls);
+    }
+
     #[TestWith(['section'])]
     #[TestWith(['span'])]
     public function testOnlyTheTextOfARunningTitleIsSharedAcrossPageCounters(string $tag): void
@@ -450,7 +486,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $cache = new ReflectionProperty($titles, 'openingText');
         foreach ([1, 23, 456] as $page) {
             $counters = ['page' => $page, 'pages' => $pagination->completedPages];
-            $strings = $titles->openingValues([['content' => $content]], $counters, $pagination->completedPages);
+            $strings = $titles->openingValues($counters, $pagination->completedPages);
             self::assertNull($content->text($counters, $strings, 10));
             self::assertSame($title.$page, $content->text($counters, $strings));
             self::assertSame($cache->getValue($titles), $cache->getValue($strings));
@@ -469,23 +505,29 @@ final class MarginBoxBorderTest extends PaginationTestCase
     #[TestWith([9, 1, false, 'spacing'])]
     #[TestWith([9, 128, false, 'spacing'])]
     #[TestWith([9, 1, false, 'font'])]
+    #[TestWith([9, 1, false, 'name'])]
+    #[TestWith([9, 128, false, 'name'])]
+    #[TestWith([9, 2, false, 'suffix'])]
     public function testOnlyABoundedNumberOfPageSizesRetainRunningTitles(
         int $sizes, int $words, bool $varyWidth, string $variation = '',
     ): void
     {
         $pages = $blocks = '';
+        $assignments = [];
         for ($i = 0; $i < 32; ++$i) {
             $width = $variation === 'prefix' ? 24 : ($varyWidth ? 9 + $i : 9);
+            $name = in_array($variation, ['name', 'suffix'], true) ? 't'.$i : 'title';
+            $assignments[$name] = $name.' content()'.($variation === 'suffix' ? ' "'.$i.'"' : '');
             $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i % $sizes).'px;counter-set:unused '.$i.';'
                 .($variation === 'neighbor' ? '@top-left {content:"'.$i.'"}' : '')
-                .'@top-center {content:'.($variation === 'prefix' ? '"'.$i.'" ' : '').'string(title);'
+                .'@top-center {content:'.($variation === 'prefix' ? '"'.$i.'" ' : '').'string('.$name.');'
                 .($variation === 'spacing' ? 'word-spacing:'.$i.'px;' : '')
                 .($variation === 'font' ? 'font-size:'.(10 + $i % 24).'px;line-height:36px;' : '')
                 .'color:'.sprintf('#%06x', $i).';width:'.$width.'px}}';
             $blocks .= '<p style="page:Cover'.$i.'"></p>';
         }
         $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
-            .'section {string-set:title content()} p {border-top:solid calc(12px - 10vw)}</style>'
+            .'section {string-set:'.implode(', ', $assignments).'} p {border-top:solid calc(12px - 10vw)}</style>'
             .'<section>'.$blocks.str_repeat('WW ', $words).'</section>';
         $document = HTMLDocument::createFromString($html);
         $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
@@ -493,7 +535,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $calls = 0;
         $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
             static function () use (&$calls, $trial, $titles): OpeningPagination {
-                self::assertLessThanOrEqual(8, count($titles));
+                self::assertCount(0, $titles);
                 ++$calls;
                 $result = OpeningPagination::measure($trial);
                 $titles[$result->titles] = true;
@@ -503,6 +545,32 @@ final class MarginBoxBorderTest extends PaginationTestCase
         self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
         self::assertSame($sizes, $calls);
         self::assertCount(0, $titles);
+    }
+
+    public function testDistinctTitlesShareLongPassagesAcrossSheetSizes(): void
+    {
+        $pages = $blocks = '';
+        $assignments = [];
+        for ($i = 0; $i < 32; ++$i) {
+            $pages .= '@page Cover'.$i.' {size:110px '.(140 + $i).'px;@top-center {content:string(t'.$i.');width:9px}}';
+            $blocks .= '<p style="page:Cover'.$i.'"></p>';
+            $assignments[] = 't'.$i.' content() "'.$i.'"';
+        }
+        $html = '<!doctype html><style>@page {size:120px 140px;margin:40px 0 0}'.$pages
+            .'section {font:1px/2px Courier;string-set:'.implode(', ', $assignments).'} p {border-top:solid calc(12px - 10vw)}</style>'
+            .'<section>'.$blocks.str_repeat('<div>'.str_repeat('WW ', 4096).'</div>', 6).'</section>A';
+        $document = HTMLDocument::createFromString($html);
+        $trial = Flow::read(str_replace('calc(12px - 10vw)', '1px', $html), new Paper());
+        $retained = [];
+        $resolver = new FirstPageResolver(new Stylesheet($document, new Paper()), static fn () => null, null,
+            static function () use (&$retained, $trial): OpeningPagination {
+                $retained[] = memory_get_usage();
+
+                return OpeningPagination::measure($trial);
+            });
+        self::assertSame('', $resolver->resolve($document->documentElement, $document->body, ''));
+        self::assertCount(32, $retained);
+        self::assertLessThan(1024 * 1024, $retained[31] - $retained[10]);
     }
 
     #[TestWith(['label'])]
@@ -555,7 +623,7 @@ final class MarginBoxBorderTest extends PaginationTestCase
         $boxes = $flow->marginsFor('', 0)['boxes'];
         $layout = new MarginLayout(null);
         $pagination = OpeningPagination::measure($flow);
-        $strings = $pagination->titles->openingValues($boxes, [], $pagination->completedPages);
+        $strings = $pagination->titles->openingValues([], $pagination->completedPages);
         $title = $layout->openingLabel($boxes['top-left'], $strings->fragments('title', 'first'));
         $label = $layout->openingLabel($boxes['top-left'])->withTitles(['title first' => $title]);
         $neighbor = $layout->openingLabel($boxes['top-right']);
