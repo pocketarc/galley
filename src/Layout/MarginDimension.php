@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use InvalidArgumentException;
-use PocketArc\Galley\Css\Length;
 
 final readonly class MarginDimension
 {
@@ -25,6 +24,7 @@ final readonly class MarginDimension
         ?int $minimumPx = null,
         ?int $maximumPx = null,
         private int $minimumThousandths = 0,
+        private ?array $intrinsic = null,
     ) {
         $margins = ($beforePx ?? 0) + ($afterPx ?? 0);
         if ($maximumPx !== null) {
@@ -101,7 +101,11 @@ final readonly class MarginDimension
         }
         $auto = array_filter($boxes, static fn (self $box) => $box->outerPx === null);
         if (count($auto) > 1 && !isset($boxes[1]->outerPx) && array_any($auto, static fn (self $box) => $box->weight === null)) {
-            return self::partialBounds($boxes, $names, $origin, $available, $sheet, $error, $indents);
+            // Equal intrinsic widths imply equal shares even before the final text is known.
+            $first = reset($auto);
+            if ($first->intrinsic === null || !array_all($auto, $first->sameWeight(...))) {
+                return self::partialBounds($boxes, $names, $origin, $available, $sheet, $error, $indents);
+            }
         }
         do {
             // Each minimum can leave an adjacent box too little room to reach its maximum, so the maximums need recalculating.
@@ -125,6 +129,12 @@ final readonly class MarginDimension
         }
 
         return $bounds;
+    }
+
+    private function sameWeight(self $box): bool
+    {
+        return $this->intrinsic === $box->intrinsic
+            && $this->insetsPx + $this->beforePx + $this->afterPx === $box->insetsPx + $box->beforePx + $box->afterPx;
     }
 
     private static function partialBounds(
@@ -180,14 +190,14 @@ final readonly class MarginDimension
             if ($maximum === $required[$i]) {
                 $bounds[$names[$i]] = $minimum;
             }
-            $ranges[$i] = [$required[$i] / 1000, $maximum / 1000, 0];
+            $ranges[$i] = new MarginRange($required[$i] / 1000, $maximum / 1000);
             if (isset($indents[$names[$i]])) {
                 [$indent, $inset, $advance, $shift] = $indents[$names[$i]];
                 $edges = $box->insetsPx + $before + $after;
                 [$low, $high, $step] = $indent->labelWidths($minimum[0] + $inset, $advance, $shift,
                     $required[$i] - $edges * 1000, $maximum - $edges * 1000, $anchor)
                     ?? throw new InvalidArgumentException($error);
-                $ranges[$i] = [$low + $edges, $high + $edges, $step];
+                $ranges[$i] = new MarginRange($low + $edges, $high + $edges, $step, -$edges);
             }
         }
         // Neighboring boxes must fit side by side with each percentage indent at a whole number of pixels.
@@ -203,63 +213,53 @@ final readonly class MarginDimension
         if (!isset($boxes[1])) {
             // Two boxes with automatic widths fill the edge unless their maximum widths add up to less than its length.
             $total = min($available, ($boxes[0]->maximumOuterPx ?? $available) + ($boxes[2]->maximumOuterPx ?? $available));
-            [$low, $high, $step] = $ranges[2];
 
-            return self::intersect([$ranges[0], [$total - $high, $total - $low, $step]]);
+            return MarginRange::intersect([$ranges[0], $ranges[2]->remaining($total)]);
         }
 
-        [$low, $high, $step] = $ranges[1];
-        $options = [[[($available - $high) / 2, ($available - $low) / 2, $step / 2]]];
+        $center = $ranges[1];
+        $options = [[[$center->remaining($available, 2)], false, 0]];
         foreach ([0, 2] as $i) {
-            if (!isset($ranges[$i])) {
+            if (!isset($boxes[$i])) {
                 continue;
             }
-            [$low, $high] = $ranges[$i];
             $box = $boxes[$i];
-            $next = [];
-            foreach ($options as $rangesSoFar) {
-                $next[] = [...$rangesSoFar, $ranges[$i]];
-                if ($box->maximumOuterPx !== null && round($high, 9) >= $box->maximumOuterPx) {
-                    $next[] = [...$rangesSoFar, [$box->maximumOuterPx, $available, 0]];
+            $limits = [];
+            if ($box->outerPx !== null) {
+                $limits[] = $box->outerPx;
+            } else {
+                if ($box->maximumOuterPx !== null && $ranges[$i]->allows($box->maximumOuterPx)) {
+                    $limits[] = $box->maximumOuterPx;
                 }
                 if (isset($boxes[2 - $i]->minimumOuterPx) && $box->minimumOuterPx !== null
-                    && round($low, 9) <= $box->minimumOuterPx) {
-                    $next[] = [...$rangesSoFar, [$box->minimumOuterPx, $available, 0]];
+                    && $ranges[$i]->allows($box->minimumOuterPx)) {
+                    $limits[] = $box->minimumOuterPx;
+                }
+            }
+            $next = [];
+            foreach ($options as [$constraints, $filled, $minimum]) {
+                if (isset($ranges[$i])) {
+                    $next[] = [[...$constraints, $ranges[$i]], true, $minimum];
+                }
+                foreach ($limits as $limit) {
+                    $next[] = [$constraints, $filled, max($minimum, $limit)];
                 }
             }
             $options = $next;
         }
-
-        return array_any($options, self::intersect(...));
-    }
-
-    private static function intersect(array $ranges): bool
-    {
-        $lower = max(array_column($ranges, 0));
-        $upper = min(array_column($ranges, 1));
-        if (round($lower - $upper, 8) > 0) {
-            return false;
-        }
-        $steps = array_column($ranges, 2);
-        $step = max($steps);
-        if ($step == 0) {
-            return true;
-        }
-        $origin = $ranges[array_search($step, $steps, true)][0];
-        $first = max(0, ceil(($lower - $origin - 1e-8) / $step));
-        $last = min(Length::MAX_PIXELS, floor(($upper - $origin + 1e-8) / $step));
-        for ($i = $first; $i <= $last; ++$i) {
-            $candidate = $origin + $i * $step;
-            foreach ($ranges as [$minimum, , $interval]) {
-                if ($interval > 0) {
-                    $offset = $candidate - $minimum;
-                    if (abs($offset - round($offset / $interval) * $interval) > 1e-8) {
-                        continue 2;
-                    }
+        // Unless the center label is at a width limit, only a side that fills its share can determine the center label's width.
+        foreach ($options as [$constraints, $filled, $minimum]) {
+            if ($filled) {
+                if (MarginRange::intersect([...$constraints, new MarginRange($minimum, $available)])) {
+                    return true;
                 }
+                continue;
             }
-
-            return true;
+            $width = $available - 2 * $minimum;
+            $width = max($boxes[1]->minimumOuterPx ?? 0, min($boxes[1]->maximumOuterPx ?? $width, $width));
+            if ($width + 2 * $minimum <= $available && $center->allows($width)) {
+                return true;
+            }
         }
 
         return false;
@@ -303,7 +303,7 @@ final readonly class MarginDimension
         // A fractional box width can yield a whole-pixel indent if the ratio stays exact.
         if ($middle === null) {
             if ($first !== null && $last !== null && $first->outerPx === null && $last->outerPx === null) {
-                $total = $first->weight + $last->weight;
+                $total = ($first->weight ?? 0) + ($last->weight ?? 0);
                 [$start, $scale] = $total === 0 ? [$available, 2] : self::proportion($available, $first->weight, $total);
 
                 return [[$start, 0, $available * $scale - $start], $scale];
@@ -340,7 +340,7 @@ final readonly class MarginDimension
         if ($side->outerPx !== null) {
             return [$available - 2 * $side->outerPx, 1];
         }
-        $total = $this->weight + 2 * $side->weight;
+        $total = ($this->weight ?? 0) + 2 * ($side->weight ?? 0);
 
         // In WPT dimensions-010, each position occupies one third of the available space when all three labels are empty.
         return $total === 0 ? [$available, 3] : self::proportion($available, $this->weight, $total);

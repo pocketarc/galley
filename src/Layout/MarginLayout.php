@@ -68,13 +68,14 @@ final class MarginLayout
     public function checkOpening(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete,
     ): void {
-        $limits = $variable = $measurements = [];
+        $limits = $variable = $measurements = $measure = [];
         foreach ($labels as $name => $label) {
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
                 throw new InvalidArgumentException(self::WIDTH_ERROR);
             }
             $limits[$name] = self::characterLimit($boxes[$name], $this->breaker($boxes[$name]), $paper->widthPx);
             if ($label->dependsOnPageCount()) {
+                $measure[$name] = $label->bindCounters($counters);
                 $variable[$name] = $label;
             } else {
                 $measurements[$name] = self::checkedMeasurement($label->measure(1, $counters), $limits[$name], $paper->widthPx);
@@ -86,8 +87,8 @@ final class MarginLayout
         $counts = $complete ? [$completedPages] : DeferredLabel::counts($variable, $completedPages);
         foreach ($counts as $count) {
             try {
-                foreach ($variable as $name => $label) {
-                    $measurements[$name] = self::checkedMeasurement($label->measure($count, $counters), $limits[$name], $paper->widthPx);
+                foreach ($measure as $name => $measureCount) {
+                    $measurements[$name] = self::checkedMeasurement($measureCount($count), $limits[$name], $paper->widthPx);
                 }
                 // Page counts with identical label measurements produce identical box positions.
                 $key = serialize($measurements);
@@ -305,9 +306,12 @@ final class MarginLayout
             $sizes[] = $length === null ? null : max(0, $length - $subtract);
         }
 
+        $intrinsic = $measured === null && $axis === 'width' && isset($box['measurement-key'])
+            ? [$box['measurement-key'], $box['text-align']->indent?->labelOffset() ?? 0] : null;
+
         return new MarginDimension($sizes[0], $measured, $edges,
             self::pixels($box['margin'][$start], $basis), self::pixels($box['margin'][$end], $basis),
-            $sizes[1], $sizes[2], $minimum);
+            $sizes[1], $sizes[2], $minimum, $intrinsic);
     }
 
     private static function pixels(Length|int|null $length, int $basis): ?int

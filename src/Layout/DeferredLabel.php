@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\CounterReference;
@@ -25,6 +26,7 @@ final class DeferredLabel
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
+    private ?array $runs = null;
     private array $lastCounters = [];
     private readonly int $spaceWidth;
     private readonly bool $dutch;
@@ -85,6 +87,7 @@ final class DeferredLabel
         $label = clone $this;
         $label->titles = $titles;
         $label->fixed = null;
+        $label->runs = null;
         $label->lastCounters = [];
         $label->counterNames = $this->ownCounterNames;
         foreach ($titles as $title) {
@@ -163,19 +166,114 @@ final class DeferredLabel
 
     public function measure(int $pages, array $counters = []): array
     {
-        $stable = !$this->dependsOnPageCount();
-        if ($stable) {
-            $values = array_intersect_key($counters, $this->counterNames);
-            if ($this->fixed !== null && $this->lastCounters === $values) {
-                return $this->fixed;
-            }
+        if ($this->dependsOnPageCount()) {
+            return $this->bindCounters($counters)($pages);
         }
-        $counters['pages'] = $pages;
-        $width = $length = $spaces = 0;
-        $space = false;
-        $before = '';
-        $letter = 1000 * $this->breaker->letterSpacingPx;
+        $values = array_intersect_key($counters, $this->counterNames);
+        if ($this->fixed !== null && $this->lastCounters === $values) {
+            return $this->fixed;
+        }
+        [$width, $length, $spaces] = $this->append($this->fragments(), $values, [0, 0, 0, false, '']);
+        $this->lastCounters = $values;
+
+        return $this->fixed = [max(0, $width), $length, $spaces, $this->unfinished()];
+    }
+
+    private function unfinished(): bool
+    {
+        return $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
+    }
+
+    public function bindCounters(array $counters): Closure
+    {
+        if (!$this->dependsOnPageCount()) {
+            $fixed = $this->measure(1, $counters);
+
+            return static fn (int $pages) => $fixed;
+        }
+        $values = array_intersect_key($counters, $this->counterNames);
+        if ($this->runs === null || $values !== $this->lastCounters) {
+            $this->runs = $this->bind($values);
+            $this->lastCounters = $values;
+        }
+        $runs = $this->runs;
+        $incomplete = $this->unfinished();
+
+        return function (int $pages) use ($runs, $incomplete): array {
+            $state = [0, 0, 0, false, ''];
+            foreach ($runs as $run) {
+                $state = $run instanceof CounterReference ? $this->append([$run], ['pages' => $pages], $state)
+                    : $run($this, $state);
+            }
+            [$width, $length, $spaces] = $state;
+
+            return [max(0, $width), $length, $spaces, $incomplete];
+        };
+    }
+
+    private function bind(array $values): array
+    {
+        // Ordinary counter values on this sheet are independent of the total page count.
+        $runs = $parts = [];
         foreach ($this->fragments() as $part) {
+            if ($part instanceof CounterReference) {
+                if ($part->name === 'pages') {
+                    if ($parts !== []) {
+                        $runs[] = self::fixedRun($parts);
+                        $parts = [];
+                    }
+                    $runs[] = $part;
+                    continue;
+                }
+                $text = $part->format($values);
+                if ($text === '') {
+                    continue;
+                }
+                $part = $this->fragment($text, $this->limit, null);
+            }
+            $parts[] = $part;
+        }
+        if ($parts !== []) {
+            $runs[] = self::fixedRun($parts);
+        }
+
+        return $runs;
+    }
+
+    private static function fixedRun(array $parts): Closure
+    {
+        return static function (self $label, array $state) use ($parts): array {
+            static $cache = [];
+            [$width, $length, $spaces, $space, $before] = $state;
+            // The page count can affect the next word's capitalization and whether the first space is needed.
+            $prefix = $length > 0 ? 1 : 0;
+            $key = serialize([$prefix, $space, $before]);
+            if (!isset($cache[$key])) {
+                try {
+                    $cache[$key] = $label->append($parts, [], [0, $prefix, 0, $space, $before]);
+                } catch (InvalidArgumentException $error) {
+                    $cache[$key] = $error->getMessage();
+                }
+            }
+            if (is_string($cache[$key])) {
+                throw new InvalidArgumentException($cache[$key]);
+            }
+            [$advance, $size, $extra, $space, $before] = $cache[$key];
+            $width += $advance;
+            $length += $size - $prefix;
+            if ($width > $label->widthPx * 1000 || $length > $label->limit) {
+                throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
+            }
+
+            return [$width, $length, $spaces + $extra, $space, $before];
+        };
+    }
+
+    private function append(iterable $parts, array $counters, array $state): array
+    {
+        [$width, $length, $spaces, $space, $before] = $state;
+        $letter = 1000 * $this->breaker->letterSpacingPx;
+        foreach ($parts as $part) {
             if ($part === null) {
                 $before = null;
                 continue;
@@ -217,14 +315,7 @@ final class DeferredLabel
             }
         }
 
-        $incomplete = $this->incomplete || array_any($this->titles, static fn (self $title) => $title->incomplete);
-        $result = [max(0, $width), $length, $spaces, $incomplete];
-        if ($stable) {
-            $this->lastCounters = $values;
-            $this->fixed = $result;
-        }
-
-        return $result;
+        return [$width, $length, $spaces, $space, $before];
     }
 
     private function fragment(string $value, int $remaining, ?string $before): array

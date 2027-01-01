@@ -713,6 +713,7 @@ final class FirstPageResolver
         $measurements = $bounds = $values = [];
         foreach ($rules['boxes'] as $position => $box) {
             [$key, $names, $measurements[$position]] = $this->openingLabels->forBox($box, $assignments);
+            $rules['boxes'][$position]['measurement-key'] = $key[0];
             $bounds[$position] = [$key, array_intersect_key($box, $dimensions)];
             // Only counters the label uses can affect whether it fits in its box.
             foreach ($names as $counter => $_) {

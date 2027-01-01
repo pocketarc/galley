@@ -13,11 +13,13 @@ use WeakMap;
 final class OpeningLabels
 {
     private const int MEASUREMENT_LIMIT = 8;
+    private const int GROUP_SIZE = 16;
 
     private readonly WeakMap $contentKeys;
     private array $measurements = [];
     private array $passages = [];
-    private array $assignments = [];
+    private array $slots = [];
+    private array $groups = [];
     private array $sharedTitles = [];
     private array $titleCounters = [];
 
@@ -50,14 +52,15 @@ final class OpeningLabels
         return $label;
     }
 
-    private function capture(iterable $fragments): string
+    private function capture(iterable $fragments, array $ranges = []): string
     {
         $hash = hash_init('sha256');
         $parts = $counters = [];
         foreach ($fragments as $part) {
             if ($part instanceof TitleRange) {
-                [$id, $buffer] = $this->passages[$part->buffer] ??= [count($this->passages), $part->buffer];
-                $part = new TitleRange($buffer, $part->start, $part->end, $part->inline);
+                [$start, $slice] = $ranges[$part->buffer][$part->start];
+                [$id, $buffer] = $this->passages[$slice] ??= [count($this->passages), $slice];
+                $part = new TitleRange($buffer, $part->start - $start, $part->end - $start, $part->inline);
                 hash_update($hash, serialize([$id, $part->start, $part->end, $part->inline]));
             } elseif (is_string($part)) {
                 // Titles with different prefixes or suffixes can share a long passage.
@@ -78,14 +81,90 @@ final class OpeningLabels
         return $key;
     }
 
+    private static function slices(array $labels): array
+    {
+        $ranges = [];
+        foreach ($labels as $parts) {
+            foreach ($parts as $part) {
+                if ($part instanceof TitleRange) {
+                    $previous = $ranges[$part->buffer][$part->start] ?? null;
+                    if ($previous === null || $part->end > $previous->end) {
+                        $ranges[$part->buffer][$part->start] = $part;
+                    }
+                }
+            }
+        }
+        foreach ($ranges as $buffer => $ends) {
+            ksort($ends);
+            $slice = null;
+            $limit = 0;
+            foreach ($ends as $start => $part) {
+                if ($slice === null || $part->end > $limit) {
+                    $limit = $part->end;
+                    $slice = [$start, substr($part->buffer, $start, $limit - $start)];
+                }
+                $ranges[$buffer][$start] = $slice;
+            }
+        }
+
+        return $ranges;
+    }
+
     public function snapshot(OpeningPagination $pagination): array
     {
         // A later candidate may need a different title from the same opening sheet.
-        $titles = $pagination->titles?->openingAssignments($pagination->completedPages, $this->capture(...)) ?? [];
-        $key = hash('sha256', serialize($titles));
-        $this->assignments[$key] ??= $titles;
+        $labels = [];
+        $capture = static function (iterable $parts) use (&$labels): int {
+            $labels[] = iterator_to_array($parts, false);
 
-        return [$pagination->completedPages, $pagination->complete, $this->assignments[$key]];
+            return array_key_last($labels);
+        };
+        $titles = $pagination->titles?->openingAssignments($pagination->completedPages, $capture) ?? [];
+        $ranges = self::slices($labels);
+        $keys = array_map(fn (array $parts) => $this->capture($parts, $ranges), $labels);
+        $level = [];
+        foreach ($titles as $reference => $id) {
+            $slot = $this->slots[$reference] ??= count($this->slots);
+            $level[$slot] = $keys[$id];
+        }
+
+        // A slightly larger page often fits just one more title on the first sheet.
+        $depth = 0;
+        while ($level !== [] && (count($level) > 1 || !isset($level[0]))) {
+            $groups = [];
+            foreach ($level as $slot => $key) {
+                $groups[intdiv($slot, self::GROUP_SIZE)][$slot % self::GROUP_SIZE] = $key;
+            }
+            $level = [];
+            foreach ($groups as $index => $group) {
+                ksort($group);
+                $key = hash('sha256', serialize($group));
+                $this->groups[$key] ??= $group;
+                $level[$index] = $key;
+            }
+            ++$depth;
+        }
+
+        return [$pagination->completedPages, $pagination->complete, [$level[0] ?? null, $depth]];
+    }
+
+    private function title(?array $snapshot, string $reference): ?string
+    {
+        if ($snapshot === null || !isset($this->slots[$reference])) {
+            return null;
+        }
+        [$key, $depth] = $snapshot;
+        $slot = $this->slots[$reference];
+        if ($slot >= self::GROUP_SIZE ** $depth) {
+            return null;
+        }
+        while ($depth > 0 && $key !== null) {
+            --$depth;
+            $index = intdiv($slot, self::GROUP_SIZE ** $depth) % self::GROUP_SIZE;
+            $key = $this->groups[$key][$index] ?? null;
+        }
+
+        return $key;
     }
 
     private static function describe(MarginContent $content): array
@@ -113,7 +192,7 @@ final class OpeningLabels
         $titles = [];
         foreach ($references as $reference => $_) {
             // Pagination determines the title text. Font and spacing determine its width.
-            $titles[$reference] = $assignments[$reference] ?? $this->capture($assignments === null ? [null] : []);
+            $titles[$reference] = $this->title($assignments, $reference) ?? $this->capture($assignments === null ? [null] : []);
             $counters += $this->titleCounters[$titles[$reference]];
         }
 

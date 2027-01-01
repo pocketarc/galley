@@ -81,27 +81,20 @@ final readonly class TextIndent
         return $percentage;
     }
 
-    private function labelSteps(int $minimum, int $maximum): ?array
+    private function labelSteps(): array
     {
         if (is_int($this->length)) {
-            return [1, 0, Length::MAX_PIXELS];
+            return [null, 0, Length::MAX_PIXELS];
         }
         // Each percentage term must resolve to whole pixels at the same width, even when terms cancel out.
         $first = null;
         $multiple = 1;
         $change = 0;
         $limit = Length::MAX_PIXELS;
-        $unknown = false;
         foreach ($this->length->terms as [$sign, $term]) {
-            try {
-                $percentage = $term->percentageScale();
-            } catch (InvalidArgumentException) {
-                // If a nonzero percentage indent stays below one pixel at maximum width, only zero width gives a whole number of pixels.
-                if ($term->percentageOutsidePixelRange($minimum, $maximum)) {
-                    return [0, 0, 0];
-                }
-                $unknown = true;
-                continue;
+            $percentage = $term->labelPercentageScale();
+            if ($percentage === null) {
+                return [null, 0, 0];
             }
             if ($percentage->numerator === 0) {
                 continue;
@@ -109,28 +102,26 @@ final readonly class TextIndent
             $first ??= $percentage;
             $ratio = $percentage->multiply($first->denominator, $first->numerator)?->multiply($multiple, 1);
             if ($ratio === null || $ratio->denominator > $limit || $ratio->numerator > Length::MAX_PIXELS) {
-                return [0, 0, 0];
+                return [null, 0, 0];
             }
             $multiple *= $ratio->denominator;
             $change = $change * $ratio->denominator + $sign * $ratio->sign * $ratio->numerator;
             $limit = min(intdiv($limit, $ratio->denominator), intdiv(Length::MAX_PIXELS, $ratio->numerator));
         }
 
-        if ($unknown) {
-            return null;
+        if ($first === null) {
+            return [null, 0, $limit];
         }
+        $step = (new LengthScale($multiple))->multiply($first->denominator, $first->numerator);
 
-        return $first === null ? [1, 0, $limit] : [$multiple * ($first->denominator / $first->numerator), $change, $limit];
+        return $step === null ? [null, 0, 0] : [$step, $change, $limit];
     }
 
     public function labelWidths(
         int|float $left, int $advance, int|float $alignment, int $minimum, int $maximum, int|float $anchor,
     ): ?array {
-        $steps = $this->labelSteps($minimum, $maximum);
-        if ($steps === null) {
-            return [$minimum / 1000, $maximum / 1000, 0];
-        }
-        [$width, $change, $upper] = $steps;
+        [$step, $change, $upper] = $this->labelSteps();
+        $width = $step === null ? 1 : $step->numerator / $step->denominator;
         $fixed = is_int($this->length) ? $this->length : $this->length->fixedPx;
         $indent = $this->labelOffset();
         $growth = $this->hanging ? 0 : $change;
@@ -154,11 +145,11 @@ final readonly class TextIndent
             }
         }
 
-        if (is_int($this->length)) {
-            return $lower <= $upper ? [$lower, $upper, 0] : null;
+        if ($step === null) {
+            return $lower <= $upper ? [$lower, $upper, null] : null;
         }
 
-        return ceil($lower) <= floor($upper) ? [ceil($lower) * $width, floor($upper) * $width, $width] : null;
+        return ceil($lower) <= floor($upper) ? [ceil($lower) * $width, floor($upper) * $width, $step] : null;
     }
 
     public function minimumLabelWidth(int $measuredThousandths): ?int
