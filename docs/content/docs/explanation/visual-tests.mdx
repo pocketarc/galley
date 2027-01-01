@@ -2062,9 +2062,19 @@ The reference places a paragraph at 42 pixels and widens a single space to 28 pi
 
 ## What the upstream cases check
 
-Proof runs 262 comparisons. In 114 of them, both the test and its reference come unchanged from Web Platform Tests (WPT). The 45 [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) pairs include the restored upstream references for [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
+Proof runs 262 visual comparisons. In 114 of them, both the test and its reference come unchanged from the same revision of Web Platform Tests (WPT). Proof again uses the original WPT references for the CSS Page tests [`page-background-004`](#why-the-yellow-extends-past-the-border) and [`page-box-006`](#why-only-the-margins-change-color).
 
-The same WPT revision supplies 45 [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) pairs, one [CSS Values and Units](#why-the-border-fits-on-one-page) pair, one [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) pair, one [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) pair, one [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) pair, seven [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) pairs, eight [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) pairs and five [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) pairs.
+| WPT group | Test and reference pairs |
+| --- | ---: |
+| [CSS Page](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page) | 45 |
+| [CSS Color](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-color) | 45 |
+| [CSS Values and Units](#why-the-border-fits-on-one-page) | 1 |
+| [CSS Text](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-text/text-align) | 1 |
+| [CSS Logical Properties](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-logical) | 1 |
+| [CSS Generated Content](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-content) | 1 |
+| [CSS Lists and Counters](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-lists) | 7 |
+| [CSS Selectors](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/selectors/selectors-4) | 8 |
+| [HTML](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/html/editing/the-hidden-attribute) | 5 |
 
 Seven more comparisons pair unchanged WPT inputs with local references. Five check [page counters](/explanation/visual-tests/#why-page-counters-use-local-references). The other two check [empty margin boxes](/explanation/visual-tests/#why-the-empty-header-has-three-colors) and [text alignment](/explanation/visual-tests/#why-the-end-alignment-reference-uses-padding). The remaining 141 comparisons use [local fixtures](/how-to/visual-test/) and reference files.
 
@@ -2277,11 +2287,11 @@ PHPUnit adds a 20-pixel root font size to an in-memory copy of the input. That m
 
 In [`page-left-right-001`](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print.html), the margins leave a 100-pixel square on each of four sheets measuring 600 by 300 pixels. The yellow body background fills that square. It appears at the bottom left on sheets one and three and at the top right on sheets two and four.
 
-The [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print-ref.html) sets the page margins to zero and puts one yellow block on each sheet. A 200-pixel top margin moves the first and third blocks to the bottom. A 500-pixel left margin moves the second and fourth blocks to the right. Each block uses [`overflow: clip`](/reference/html/#clipping-text-and-decorations) to hide any part of a letter that extends beyond the square.
+In the [upstream reference](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/page-left-right-001-print-ref.html), each sheet has zero page margins and one yellow block. The first and third blocks have a 200-pixel top margin. The second and fourth have a 500-pixel left margin. With [`overflow: clip`](/reference/html/#clipping-text-and-decorations), Galley clips any part of a letter that extends beyond the square.
 
-The reference positions the squares without [side selectors](/reference/html/#page-selectors), so reversing the sides would move all four squares in the test alone. `MirroredMarginsTest.php` also checks the position of each square and its text in the test PDF.
+Only the test uses [side selectors](/reference/html/#page-selectors). If Galley swapped the rules for left and right pages, all four squares would change corners in the test PDF. Their positions in the reference PDF would stay the same. `MirroredMarginsTest.php` checks the position of each square and its text in the test PDF.
 
-When all the letters fit inside the squares, clipping makes no visible difference. `InkClippingTest.php` checks the drawing commands in the reference PDF for two clipping rectangles at the bottom left and two at the top right.
+When all the letters fit inside the squares, the images look the same with or without clipping. `InkClippingTest.php` checks the drawing commands in the reference PDF for two clipping rectangles at the bottom left and two at the top right.
 
 ## Why yellow reaches the edges
 
