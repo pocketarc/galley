@@ -65,13 +65,14 @@ final readonly class FirstPageHeight
         $heights = BlockHeight::resolvedHeights($this->values, $basis);
         $otherHeights = BlockHeight::resolvedHeights($other->values, $otherBasis);
         $binding = BlockHeight::bindingHeights($heights) + BlockHeight::bindingHeights($otherHeights);
+        $before = $heights[BlockHeight::heightProperty($heights)];
         $projected = $this->parent?->heightWithBordersFrom($other->parent, $page, $replacement);
-        foreach (array_keys($binding) as $name) {
+        foreach ($heights as $name => $pixels) {
             if (isset($this->viewportLengths[$name])) {
-                $heights[$name] = $page->withBordersFrom($this->viewportLengths[$name], $heights[$name], $replacement);
+                $heights[$name] = $page->withBordersFrom($this->viewportLengths[$name], $pixels, $replacement);
             } elseif (($this->values[$name] ?? null) instanceof Length && $projected != $basis) {
                 if ($basis > 0) {
-                    $heights[$name] = $heights[$name] * $projected / $basis;
+                    $heights[$name] = $pixels * $projected / $basis;
                 } elseif ($otherBasis > 0) {
                     $heights[$name] = $otherHeights[$name] * $projected / $otherBasis;
                 }
@@ -79,6 +80,7 @@ final readonly class FirstPageHeight
         }
 
         $height = $heights[BlockHeight::heightProperty($heights)];
+        $height = PageGeometry::limitProjection($before, $height, array_intersect_key($heights, $binding));
         foreach (['top', 'bottom'] as $side) {
             $padding = 'padding-'.$side;
             $inset = $this->values[$padding] ?? 0;

@@ -823,19 +823,25 @@ final class Stylesheet
             $element, $style, $font, $parent, $viewportLengths, $viewportBorder,
         ): FirstPageHeight {
             static $content = [];
-            if (isset($content[$name])) {
-                return $content[$name];
+            if (!isset($content[$name])) {
+                // The second pass compares the candidate page with its replacement.
+                if (count($content) === 2) {
+                    unset($content[array_key_first($content)]);
+                }
+                try {
+                    $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
+                    $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
+                    $content[$name] = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
+                        $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
+                } catch (InvalidArgumentException $error) {
+                    $content[$name] = $error;
+                }
             }
-            $paper = $viewportBorder || $viewportLengths !== [] ? $this->paperFor($name, 0) : $this->defaults;
-            $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-            $height = FirstPageHeight::forBlock($values, $parent === null ? null : $parent($name),
-                $this->mayHavePageBorder ? $viewportLengths : [], $viewportBorder);
-            // The second pass compares the candidate page with its replacement.
-            if (count($content) === 2) {
-                unset($content[array_key_first($content)]);
+            if ($content[$name] instanceof InvalidArgumentException) {
+                throw $content[$name];
             }
 
-            return $content[$name] = $height;
+            return $content[$name];
         };
 
         return [$resolve, $font];

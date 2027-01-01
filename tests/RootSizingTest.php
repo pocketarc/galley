@@ -354,6 +354,65 @@ final class RootSizingTest extends PaginationTestCase
         Pdf::html('<style>'.$css.'</style><section><div></div></section>');
     }
 
+    #[TestWith(['height:100%;min-height:80%;padding-top:10vw'])]
+    #[TestWith(['height:80%;min-height:100%;padding-top:10vw'])]
+    #[TestWith(['height:100%;max-height:120%;padding-top:7vw'])]
+    #[TestWith(['height:120%;max-height:100%;padding-top:7vw'])]
+    #[TestWith(['height:100%;min-height:80%;max-height:120%;padding-top:10vw'])]
+    public function testRedundantPercentageLimitsCannotHideAFirstPageCycle(string $size): void
+    {
+        $css = '@page {size:100px;margin:0} @page Label {size:200px 100px}'
+            .'section {height:30px;box-sizing:border-box;border-top:solid calc(10vw)}'
+            .'div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><section><div></div></section>');
+    }
+
+    #[TestWith(['height:10vw;min-height:8vw;padding-top:10vh'])]
+    #[TestWith(['height:8vi;min-height:10vw;padding-top:10vh'])]
+    #[TestWith(['height:10vw;max-height:12vi;padding-top:7vh'])]
+    #[TestWith(['height:12vw;max-height:10vw;padding-top:7vh'])]
+    #[TestWith(['height:10vw;min-height:8vmax;max-height:12vw;padding-top:10vh'])]
+    public function testRedundantViewportLimitsCannotHideAFirstPageCycle(string $size): void
+    {
+        $css = '@page {size:200px 100px;margin:0} @page Label {size:200px;border-inline:solid calc(50px)}'
+            .'div {box-sizing:border-box;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    #[TestWith(['height:10vh;min-height:8%'])]
+    #[TestWith(['height:10%;min-height:8vh'])]
+    #[TestWith(['height:8%;min-height:10vh'])]
+    #[TestWith(['height:8vh;min-height:10%'])]
+    public function testPercentageAndViewportLimitsFollowTheSamePrintableHeight(string $size): void
+    {
+        $css = '@page {size:100px 200px;margin:0} @page Label {size:200px;border-block:solid calc(50px)}'
+            .'html, body {height:100%} div {box-sizing:border-box;padding-top:10vw;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('fixed border width');
+        Pdf::html('<style>'.$css.'</style><div></div>');
+    }
+
+    #[TestWith(['height:10vmin'])]
+    #[TestWith(['height:10vw;max-height:10vh'])]
+    #[TestWith(['height:10vh;max-height:10vw'])]
+    public function testTheShorterViewportAxisCanChangeWhenPageBordersAreExchanged(string $size): void
+    {
+        $css = '@page {size:140px 160px;margin:0;border-inline:solid calc(10px);border-block:solid calc(15px)}'
+            .'@page Label {size:110px 100px;border-inline:solid calc(20px);border-block:solid calc(10px)}'
+            .'div {box-sizing:border-box;padding-top:7px;'.$size.'}'
+            .'div::before {content:"";display:block;page:Label;min-height:100%}';
+        $pdf = Pdf::html('<style>'.$css.'</style><div></div>');
+        self::assertEquals([new Paper(140, 160, 0, borderTopPx: 15, borderRightPx: 10,
+            borderBottomPx: 15, borderLeftPx: 10)], $pdf->papers);
+    }
+
     public function testPageBordersCanCauseACycleThroughViewportPadding(): void
     {
         $css = self::SHEET.'@page {border-inline:solid calc(10px)} @page Label {border:none}'

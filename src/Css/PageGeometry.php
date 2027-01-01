@@ -52,15 +52,29 @@ final readonly class PageGeometry
     {
         $before = $this->basis($length);
         $after = $other->basis($length);
-        $dx = $before === $this->paper->printableWidthPx || $after === $other->paper->printableWidthPx
-            ? $this->inlineDifference($other) : 0;
-        $dy = $before === $this->paper->printableHeightPx || $after === $other->paper->printableHeightPx
-            ? $this->blockDifference($other) : 0;
+        $dx = $this->inlineDifference($other);
+        $dy = $this->blockDifference($other);
         if ($dx === 0 && $dy === 0) {
             return $pixels;
         }
+        $binding = [];
+        if ($before === $this->paper->printableWidthPx || $after === $other->paper->printableWidthPx) {
+            $binding[] = $this->paper->printableWidthPx + $dx;
+        }
+        if ($before === $this->paper->printableHeightPx || $after === $other->paper->printableHeightPx) {
+            $binding[] = $this->paper->printableHeightPx + $dy;
+        }
+        $projected = self::limitProjection($before, $this->basis($length, $dx, $dy), $binding);
 
-        return $pixels * $this->basis($length, $dx, $dy) / $before;
+        return $pixels * $projected / $before;
+    }
+
+    public static function limitProjection(int $before, int|float $projected, array $binding): int|float
+    {
+        // A value that binds on neither sheet can only reduce the size change caused by swapping borders.
+        $binding[] = $before;
+
+        return max(min($binding), min($projected, max($binding)));
     }
 
     private function basis(Length $length, int $dx = 0, int $dy = 0): int

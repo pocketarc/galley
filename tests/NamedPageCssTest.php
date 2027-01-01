@@ -270,6 +270,37 @@ final class NamedPageCssTest extends TestCase
         self::assertFalse($styles->reservesSpace($first, parentHeight: $height, pageName: 'Label', firstPage: ''));
     }
 
+    public function testNestedBlocksReuseAFailedHeightForAnUnusedPage(): void
+    {
+        $document = HTMLDocument::createFromString('<!doctype html><style>@page Cover {size:101px 60px}'
+            .'section {height:16px;box-sizing:border-box;padding-block:8px;border-top:solid calc(10vw - 20px)}'
+            .'div, p {height:100%}</style><section>'.str_repeat('<div>', 32).'<p></p>'.str_repeat('</div>', 32).'</section>');
+        $styles = new Stylesheet($document, new Paper(120, 100, 0));
+        [$height] = $styles->firstPageContext($document->querySelector('section'), null);
+        $calls = ['Cover' => 0, '' => 0];
+        $heights = [];
+        foreach ($document->querySelectorAll('div') as $block) {
+            $parent = static function (string $name) use ($height, &$calls): FirstPageHeight {
+                ++$calls[$name];
+
+                return $height($name);
+            };
+            [$height] = $styles->firstPageContext($block, $parent);
+            $heights[] = $height;
+        }
+        $child = $document->querySelector('p');
+        foreach ([null, ''] as $first) {
+            foreach (array_reverse($heights) as $parentHeight) {
+                self::assertFalse($styles->reservesSpace($child, parentHeight: $parentHeight,
+                    pageName: 'Cover', firstPage: $first));
+            }
+        }
+        self::assertSame(['Cover' => 32, '' => 32], $calls);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('whole number of pixels');
+        $height('Cover');
+    }
+
     public function testNestedBlocksProjectEachHeightOnceInEachDirection(): void
     {
         $calls = 0;
