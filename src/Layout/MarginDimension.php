@@ -119,24 +119,27 @@ final readonly class MarginDimension
         if ($choices === []) {
             return $bounds;
         }
-        $limits = [];
-        foreach ($bounds as $name => [, , $size, $scale]) {
+        $limits = $positions = [];
+        foreach ($bounds as $name => [$left, , $size, $scale]) {
             $box = $dimensions[$name];
             $weight = $box->weightBounds;
             if ($weight !== null) {
                 $outer = $size + (($box->beforePx ?? 0) + ($box->afterPx ?? 0)) * $scale;
-                $limits[] = [$weight, $weight->minimum, $weight->limit($outer, $scale)];
+                $start = $left + ($indents[$name][1] ?? 0);
+                $limit = $weight->positionLimit($outer, $scale, $start, $indents[$name][3] ?? 0);
+                $positions[spl_object_id($weight)] = $limit;
+                $limits[] = [$weight, $weight->minimum, max($weight->minimum, $limit)];
             }
         }
-        $first = $choices[0]();
-        $second = isset($choices[1]) ? $choices[1]() : null;
         // Even without a percentage indent, neighboring labels limit the title's width.
-        $titles = MarginWeight::sharedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions));
+        $titles = MarginWeight::sharedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions), $positions);
         $fits = static fn (array $split, bool $complete = true) => self::fits($dimensions, $limits, $split, $available,
             $complete ? $titles : null);
-        if (MarginSplitIndex::compatible($first, $second, $fits)) {
-            return $bounds;
-        }
+        do {
+            if (MarginSplitIndex::compatible($choices[0](), isset($choices[1]) ? $choices[1]() : null, $fits)) {
+                return $bounds;
+            }
+        } while ($titles?->retryDeferredSplits());
 
         throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
     }

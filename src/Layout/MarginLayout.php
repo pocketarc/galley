@@ -199,11 +199,10 @@ final class MarginLayout
             yield from self::combinations($optional, $empty, $occupied);
             return;
         }
-        yield from self::combinations($optional, $empty, [...$occupied, $sources]);
         if (!array_any($occupied, static fn (array $other) => array_diff_key($other, $empty, $sources) === [])) {
-            $empty += $sources;
-            yield from self::combinations($optional, $empty, $occupied);
+            yield from self::combinations($optional, $empty + $sources, $occupied);
         }
+        yield from self::combinations($optional, $empty, [...$occupied, $sources]);
     }
 
     private static function verticalInsets(array $box, int $height): array
@@ -303,11 +302,10 @@ final class MarginLayout
             // The space across the margin is fixed even when the final label determines how boxes share the page edge.
             if (isset($columns[$column])) {
                 $horizontal[$name] = $x->across($columns[$column][0], $width, $column === 'left', self::WIDTH_ERROR);
-            } else {
-                if ($measurements !== null && $lineHeight && $indent !== null) {
-                    $shift = $box['text-align']->labelShift($length, $measurements[$name][2], 1);
-                    $indents[$name] = [$indent, $insets[$name][3], $advances[$name], $shift];
-                }
+            }
+            if ($measurements !== null && $lineHeight && $indent !== null) {
+                $shift = $box['text-align']->labelShift($length, $measurements[$name][2], 1);
+                $indents[$name] = [$indent, $insets[$name][3], $advances[$name], $shift];
             }
         }
 

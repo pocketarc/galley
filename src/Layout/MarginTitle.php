@@ -11,11 +11,17 @@ use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Html\Language;
 use PocketArc\Galley\Html\TextRun;
+use SplStack;
 
 final class MarginTitle
 {
+    private const int FIRST_PASS = 64;
+
     private array $sources = [];
+    private array $options = [];
     private array $transitions = [];
+    private bool $deferred = false;
+    private ?int $limit = self::FIRST_PASS;
 
     public function __construct(private readonly array $patterns)
     {
@@ -24,6 +30,17 @@ final class MarginTitle
                 $this->sources[$source][$id] = $copies;
             }
         }
+    }
+
+    public function retryDeferredSplits(): bool
+    {
+        if (!$this->deferred) {
+            return false;
+        }
+        $this->limit = $this->limit === self::FIRST_PASS ? MarginGlyphPairs::SEARCH_LIMIT : null;
+        $this->deferred = false;
+
+        return true;
     }
 
     public function fits(array $ranges, array $constraints, Closure $fits): bool
@@ -44,7 +61,7 @@ final class MarginTitle
         $ceilings = $exact = [];
         foreach ($this->patterns as $id => $pattern) {
             [$low, $high] = $ranges[$id];
-            $ceilings[$id] = $high - min($pattern['endings']);
+            $ceilings[$id] = min($high, $pattern['limit']) - min($pattern['endings']);
             if ($pattern['endings'] === [0] && $low === $high && $low > $pattern['floor'] && $pattern['start'] !== '') {
                 $exact[$id] = $pattern['advances'];
             }
@@ -59,18 +76,24 @@ final class MarginTitle
             return $fits($widths);
         };
 
-        $budget = MarginGlyphPairs::SEARCH_LIMIT;
+        $checked = [];
         foreach ($this->boundaries() as $kinds) {
-            if (--$budget < 0) {
-                return true;
-            }
             $initial = $this->initial($kinds, $ranges, $ceilings);
             if ($initial === null) {
                 continue;
             }
+            // Matching text and widths can hide differences in the spaces around a passage.
+            $key = hash('sha256', serialize($initial), true);
+            if (isset($checked[$key])) {
+                continue;
+            }
+            if (count($checked) === MarginGlyphPairs::SEARCH_LIMIT) {
+                $checked = [];
+            }
+            $checked[$key] = true;
             [$steps, $widths, $last] = $initial;
             if ($steps === [] ? $accept($widths)
-                : $this->search($steps, $widths, $last, $ranges, $ceilings, $exact, $budget, $accept)) {
+                : $this->search($steps, $widths, $last, $ranges, $ceilings, $exact, $accept)) {
                 return true;
             }
         }
@@ -87,12 +110,14 @@ final class MarginTitle
                 continue;
             }
             $contexts = [];
+            $suffix = false;
             foreach ($this->sources[$source] as $id => $_) {
                 $pattern = $this->patterns[$id];
                 $contexts[$id] = !$leading && $pattern['transform'] === TextTransform::Capitalize ? $pattern['start'] : '';
+                $suffix = $suffix || $pattern['endings'] !== [0];
                 $last[$id] = count($steps);
             }
-            $steps[] = [$source, $contexts, $trailing];
+            $steps[] = [$source, $contexts, $trailing && $suffix];
         }
         $widths = [];
         foreach ($this->patterns as $id => $pattern) {
@@ -108,13 +133,13 @@ final class MarginTitle
             } else {
                 $spaces = DeferredLabel::additionalSpaces($pattern, $kinds);
             }
-            $width = !$text && $pattern['empty'] ? $pattern['floor'] : $pattern['base'] + $spaces * $pattern['space'];
-            if (!$text) {
+            $width = $pattern['base'] + $spaces * $pattern['space'];
+            if (!$text && $pattern['empty']) {
+                $width = $pattern['floor'];
+            } elseif (!$text) {
                 $width = self::completeWidth($pattern, $width, $ending);
-                if ($width === null || $width < $ranges[$id][0] || $width > $ranges[$id][1]) {
-                    return null;
-                }
-            } elseif ($width > $ceilings[$id]) {
+            }
+            if ($text ? $width > $ceilings[$id] : $width === null || $width < $ranges[$id][0] || $width > $ranges[$id][1]) {
                 return null;
             }
             $widths[$id] = $width;
@@ -125,43 +150,90 @@ final class MarginTitle
 
     private function boundaries(): Generator
     {
-        $options = array_keys(DeferredLabel::CONTINUATIONS);
-        $indices = array_fill_keys(array_keys($this->sources), 0);
+        foreach ($this->sources as $source => $labels) {
+            $this->options[$source] ??= $this->boundaryOptions($source, $labels);
+        }
+        $indices = array_fill_keys(array_keys($this->options), 0);
+        $kinds = [];
+        foreach ($this->options as $source => $options) {
+            $kinds[$source] = $options[0];
+        }
         do {
-            yield array_map(static fn (int $index) => $options[$index], $indices);
+            yield $kinds;
             foreach ($indices as $source => $index) {
-                if (isset($options[$index + 1])) {
-                    ++$indices[$source];
+                if (isset($this->options[$source][$index + 1])) {
+                    $kinds[$source] = $this->options[$source][++$indices[$source]];
                     continue 2;
                 }
                 $indices[$source] = 0;
+                $kinds[$source] = $this->options[$source][0];
             }
             return;
         } while (true);
     }
 
+    private function boundaryOptions(string|int $source, array $labels): array
+    {
+        $key = '|'.rawurlencode("$source").'|';
+        $options = array_keys(DeferredLabel::CONTINUATIONS);
+        $cases = [];
+        foreach ($labels as $id => $copies) {
+            $pattern = $this->patterns[$id];
+            $gap = $pattern['gaps'][1][$key] ?? null;
+            if ($pattern['transform'] === TextTransform::Capitalize || ($gap[0] ?? null) !== $copies) {
+                return $options;
+            }
+            foreach (['empty' => 0, 'space' => 1, 'text' => 2, 'leading' => 3, 'trailing' => 4, 'both' => 5] as $kind => $i) {
+                $cases[$kind][] = $i === 0 ? 0 : $gap[$i];
+            }
+        }
+        $distinct = [];
+        foreach ($cases as $kind => $spaces) {
+            $signature = serialize([DeferredLabel::CONTINUATIONS[$kind][1], $spaces]);
+            $distinct[$signature] ??= $kind;
+        }
+
+        return array_values($distinct);
+    }
+
     private function search(
-        array $steps, array $widths, array $last, array $ranges, array $ceilings, array $exact, int &$budget, Closure $accept,
+        array $steps, array $widths, array $last, array $ranges, array $ceilings, array $exact, Closure $accept,
     ): bool {
-        $pending = [[0, $widths, $steps[0][1]]];
-        $seen = [];
-        while ($pending !== []) {
-            [$i, $widths, $contexts] = array_pop($pending);
+        $pending = new SplStack();
+        $pending->push([0, $widths, $steps[0][1], 0]);
+        $seen = $previous = [];
+        while (!$pending->isEmpty()) {
+            [$i, $widths, $contexts, $start] = $pending->pop();
             [$source, , $trailing] = $steps[$i];
             $state = implode(':', $contexts);
-            $key = $i.':'.$state.'|'.implode(':', $widths);
-            if (isset($seen[$key])) {
-                continue;
+            if ($start === 0) {
+                $key = $i.':'.$state.'|'.implode(':', $widths);
+                if (isset($seen[$key]) || isset($previous[$key])) {
+                    continue;
+                }
+                if ($this->limit !== null && count($seen) >= $this->limit) {
+                    $this->deferred = true;
+                    return false;
+                }
+                if (count($seen) === 8 * MarginGlyphPairs::SEARCH_LIMIT) {
+                    $previous = $seen;
+                    $seen = [];
+                }
+                $seen[$key] = true;
             }
-            if (--$budget < count($pending)) {
-                return true;
+            $choices = $this->transitions[$source][$state] ??= $this->transitions($source, $contexts);
+            $count = count($choices) === 1 && $choices[0][1] === $contexts
+                ? $this->minimumCharacters($choices[0][0], $i, $last, $widths, $ranges) : 1;
+            $end = count($choices);
+            if ($pending->count() >= MarginGlyphPairs::SEARCH_LIMIT && $start + 1 < $end) {
+                $end = $start + 1;
+                $pending->push([$i, $widths, $contexts, $end]);
             }
-            $seen[$key] = true;
-            $this->transitions[$source][$state] ??= $this->transitions($source, $contexts);
-            foreach ($this->transitions[$source][$state] as [$increments, $next]) {
+            for ($j = $start; $j < $end; ++$j) {
+                [$increments, $next] = $choices[$j];
                 $candidate = $widths;
                 foreach ($increments as $id => $increment) {
-                    $candidate[$id] += $increment;
+                    $candidate[$id] += $count * $increment;
                     if ($candidate[$id] > $ceilings[$id]) {
                         continue 2;
                     }
@@ -173,7 +245,9 @@ final class MarginTitle
                         }
                     }
                 }
-                $pending[] = [$i, $candidate, $next];
+                if ($candidate !== $widths || $contexts !== $next) {
+                    $pending->push([$i, $candidate, $next, 0]);
+                }
                 foreach ($next as $id => $context) {
                     if ($last[$id] !== $i) {
                         continue;
@@ -185,7 +259,7 @@ final class MarginTitle
                     $candidate[$id] = $width;
                 }
                 if (isset($steps[$i + 1])) {
-                    $pending[] = [$i + 1, $candidate, $steps[$i + 1][1]];
+                    $pending->push([$i + 1, $candidate, $steps[$i + 1][1], 0]);
                 } elseif ($accept($candidate)) {
                     return true;
                 }
@@ -195,11 +269,25 @@ final class MarginTitle
         return false;
     }
 
+    private function minimumCharacters(array $increments, int $i, array $last, array $widths, array $ranges): int
+    {
+        $count = 1;
+        foreach ($increments as $id => $increment) {
+            $minimum = $ranges[$id][0];
+            if ($last[$id] === $i && $minimum > $this->patterns[$id]['floor'] && $increment > 0) {
+                $remaining = $minimum - $widths[$id] - max($this->patterns[$id]['endings']);
+                $count = max($count, intdiv($remaining + $increment - 1, $increment));
+            }
+        }
+
+        return $count;
+    }
+
     private static function completeWidth(array $pattern, int $width, string $ending): ?int
     {
         $suffix = $pattern['endings'][0] ?? $pattern['endings'][$ending] ?? null;
 
-        return $suffix === null ? null : max($pattern['floor'], $width + $suffix);
+        return $suffix === null || $width + $suffix > $pattern['limit'] ? null : max($pattern['floor'], $width + $suffix);
     }
 
     private function transitions(string|int $source, array $contexts): array

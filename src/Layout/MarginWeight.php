@@ -58,16 +58,17 @@ final readonly class MarginWeight
             $this->base + $edges, $this->step, $this->pattern, $this->indent, intdiv($edges, 1000), $this->advances);
     }
 
-    public static function sharedTitles(array $weights): ?MarginTitle
+    public static function sharedTitles(array $weights, array $positions = []): ?MarginTitle
     {
         $patterns = $counts = [];
         foreach ($weights as $weight) {
             if (!isset($weight->pattern['glyphs']) && !isset($weight->pattern['gaps'])) {
                 continue;
             }
-            $patterns[spl_object_id($weight)] = $weight->pattern + [
+            $id = spl_object_id($weight);
+            $patterns[$id] = $weight->pattern + [
                 'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
-                'endings' => [0],
+                'endings' => [0], 'limit' => $positions[$id] ?? PHP_INT_MAX,
             ];
             foreach ($weight->pattern['sources'] as $source => $_) {
                 $counts[$source] = ($counts[$source] ?? 0) + 1;
@@ -90,6 +91,10 @@ final readonly class MarginWeight
 
     private function samePassages(self $other): bool
     {
+        // Both copies of the label depend on the same unfinished text for capitalization.
+        if (isset($this->pattern['label']) && $this->pattern['label'] === ($other->pattern['label'] ?? null)) {
+            return true;
+        }
         if (isset($this->pattern['gaps'], $other->pattern['gaps'])) {
             return $this->pattern['gaps'] === $other->pattern['gaps']
                 && $this->pattern['sources'] === $other->pattern['sources'] && $this->pattern['widths'] === $other->pattern['widths'];
@@ -189,7 +194,12 @@ final readonly class MarginWeight
 
     public function limit(int $numerator, int $scale): int
     {
-        if ($this->minimum === $this->maximum) {
+        return max($this->minimum, $this->positionLimit($numerator, $scale, 0, 0));
+    }
+
+    public function positionLimit(int $numerator, int $scale, int|float $left, int|float $shift): int
+    {
+        if ($this->pattern === null && $this->minimum === $this->maximum) {
             return $this->maximum;
         }
         $limit = intdiv($numerator * 1000, $scale);
@@ -199,10 +209,23 @@ final readonly class MarginWeight
             } catch (InvalidArgumentException) {
                 return $this->minimum;
             }
-            $limit -= ($offset - $this->indent->labelOffset()) * 1000;
+            $free = $numerator * 1000 - ($offset - $this->indent->labelOffset()) * $scale * 1000;
+            $limit = intdiv($free, $scale);
+            if ($left + $offset < 0 && $shift > 0) {
+                $low = $this->base;
+                while ($low < $limit) {
+                    $mid = $low + intdiv($limit - $low + 1, 2);
+                    $space = ($free - $mid * $scale) / ($scale * 1000);
+                    if (round($left + $offset + $shift * $space, 9) < 0) {
+                        $limit = $mid - 1;
+                    } else {
+                        $low = $mid;
+                    }
+                }
+            }
         }
 
-        return max($this->minimum, min($limit, $this->maximum));
+        return min($limit, $this->maximum);
     }
 
     public function splits(self $other, LengthScale $width, int $available, int $copies, ?self $opposite = null): Generator

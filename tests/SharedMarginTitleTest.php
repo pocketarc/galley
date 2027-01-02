@@ -277,6 +277,24 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
         $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
     }
 
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px', ''])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-36px', ''])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-100px', ''])]
+    #[TestWith(['width:36px;text-align:right;text-indent:-100px', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;margin-right:-30px', ''])]
+    #[TestWith(['width:36px;text-align:right;text-indent:-6px;margin-right:-36px', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;padding-left:3px;border-left:2px solid', ''])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;padding-left:3px;border-left:3px solid', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-20%', ''])]
+    #[TestWith(['width:30px;text-align:center;text-indent:-6px', ''])]
+    #[TestWith(['width:36px;text-align:center;text-indent:-6px', ''])]
+    #[TestWith(['width:42px;text-align:center;text-indent:-6px', 'Cover'])]
+    #[TestWith(['width:36px;text-align:right;text-indent:-6px', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;padding-left:6px', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;margin-left:5px', ''])]
+    #[TestWith(['width:30px;text-align:right;text-indent:-6px;margin-left:6px', 'Cover'])]
+    #[TestWith(['width:30px;text-align:right;text-align-last:center;text-indent:-6px', ''])]
+    #[TestWith(['width:30px;text-align:right;text-indent:calc(-10% - 3px)', ''])]
     #[TestWith(['width:20px', ''])]
     #[TestWith(['max-width:35px', ''])]
     #[TestWith(['width:36px', 'Cover'])]
@@ -866,5 +884,63 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
                 self::assertSame($complete->measure(1)[2], $known + $extra);
             }
         }
+    }
+
+    #[TestWith(['X', 'X', ''])]
+    #[TestWith(['XX', 'XX', ''])]
+    #[TestWith(['XXX', 'XXX', 'Cover'])]
+    #[TestWith(['X', 'XX', 'Cover'])]
+    #[TestWith(['XX', 'X', 'Cover'])]
+    #[TestWith(['XX', 'XXXX', 'Cover'])]
+    #[TestWith(['X', 'X', '', 'bottom', 'top'])]
+    #[TestWith(['XXX', 'XXX', 'Cover', 'bottom', 'top'])]
+    public function testEachRepeatedPassageNeedsAWholeNumberOfCharacters(
+        string $one, string $two, string $page, string $first = 'top', string $second = 'bottom',
+    ): void {
+        $pair = 'string(title, first) " " string(title, last)';
+        $left = '-left {content:"XXXXX";font:10px Courier;text-indent:2%}';
+        $right = ';font:1px/2px Courier;text-indent:5%}';
+        $rules = '@'.$first.$left.'@'.$first.'-right {content:string(title, first) " " '.$pair.' " '.$one.'"'.$right
+            .'@'.$second.$left.'@'.$second.'-right {content:'.$pair.' " " string(title, last) " '.$two.'"'.$right;
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['X', 'XX', ''])]
+    #[TestWith(['XX', 'X', ''])]
+    #[TestWith(['X', 'X', 'Cover'])]
+    #[TestWith(['XX', 'XX', 'Cover'])]
+    #[TestWith(['X', 'XX', '', 'start'])]
+    #[TestWith(['X', 'X', 'Cover', 'start'])]
+    public function testIdenticalLabelsCapitalizeBothSuffixesTheSameWay(
+        string $top, string $bottom, string $page, string $position = 'first',
+    ): void {
+        $right = static fn (string $source) => '-right {content:string(title, '.$source.') "i " string(title, last) "i";'
+            .'font:12px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $left = ';font:10px Helvetica;text-indent:2%}';
+        $rules = '@top-left {content:"I Ii I Ii'.$top.'"'.$left.'@top'.$right('first')
+            .'@bottom-left {content:"I Ii I Ii'.$bottom.'"'.$left.'@bottom'.$right($position);
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+
+    #[TestWith(['X', ''])]
+    #[TestWith(['XXX', 'Cover'])]
+    public function testLongPassagesCanStillMeetBothCharacterCounts(string $suffix, string $page): void
+    {
+        $left = '-left {content:"'.str_repeat('X', 500).'";font:16px Courier;text-indent:0.02%}';
+        $pair = 'string(title, first) " " string(title, last)';
+        $end = ' " '.$suffix.'";font:1px/2px Courier;text-indent:0.05%}';
+        $css = '@page {size:12000px 180px;margin:40px 0} @page Cover {size:11000px 180px;'
+            .'@top'.$left.'@top-right {content:string(title, first) " " '.$pair.$end
+            .'@bottom'.$left.'@bottom-right {content:'.$pair.' " " string(title, last)'.$end.'}'
+            .'div {page:Cover;border-top:solid calc(12px - 0.1vw)} section {string-set:title content()}'
+            .'p {break-before:page} .late {padding-left:0.05vw}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $html = '<style>'.$css.'</style>'.$section;
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        self::assertSame('', Flow::read(str_replace('0.05vw', '6px', $html), new Paper())->firstPageName);
     }
 }

@@ -36,6 +36,7 @@ final class DeferredLabel
     private array $missing = [];
     private array $titles = [];
     private array $assignments = [];
+    private ?string $boundKey = null;
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
@@ -105,6 +106,7 @@ final class DeferredLabel
         $label = clone $this;
         $label->titles = $titles;
         $label->assignments = $assignments;
+        $label->boundKey = null;
         $label->fixed = null;
         $label->runs = null;
         $label->lastCounters = [];
@@ -319,6 +321,9 @@ final class DeferredLabel
             $pattern['pieces'] = $case['pieces'];
         }
         if (!isset($case['joins']) || isset($case['changes'])) {
+            if (!isset($pattern['gaps'])) {
+                $pattern['label'] = $this->boundKey ??= $this->boundLabelKey();
+            }
             return $pattern + ['changes' => $case['changes'] ?? []];
         }
 
@@ -332,6 +337,24 @@ final class DeferredLabel
             'copies' => $case['copies'],
             'endings' => $case['suffix'] ?? [0],
         ];
+    }
+
+    private function boundLabelKey(): string
+    {
+        $hash = hash_init('sha256');
+        $base = $this->breaker->base;
+        hash_update($hash, serialize([$base->face, $base->sizePx, $this->breaker->wordSpacingPx,
+            $this->breaker->letterSpacingPx, $this->transform, $this->language]));
+        foreach ($this->parts as $part) {
+            if (is_string($part)) {
+                $part = $this->assignments[$part] ?? $part;
+            } elseif ($part instanceof CounterReference) {
+                $part = [$part->name, spl_object_id($part->style), $part->separator];
+            }
+            hash_update($hash, serialize($part));
+        }
+
+        return hash_final($hash);
     }
 
     public static function additionalSpaces(array $pattern, array $kinds): int
