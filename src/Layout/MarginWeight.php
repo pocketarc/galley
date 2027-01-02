@@ -376,14 +376,68 @@ final readonly class MarginWeight
             : [[$this, $this->minimum, $high, [$other, $x, $y]], [$other, $low, $limit]];
     }
 
+    private function sharedSpaces(self $other, array $range, int $low, int $high): array
+    {
+        [$size, $letter] = $this->pattern['spacing'];
+        [$otherSize, $otherLetter] = $other->pattern['spacing'];
+        [$first, $last] = $this->growth(...$range);
+        [$from, $to] = $other->growth($low, $high);
+        $minimum = $first * $otherSize - $to * $size;
+        $maximum = $last * $otherSize - $from * $size;
+
+        $space = $this->pattern['space'];
+        $otherSpace = $other->pattern['space'];
+        $step = $space * $otherSize - $otherSpace * $size;
+        $spacing = $letter * $otherSize - $otherLetter * $size;
+        if ($spacing !== 0) {
+            if ($minimum === $maximum && $minimum % MarginAdvances::commonStep([abs($spacing), abs($step)]) !== 0) {
+                return [1, 0];
+            }
+            $letters = min(intdiv($last, $this->advances->narrowest), intdiv($to, $other->advances->narrowest));
+            $minimum -= max(0, $spacing * $letters);
+            $maximum -= min(0, $spacing * $letters);
+        }
+
+        // After scaling to the same font size, glyph widths cancel.
+        // The remaining difference must be an integer multiple of the difference in word spacing.
+        if ($step < 0) {
+            [$minimum, $maximum, $step] = [-$maximum, -$minimum, -$step];
+        }
+        if ($maximum < 0 || ($step === 0 && $minimum > 0)) {
+            return [1, 0];
+        }
+
+        return [
+            $step === 0 ? 0 : intdiv(max(0, $minimum) + $step - 1, $step),
+            min($step === 0 ? PHP_INT_MAX : intdiv($maximum, $step),
+                $space === 0 ? PHP_INT_MAX : intdiv($last, $space),
+                $otherSpace === 0 ? PHP_INT_MAX : intdiv($to, $otherSpace)),
+        ];
+    }
+
+    private function growth(int $low, int $high): array
+    {
+        return [$low <= max(0, $this->edges * 1000) ? 0 : max(0, $low - $this->base), max(0, $high - $this->base)];
+    }
+
     public function feasibleRange(array $constraints): ?array
     {
         [$minimum, $maximum] = $this->interval($constraints);
         if ($minimum > $maximum) {
             return null;
         }
+        $fewest = 0;
+        $most = PHP_INT_MAX;
         foreach ($constraints as $constraint) {
             [$other, $low] = $constraint;
+            if ($other !== $this && isset($this->pattern['label'], $other->pattern['label']) && $this->samePassages($other)) {
+                [$first, $last] = $this->sharedSpaces($other, [$minimum, $maximum], $low, $constraint[2] ?? $low);
+                $fewest = max($fewest, $first);
+                $most = min($most, $last);
+                if ($fewest > $most) {
+                    return null;
+                }
+            }
             if ($other === $this || ($constraint[2] ?? $low) !== $low || !isset($this->pattern['glyphs'], $other->pattern['glyphs'])
                 || $this->pattern['glyphs'][0] !== $other->pattern['glyphs'][0]) {
                 continue;

@@ -28,6 +28,8 @@ final class DeferredLabel
         'both' => [true, true, true, 0],
     ];
 
+    private const array EMPTY_SPAN = [false, false, false, ''];
+
     public private(set) array $counterNames = [];
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
@@ -36,7 +38,6 @@ final class DeferredLabel
     private array $missing = [];
     private array $titles = [];
     private array $assignments = [];
-    private ?string $boundKey = null;
     private array $parts = [];
     private array $styles = [];
     private ?array $fixed = null;
@@ -106,7 +107,6 @@ final class DeferredLabel
         $label = clone $this;
         $label->titles = $titles;
         $label->assignments = $assignments;
-        $label->boundKey = null;
         $label->fixed = null;
         $label->runs = null;
         $label->lastCounters = [];
@@ -281,7 +281,6 @@ final class DeferredLabel
         }
         $parts = $this->titles === [] ? $this->parts : $this->bind($values);
         $measurement = $this->measureParts($parts, $values, $this->unfinished());
-        $this->boundKey = null;
         $this->lastCounters = $values;
 
         return $this->fixed = $measurement;
@@ -326,6 +325,9 @@ final class DeferredLabel
                     }
                 }
             }
+            if (isset($case['context']) && (!$uniform || isset($continuation['changes']))) {
+                $continuation['label'] = $this->contextKey($case['context']);
+            }
             $measurement[] = $continuation;
         }
 
@@ -364,7 +366,7 @@ final class DeferredLabel
         }
         if (!isset($case['joins']) || isset($case['changes'])) {
             if (!isset($pattern['gaps'])) {
-                $pattern['label'] = $this->boundKey ??= $this->boundLabelKey();
+                $pattern['label'] = $case['label'];
             }
             return $pattern + ['changes' => $case['changes'] ?? []];
         }
@@ -381,56 +383,100 @@ final class DeferredLabel
         ];
     }
 
-    private function boundLabelKey(): string
+    private static function mergeContext(array &$case, ?array $head, string $events, array $tail): void
     {
-        $hash = hash_init('sha256');
-        hash_update($hash, serialize([$this->breaker->base->face, $this->transform, $this->language]));
-        $fixed = [];
-        $first = true;
-        // A fixed counter can format as an empty string, leaving two unfinished passages adjacent.
-        foreach ($this->fixedParts($this->lastCounters, null) as $part) {
-            if (is_array($part)) {
-                $fixed[] = $part;
-                continue;
-            }
-            $source = is_string($part) ? $this->assignments[$part] ?? $part
-                : [$part->name, $part->style instanceof CounterSymbols ? $part->style->formatKey() : $part->style];
-            hash_update($hash, serialize([$this->fixedContext($fixed, $first, false), $source]));
-            $first = false;
-            $fixed = [];
+        // Fixed text can span several cached runs.
+        [$first, $previous, $left] = $case['context'] ?? [null, '', self::EMPTY_SPAN];
+        $right = $head ?? $tail;
+        $span = [
+            $left[0] || (!$left[1] && $right[0]),
+            $left[1] || $right[1],
+            $right[2] || (!$right[1] && $left[2]),
+            $left[3].$right[3],
+        ];
+        if ($head === null) {
+            $case['context'] = [$first, $previous, $span];
+            return;
         }
-        hash_update($hash, serialize($this->fixedContext($fixed, $first, true)));
-
-        return hash_final($hash);
+        if ($first !== null) {
+            $previous .= serialize($span);
+        }
+        $case['context'] = [$first ?? $span, $previous.$events, $tail];
     }
 
-    private function fixedContext(array $parts, bool $first, bool $last): array
+    private function contextKey(array $context): string
     {
-        if ($parts === []) {
+        [$head, $events, $tail] = $context;
+        $head[0] = $tail[2] = false;
+        if (!$head[1]) {
+            $head[2] = false;
+        }
+        if (!$tail[1]) {
+            $tail[0] = false;
+        }
+
+        return hash('sha256', serialize([$this->breaker->base->face, $this->language, $head, $events, $tail]), true);
+    }
+
+    private function fixedSpan(array $part, ?string $before): array
+    {
+        $effects = [];
+        if ($before === null && !$part['leading'] && $part['length'] > 0) {
+            // The known width includes the fixed text, so only capitalization can change the shared advance.
+            $minimum = min($part['widths']);
+            $variable = self::context(null, $part['suffix'], $this->dutch) === null;
+            foreach ($part['widths'] as $context => $width) {
+                $effects[$context] = [intdiv($width - $minimum, $this->breaker->base->sizePx),
+                    $variable ? self::context($context, $part['suffix'], $this->dutch) : null];
+            }
+            if (!$variable && count($effects) === ($this->dutch ? 4 : 3) && max($part['widths']) === $minimum) {
+                $effects = [];
+            }
+        }
+
+        return [$part['leading'], $part['length'] > 0, $part['trailing'], $effects === [] ? '' : serialize($effects)];
+    }
+
+    public static function enclosedSources(array $pattern, array $required): array
+    {
+        [$head, , $tail] = $pattern['boundaries'];
+        if ($head === null) {
             return [];
         }
-        if (!array_any($parts, static fn (array $part) => $part['length'] > 0)) {
-            return $first || $last ? [] : ['space'];
-        }
 
-        // A word boundary at the end of a title can change the capitalization and width of the final literal.
-        $inputs = $first ? [''] : [null, '', 'a', "a'"];
-        if (!$first && $this->dutch) {
-            $inputs[] = 'i';
-        }
-        $effects = [];
-        foreach ($inputs as $i => $before) {
-            try {
-                [$width, , , $space, $after] = $this->append($parts, [], [0, 0, 0, false, $before, []], false);
-            } catch (InvalidArgumentException) {
-                continue;
+        $enclosed = [];
+        foreach ([$head, $tail] as $reverse => $gap) {
+            $pending = [$gap];
+            $seen = [];
+            $inside = false;
+            while ($pending !== []) {
+                $piece = array_pop($pending);
+                if (isset($seen[$inside][$piece])) {
+                    continue;
+                }
+                $seen[$inside][$piece] = true;
+                if (isset($pattern['pieces'][$piece])) {
+                    [$left, $right] = $pattern['pieces'][$piece];
+                    $pending[] = $reverse ? $left : $right;
+                    $pending[] = $reverse ? $right : $left;
+                    continue;
+                }
+                $parts = explode('|', $piece);
+                if ($reverse) {
+                    $parts = array_reverse($parts);
+                }
+                for ($i = 1; $i < count($parts); $i += 2) {
+                    $source = rawurldecode($parts[$i]);
+                    if ($inside) {
+                        $enclosed[$source] = true;
+                    } elseif (isset($required[$source])) {
+                        $inside = true;
+                    }
+                }
             }
-            // The measured width already includes the fixed text.
-            $base ??= $width;
-            $effects[$i] = [intdiv($width - $base, $this->breaker->base->sizePx), $last || $space ? '' : $after];
         }
 
-        return [!$first && $parts[0]['leading'], !$last && $parts[array_key_last($parts)]['trailing'], $effects];
+        return $enclosed;
     }
 
     public static function additionalSpaces(array $pattern, array $kinds, ?array &$pending = null): int
@@ -577,7 +623,6 @@ final class DeferredLabel
         $values = array_intersect_key($counters, $this->counterNames);
         if ($this->runs === null || $values !== $this->lastCounters) {
             $this->runs = $this->bind($values);
-            $this->boundKey = null;
             $this->lastCounters = $values;
         }
         $runs = $this->runs;
@@ -694,6 +739,9 @@ final class DeferredLabel
                     $case['spaces'][$key] = ($case['spaces'][$key] ?? 0) + $count;
                 }
             }
+            if (isset($runCase['context'])) {
+                self::mergeContext($case, ...$runCase['context']);
+            }
             if (isset($runCase['changes'])) {
                 $case['changes'] = ($case['changes'] ?? []) + $runCase['changes'];
             }
@@ -730,6 +778,8 @@ final class DeferredLabel
         $letter = 1000 * $this->breaker->letterSpacingPx;
         $track = $ending === null && count($this->sources) === 1;
         $multiple = $ending === null && count($this->sources) > 1;
+        $capitalize = ($track || $multiple) && $this->transform === TextTransform::Capitalize
+            && GlyphWidths::table($this->breaker->base->face) !== null;
         foreach ($parts as $part) {
             if ($part instanceof Closure) {
                 [$width, $length, $spaces, $space, $before, $case] = $part($this,
@@ -745,9 +795,10 @@ final class DeferredLabel
                 } elseif ($multiple) {
                     self::mergeGaps($case, null, '|'.rawurlencode($part['pending']).'|');
                 }
-                if ($this->transform === TextTransform::Capitalize && GlyphWidths::table($this->breaker->base->face) !== null) {
+                if ($capitalize) {
                     $context = $before === null ? 'unknown' : ($space ? '' : $before);
                     $case['starts'][$context] = ($case['starts'][$context] ?? 0) + 1;
+                    self::mergeContext($case, self::EMPTY_SPAN, serialize([$part['pending'], $context]), self::EMPTY_SPAN);
                 }
                 $before = null;
                 continue;
@@ -758,6 +809,10 @@ final class DeferredLabel
                     continue;
                 }
                 $part = $this->fragment($value, $this->limit - $length, $space && $before !== null ? '' : $before);
+            }
+            if ($capitalize) {
+                // A missing title or an empty counter can bring two passages together.
+                self::mergeContext($case, null, '', $this->fixedSpan($part, $before));
             }
             // The page counter can determine whether a word boundary falls between copies of a title.
             if ($track) {

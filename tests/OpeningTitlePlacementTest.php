@@ -102,14 +102,21 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith([18, null])]
     #[TestWith([12, [1, 2]])]
     #[TestWith([0, [5, 8]])]
-    public function testInterleavedTitlesMustAllowTheSameCharacterCount(int $spacing, ?array $limits): void
-    {
+    #[TestWith([18, [0, 1], 1, false])]
+    #[TestWith([18, null, 3])]
+    #[TestWith([18, null, 4])]
+    #[TestWith([12, [1, 2], 4])]
+    #[TestWith([18, null, 8])]
+    public function testInterleavedTitlesMustAllowTheSameCharacterCount(
+        int $spacing, ?array $limits, int $extra = 0, bool $fits = true,
+    ): void {
         $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
         $interleaved = [];
-        for ($i = 0; $i < 32; ++$i) {
-            $interleaved[] = $titles[$i];
-            $interleaved[] = $titles[$i + 32];
+        for ($i = 0; $i < 64; ++$i) {
+            $index = $extra === 0 ? intdiv($i, 2) + ($i % 2) * 32 : bindec(strrev(sprintf('%06b', $i)));
+            $interleaved[] = $titles[$index];
         }
+        array_push($titles, ...array_fill(0, $extra, $titles[0]));
         $end = ' "X";font:10px Courier;text-indent:5%;word-spacing:'.$spacing.'px}';
         $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
             .'@top-right {content:'.implode(' ', $titles).$end
@@ -128,7 +135,7 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         self::assertSame($limits, $actual === null ? null : array_values($actual));
         $this->assertOpeningMargins($rules, '');
         $this->assertOpeningMargins($rules, '', complete: true);
-        if ($limits === null) {
+        if ($limits === null || !$fits) {
             $this->expectException(InvalidArgumentException::class);
             $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
         }
@@ -207,12 +214,20 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith(['X', 'X', 'i ', 'Cover', 5, '" "'])]
     #[TestWith(['XX', 'XX', 'i', '', 10, '', 'counter(page, symbols(cyclic "X"))'])]
     #[TestWith(['X', 'XX', 'i', 'Cover', 10, '', 'counter(page, symbols(cyclic "X"))'])]
+    #[TestWith(['X', 'XX', 'i', '', 10, '', 'string(absent)'])]
+    #[TestWith(['X', 'X', 'i', 'Cover', 10, '', 'string(absent)'])]
+    #[TestWith(['XX', 'XX', 'i', '', 10, '', 'counter(pages, symbols(cyclic "X" "XX"))'])]
+    #[TestWith(['X', 'XX', 'i', 'Cover', 10, '', 'counter(pages, symbols(cyclic "XX" "X"))'])]
+    #[TestWith(['X', 'XX', 'i', '', 10, '', '', 5])]
+    #[TestWith(['X', 'X', 'i', 'Cover', 10, '', '', 5])]
     public function testOnlyTheVariablePartOfACapitalizedSuffixMustMatch(
         string $top, string $bottom, string $suffix, string $page, int $size = 10, string $prefix = '', string $counter = '',
+        int $spacing = 0,
     ): void {
         $titles = 'string(title, first) "i " string(title, last)';
-        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%}'
-            .'@top-right {content:'.$titles.' "i";font:12px Helvetica;text-transform:capitalize;text-indent:5%}'
+        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%;word-spacing:'.$spacing.'px}'
+            .'@top-right {content:'.$titles.' "i";font:12px Helvetica;text-transform:capitalize;text-indent:5%;'
+            .'word-spacing:'.intdiv(6 * $spacing, 5).'px}'
             .'@bottom-left {content:"I Ii I Ii'.$bottom.'";font:'.$size.'px Helvetica;text-indent:2%}'
             .'@bottom-right {content:'.$prefix.' '.$titles.' "'.$suffix.'" '.$counter.';font:'.intdiv(6 * $size, 5)
             .'px Helvetica;text-transform:capitalize;text-indent:5%}';
