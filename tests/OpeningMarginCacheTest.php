@@ -548,17 +548,52 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         self::assertSame([9600, 1, 0, false], $result);
     }
 
+    #[TestWith([23, 128])]
+    #[TestWith([57, 512])]
+    public function testPageCountsShareThePendingLabelOnTheOtherEdge(int $period, int $titles): void
+    {
+        $symbols = static fn (int $n) => implode(' ', array_map(
+            static fn (int $i) => '"'.str_repeat('X', $i).'"', range(1, $n),
+        ));
+        $names = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, $titles));
+        $html = '<style>@page {size:300px 180px;margin:40px 0;'
+            .'@top-left {font:5px Courier;content:counter(pages, symbols(cyclic '.$symbols($period).'));width:1px}'
+            .'@top-right {font:5px Courier;content:counter(pages, symbols(cyclic '.$symbols($period + 1).'))}'
+            .'@bottom-right {font:5px Courier;content:'.implode(' " " ', $names).'}} </style>A';
+        $paper = new Paper(300, 180, 0, 40, 0, 40);
+        $boxes = Flow::read($html, $paper)->marginsFor('', 0)['boxes'];
+        $layout = new MarginLayout(null);
+        $labels = array_map($layout->openingLabel(...), $boxes);
+        $label = $labels['bottom-right'];
+        $pending = $layout->openingLabel($boxes['bottom-right'], [null]);
+        $labels['bottom-right'] = $label->withTitles(array_fill_keys(array_keys($label->references), $pending));
+        self::assertSame($period * ($period + 1), iterator_count(DeferredLabel::counts($labels, 0)));
+
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        try {
+            $layout->checkOpening($paper, $boxes, 0, $labels, [], false);
+            self::fail();
+        } catch (InvalidArgumentException $error) {
+            self::assertSame(MarginLayout::WIDTH_ERROR, $error->getMessage());
+        }
+        self::assertLessThan(5 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
     #[TestWith([1024, 1])]
     #[TestWith([16384, 1])]
     #[TestWith([1024, 1024])]
-    public function testCapitalizedTitlesShareRepeatedPendingPassages(int $references, int $copies): void
+    #[TestWith([1024, 1024, true])]
+    public function testCapitalizedTitlesShareRepeatedPendingPassages(int $references, int $copies, bool $mixed = false): void
     {
         $html = '<style>@page {@top-left {font:10px Helvetica;text-transform:capitalize;content:string(title)}}</style>A';
         $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
         $layout = new MarginLayout(null);
-        $label = static function (int $references, int $copies) use ($layout, $box): DeferredLabel {
+        $label = static function (int $references, int $copies) use ($layout, $box, $mixed): DeferredLabel {
             $parts = array_fill(0, $references, ['string' => 'title', 'position' => 'first']);
-            $title = $layout->openingLabel($box, array_fill(0, $copies, null));
+            $passages = $mixed ? array_merge(...array_fill(0, $copies, [null, ' ', null])) : array_fill(0, $copies, null);
+            $title = $layout->openingLabel($box, $passages);
 
             return $layout->openingLabel($box, $parts)->withTitles(['title first' => $title]);
         };
@@ -568,7 +603,7 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
         $key = $pending->measure(1)[4]['label'];
-        self::assertLessThan(1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertLessThan(($mixed ? 2 : 1) * 1024 * 1024, memory_get_peak_usage() - $before);
         self::assertSame($key, $label(intdiv($references, 2), 2 * $copies)->measure(1)[4]['label']);
         self::assertNotSame($key, $label($references - 1, $copies)->measure(1)[4]['label']);
     }

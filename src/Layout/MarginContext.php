@@ -8,10 +8,14 @@ final class MarginContext
 {
     private const array EMPTY_SPAN = [false, false, false, ''];
 
+    private const int MODULUS = 2147483647;
+    private const array BASES = [257, 263, 269, 271, 277, 281, 283, 293];
+
     private ?array $head = null;
     private array $tail = self::EMPTY_SPAN;
     private string $first;
-    private array $events = [];
+    private array $powers = [1, 1, 1, 1, 1, 1, 1, 1];
+    private array $events = [0, 0, 0, 0, 0, 0, 0, 0];
 
     public function fixed(array $span): void
     {
@@ -28,18 +32,18 @@ final class MarginContext
             $this->head = $this->tail;
             $this->first = $event;
         } else {
-            $this->repeat(($this->tail === self::EMPTY_SPAN ? '|' : serialize($this->tail)).$event, 1);
+            $entry = ($this->tail === self::EMPTY_SPAN ? '|' : serialize($this->tail)).$event;
+            $this->combine(self::BASES, array_values(unpack('N*', hash('sha256', $entry, true))));
         }
         $this->tail = self::EMPTY_SPAN;
     }
 
-    private function repeat(string $event, int $count): void
+    private function combine(array $powers, array $events): void
     {
-        $last = array_key_last($this->events);
-        if ($last !== null && $this->events[$last][0] === $event) {
-            $this->events[$last][1] += $count;
-        } else {
-            $this->events[] = [$event, $count];
+        // The cache key must stay the same across different ways of splitting a run.
+        foreach ($powers as $i => $power) {
+            $this->events[$i] = ($this->events[$i] * $power + $events[$i]) % self::MODULUS;
+            $this->powers[$i] = $this->powers[$i] * $power % self::MODULUS;
         }
     }
 
@@ -50,11 +54,8 @@ final class MarginContext
             return;
         }
 
-        // The same cached run may be appended more than once.
         $this->pending($run->first);
-        foreach ($run->events as [$event, $count]) {
-            $this->repeat($event, $count);
-        }
+        $this->combine($run->powers, $run->events);
         $this->tail = $run->tail;
     }
 
@@ -70,12 +71,6 @@ final class MarginContext
             $tail[0] = false;
         }
 
-        $hash = hash_init('sha256');
-        hash_update($hash, serialize([$language, $head, $this->first, $tail]));
-        foreach ($this->events as $event) {
-            hash_update($hash, serialize($event));
-        }
-
-        return hash_final($hash, true);
+        return hash('sha256', serialize([$language, $head, $this->first, $tail, $this->powers, $this->events]), true);
     }
 }

@@ -98,6 +98,24 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
     }
 
+    private static function interleavedTitles(int $spacing, int $extra, int $bottomSpacing, string $suffix): string
+    {
+        $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
+        $interleaved = [];
+        for ($i = 0; $i < 64; ++$i) {
+            $index = $extra === 0 ? intdiv($i, 2) + ($i % 2) * 32 : bindec(strrev(sprintf('%06b', $i)));
+            $interleaved[] = $titles[$index];
+        }
+        array_push($titles, ...array_fill(0, $extra, $titles[0]));
+        $end = static fn (int $space, string $text = 'X') =>
+            ' "'.$text.'";font:10px Courier;text-indent:5%;word-spacing:'.$space.'px}';
+
+        return '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.implode(' ', $titles).$end($spacing, $suffix)
+            .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
+            .'@bottom-right {content:'.implode(' ', $interleaved).$end($bottomSpacing);
+    }
+
     #[TestWith([54, null])]
     #[TestWith([18, null])]
     #[TestWith([12, [1, 2]])]
@@ -107,23 +125,13 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith([18, null, 4])]
     #[TestWith([12, [1, 2], 4])]
     #[TestWith([18, null, 8])]
-    #[TestWith([24, null, 0, false, 42])]
+    #[TestWith([24, [0, 0], 0, true, 42])]
+    #[TestWith([18, null, 1, false, 12, ' X'])]
     #[TestWith([24, null, 4, false, 6])]
     public function testInterleavedTitlesMustAllowTheSameCharacterCount(
-        int $spacing, ?array $limits, int $extra = 0, bool $fits = true, ?int $bottomSpacing = null,
+        int $spacing, ?array $limits, int $extra = 0, bool $fits = true, ?int $bottomSpacing = null, string $suffix = 'X',
     ): void {
-        $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
-        $interleaved = [];
-        for ($i = 0; $i < 64; ++$i) {
-            $index = $extra === 0 ? intdiv($i, 2) + ($i % 2) * 32 : bindec(strrev(sprintf('%06b', $i)));
-            $interleaved[] = $titles[$index];
-        }
-        array_push($titles, ...array_fill(0, $extra, $titles[0]));
-        $end = static fn (int $space) => ' "X";font:10px Courier;text-indent:5%;word-spacing:'.$space.'px}';
-        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
-            .'@top-right {content:'.implode(' ', $titles).$end($spacing)
-            .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
-            .'@bottom-right {content:'.implode(' ', $interleaved).$end($bottomSpacing ?? $spacing);
+        $rules = self::interleavedTitles($spacing, $extra, $bottomSpacing ?? $spacing, $suffix);
         [$layout, $boxes, $labels] = self::pendingTitles($rules);
         $weights = $ranges = [];
         foreach (['top-right' => 36000, 'bottom-right' => 54000] as $name => $required) {
@@ -144,19 +152,21 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
     }
 
-    #[TestWith([0, 1, false])]
-    #[TestWith([1, 1, false])]
-    #[TestWith([2, 1, true])]
-    #[TestWith([3, 2, true])]
-    #[TestWith([3, 3, false])]
-    #[TestWith([0, 1, true, '"A" string(title) "B"'])]
-    #[TestWith([1, 2, true, '"A" string(title) "B"'])]
-    #[TestWith([1, 3, false, '"A" string(title) "B"'])]
-    public function testSpacesMustSeparateCharacters(
-        int $letters, int $spaces, bool $fits, string $content = 'string(title)',
+    #[TestWith([' ', 0, 0])]
+    #[TestWith(["\u{00a0}", 0, 1])]
+    #[TestWith(["\u{00a0}X", 1, 1])]
+    #[TestWith(["X\u{00a0}", 1, 1])]
+    #[TestWith(['X X', 2, 1])]
+    #[TestWith(['X X X', 3, 2])]
+    #[TestWith(["XXX\u{00a0}\u{00a0}\u{00a0}", 3, 3])]
+    #[TestWith([' ', 0, 1, '"A" string(title) "B"'])]
+    #[TestWith([' X ', 1, 2, '"A" string(title) "B"'])]
+    #[TestWith([" X\u{00a0} ", 1, 3, '"A" string(title) "B"'])]
+    public function testPendingTitlesAllowTheSpacesInTheCompletedLabel(
+        string $text, int $letters, int $spaces, string $content = 'string(title)',
     ): void {
         $start = '-right {content:'.$content.';font:10px Courier;word-spacing:';
-        [, $boxes, $labels] = self::pendingTitles('@top'.$start.'24px}@bottom'.$start.'42px}');
+        [$layout, $boxes, $labels] = self::pendingTitles('@top'.$start.'24px}@bottom'.$start.'42px}');
         $weights = $ranges = [];
         foreach ($labels as $name => $label) {
             $box = $boxes[$name];
@@ -164,13 +174,35 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $box['title-pattern'] = $label->titlePattern($case);
             $weights[$name] = MarginWeight::label($box, $advance, $length, 240);
             $required = $advance + 6000 * $letters + (6000 + 1000 * $box['word-spacing']) * $spaces;
+            $complete = $label->withTitles(['title first' => $layout->openingLabel($box, [$text])]);
+            self::assertSame($required, $complete->measure(1)[0]);
             $ranges[spl_object_id($weights[$name])] = [$required, $required];
         }
         $titles = MarginWeight::unfinishedTitles($weights);
-        do {
-            $actual = $titles->fits($ranges, [], static fn () => true);
-        } while (!$actual && $titles->retryDeferredSplits());
-        self::assertSame($fits, $actual);
+        $fits = static function (array $ranges) use ($titles): bool {
+            do {
+                if ($titles->fits($ranges, [], static fn () => true)) {
+                    return true;
+                }
+            } while ($titles->retryDeferredSplits());
+
+            return false;
+        };
+        self::assertTrue($fits($ranges));
+        $id = spl_object_id($weights['bottom-right']);
+        $width = $ranges[$id][0] + 6000;
+        $ranges[$id] = [$width, $width];
+        self::assertFalse($fits($ranges));
+    }
+
+    #[TestWith(["\u{00a0}", 'Cover'])]
+    #[TestWith([' ', ''])]
+    #[TestWith(["\u{00a0}\u{00a0}", ''])]
+    public function testTheCoverNeedsOnePreservedSpaceBeforeTheFinalLetter(string $space, string $page): void
+    {
+        $rules = self::interleavedTitles(24, 0, 42, 'X');
+        $section = '<section style="string-set:t1 &quot;'.$space.'&quot;"><div></div><p>Z</p></section>';
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
     }
 
     #[TestWith(['right', 14, 1, ''])]

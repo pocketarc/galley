@@ -400,6 +400,33 @@ final class DeferredLabel
         return [$part['leading'], $part['length'] > 0, $part['trailing'], $effects === [] ? '' : serialize($effects)];
     }
 
+    public static function requiresSpace(array $pattern): bool
+    {
+        [$head, $inside, $tail] = $pattern['boundaries'];
+        if ($head === null) {
+            return false;
+        }
+
+        // A space between fixed text and a title adds width only when the title contains a glyph.
+        $ends = [];
+        foreach ($pattern['pieces'] as $key => [$left, $right]) {
+            $part = ($ends[$left] ?? $left).($ends[$right] ?? $right);
+            $ends[$key] = $part[0].substr($part, -1);
+        }
+        if (($head !== '' && !str_ends_with($ends[$head] ?? $head, ' '))
+            || ($tail !== '' && !str_starts_with($ends[$tail] ?? $tail, ' '))) {
+            return false;
+        }
+        foreach ($inside as $gap => $_) {
+            $part = $ends[$gap] ?? $gap;
+            if (!str_starts_with($part, ' ') || !str_ends_with($part, ' ')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static function enclosedSources(array $pattern, array $required): array
     {
         [$head, , $tail] = $pattern['boundaries'];

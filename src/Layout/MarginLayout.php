@@ -19,6 +19,8 @@ final class MarginLayout
     private const string HEIGHT_ERROR = 'The page margin box, including its padding, borders and margins, must fit within the height available.'
         .' Any label must fit within the height of the box\'s content area.';
 
+    private const int MEASUREMENT_LIMIT = 128;
+
     private array $breakers = [];
 
     public function __construct(
@@ -86,7 +88,7 @@ final class MarginLayout
     private function checkLabels(
         Paper $paper, array $boxes, int $completedPages, array $labels, array $counters, bool $complete, array $empty,
     ): void {
-        $limits = $variable = $measurements = $measure = $advances = [];
+        $limits = $variable = $measurements = $measure = $previous = [];
         foreach ($labels as $name => $label) {
             $labels[$name] = $label = $label->withoutSources($empty);
             if ($label->minimumAdvance > $paper->widthPx * 1000) {
@@ -111,9 +113,12 @@ final class MarginLayout
                     $measurements[$name] = self::checkedMeasurement($measureCount($count), $limits[$name], $paper->widthPx);
                 }
                 // Page counts with identical label measurements produce identical box positions.
-                $key = serialize($measurements);
+                $key = hash('sha256', serialize(array_intersect_key($measurements, $variable)), true);
                 if (isset($checked[$key])) {
                     continue;
+                }
+                if (count($checked) === self::MEASUREMENT_LIMIT) {
+                    unset($checked[array_key_first($checked)]);
                 }
                 $checked[$key] = true;
                 $occupied = [];
@@ -125,6 +130,10 @@ final class MarginLayout
                     if ($measurement[1] === 0 && self::conditional($name, $boxes[$name])) {
                         $occupied[] = $labels[$name]->sources;
                     }
+                    // Changes to a neighboring box leave the title pattern unchanged across page counts.
+                    if (($previous[$name] ?? null) === $measurement) {
+                        continue;
+                    }
                     $case = $measurement[4];
                     $copies = $case['copies'];
                     $joins = $case['joins'] ?? [0];
@@ -134,8 +143,10 @@ final class MarginLayout
                         $pattern['spaces'] = $measurement[2];
                     }
                     $boxes[$name]['title-pattern'] = $pattern;
-                    $boxes[$name]['advances'] = $advances[$name][serialize($case)]
-                        ??= new MarginAdvances($boxes[$name], $case['repetitions'] ?? [$copies], $case, $offsets);
+                    $boxes[$name]['advances'] = new MarginAdvances(
+                        $boxes[$name], $case['repetitions'] ?? [$copies], $case, $offsets,
+                    );
+                    $previous[$name] = $measurement;
                 }
                 foreach ($labels as $name => $label) {
                     unset($boxes[$name]['minimum-advance']);
@@ -147,8 +158,11 @@ final class MarginLayout
                         $boxes[$name]['minimum-advance'] = max(0, min($space, $glyph));
                     }
                 }
-                foreach ($groups as $group) {
+                foreach ($groups as $i => $group) {
                     $this->checkPlacement($paper, array_intersect_key($boxes, $group), $measurements);
+                    if (array_intersect_key($group, $variable) === []) {
+                        unset($groups[$i]);
+                    }
                 }
 
                 return;
