@@ -100,6 +100,7 @@ final class MarginLayout
                 $measurements[$name] = self::checkedMeasurement($label->measure(1, $counters), $limits[$name], $paper->widthPx);
             }
         }
+        $groups = self::titleGroups($labels);
         // All margin boxes on a sheet must fit at the same page count.
         $checked = [];
         $error = null;
@@ -146,19 +147,9 @@ final class MarginLayout
                         $boxes[$name]['minimum-advance'] = max(0, min($space, $glyph));
                     }
                 }
-                $place = function (array $titles) use ($paper, $boxes, $measurements): bool {
-                    foreach ($titles as $name => $_) {
-                        unset($boxes[$name]['minimum-advance']);
-                    }
-                    try {
-                        iterator_count($this->layout($paper, $boxes, [], $titles + $measurements));
-                    } catch (InvalidArgumentException) {
-                        return false;
-                    }
-
-                    return true;
-                };
-                iterator_count($this->layout($paper, $boxes, [], $measurements, $place));
+                foreach ($groups as $group) {
+                    $this->checkPlacement($paper, array_intersect_key($boxes, $group), $measurements);
+                }
 
                 return;
             } catch (InvalidArgumentException $exception) {
@@ -167,6 +158,48 @@ final class MarginLayout
         }
 
         throw $error ?? new InvalidArgumentException(self::WIDTH_ERROR);
+    }
+
+    private static function titleGroups(array $labels): array
+    {
+        if (!array_any($labels, static fn (DeferredLabel $label) => $label->sources !== [])) {
+            return [$labels];
+        }
+        $groups = [];
+        foreach ($labels as $name => $label) {
+            $edge = str_ends_with($name, '-corner') ? $name : explode('-', $name)[0];
+            $edges = [$edge => true];
+            $names = [$name => true];
+            $sources = $label->sources;
+            foreach ($groups as $i => [$others, $sides, $titles]) {
+                if (isset($sides[$edge]) || array_intersect_key($sources, $titles) !== []) {
+                    $names += $others;
+                    $edges += $sides;
+                    $sources += $titles;
+                    unset($groups[$i]);
+                }
+            }
+            $groups[] = [$names, $edges, $sources];
+        }
+
+        return array_column($groups, 0);
+    }
+
+    private function checkPlacement(Paper $paper, array $boxes, array $measurements): void
+    {
+        $place = function (array $titles) use ($paper, $boxes, $measurements): bool {
+            foreach ($titles as $name => $_) {
+                unset($boxes[$name]['minimum-advance']);
+            }
+            try {
+                iterator_count($this->layout($paper, $boxes, [], $titles + $measurements));
+            } catch (InvalidArgumentException) {
+                return false;
+            }
+
+            return true;
+        };
+        iterator_count($this->layout($paper, $boxes, [], $measurements, $place));
     }
 
     private static function conditional(string $name, array $box): bool

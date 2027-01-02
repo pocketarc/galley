@@ -281,6 +281,7 @@ final class DeferredLabel
         }
         $parts = $this->titles === [] ? $this->parts : $this->bind($values);
         $measurement = $this->measureParts($parts, $values, $this->unfinished());
+        $this->boundKey = null;
         $this->lastCounters = $values;
 
         return $this->fixed = $measurement;
@@ -385,11 +386,12 @@ final class DeferredLabel
         $hash = hash_init('sha256');
         $base = $this->breaker->base;
         hash_update($hash, serialize([$base->face, $this->transform, $this->language]));
-        foreach ($this->parts as $part) {
+        // A fixed counter can format as an empty string, leaving two unfinished passages adjacent.
+        foreach ($this->fixedParts($this->lastCounters, null) as $part) {
             if (is_string($part)) {
                 $part = $this->assignments[$part] ?? $part;
             } elseif ($part instanceof CounterReference) {
-                $part = [$part->name, spl_object_id($part->style), $part->separator];
+                $part = [$part->name, $part->style instanceof CounterSymbols ? $part->style->formatKey() : $part->style];
             } elseif (is_array($part)) {
                 $spacing = max(0, $part['length'] - 1) * $this->breaker->letterSpacingPx
                     + $part['spaces'] * $this->breaker->wordSpacingPx;
@@ -446,7 +448,8 @@ final class DeferredLabel
                 $kind = $kinds[rawurldecode($part)] ?? null;
                 $value = [self::CONTINUATIONS['empty'], self::CONTINUATIONS[$kind ?? 'empty']];
                 if ($kind === null) {
-                    $value[] = $part;
+                    // The same passages remain unfinished at each given search depth.
+                    $value[] = [self::CONTINUATIONS['empty'], '', self::CONTINUATIONS['empty']];
                 }
                 $joins = self::joinGaps($joins, $value);
             } elseif ($part !== '') {
@@ -462,7 +465,16 @@ final class DeferredLabel
         if (!isset($left[2]) && !isset($right[2])) {
             return self::join($left, $right);
         }
-        $key = hash('sha256', serialize([$left[2] ?? $left[1], $right[2] ?? $right[1]]), true);
+        // Spaces collapse the same way within a run regardless of the order in which titles resolve.
+        $run = self::joinBoundary($left[2][2] ?? $left[1], $right[2][0] ?? $right[1]);
+        if (!isset($left[2])) {
+            $key = [$run, $right[2][1], $right[2][2]];
+        } elseif (!isset($right[2])) {
+            $key = [$left[2][0], $left[2][1], $run];
+        } else {
+            $middle = hash('sha256', serialize([$left[2][1], $run, $right[2][1]]), true);
+            $key = [$left[2][0], $middle, $right[2][2]];
+        }
         unset($left[2], $right[2]);
 
         return [...self::join($left, $right), $key];
@@ -508,16 +520,23 @@ final class DeferredLabel
         if ($left === []) {
             return $right;
         }
-        // A space beside the unknown passage counts only if it falls inside the label.
-        foreach ($right as $i => [$leading, $text, $trailing, $spaces]) {
-            [$start, $before, $end, $count] = $left[$i];
-            if ($before && $text && ($end || $leading)) {
-                ++$count;
-            }
-            $left[$i] = [$start || (!$before && $leading), $before || $text, $trailing || (!$text && $end), $count + $spaces];
+        foreach ($right as $i => $boundary) {
+            $left[$i] = self::joinBoundary($left[$i], $boundary);
         }
 
         return $left;
+    }
+
+    private static function joinBoundary(array $left, array $right): array
+    {
+        [$start, $before, $end, $count] = $left;
+        [$leading, $text, $trailing, $spaces] = $right;
+        // A space beside the unknown passage counts only if it falls inside the label.
+        if ($before && $text && ($end || $leading)) {
+            ++$count;
+        }
+
+        return [$start || (!$before && $leading), $before || $text, $trailing || (!$text && $end), $count + $spaces];
     }
 
     public function bindCounters(array $counters): Closure
@@ -530,6 +549,7 @@ final class DeferredLabel
         $values = array_intersect_key($counters, $this->counterNames);
         if ($this->runs === null || $values !== $this->lastCounters) {
             $this->runs = $this->bind($values);
+            $this->boundKey = null;
             $this->lastCounters = $values;
         }
         $runs = $this->runs;

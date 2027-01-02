@@ -134,7 +134,7 @@ final readonly class MarginDimension
             }
         }
         // Even without a percentage indent, neighboring labels limit the title's width.
-        $titles = MarginWeight::sharedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions), $positions);
+        $titles = MarginWeight::unfinishedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions), $positions);
         $fits = static fn (array $split, bool $complete = true) => self::fits($dimensions, $limits, $split, $available,
             $complete ? $titles : null, $place);
         do {

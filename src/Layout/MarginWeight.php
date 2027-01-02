@@ -62,9 +62,9 @@ final readonly class MarginWeight
             $this->base + $edges, $this->step, $this->pattern, $this->indent, intdiv($edges, 1000), $this->advances);
     }
 
-    public static function sharedTitles(array $weights, array $positions = []): ?MarginTitle
+    public static function unfinishedTitles(array $weights, array $positions = []): ?MarginTitle
     {
-        $patterns = $counts = [];
+        $patterns = [];
         foreach ($weights as $name => $weight) {
             if (!isset($weight->pattern['glyphs']) && !isset($weight->pattern['gaps'])) {
                 continue;
@@ -74,17 +74,9 @@ final readonly class MarginWeight
                 'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
                 'name' => $name, 'endings' => [0], 'limit' => $positions[$id] ?? PHP_INT_MAX,
             ];
-            foreach ($weight->pattern['sources'] as $source => $_) {
-                $counts[$source] = ($counts[$source] ?? 0) + 1;
-            }
-        }
-        $shared = array_filter($counts, static fn (int $count) => $count > 1);
-        if ($shared === []) {
-            return null;
         }
 
-        return new MarginTitle(array_filter($patterns,
-            static fn (array $pattern) => array_intersect_key($pattern['sources'], $shared) !== []));
+        return $patterns === [] ? null : new MarginTitle($patterns);
     }
 
     private function sharesGlyphs(self $other): bool
@@ -443,14 +435,24 @@ final readonly class MarginWeight
                 $denominator = $count;
             }
         }
+        $minimumGrowth = 0;
+        if (isset($from['boundaries'])) {
+            // Resolving a later title can separate two spaces that currently collapse into one.
+            $between = array_sum($from['boundaries'][1]);
+            $remaining = max(0, $extra - $between * $from['space']);
+            $perCharacter = max($this->advances->widest, $from['space']) + $from['space'];
+            $characters = intdiv($remaining + $perCharacter - 1, $perCharacter);
+            $minimumGrowth = intdiv($characters * $numerator + $denominator - 1, $denominator)
+                * min($other->advances->narrowest, $to['space']);
+        }
         // Only leading and trailing spaces can disappear when the surrounding text changes.
         $spaces = $this->lostSpaces($other, $numerator, $denominator)
             ?? (isset($from['joins']) ? max($from['joins']) : 2 * array_sum($from['sources']));
         $extra -= $spaces * $from['space'] + max($from['endings'] ?? [0]);
         if ($extra <= 0) {
-            return 0;
+            return $minimumGrowth;
         }
-        return $this->scaledAdvance($other, intdiv($extra * $numerator, $denominator));
+        return max($minimumGrowth, $this->scaledAdvance($other, intdiv($extra * $numerator, $denominator)));
     }
 
     private function lostSpaces(self $other, int $numerator, int $denominator): ?int

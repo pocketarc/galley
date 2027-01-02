@@ -29,14 +29,7 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $end = ';font:'.$size.'px Courier;text-indent:5%}';
         $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}@top'.$right.$end
             .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}@bottom'.$right.str_repeat(' string(b)', $copies).$end;
-        $boxes = Flow::read('<style>@page {'.$rules.'}</style>A', new Paper())->marginsFor('', 0)['boxes'];
-        $layout = new MarginLayout(null);
-        $labels = [];
-        foreach ($boxes as $name => $box) {
-            $label = $layout->openingLabel($box);
-            $labels[$name] = $label->references === [] ? $label
-                : $label->withTitles(array_fill_keys(array_keys($label->references), $layout->openingLabel($box, [null])));
-        }
+        [$layout, $boxes, $labels] = self::pendingTitles($rules);
         $joined = DeferredLabel::adjacentSources($labels);
         if ($separator === '') {
             self::assertCount($count - 1, $joined);
@@ -51,6 +44,76 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
         }
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
+    private static function pendingTitles(string $rules): array
+    {
+        $boxes = Flow::read('<style>@page {'.$rules.'}</style>A', new Paper())->marginsFor('', 0)['boxes'];
+        $layout = new MarginLayout(null);
+        $labels = [];
+        foreach ($boxes as $name => $box) {
+            $label = $layout->openingLabel($box);
+            $labels[$name] = $label->references === [] ? $label
+                : $label->withTitles(array_fill_keys(array_keys($label->references), $layout->openingLabel($box, [null])));
+        }
+
+        return [$layout, $boxes, $labels];
+    }
+
+    #[TestWith([10, false])]
+    #[TestWith([30, true])]
+    public function testReversedTitlesShareTheSameCharactersButCanHaveDifferentSpaces(int $size, bool $fits): void
+    {
+        $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.implode(' ', $titles).' "X";font:30px Courier;text-indent:5%}'
+            .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
+            .'@bottom-right {content:'.implode(' ', array_reverse($titles)).' "X";font:'.$size.'px Courier;text-indent:5%}';
+        [$layout, $boxes, $labels] = self::pendingTitles($rules);
+        self::assertSame([], DeferredLabel::adjacentSources($labels));
+        foreach (['top-right', 'bottom-right'] as $name) {
+            $label = $labels[$name];
+            $pattern = $label->titlePattern($label->measure(1)[4]);
+            $kinds = $states = [];
+            for ($i = 1; $i <= 32; ++$i) {
+                $kinds['t'.$i.' first'] = 'empty';
+            }
+            for ($i = 1; $i <= 32; ++$i) {
+                foreach (['space', 'empty'] as $kind) {
+                    $kinds['t'.$i.' first'] = $kind;
+                    $pending = [];
+                    $spaces = DeferredLabel::additionalSpaces($pattern, $kinds, $pending);
+                    $states[serialize([$spaces, $pending])] = true;
+                }
+            }
+            self::assertCount(2, $states);
+        }
+        $this->assertOpeningMargins($rules, '');
+        $this->assertOpeningMargins($rules, '', complete: true);
+        if (!$fits) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
+        }
+        $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
+    #[TestWith(['right', 14, 1, ''])]
+    #[TestWith(['right', 14, 7, ''])]
+    #[TestWith(['right', 12, 3, 'Cover'])]
+    #[TestWith(['center', 8, 6, ''])]
+    #[TestWith(['center', 6, 2, 'Cover'])]
+    #[TestWith(['right', 14, 1, '', 'bottom'])]
+    #[TestWith(['right', 8, 6, 'Cover', 'bottom'])]
+    #[TestWith(['right', 14, 1, '', 'top', '@bottom-left {content:string(other);font:5px Helvetica}'])]
+    #[TestWith(['right', 8, 6, 'Cover', 'top', '@bottom-left {content:string(other);font:5px Helvetica}'])]
+    public function testAnUnsharedTitleMustStartInsideItsSheet(
+        string $align, int $indent, int $length, string $page, string $edge = 'top', string $other = '',
+    ): void {
+        $rules = '@'.$edge.'-left {content:string(title);font:10px Courier;text-align:'.$align.';text-indent:-'.$indent.'px}'
+            .'@'.$edge.'-right {content:"XXXXXXXX";font:10px Courier;text-indent:5%}'.$other;
+        $section = str_replace('>A<', '>'.str_repeat('A', $length).'<', self::SHORT_TITLE);
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
     }
 
     #[TestWith([13, 'right', ''])]
@@ -99,11 +162,20 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith(['XX', 'X', ''])]
     #[TestWith(['X', 'X', 'Cover'])]
     #[TestWith(['XX', 'XX', 'Cover'])]
-    public function testBothCapitalizedSuffixesScaleWithTheTitle(string $top, string $bottom, string $page): void
-    {
-        $right = '-right {content:string(title, first) "i " string(title, last) "i";text-transform:capitalize;text-indent:5%;font:';
-        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%}@top'.$right.'12px Helvetica}'
-            .'@bottom-left {content:"I Ii I Ii'.$bottom.'";font:5px Helvetica;text-indent:2%}@bottom'.$right.'6px Helvetica}';
+    #[TestWith(['X', 'XX', '', 'counter(page, symbols(cyclic ""))'])]
+    #[TestWith(['X', 'X', 'Cover', 'counter(page, symbols(cyclic ""))'])]
+    #[TestWith(['X', 'XX', '', 'counter(page, symbols(cyclic ""))', ''])]
+    #[TestWith(['X', 'XX', '', 'counter(page, symbols(cyclic "" "Q"))', 'counter(page, symbols(cyclic "" "X"))'])]
+    #[TestWith(['X', 'XX', 'Cover', 'counter(page, symbols(cyclic ""))', 'counter(page, symbols(cyclic "X"))'])]
+    #[TestWith(['X', 'XX', '', 'counter(pages, symbols(cyclic "" "X"))'])]
+    #[TestWith(['X', 'X', 'Cover', 'counter(pages, symbols(cyclic "" "X"))'])]
+    public function testBothCapitalizedSuffixesScaleWithTheTitle(
+        string $top, string $bottom, string $page, string $above = '', ?string $below = null,
+    ): void {
+        $right = static fn (string $counter) => '-right {content:string(title, first) "i " string(title, last) "i" '
+            .$counter.';text-transform:capitalize;text-indent:5%;font:';
+        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%}@top'.$right($above).'12px Helvetica}'
+            .'@bottom-left {content:"I Ii I Ii'.$bottom.'";font:5px Helvetica;text-indent:2%}@bottom'.$right($below ?? $above).'6px Helvetica}';
         $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, '', complete: true, section: $section);

@@ -119,6 +119,15 @@ final readonly class CounterSymbols
             && $this->ranges === $other->ranges && $this->fallback === $other->fallback;
     }
 
+    public function formatKey(): string
+    {
+        static $keys = new WeakMap();
+
+        // Each fallback name refers to the same style throughout the sheet.
+        return $keys[$this] ??= hash('sha256', serialize([$this->system, $this->symbols, $this->first, $this->pad,
+            $this->negative, $this->ranges, $this->fallback]), true);
+    }
+
     public function withFallbacks(array $styles): self
     {
         if (!(CounterStyle::parse($this->fallback, $styles) instanceof self)) {
