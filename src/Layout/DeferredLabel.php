@@ -384,25 +384,53 @@ final class DeferredLabel
     private function boundLabelKey(): string
     {
         $hash = hash_init('sha256');
-        $base = $this->breaker->base;
-        hash_update($hash, serialize([$base->face, $this->transform, $this->language]));
+        hash_update($hash, serialize([$this->breaker->base->face, $this->transform, $this->language]));
+        $fixed = [];
+        $first = true;
         // A fixed counter can format as an empty string, leaving two unfinished passages adjacent.
         foreach ($this->fixedParts($this->lastCounters, null) as $part) {
-            if (is_string($part)) {
-                $part = $this->assignments[$part] ?? $part;
-            } elseif ($part instanceof CounterReference) {
-                $part = [$part->name, $part->style instanceof CounterSymbols ? $part->style->formatKey() : $part->style];
-            } elseif (is_array($part)) {
-                $spacing = max(0, $part['length'] - 1) * $this->breaker->letterSpacingPx
-                    + $part['spaces'] * $this->breaker->wordSpacingPx;
-                foreach ($part['widths'] as $context => $width) {
-                    $part['widths'][$context] = intdiv($width - $spacing * 1000, $base->sizePx);
-                }
+            if (is_array($part)) {
+                $fixed[] = $part;
+                continue;
             }
-            hash_update($hash, serialize($part));
+            $source = is_string($part) ? $this->assignments[$part] ?? $part
+                : [$part->name, $part->style instanceof CounterSymbols ? $part->style->formatKey() : $part->style];
+            hash_update($hash, serialize([$this->fixedContext($fixed, $first, false), $source]));
+            $first = false;
+            $fixed = [];
         }
+        hash_update($hash, serialize($this->fixedContext($fixed, $first, true)));
 
         return hash_final($hash);
+    }
+
+    private function fixedContext(array $parts, bool $first, bool $last): array
+    {
+        if ($parts === []) {
+            return [];
+        }
+        if (!array_any($parts, static fn (array $part) => $part['length'] > 0)) {
+            return $first || $last ? [] : ['space'];
+        }
+
+        // A word boundary at the end of a title can change the capitalization and width of the final literal.
+        $inputs = $first ? [''] : [null, '', 'a', "a'"];
+        if (!$first && $this->dutch) {
+            $inputs[] = 'i';
+        }
+        $effects = [];
+        foreach ($inputs as $i => $before) {
+            try {
+                [$width, , , $space, $after] = $this->append($parts, [], [0, 0, 0, false, $before, []], false);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+            // The measured width already includes the fixed text.
+            $base ??= $width;
+            $effects[$i] = [intdiv($width - $base, $this->breaker->base->sizePx), $last || $space ? '' : $after];
+        }
+
+        return [!$first && $parts[0]['leading'], !$last && $parts[array_key_last($parts)]['trailing'], $effects];
     }
 
     public static function additionalSpaces(array $pattern, array $kinds, ?array &$pending = null): int

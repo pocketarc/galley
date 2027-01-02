@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\DeferredLabel;
 use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Layout\MarginWeight;
 use PocketArc\Galley\Paper;
 
 final class OpeningTitlePlacementTest extends OpeningMarginTestCase
@@ -97,6 +98,43 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
     }
 
+    #[TestWith([54, null])]
+    #[TestWith([18, null])]
+    #[TestWith([12, [1, 2]])]
+    #[TestWith([0, [5, 8]])]
+    public function testInterleavedTitlesMustAllowTheSameCharacterCount(int $spacing, ?array $limits): void
+    {
+        $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
+        $interleaved = [];
+        for ($i = 0; $i < 32; ++$i) {
+            $interleaved[] = $titles[$i];
+            $interleaved[] = $titles[$i + 32];
+        }
+        $end = ' "X";font:10px Courier;text-indent:5%;word-spacing:'.$spacing.'px}';
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:'.implode(' ', $titles).$end
+            .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
+            .'@bottom-right {content:'.implode(' ', $interleaved).$end;
+        [$layout, $boxes, $labels] = self::pendingTitles($rules);
+        $weights = $ranges = [];
+        foreach (['top-right' => 36000, 'bottom-right' => 54000] as $name => $required) {
+            $box = $boxes[$name];
+            [$advance, $length, , , $case] = $labels[$name]->measure(1);
+            $box['title-pattern'] = $labels[$name]->titlePattern($case);
+            $weights[$name] = MarginWeight::label($box, $advance, $length, 110);
+            $ranges[spl_object_id($weights[$name])] = [$required, $required];
+        }
+        $actual = MarginWeight::unfinishedTitles($weights)->spaceLimits($ranges);
+        self::assertSame($limits, $actual === null ? null : array_values($actual));
+        $this->assertOpeningMargins($rules, '');
+        $this->assertOpeningMargins($rules, '', complete: true);
+        if ($limits === null) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
+        }
+        $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
     #[TestWith(['right', 14, 1, ''])]
     #[TestWith(['right', 14, 7, ''])]
     #[TestWith(['right', 12, 3, 'Cover'])]
@@ -156,6 +194,31 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $this->assertOpeningMargins($rules, $page, section: self::SHORT_TITLE);
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, $complete ?? $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['X', 'XX', 'i ', ''])]
+    #[TestWith(['XX', 'XX', 'i ', 'Cover'])]
+    #[TestWith(['XX', 'XX', 'iX', ''])]
+    #[TestWith(['X', 'XX', 'iX', 'Cover'])]
+    #[TestWith(['X', 'XX', 'iXX', ''])]
+    #[TestWith(['X', 'XX', 'iX ', 'Cover', 5])]
+    #[TestWith(['XX', 'XX', 'iX ', '', 5])]
+    #[TestWith(['X', 'XX', 'i ', '', 5, '" "'])]
+    #[TestWith(['X', 'X', 'i ', 'Cover', 5, '" "'])]
+    #[TestWith(['XX', 'XX', 'i', '', 10, '', 'counter(page, symbols(cyclic "X"))'])]
+    #[TestWith(['X', 'XX', 'i', 'Cover', 10, '', 'counter(page, symbols(cyclic "X"))'])]
+    public function testOnlyTheVariablePartOfACapitalizedSuffixMustMatch(
+        string $top, string $bottom, string $suffix, string $page, int $size = 10, string $prefix = '', string $counter = '',
+    ): void {
+        $titles = 'string(title, first) "i " string(title, last)';
+        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%}'
+            .'@top-right {content:'.$titles.' "i";font:12px Helvetica;text-transform:capitalize;text-indent:5%}'
+            .'@bottom-left {content:"I Ii I Ii'.$bottom.'";font:'.$size.'px Helvetica;text-indent:2%}'
+            .'@bottom-right {content:'.$prefix.' '.$titles.' "'.$suffix.'" '.$counter.';font:'.intdiv(6 * $size, 5)
+            .'px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
     }
 
     #[TestWith(['X', 'XX', ''])]

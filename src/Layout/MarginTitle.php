@@ -19,6 +19,8 @@ final class MarginTitle
 
     private array $sources = [];
     private array $options = [];
+    private array $groups = [];
+    private readonly array $order;
     private array $transitions = [];
     private array $wordGaps = [];
     private bool $deferred = false;
@@ -27,6 +29,20 @@ final class MarginTitle
     public function __construct(private readonly array $patterns)
     {
         foreach ($patterns as $id => $pattern) {
+            if (isset($pattern['boundaries'])) {
+                $copies = MarginAdvances::commonStep(array_values($pattern['sources']));
+                $sources = array_map(static fn (int $n) => intdiv($n, $copies), $pattern['sources']);
+                ksort($sources);
+                $this->groups[serialize($sources)][$id] = [
+                    $copies * $pattern['advances']->narrowest, $copies * $pattern['advances']->widest,
+                ];
+                if ($pattern['widths'] !== null && $pattern['transform'] !== TextTransform::Capitalize) {
+                    [$size, $letter] = $pattern['spacing'];
+                    $scale = MarginAdvances::commonStep([$size, abs($letter)]);
+                    $metrics = [$pattern['widths'], $pattern['transform'], intdiv($size, $scale), intdiv($letter, $scale)];
+                    $this->groups[serialize([$sources, $metrics])][$id] = [$copies * $scale, $copies * $scale];
+                }
+            }
             foreach ($pattern['sources'] as $source => $copies) {
                 $this->sources[$source][$id] = $copies;
                 if ($pattern['word-gap']) {
@@ -34,6 +50,7 @@ final class MarginTitle
                 }
             }
         }
+        $this->order = $this->sourceOrder();
     }
 
     public function retryDeferredSplits(): bool
@@ -47,8 +64,48 @@ final class MarginTitle
         return true;
     }
 
+    public function spaceLimits(array $ranges): ?array
+    {
+        $limits = [];
+        foreach ($this->groups as $group) {
+            $bounds = [];
+            foreach ($group as $id => [$narrow, $wide]) {
+                $pattern = $this->patterns[$id];
+                [$low, $high] = $ranges[$id];
+                // A negative indent can hide characters without increasing the box's weight.
+                $minimum = $low <= $pattern['floor'] ? 0 : max(0, $low - $pattern['base']);
+                $maximum = max(0, min($high, $pattern['limit']) - $pattern['base']);
+                $bounds[$id] = [$minimum, $maximum, $narrow, $wide, $pattern['space']];
+            }
+
+            // Reordering passages can change which spaces collapse without changing the total width of the other glyphs.
+            $units = 0;
+            do {
+                $previous = $units;
+                foreach ($bounds as $id => [$minimum, $maximum, $narrow, $wide, $space]) {
+                    $free = $maximum - $units * $narrow;
+                    if ($free < 0) {
+                        return null;
+                    }
+                    $spaces = min($limits[$id] ?? PHP_INT_MAX, $space > 0 ? intdiv($free, $space) : PHP_INT_MAX);
+                    $limits[$id] = $spaces;
+                    $needed = $minimum - $spaces * $space;
+                    if ($needed > $units * $wide) {
+                        $units = intdiv($needed + $wide - 1, $wide);
+                    }
+                }
+            } while ($units > $previous);
+        }
+
+        return $limits;
+    }
+
     public function fits(array $ranges, array $constraints, Closure $fits): bool
     {
+        $spaceLimits = $this->spaceLimits($ranges);
+        if ($spaceLimits === null) {
+            return false;
+        }
         $ratios = [];
         foreach ($constraints as $constraint) {
             if (!isset($constraint[3])) {
@@ -88,7 +145,7 @@ final class MarginTitle
         };
 
         $checked = [];
-        foreach ($this->boundaries($ceilings) as $kinds) {
+        foreach ($this->boundaries($ceilings, $spaceLimits) as $kinds) {
             $initial = $this->initial($kinds, $ranges, $ceilings);
             if ($initial === null) {
                 continue;
@@ -161,18 +218,55 @@ final class MarginTitle
         return [$steps, $widths, $last, $gaps];
     }
 
-    private function boundaries(array $ceilings): Generator
+    private function sourceOrder(): array
     {
-        foreach ($this->sources as $source => $labels) {
-            $this->options[$source] ??= $this->boundaryOptions($source, $labels);
+        $order = array_keys($this->sources);
+        if (count($order) < 3 || count($this->patterns) < 2) {
+            return $order;
         }
-        $sources = array_keys($this->sources);
+        $best = PHP_INT_MAX;
+        foreach ($this->patterns as $pattern) {
+            $sequence = array_keys($pattern['sources'] + $this->sources);
+            $positions = array_flip($sequence);
+            $distance = 0;
+            foreach ($this->patterns as $other) {
+                $previous = null;
+                foreach ($other['sources'] as $source => $_) {
+                    $position = $positions[$source];
+                    if ($previous !== null) {
+                        $distance += abs($position - $previous);
+                    }
+                    $previous = $position;
+                }
+            }
+            if ($distance < $best) {
+                $order = $sequence;
+                $best = $distance;
+            }
+        }
+
+        return $order;
+    }
+
+    private function boundaries(array $ceilings, array $spaceLimits): Generator
+    {
+        $options = [];
+        foreach ($this->sources as $source => $labels) {
+            // Even a zero-width space can change the capitalization of the next word.
+            if (array_all(array_keys($labels), fn (int $id) => ($spaceLimits[$id] ?? null) === 0
+                && $this->patterns[$id]['transform'] !== TextTransform::Capitalize)) {
+                $options[$source] = [['empty', null], ['text', null]];
+            } else {
+                $options[$source] = $this->options[$source] ??= $this->boundaryOptions($source, $labels);
+            }
+        }
+        $sources = $this->order;
         $kinds = $seen = [];
         $states = [[0, [], [], [], []]];
         for ($i = 0; $i >= 0;) {
             $source = $sources[$i];
             [$index, $minimum, $spaces, $active, $coupled] = $states[$i];
-            $option = $this->options[$source][$index] ?? null;
+            $option = $options[$source][$index] ?? null;
             if ($option === null) {
                 unset($states[$i], $kinds[$source]);
                 --$i;
@@ -193,6 +287,9 @@ final class MarginTitle
                 } else {
                     $coupled[$id] = [];
                     $spaces[$id] = DeferredLabel::additionalSpaces($pattern, $kinds, $coupled[$id]);
+                }
+                if ($spaces[$id] > ($spaceLimits[$id] ?? PHP_INT_MAX)) {
+                    continue 2;
                 }
                 $capitalize = $capitalize || $pattern['transform'] === TextTransform::Capitalize;
                 $minimum[$id] = ($minimum[$id] ?? $pattern['base'])
