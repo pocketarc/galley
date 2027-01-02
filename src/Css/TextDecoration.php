@@ -16,11 +16,9 @@ final readonly class TextDecoration
     ];
 
     private function __construct(
-        private array $lines,
+        private array $metrics,
         private string $color,
         private string $lineStyle,
-        private LengthSum|int|string $thickness,
-        private LengthSum|int|string $offset,
         private int $blockSizePx,
         public ?DecorationLine $active,
         public ?DecorationLine $background,
@@ -85,6 +83,37 @@ final readonly class TextDecoration
         return ['text-decoration-thickness', LengthSum::parse($part, $viewport)];
     }
 
+    public static function metrics(string $tag, array $style, array $parent): array
+    {
+        $lines = $style['text-decoration-line'] ?? match ($tag) {
+            'u', 'ins' => ['underline'],
+            's', 'del' => ['line-through'],
+            default => [],
+        };
+        $thickness = $style['text-decoration-thickness'] ?? 'auto';
+        $offset = $style['text-underline-offset'] ?? 'inherit';
+
+        return [
+            'text-decoration-line' => $lines === 'inherit' ? ($parent['text-decoration-line'] ?? []) : $lines,
+            'text-decoration-thickness' => $thickness === 'inherit' ? ($parent['text-decoration-thickness'] ?? 'auto') : $thickness,
+            'text-underline-offset' => $offset === 'inherit' ? ($parent['text-underline-offset'] ?? 'auto') : $offset,
+        ];
+    }
+
+    public static function activeLengths(array $metrics): array
+    {
+        $lines = $metrics['text-decoration-line'] ?? [];
+        if ($lines === [] || $lines === ['blink']) {
+            return [];
+        }
+        $lengths = ['text-decoration-thickness' => $metrics['text-decoration-thickness']];
+        if (in_array('underline', $lines, true)) {
+            $lengths['text-underline-offset'] = $metrics['text-underline-offset'];
+        }
+
+        return $lengths;
+    }
+
     public static function forElement(
         string $tag,
         array $style,
@@ -93,29 +122,15 @@ final readonly class TextDecoration
         ?InlineBox $box = null,
     ): ?self {
         $size = $alignment->font->sizePx;
-        $lines = $style['text-decoration-line'] ?? match ($tag) {
-            'u', 'ins' => ['underline'],
-            's', 'del' => ['line-through'],
-            default => [],
-        };
+        $metrics = self::metrics($tag, $style, $parent->metrics ?? []);
+        $lines = $metrics['text-decoration-line'];
         $color = $style['text-decoration-color'] ?? Color::CURRENT;
         $lineStyle = $style['text-decoration-style'] ?? 'solid';
-        $thickness = $style['text-decoration-thickness'] ?? 'auto';
-        $offset = $style['text-underline-offset'] ?? 'inherit';
-        if ($lines === 'inherit') {
-            $lines = $parent->lines ?? [];
-        }
         if ($color === 'inherit') {
             $color = $parent->color ?? Color::CURRENT;
         }
         if ($lineStyle === 'inherit') {
             $lineStyle = $parent->lineStyle ?? 'solid';
-        }
-        if ($thickness === 'inherit') {
-            $thickness = $parent->thickness ?? 'auto';
-        }
-        if ($offset === 'inherit') {
-            $offset = $parent->offset ?? 'auto';
         }
         // Decorations propagate independently of inheritance (CSS Text Decoration Level 3, §2).
         $active = $parent?->active;
@@ -133,7 +148,8 @@ final readonly class TextDecoration
             }
         }
         if ($lines === [] && $color === Color::CURRENT && $lineStyle === 'solid'
-            && $thickness === 'auto' && $offset === 'auto' && $active === null && $background === null) {
+            && $metrics['text-decoration-thickness'] === 'auto' && $metrics['text-underline-offset'] === 'auto'
+            && $active === null && $background === null) {
             return null;
         }
         $blockSizePx = $inline ? ($parent->blockSizePx ?? $size) : $size;
@@ -141,17 +157,21 @@ final readonly class TextDecoration
         // Dashes start at each element's left edge, and each row of dots is centered in the available width.
         // Only after layout can the renderer check whether two nested patterns cover the same area.
         $canReuseLine = !$canOverlap && ($lineStyle === 'solid' || $lineStyle === 'double');
+        $lengths = self::activeLengths($metrics);
+        foreach ($lengths as $property => $value) {
+            if ($value instanceof LengthSum) {
+                $lengths[$property] = $value->resolvePercentage($size);
+            }
+        }
+        $width = $lengths['text-decoration-thickness'] ?? null;
+        $thicknessPx = is_int($width) ? max(1, $width) : null;
+        $offset = $lengths['text-underline-offset'] ?? null;
         foreach ($lines as $line) {
             if ($line === 'blink') {
                 continue;
             }
             $lineColor = Color::resolve($color, $style['color']);
-            $width = $thickness instanceof LengthSum ? $thickness->resolvePercentage($size) : $thickness;
-            $thicknessPx = is_int($width) ? max(1, $width) : null;
-            $offsetPx = null;
-            if ($line === 'underline' && $offset !== 'auto') {
-                $offsetPx = $offset instanceof LengthSum ? $offset->resolvePercentage($size) : $offset;
-            }
+            $offsetPx = $line === 'underline' && is_int($offset) ? $offset : null;
             if ($lineColor === Color::TRANSPARENT) {
                 continue;
             }
@@ -168,6 +188,6 @@ final readonly class TextDecoration
             $topByKind[$line] = $active;
         }
 
-        return new self($lines, $color, $lineStyle, $thickness, $offset, $blockSizePx, $active, $background, $topByKind);
+        return new self($metrics, $color, $lineStyle, $blockSizePx, $active, $background, $topByKind);
     }
 }

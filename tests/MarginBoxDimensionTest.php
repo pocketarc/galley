@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\MarginDimension;
 use PocketArc\Galley\Layout\MarginLayout;
 use PocketArc\Galley\Layout\Rectangle;
 use PocketArc\Galley\Layout\TextLine;
@@ -16,6 +17,18 @@ use PocketArc\Galley\Pdf;
 
 final class MarginBoxDimensionTest extends PaginationTestCase
 {
+    public function testEqualHeightLimitsFixTheSpaceLeftForAnUnfinishedLabel(): void
+    {
+        $heights = [
+            'left-top' => new MarginDimension(null, 24000, 0, 0, 0, 31, 31),
+            'left-bottom' => new MarginDimension(null, null, 0, 0, 0),
+        ];
+        self::assertSame([
+            'left-top' => [40, 31, 31, 1],
+            'left-bottom' => [71, 69, 69, 1],
+        ], MarginDimension::along($heights, ['left-top', 'left-middle', 'left-bottom'], 40, 100, ''));
+    }
+
     public function testTheCenteredTitleAndPageNumberKeepTheirSizesOnBothSheets(): void
     {
         $html = file_get_contents(__DIR__.'/../proof/fixtures/margin-box-dimensions-print.html');

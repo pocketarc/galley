@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PocketArc\Galley\Layout;
 
 use Dom\Element;
-use PocketArc\Galley\Css\MarginContent;
 use PocketArc\Galley\Css\TextSource;
 
 final class BlockStrings
@@ -13,7 +12,7 @@ final class BlockStrings
     public private(set) bool $needsText;
     public private(set) bool $needsInitial;
     public ?int $start = null;
-    public int $end = 0;
+    public ?int $end = null;
     public string $initial = '';
 
     public function __construct(public readonly ?Element $source, public readonly int $order) {}
@@ -29,14 +28,17 @@ final class BlockStrings
         $this->needsInitial = array_any($assignments, static fn (array $set) => in_array(TextSource::FirstLetter, $set[1], true));
     }
 
-    public function text(string $buffer): string
+    public function isComplete(TextSource $part): bool
+    {
+        return $this->end !== null || ($part === TextSource::FirstLetter && $this->start !== null);
+    }
+
+    public function range(string $buffer): TitleRange
     {
         if ($this->start === null) {
-            return '';
+            return new TitleRange('', 0, 0, false);
         }
 
-        $text = substr($buffer, $this->start, $this->end - $this->start);
-
-        return MarginContent::collapseWhitespace(trim($text, "\r"));
+        return new TitleRange($buffer, $this->start, $this->end ?? strlen($buffer), false);
     }
 }

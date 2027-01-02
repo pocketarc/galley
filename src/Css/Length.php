@@ -13,6 +13,8 @@ final class Length
 {
     public const int MAX_PIXELS = Paper::MAX_DIMENSION_PX;
     public const int INITIAL_FONT_SIZE = 16;
+    public const int VIEWPORT_WIDTH = 1;
+    public const int VIEWPORT_HEIGHT = 2;
 
     private const string PIXEL_ERROR = 'Each CSS length must resolve to a whole number of pixels with an absolute value of at most 19,200.';
 
@@ -130,9 +132,119 @@ final class Length
         return $this->unit === '%';
     }
 
+    public function isFullPercentage(): bool
+    {
+        return $this->isPercentage() && $this->whole === '100' && $this->fraction === ''
+            && $this->denominator === 1 && $this->sign > 0;
+    }
+
     public function usesViewport(): bool
     {
-        return !$this->isZero() && str_starts_with($this->unit, 'v');
+        return $this->viewportAxes() !== 0;
+    }
+
+    public function viewportTerm(): ?array
+    {
+        if (!$this->usesViewport()) {
+            return null;
+        }
+
+        return [$this->unit, $this->coefficient()];
+    }
+
+    private function coefficient(): ?LengthScale
+    {
+        $scale = new LengthScale(1, $this->denominator, $this->sign);
+
+        return $scale->by($this->whole.'.'.$this->fraction, false, false);
+    }
+
+    public function percentageScale(): LengthScale
+    {
+        return $this->coefficient()?->multiply(1, 100) ?? throw new InvalidArgumentException(self::PIXEL_ERROR);
+    }
+
+    public function labelPercentageScale(): ?LengthScale
+    {
+        try {
+            return $this->percentageScale();
+        } catch (InvalidArgumentException) {
+            // A whole-pixel indent requires the reduced percentage's denominator to divide the box width's numerator.
+            $whole = (new LengthScale())->by($this->whole, false, false);
+            if ($whole === null || $this->fraction === '') {
+                return null;
+            }
+            $fraction = new LengthScale(0);
+            for ($i = strlen($this->fraction) - 1; $i >= 0; --$i) {
+                $digit = (new LengthScale())->by($this->fraction[$i], false, false);
+                $fraction = $fraction->plus($digit, 1)?->multiply(1, 10);
+                if ($fraction === null) {
+                    return null;
+                }
+            }
+
+            return $whole->plus($fraction, 1)?->multiply(1, 100, $this->sign < 0);
+        }
+    }
+
+    public function viewportAxes(): int
+    {
+        return $this->isZero() ? 0 : self::unitAxes($this->unit);
+    }
+
+    public static function unitAxes(string $unit): int
+    {
+        return match ($unit) {
+            'vw' => self::VIEWPORT_WIDTH,
+            'vh' => self::VIEWPORT_HEIGHT,
+            'vmin', 'vmax' => self::VIEWPORT_WIDTH | self::VIEWPORT_HEIGHT,
+            default => 0,
+        };
+    }
+
+    public function alwaysAtMost(self $other, ComputedFont $font, ComputedFont $root): bool
+    {
+        if ($this->isPercentage() || $other->isPercentage() || $this->usesViewport() || $other->usesViewport()) {
+            $ordered = $this->unit === $other->unit || ($this->usesViewport() && $other->usesViewport()
+                && ($this->unit === 'vmin' || $other->unit === 'vmax'));
+            if (!$ordered || $this->denominator !== $other->denominator || $this->sign < 0 || $other->sign < 0) {
+                return false;
+            }
+            $order = (strlen($this->whole) <=> strlen($other->whole))
+                ?: strcmp($this->whole, $other->whole)
+                ?: strcmp($this->fraction, $other->fraction);
+
+            return $order <= 0;
+        }
+
+        try {
+            return $font->pixels($this, $root) <= $font->pixels($other, $root);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    public function viewportBasis(int $width, int $height): int
+    {
+        return self::unitBasis($this->unit, $width, $height);
+    }
+
+    public function viewportFraction(Paper $paper): ?LengthScale
+    {
+        $basis = $this->viewportBasis($paper->printableWidthPx, $paper->printableHeightPx);
+
+        return $this->coefficient()?->multiply($basis, 100);
+    }
+
+    public static function unitBasis(string $unit, int $width, int $height): int
+    {
+        return match ($unit) {
+            'vw' => $width,
+            'vh' => $height,
+            'vmin' => min($width, $height),
+            'vmax' => max($width, $height),
+            default => throw new InvalidArgumentException(self::PIXEL_ERROR),
+        };
     }
 
     public function key(): string
@@ -186,10 +298,9 @@ final class Length
             'ex', 'rex' => [self::scaledMetric($font->xHeight(), $fontSizePx), 1000],
             'cap', 'rcap' => [self::scaledMetric($font->capHeight(), $fontSizePx), 1000],
             '%' => [$percentOf, 100],
-            'vw' => [$paper?->printableWidthPx, 100],
-            'vh' => [$paper?->printableHeightPx, 100],
-            'vmin' => [$paper === null ? null : min($paper->printableWidthPx, $paper->printableHeightPx), 100],
-            'vmax' => [$paper === null ? null : max($paper->printableWidthPx, $paper->printableHeightPx), 100],
+            'vw', 'vh', 'vmin', 'vmax' => [
+                $paper === null ? null : $this->viewportBasis($paper->printableWidthPx, $paper->printableHeightPx), 100,
+            ],
             default => self::PIXELS_PER_UNIT[$this->unit],
         };
         // The same page margin percentage can resolve against the sheet's width or height.

@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\DeclarationContext;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
@@ -21,7 +23,11 @@ final class LogicalPageTest extends PaginationTestCase
     {
         $properties = [];
         foreach (Declarations::parse($css, $context) as [$name, $value]) {
-            $properties[$name] = $value instanceof Length ? $value->resolve(percentOf: 200) : $value;
+            $properties[$name] = match (true) {
+                $value instanceof Length => $value->resolve(percentOf: 200),
+                $value instanceof LengthSum => $value->fontPixels(16, Font::Courier, 20, null),
+                default => $value,
+            };
         }
 
         return $properties;
@@ -96,7 +102,8 @@ final class LogicalPageTest extends PaginationTestCase
                 $css = $name.':'.$value;
                 $invalid = str_ends_with($file, '-invalid.html');
                 if ($invalid || !in_array($value, ['0', '10px', '10px 10px', 'thin', 'medium', 'thick',
-                    'none', 'solid', 'double', 'hidden', 'hidden hidden'], true)) {
+                    'none', 'solid', 'double', 'hidden', 'hidden hidden',
+                    'calc(10px + 0.5em)', 'calc(10px - 0.5em)', 'medium calc(10px + 0.5em)'], true)) {
                     self::assertRejected($css, $context);
                     if ($invalid) {
                         ++$rejected;
@@ -116,6 +123,8 @@ final class LogicalPageTest extends PaginationTestCase
                 foreach ($edges as $edge) {
                     $expected['border-'.$edge.'-'.$property] = match ($value) {
                         'thin' => 1, 'medium' => 3, 'thick' => 5, '0' => 0, '10px', '10px 10px' => 10,
+                        'calc(10px + 0.5em)' => 18, 'calc(10px - 0.5em)' => 2,
+                        'medium calc(10px + 0.5em)' => $edge === $sides[0] ? 3 : 18,
                         'hidden hidden' => 'hidden', default => $value,
                     };
                 }
@@ -123,7 +132,7 @@ final class LogicalPageTest extends PaginationTestCase
                 ++$accepted;
             }
         }
-        self::assertSame([24, 26, 22], [$accepted, $rejected, $unsupported]);
+        self::assertSame([30, 26, 16], [$accepted, $rejected, $unsupported]);
     }
 
     public function testExpandedDeclarationsKeepTheBoxNameOrderAndImportance(): void

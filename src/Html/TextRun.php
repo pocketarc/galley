@@ -12,6 +12,7 @@ use PocketArc\Galley\Layout\InlineBox;
 
 final readonly class TextRun
 {
+    public const string ZERO_WIDTH_SPACE = "\u{200b}";
     public const string SOFT_HYPHEN = "\u{00ad}";
 
     public function __construct(

@@ -54,7 +54,7 @@ final class Declarations
 
             $name = self::physicalDimension(strtolower($parts[1]));
             $value = trim($parts[2]);
-            if (!in_array($name, [
+            if ($name !== 'border' && !str_starts_with($name, 'border-') && !in_array($name, [
                 'word-spacing', 'letter-spacing', 'text-indent', 'tab-size', 'overflow-clip-margin',
                 'font-size', 'line-height', 'font', 'vertical-align',
                 'text-underline-offset', 'text-decoration-thickness', 'text-decoration',
@@ -947,7 +947,7 @@ final class Declarations
         };
     }
 
-    private static function lineWidth(string $value, bool $viewport, bool $outline = false): Length|LengthSum|null
+    private static function lineWidth(string $value, bool $viewport): Length|LengthSum|null
     {
         $value = match ($value) {
             'thin' => '1px',
@@ -955,14 +955,13 @@ final class Declarations
             'thick' => '5px',
             default => $value,
         };
-        if (!$outline) {
-            return Length::parse($value, viewport: $viewport);
-        }
-        if (str_starts_with($value, '-')) {
-            return Length::parse($value, viewport: $viewport, signed: true)?->isZero() ? LengthSum::zero() : null;
+        if (str_starts_with($value, 'calc(')) {
+            return LengthSum::parse($value, $viewport, percentage: false);
         }
 
-        return LengthSum::parse($value, $viewport, percentage: false);
+        $length = Length::parse($value, viewport: $viewport, signed: true);
+
+        return str_starts_with($value, '-') && !$length?->isZero() ? null : $length;
     }
 
     private static function paintParts(string $value, int $limit): array
@@ -1033,9 +1032,8 @@ final class Declarations
                 return [];
             }
             $property = $parts[2];
-            $tokens = $property === 'color' ? self::paintParts($value, count($edges))
-                : preg_split('/\s+/', $value, count($edges) + 1);
-            if (!$tokens || count($tokens) > count($edges)) {
+            $tokens = self::paintParts($value, count($edges));
+            if ($tokens === []) {
                 return [];
             }
             $values = [];
@@ -1043,7 +1041,7 @@ final class Declarations
                 $parsed = match ($property) {
                     'width' => self::lineWidth($token, $viewport),
                     'style' => in_array($token, self::LINE_STYLES, true) ? $token : null,
-                    'color' => Color::parsePaint($token),
+                    'color' => Color::parsePaint(str_replace("\v", ' ', $token)),
                 };
                 if ($parsed === null) {
                     return [];
@@ -1063,7 +1061,7 @@ final class Declarations
             $parsed = match ($name) {
                 'outline-style' => in_array($value, self::OUTLINE_STYLES, true) ? $value : null,
                 'outline-color' => Color::parsePaint($value),
-                'outline-width' => self::lineWidth($value, $viewport, outline: true),
+                'outline-width' => self::lineWidth($value, $viewport),
                 default => null,
             };
 
@@ -1083,13 +1081,12 @@ final class Declarations
         if ($parts === []) {
             return [];
         }
-        $outline = $name === 'outline';
-        $allowed = $outline ? self::OUTLINE_STYLES : self::LINE_STYLES;
+        $allowed = $name === 'outline' ? self::OUTLINE_STYLES : self::LINE_STYLES;
         $width = $style = $color = null;
         foreach ($parts as $part) {
             if ($style === null && in_array($part, $allowed, true)) {
                 $style = $part;
-            } elseif ($width === null && ($length = self::lineWidth($part, $viewport, $outline)) !== null) {
+            } elseif ($width === null && ($length = self::lineWidth($part, $viewport)) !== null) {
                 $width = $length;
             } elseif ($color === null) {
                 $color = Color::parsePaint(str_replace("\v", ' ', $part));
@@ -1102,7 +1099,7 @@ final class Declarations
         }
 
         $components = [
-            'width' => $width ?? self::lineWidth('medium', $viewport, $outline),
+            'width' => $width ?? self::lineWidth('medium', $viewport),
             'style' => $style ?? 'none',
             'color' => $color ?? Color::CURRENT,
         ];

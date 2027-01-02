@@ -47,6 +47,7 @@ final class TextLayout
     private array $pendingMarkers = [];
     private array $pendingHidden = [];
     private array $pendingInline = [];
+    private array $inlineRanges = [];
     private ?InlineContent $inlineContent = null;
     private int $stringDepth = 0;
     private int $stringOrder = 0;
@@ -68,12 +69,22 @@ final class TextLayout
         private readonly int $resumeAfter = 0,
         private readonly bool $openingOnly = false,
         private readonly HeightLimits $heightLimits = new HeightLimits(),
+        private readonly bool $openingGroupOnly = false,
+        private readonly ?Closure $interrupted = null,
     ) {
         $breaker = new LineBreaker($flow->font, $flow->fontSizePx, $flow->lineHeightPx);
         $this->breaker = $breaker->withAlignment($flow->rootAlignment);
         $this->pageName = $flow->firstPageName;
         $this->paper = $this->paperFor($this->pageName, 0);
         $this->sheetIndex = $resumeAfter > 0 ? 1 : 0;
+    }
+
+    public static function checkOpeningRows(Flow $flow): void
+    {
+        $layout = new self($flow, openingGroupOnly: true);
+        foreach ($layout->groups(null) as $rows) {
+            $layout->heightLimits->checkOpeningRows($rows);
+        }
     }
 
     public static function pages(Flow $flow): Generator
@@ -83,11 +94,11 @@ final class TextLayout
         }
     }
 
-    public static function sheets(Flow $flow): Generator
+    public static function sheets(Flow $flow, ?Closure $interrupted = null): Generator
     {
         // A forced break can change which side the next section starts on.
         // Once we yield a page, we can't revise its breaks.
-        $layout = new self($flow);
+        $layout = new self($flow, interrupted: $interrupted);
         $sections = $flow->needsSectionPlan() ? $layout->planSections() : null;
         foreach ($layout->groups($sections) as $rows) {
             $layout->heightLimits->check($rows);
@@ -290,7 +301,7 @@ final class TextLayout
 
             return [$plan, $rows->getReturn() === SectionFailure::PageLimit];
         };
-        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections) as $rows) {
+        foreach (Paginator::groups($this->rows(), $nextPaper, $planFrom, $resume, $coverProgress, $sections, $this->interrupted) as $rows) {
             yield $rows;
             ++$this->sheetIndex;
         }
@@ -305,8 +316,9 @@ final class TextLayout
         bool $openingOnly = false,
     ): array {
         $trial = count($cuts) > 1;
-        $resume = fn (int $cut) => fn (int $moved) => (new self($this->flow, $cut, $openingOnly, $this->heightLimits))
-            ->groups($sections, $trial ? $moved : null);
+        $resume = fn (int $cut) => fn (int $moved) =>
+            (new self($this->flow, $cut, $openingOnly, $this->heightLimits, $this->openingGroupOnly, $this->interrupted))
+                ->groups($sections, $trial ? $moved : null);
         $following = Paginator::followingHeight($this->paperFor(...), $this->pageName, $next);
         $trials = fn (int $bound) => $this->continuations(
             $page, $cuts, $next, $sections, $earliestTop, $following, $resume, $bound,
@@ -340,7 +352,7 @@ final class TextLayout
         }
 
         $first = min($remaining);
-        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits);
+        $probe = new self($this->flow, $first, heightLimits: $this->heightLimits, openingGroupOnly: $this->openingGroupOnly);
         $height = $next->printableHeightPx;
         $capacity = new PageCapacity(PdfWriter::MAX_PAGES - 1, $height, $following, $height);
         if ($minimum >= $bound && count($remaining) === 1) {
@@ -676,9 +688,7 @@ final class TextLayout
     private function paperFor(string $name, int $index): Paper
     {
         $paper = $this->flow->paperFor($name, $index);
-        if (!$this->breaker->fitsCharacter($paper->printableWidthPx) || $paper->printableHeightPx < $this->breaker->lineHeight) {
-            throw new InvalidArgumentException('The page must be at least one character wide and one line high.');
-        }
+        $this->breaker->checkPaper($paper);
 
         return $paper;
     }
@@ -689,10 +699,10 @@ final class TextLayout
         $opening = true;
         $forced = false;
         foreach ($this->contents($this->flow, null, $this->pageName) as $row) {
-            if ($this->openingOnly && $row === PageBreak::Forced) {
-                return;
-            }
             if ($row === PageBreak::Forced) {
+                if ($this->openingOnly) {
+                    return;
+                }
                 $forced = true;
             } elseif ($opening || $forced) {
                 // The next row keeps its top margin after a forced break and starts at the top of the printable area after an automatic break.
@@ -703,6 +713,9 @@ final class TextLayout
                 --$skip;
             } else {
                 yield $row;
+            }
+            if ($this->openingGroupOnly && $row instanceof Row && !$row->continuesHeightLimit) {
+                return;
             }
         }
         // The final string assignment can affect the page header even if no row follows it.
@@ -803,9 +816,10 @@ final class TextLayout
                     $part->language = $language;
                     $this->pendingInline[] = $part;
                     $this->inlineContent ??= new InlineContent();
-                    $this->inlineContent->open($part);
+                    $this->inlineRanges[] = $this->inlineContent->open($part);
                 } else {
-                    if ($this->inlineContent->close()) {
+                    $this->inlineContent->close(array_pop($this->inlineRanges));
+                    if ($this->inlineRanges === []) {
                         $this->inlineContent = null;
                     }
                     if ($this->pendingInline !== []) {
@@ -1007,7 +1021,7 @@ final class TextLayout
             if ($row === PageBreak::Forced) {
                 if ($last !== null) {
                     if ($block->height !== null) {
-                        throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                        throw new InvalidArgumentException(HeightLimits::FIXED);
                     }
                     if ($this->spanningMinimums !== null && $block->minimumHeight > 0) {
                         $this->spanningMinimums[] = [$first, $minimumBottom - $last->bottom];
@@ -1019,6 +1033,9 @@ final class TextLayout
                     }
                     // The block's bottom border belongs on its last row, even across a forced break.
                     $beforeBreak = $last->bottom;
+                    if ($this->openingGroupOnly && $maximum !== null) {
+                        $last->continuesHeightLimit = true;
+                    }
                     yield $last;
                     $last = null;
                 }
@@ -1054,13 +1071,17 @@ final class TextLayout
                 if ($block->height !== null) {
                     $row->canBreakBefore = false;
                 }
+                // A height error for the whole block may appear only on the last row.
+                if ($this->openingGroupOnly && ($block->height !== null || $maximum !== null)) {
+                    $last->continuesHeightLimit = true;
+                }
                 if ($block->breakInside === PageBreak::Avoid) {
                     ++$row->avoidInsideDepth;
                 }
                 yield $last;
             }
             if ($block->height !== null && $row->bottom > $minimumBottom) {
-                $row->error ??= "The content exceeds the block's fixed height.";
+                $row->error ??= HeightLimits::FIXED;
             }
             $last = $row;
         }
@@ -1076,9 +1097,9 @@ final class TextLayout
             $this->applyMargins(leading: false);
             if ($block->height !== null && $this->cursor > $minimumBottom) {
                 if ($last === null) {
-                    throw new InvalidArgumentException("The content exceeds the block's fixed height.");
+                    throw new InvalidArgumentException(HeightLimits::FIXED);
                 }
-                $last->error ??= "The content exceeds the block's fixed height.";
+                $last->error ??= HeightLimits::FIXED;
             }
         }
 

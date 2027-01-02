@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PocketArc\Galley\Css\Declarations;
 use PocketArc\Galley\Css\Length;
+use PocketArc\Galley\Css\LengthSum;
+use PocketArc\Galley\Font;
 use PocketArc\Galley\Pdf;
 
 final class LogicalBorderTest extends PaginationTestCase
@@ -22,6 +24,9 @@ final class LogicalBorderTest extends PaginationTestCase
         foreach (['block' => ['top', 'bottom'], 'inline' => ['left', 'right']] as $axis => [$start, $end]) {
             $expected = [
                 'start-width:10px' => ['border-'.$start.'-width' => 10],
+                'start-width:calc(10px + 0.5em)' => ['border-'.$start.'-width' => 18],
+                'end-width:calc(10px - 0.5em)' => ['border-'.$end.'-width' => 2],
+                'width:medium calc(10px + 0.5em)' => ['border-'.$start.'-width' => 3, 'border-'.$end.'-width' => 18],
                 'start-width:thin' => ['border-'.$start.'-width' => 1],
                 'start-width:thick' => ['border-'.$start.'-width' => 5],
                 'end-width:0' => ['border-'.$end.'-width' => 0],
@@ -42,7 +47,11 @@ final class LogicalBorderTest extends PaginationTestCase
                     if (str_ends_with($test, '-valid') && isset($expected[$key])) {
                         $actual = [];
                         foreach (Declarations::parse($css) as [$side, $parsed]) {
-                            $actual[$side] = $parsed instanceof Length ? $parsed->resolve() : $parsed;
+                            $actual[$side] = match (true) {
+                                $parsed instanceof Length => $parsed->resolve(),
+                                $parsed instanceof LengthSum => $parsed->fontPixels(16, Font::Courier, 20, null),
+                                default => $parsed,
+                            };
                         }
                         self::assertSame($expected[$key], $actual, $css);
                         ++$accepted;
@@ -62,7 +71,7 @@ final class LogicalBorderTest extends PaginationTestCase
                 }
             }
         }
-        self::assertSame([24, 26, 22], [$accepted, $rejected, $unsupported]);
+        self::assertSame([30, 26, 16], [$accepted, $rejected, $unsupported]);
     }
 
     #[TestWith(['border-inline-style:solid; border-inline-width:4px 1px', 'border-width:0 1px 0 4px'])]

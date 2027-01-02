@@ -2402,6 +2402,8 @@ Use `@page` to draw a border on every matching sheet. A border on `body` follows
 
 Page borders accept [physical](/reference/html/#block-borders) and [logical](/reference/html/#logical-border-widths-styles-and-colors) properties, including separate widths, styles and colors for each side. Galley rejects percentages and viewport units for page border widths. The default color is `currentColor`, which uses the [page's text color](/reference/html/#margin-boxes).
 
+In [calculated border widths](#calculated-border-widths), `em` uses the page font size on each sheet. For example, `border: calc(.25em - 1px) solid maroon` gives a 3-pixel border with a 16-pixel page font. If `@page :left` sets the font size to 24 pixels, the border grows to 5 pixels on left pages. With the same sheet size, margins and padding, that leaves 4 fewer pixels of printable width and height.
+
 With the default paper, a width alone draws nothing. Use `border-style: solid` for a 3-pixel line or specify the width in `border`. A [Paper with border widths](/reference/php/#css-overrides) supplies its own defaults. Setting `border-style: none` removes all four borders and frees the space they occupied.
 
 `@page :first { border: unset }` removes the borders on the first sheet even when PHP supplies positive border widths. On that sheet, a later `border-style: solid` in the same rule draws four 3-pixel borders in the page's text color. Use `border-style: unset` alone to hide the borders and keep the specified widths and colors for a later style change.
@@ -2948,6 +2950,8 @@ For a line without text, set `content: ""` on `@top-center`. If it's the only bo
 
 Margin boxes accept the same physical and logical properties and width units as [page borders](/reference/html/#page-borders). Font units use the margin box's font. A box starts with no visible border, even on a sheet with a page border. If you specify only `border-style: solid`, Galley draws a 3-pixel border in the box's text color.
 
+The same rules apply to [calculated border widths](#calculated-border-widths). In `border-block-end: double calc(.5ch) green`, the width is half the advance of the digit zero in the margin box's font. With 20-pixel Courier, the border takes up 6 pixels even if the page uses a different font.
+
 Both `solid` and `double` take up the specified width, even with a transparent color. The styles `none` and `hidden` free that space. The border and [padding](/reference/html/#margin-box-padding) must fit alongside the text. The page margins and body dimensions stay the same.
 
 ### Margin box outlines
@@ -3408,7 +3412,7 @@ On `html` and any other [block](#block-layout), you can set the width, style and
 | `border` | A width, style or color, or any combination of the three in any order | Sets all four sides and resets omitted values to their defaults. |
 | `border-top`, `border-right`, `border-bottom`, `border-left` | The same values as `border` | Sets one side and resets omitted values on that side alone. |
 
-A width can be a [length](/reference/html/#lengths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). Galley rejects percentages, negative widths and styles such as `dashed` and `dotted`.
+A width can be a [length](/reference/html/#lengths), a [calculation with lengths](#calculated-border-widths), `thin` (1 pixel), `medium` (3 pixels, the default) or `thick` (5 pixels). When you specify a length directly, Galley accepts `+2px`, `-0` and `-0px` but rejects negative lengths such as `-1px`. Galley rejects percentages and styles such as `dashed` and `dotted`.
 
 ```html
 <p style="border-bottom: 2px solid navy">Total</p>
@@ -3434,6 +3438,20 @@ On `body`, all three clip values leave the background covering the area inside t
 A `solid` or `double` border with the color `transparent` keeps its full width. For example, `border: 4px solid transparent` leaves 4 pixels on all four sides. Changing the style to `none` or `hidden` releases that space. The same rules apply to [page borders](/reference/html/#page-borders).
 
 If adjacent borders have different colors, they meet along the diagonal from the outer corner to the inner corner. For example, `border: 4px solid navy; border-color: navy teal; border-left-color: red` gives the block navy top and bottom borders, a teal right border and a red left border. All four borders stay 4 pixels wide.
+
+#### Calculated border widths
+
+Physical and [logical](#logical-border-widths-styles-and-colors) border widths on blocks, [pages](#page-borders) and [margin boxes](#margin-box-borders) accept [`calc()`](#calculations-for-text) with up to 32 operands. Each term must be a length. You can multiply by a number or divide by a nonzero number. Use `0px` for a zero term. Galley rejects percentages even inside `calc()`.
+
+The units `em`, `ch` and `lh` use the font size, advance of the digit zero and line height of the block, page or margin box where you set the border. Root-relative units such as `rem` use the root font. Only block borders accept [viewport units](#viewport-units). These use the first sheet's printable area throughout the document.
+
+Each term and the final sum must resolve to whole CSS pixels from −19,200 through 19,200. Galley checks absolute terms, including completed products and quotients, as it parses each declaration. For example, `calc(.5px * 2)` gives one pixel. Galley rejects `calc(1px / 2)` even if the border style is `none` or a later declaration replaces the width.
+
+After the cascade, Galley resolves relative terms and checks the final sum only for edges with a style of `solid` or `double`, even if the color is `transparent`. With `none` or `hidden`, the edge takes up no space and Galley skips those checks.
+
+A negative result within the allowed range becomes zero. With a 20-pixel font and `border-inline-style: solid`, `border-inline-width: calc(.5em + 2px) calc(8px - .5em)` gives a 12-pixel left border and a zero-width right border.
+
+A top or bottom border can give an otherwise empty block its own [named page](#named-pages). For example, `border-top: solid calc(10vw - 10px)` takes up no space on a cover with 100 pixels of printable width. If skipping the cover makes a sheet with 120 pixels of printable width come first, the same border needs 2 pixels and the cover becomes necessary again. Galley throws an `InvalidArgumentException` in this case. Use a fixed or font-relative width to avoid the cycle.
 
 #### Logical border widths, styles and colors
 

@@ -7,10 +7,7 @@ namespace PocketArc\Galley;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
 use PocketArc\Galley\Css\ListSymbol;
-use PocketArc\Galley\Html\ElementStrings;
 use PocketArc\Galley\Html\Flow;
-use PocketArc\Galley\Html\HiddenStrings;
-use PocketArc\Galley\Layout\BlockStrings;
 use PocketArc\Galley\Layout\BorderSide;
 use PocketArc\Galley\Layout\Bullet;
 use PocketArc\Galley\Layout\Clip;
@@ -117,9 +114,8 @@ final class PdfWriter
             }
             $content = [];
             $paragraphMcids = [];
-            $firstLine = true;
             $outlines = [];
-            foreach ($page as $item) {
+            foreach ($strings->collect($pageIndex, $page) as $item) {
                 if ($item instanceof Rectangle || $item instanceof BorderSide) {
                     $stream .= self::drawShape($item, $paper);
                 } elseif ($item instanceof Outline) {
@@ -127,14 +123,6 @@ final class PdfWriter
                 } elseif ($item instanceof Bullet) {
                     // The item body carries the PDF's list structure because bullets are decorative.
                     $stream .= self::clipped(self::drawBullet($item, $paper), $item->clip, $paper);
-                } elseif ($item instanceof BlockStrings) {
-                    $strings->collectBlock($pageIndex, $firstLine, $item);
-                } elseif ($item instanceof ElementStrings) {
-                    $strings->collectInline($pageIndex, $firstLine, $item);
-                } elseif ($item instanceof HiddenStrings) {
-                    if ($strings->collectHidden($pageIndex, $firstLine, $item)) {
-                        $firstLine = false;
-                    }
                 } elseif ($item instanceof HorizontalRule) {
                     // The rule's ID must follow the PDF reading order even though we paint the rule
                     // with the other block borders.
@@ -146,8 +134,6 @@ final class PdfWriter
                     }
                     $stream .= "EMC\n";
                 } else {
-                    $strings->append($item);
-                    $firstLine = false;
                     // Each marker needs a separate PDF label even when the item's first line is part of a heading.
                     foreach ($item->markers as $marker) {
                         $content[] = [$marker];
@@ -308,6 +294,14 @@ final class PdfWriter
             .' /MarkInfo << /Marked true >> /StructTreeRoot 4 0 R >>';
 
         return [self::serialize($objects, $infoId), $papers];
+    }
+
+    public static function openingCounters(array $rules): array
+    {
+        $counters = [];
+        self::applyPageCounters($counters, $rules);
+
+        return $counters;
     }
 
     private static function applyPageCounters(array &$counters, array $rules): void

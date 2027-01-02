@@ -137,6 +137,17 @@ final class MarginBoxBorderTest extends PaginationTestCase
         ], $this->items($html));
     }
 
+    public function testCalculatedLogicalBordersUseTheLabelFont(): void
+    {
+        $html = '<style>html {font-size:24px} @page {margin:60px; font-size:12px;'
+            .' @top-center {content:"X"; font:20px/24px Courier; border:solid calc(.5ch);'
+            .' border-block-width:calc(.5em - 12px) calc(1rem / 3); border-inline-end-width:calc(1lh / 6)}}'
+            .'@page :left {@top-center {font-size:30px}}</style>X';
+        $flow = Flow::read($html, new Paper());
+        self::assertSame([0, 4, 8, 6], $flow->marginsFor('', 0)['boxes']['top-center']['border-width']);
+        self::assertSame([3, 4, 8, 9], $flow->marginsFor('', 1)['boxes']['top-center']['border-width']);
+    }
+
     public function testBoxBordersDoNotAffectPageBordersOrRequireSectionPlanning(): void
     {
         $html = '<style>@page {margin:40px; border:4px solid green; @top-left {content:"A"; border:solid}}'

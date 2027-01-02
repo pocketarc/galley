@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
+use Dom\Element;
 use Dom\HTMLDocument;
+use Generator;
 use InvalidArgumentException;
+use PocketArc\Galley\Css\PseudoElement;
+use PocketArc\Galley\Css\Stylesheet;
 
 final class Markup
 {
@@ -38,6 +42,28 @@ final class Markup
             (?| "([^"]*)" | '([^']*)' | ([^ \t\n\f\r"'`=<>]+) )
         )?~Ax
         REGEX;
+
+    public static function nodes(HTMLDocument|Element|PseudoElement $parent, Stylesheet $styles): iterable
+    {
+        if ($parent instanceof PseudoElement) {
+            return [$parent->text];
+        }
+
+        $sides = $parent instanceof Element ? $styles->pseudoElements($parent) : [];
+
+        return $sides === [] ? $parent->childNodes : self::withGeneratedText($parent, $sides);
+    }
+
+    private static function withGeneratedText(Element $element, array $sides): Generator
+    {
+        if (isset($sides['before'])) {
+            yield PseudoElement::expand($element, $sides['before'], $sides['before::marker'] ?? []);
+        }
+        yield from $element->childNodes;
+        if (isset($sides['after'])) {
+            yield PseudoElement::expand($element, $sides['after'], $sides['after::marker'] ?? []);
+        }
+    }
 
     public static function isContentBlock(string $tag): bool
     {

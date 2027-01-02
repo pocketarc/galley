@@ -288,6 +288,8 @@ On blocks and in `@page`, use `border-top`, `border-right`, `border-bottom` or `
 
 With `border-width: 1px 2px 3px`, the top border is 1 pixel wide, the left and right borders are 2 pixels wide and the bottom border is 3 pixels wide. To set the left border width separately, add a fourth value.
 
+With `border: calc(.2em + 2px) solid navy` and a font size of 20 pixels, Galley draws a 6-pixel border. Galley uses the font size of the block, page or margin box where you set the border. If the calculated width is negative, Galley sets it to zero.
+
 Use `border-style: solid none` to draw only the top and bottom borders. To hide just the left border, set `border-left-style: none`. Borders with a style of `none` or `hidden` take up no space. You can also set these styles in `@page`.
 
 By default, solid borders are `3px` wide and match the text color. With `border-color: navy teal`, the top and bottom borders are navy and the left and right borders are teal. Use `border-left-color: red` to change only the color of the left border. You can also set border colors in `@page`.
@@ -705,7 +707,7 @@ Proof compares the number of selected pages, their dimensions and their pixels a
 
 Save local tests in `proof/fixtures/` with filenames that end in `-print.html`. Link each test to exactly one local HTML reference file. Use `<link rel="match" href="...">` if the output must match the reference or `<link rel="mismatch" href="...">` if it must differ.
 
-For 115 of its 273 visual comparisons, Galley uses unmodified test and reference files from the Web Platform Tests (WPT).
+Galley uses unmodified test and reference files from Web Platform Tests (WPT) for 115 of its 274 visual comparisons.
 
 | WPT group | Tests |
 | --- | ---: |
@@ -786,7 +788,7 @@ The PHPUnit tests check how Galley parses heading selectors in all 28 [WPT examp
 
 PHPUnit checks 29 parsing examples and 25 computed values for `overflow-clip-margin` from the [WPT overflow tests](https://github.com/web-platform-tests/wpt/tree/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-overflow/parsing). Galley accepts all 48 valid cases, including 14 calculations, and rejects all six invalid cases.
 
-Proof runs 273 comparisons with 115 WPT pairs, seven WPT inputs with local references, and 151 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
+Proof runs 274 comparisons using 115 WPT pairs, seven WPT inputs with local references and 152 local pairs. The WPT files and the [upstream license](proof/wpt/LICENSE.md) are in `proof/wpt/`.
 
 PHPUnit uses the unmodified inputs from [case 001](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-001-print.html) and [case 002](https://github.com/web-platform-tests/wpt/blob/d581171fe9abf74946bfce26e7ca9320bbd99040/css/css-page/margin-boxes/dimensions-002-print.html) to check that the borders and text are in the expected positions along each page edge. Both reference files use Flexbox.
 

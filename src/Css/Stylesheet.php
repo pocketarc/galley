@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
-use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use InvalidArgumentException;
 use PocketArc\Galley\Font;
-use PocketArc\Galley\Html\BlockHeight;
 use PocketArc\Galley\Html\ListHints;
 use PocketArc\Galley\Html\ListMarker;
 use PocketArc\Galley\Html\Markup;
@@ -43,18 +41,16 @@ final class Stylesheet
 
     private const array BLOCK_DISPLAYS = ['block', 'flow-root'];
     private const array LIST_DISPLAYS = ['list-item', 'flow-root list-item'];
-    private const array HEIGHT_PROPERTIES = [
-        'height', 'min-height', 'max-height', 'box-sizing', 'padding-top', 'padding-bottom',
-        'border-top-width', 'border-bottom-width', 'border-top-style', 'border-bottom-style',
-    ];
 
     public readonly Font $font;
     public readonly int $fontSizePx;
     public readonly int $lineHeightPx;
     public readonly string $rootColor;
+    public readonly bool $mayHavePageBorder;
     public private(set) bool $needsPageNumbers = false;
     public private(set) array $stringNames = [];
-    private readonly ComputedFont $rootFont;
+    private ?array $bodyStringCounts = null;
+    public readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthSum|string $rootUnderlineOffset;
     private readonly TextAlignment $rootDefaults;
@@ -71,7 +67,6 @@ final class Stylesheet
     private bool $needsDocumentOrder = false;
     private array $blockProperties = [];
     private int $quoteDepth = 0;
-    private readonly bool $mayHavePageBorder;
 
     public function __construct(
         private readonly HTMLDocument $document,
@@ -129,6 +124,11 @@ final class Stylesheet
 
     public function paperFor(string $name, int $index): Paper
     {
+        return $this->pageGeometry($name, $index)->paper;
+    }
+
+    public function pageGeometry(string $name, int $index): PageGeometry
+    {
         [$key, $variant, $rules, $font] = $this->pageStyle($name, $index);
         $orientation = $rules['page-orientation'][1] ?? $this->defaults->orientation;
         $variant .= ':'.$orientation->value;
@@ -176,13 +176,12 @@ final class Stylesheet
         string $prefix = '',
         ?Paper $viewport = null,
     ): ?array {
-        $length = $rules[$prefix.'outline-width'][1] ?? null;
-        $width = $length?->computed($font, $this->rootFont, $viewport) ?? Declarations::MEDIUM_LINE_WIDTH_PX;
+        $width = $this->lineWidth($font, $rules[$prefix.'outline-width'][1] ?? null, $viewport);
         $offset = $rules[$prefix.'outline-offset'][1] ?? null;
         // The inset depends on the final outline width, which a later shorthand or a more specific declaration can change.
         $distance = $offset === 'inset' ? -$width : ($offset?->computed($font, $this->rootFont, $viewport) ?? 0);
         $style = $rules[$prefix.'outline-style'][1] ?? 'none';
-        if ($style === 'none' || $width <= 0) {
+        if ($style === 'none' || $width === 0) {
             return null;
         }
         $color = Color::resolve($rules[$prefix.'outline-color'][1] ?? null, $current);
@@ -417,7 +416,7 @@ final class Stylesheet
             $named = $named || $byName;
             $firstOnly = $firstOnly || $firstCount > 0;
             $bySide = $bySide || $sideCount > 0;
-            $usesFont = $usesFont || ($value instanceof Length && $value->usesPageFont())
+            $usesFont = $usesFont || (($value instanceof Length || $value instanceof LengthSum) && $value->usesPageFont())
                 || ($property === 'size' && is_array($value) && ($value[0]->usesPageFont() || $value[1]->usesPageFont()));
         }
 
@@ -487,8 +486,7 @@ final class Stylesheet
                 $boxes[$box]['border-style'][] = $style;
                 $boxes[$box]['border-color'][] = Color::resolve($rules[$prefix.Declarations::BORDER_COLORS[$i]][1] ?? null, $color);
                 $boxes[$box]['border-width'][] = self::reservesBorderWidth($style)
-                    ? ($this->pixels($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
-                        ?? Declarations::MEDIUM_LINE_WIDTH_PX)
+                    ? $this->lineWidth($boxFont, $rules[$prefix.Declarations::BORDER_WIDTHS[$i]][1] ?? null)
                     : 0;
             }
             foreach ($spacing as $property => $inherited) {
@@ -568,7 +566,17 @@ final class Stylesheet
         return $length === null ? null : $font->pixels($length, $this->rootFont, $percentOf);
     }
 
-    private static function reservesBorderWidth(?string $style): bool
+    public function lineWidth(ComputedFont $font, Length|LengthSum|null $width, ?Paper $viewport = null): int
+    {
+        return match (true) {
+            $width instanceof LengthSum => max(0, $width->computed($font, $this->rootFont, $viewport)),
+            $width instanceof Length && $width->isZero() => 0,
+            $width instanceof Length => $font->pixels($width, $this->rootFont, viewport: $viewport),
+            default => Declarations::MEDIUM_LINE_WIDTH_PX,
+        };
+    }
+
+    public static function reservesBorderWidth(?string $style): bool
     {
         return $style === 'solid' || $style === 'double';
     }
@@ -585,14 +593,14 @@ final class Stylesheet
             if (!self::reservesBorderWidth($page[Declarations::BORDER_STYLES[$index]] ?? $defaultStyle)) {
                 $widths[$index] = 0;
             } elseif (isset($page[$name])) {
-                $widths[$index] = $this->pixels($font, $page[$name]);
+                $widths[$index] = $this->lineWidth($font, $page[$name]);
             }
         }
 
         return $widths;
     }
 
-    private function resolvePaper(array $rules, ComputedFont $font, PageOrientation $orientation): Paper
+    private function resolvePaper(array $rules, ComputedFont $font, PageOrientation $orientation): PageGeometry
     {
         $page = array_map(static fn (array $entry) => $entry[1], $rules);
         $defaults = $this->defaults;
@@ -614,16 +622,18 @@ final class Stylesheet
         $paddingBottom = $this->pixels($font, $page['padding-bottom'] ?? null, $height) ?? $defaults->paddingBottomPx;
         $paddingLeft = $this->pixels($font, $page['padding-left'] ?? null, $width) ?? $defaults->paddingLeftPx;
         [$borderTop, $borderRight, $borderBottom, $borderLeft] = $this->pageBorderWidths($page, $font);
-        [$width, $left, $right] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
-            $borderLeft + $paddingLeft + $paddingRight + $borderRight);
-        [$height, $top, $bottom] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
-            $borderTop + $paddingTop + $paddingBottom + $borderBottom);
+        [$width, $left, $right, $widthChange] = $this->pageAxis($font, $page, 'width', $width, $left, $right,
+            $paddingLeft + $paddingRight, $borderLeft + $borderRight);
+        [$height, $top, $bottom, $heightChange] = $this->pageAxis($font, $page, 'height', $height, $top, $bottom,
+            $paddingTop + $paddingBottom, $borderTop + $borderBottom);
 
-        return new Paper($width, $height, 0, $top, $right, $bottom, $left,
+        $paper = new Paper($width, $height, 0, $top, $right, $bottom, $left,
             paddingTopPx: $paddingTop, paddingRightPx: $paddingRight,
             paddingBottomPx: $paddingBottom, paddingLeftPx: $paddingLeft,
             borderTopPx: $borderTop, borderRightPx: $borderRight, borderBottomPx: $borderBottom, borderLeftPx: $borderLeft,
             orientation: $orientation);
+
+        return new PageGeometry($paper, $widthChange, $heightChange);
     }
 
     private function pageMargin(ComputedFont $font, array $page, string $edge, int $size, int $default): ?int
@@ -632,21 +642,31 @@ final class Stylesheet
     }
 
     private function pageAxis(
-        ComputedFont $font, array $page, string $axis, int $size, ?int $start, ?int $end, int $paddingAndBorders,
+        ComputedFont $font, array $page, string $axis, int $size, ?int $start, ?int $end, int $padding, int $borders,
     ): array {
         $margins = ($start ?? 0) + ($end ?? 0);
         // Percentage margins remain relative to the original sheet size when a size limit applies.
-        $outside = $margins + (($page['box-sizing'] ?? 'content-box') === 'border-box' ? 0 : $paddingAndBorders);
-        $length = $this->pixels($font, $page[$axis] ?? null, $size) ?? $size - $outside;
+        $borderBox = ($page['box-sizing'] ?? 'content-box') === 'border-box';
+        $outside = $margins + ($borderBox ? 0 : $padding + $borders);
+        $length = $this->pixels($font, $page[$axis] ?? null, $size);
         $maximum = $this->pixels($font, $page['max-'.$axis] ?? null, $size);
         $minimum = $this->pixels($font, $page['min-'.$axis] ?? null, $size);
-        if ($maximum !== null) {
-            $length = min($length, $maximum);
-        }
+        $constrain = static function (int $available) use ($length, $minimum, $maximum): int {
+            $extent = $length ?? $available;
+            if ($maximum !== null) {
+                $extent = min($extent, $maximum);
+            }
 
-        $required = $outside + ($minimum === null ? $length : max($length, $minimum));
+            return $minimum === null ? $extent : max($extent, $minimum);
+        };
+        $used = $constrain($size - $outside);
+        $change = $borderBox
+            ? static fn (int $other) => $borders - $other
+            : static fn (int $other) => $constrain($size - $outside + $borders - $other) - $used;
+
+        $required = $outside + $used;
         if ($start !== null && $end !== null) {
-            return [$required, $start, $end];
+            return [$required, $start, $end, $change];
         }
 
         $free = max(0, $size - $required);
@@ -660,13 +680,45 @@ final class Stylesheet
             $free = intdiv($free, 2);
         }
 
-        return [max($required, $size), $start ?? $free, $end ?? $free];
+        return [max($required, $size), $start ?? $free, $end ?? $free, $change];
     }
 
     public function pageName(Element|PseudoElement $element): ?string
     {
         return $element instanceof PseudoElement ? ($element->style['page'][1] ?? null)
             : ($this->styles[$element]['page'][1] ?? null);
+    }
+
+    public function bodyStringCounts(): array
+    {
+        if ($this->bodyStringCounts === null) {
+            $this->bodyStringCounts = [];
+            if ($this->document->body !== null) {
+                $this->countBodyStrings($this->document->body);
+            }
+        }
+
+        return $this->bodyStringCounts;
+    }
+
+    private function countBodyStrings(Element $element): void
+    {
+        $hidden = $this->hidesSubtree($element);
+        $assignments = $this->stringSet($element);
+        if ($assignments !== [] && (!$hidden || $this->display($element) === 'none')
+            && array_all($assignments, static fn (array $set) => $set[1]->hasRequiredAttributes($element))) {
+            foreach ($assignments as [$name]) {
+                if (isset($this->stringNames[$name])) {
+                    $this->bodyStringCounts[$name] = ($this->bodyStringCounts[$name] ?? 0) + 1;
+                }
+            }
+        }
+        if ($hidden) {
+            return;
+        }
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $this->countBodyStrings($child);
+        }
     }
 
     public function stringSet(Element $element): array
@@ -701,8 +753,12 @@ final class Stylesheet
         return !($this->styles[$element]['text-wrap-mode'][1] ?? $inheritedNoWrap);
     }
 
-    private function elementStyle(Element $element): array
+    public function elementStyle(Element|PseudoElement $element): array
     {
+        if ($element instanceof PseudoElement) {
+            return $element->style;
+        }
+
         return ($this->styles[$element] ?? []) + match ($element->localName) {
             'hr' => [
                 'color' => [[], '808080'],
@@ -737,87 +793,15 @@ final class Stylesheet
 
     public function hasVerticalMargin(Element|PseudoElement $element): bool
     {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        $style = $this->elementStyle($element);
 
         return (isset($style['margin-top'][1]) && !$style['margin-top'][1]->isZero())
             || (isset($style['margin-bottom'][1]) && !$style['margin-bottom'][1]->isZero());
     }
 
-    public function firstPageContext(Element $element, ?Closure $parent, ?ComputedFont $inherited = null): array
+    public function firstPageHeight(string $name): FirstPageHeight
     {
-        $style = $this->elementStyle($element);
-        $font = $inherited?->child($style, $this->rootFont) ?? $this->rootFont;
-        if (!$this->isBlock($element)) {
-            return [$parent, $font];
-        }
-        $height = $style['height'][1] ?? null;
-        if ($height === null || ($height->isPercentage() && $parent === null)) {
-            return [null, $font];
-        }
-        $minimum = $style['min-height'][1] ?? null;
-        $maximum = $style['max-height'][1] ?? null;
-        $zeroLimit = $maximum?->isZero() && (!$maximum->isPercentage() || $parent !== null);
-        if (($height->isZero() || $zeroLimit) && ($minimum === null || $minimum->isZero())) {
-            return [static fn (string $name) => 0, $font];
-        }
-        if (!$height->isPercentage() && !$minimum?->isPercentage() && !$maximum?->isPercentage()) {
-            $parent = null;
-        }
-        $style = array_intersect_key($style, array_flip(self::HEIGHT_PROPERTIES));
-        $viewport = array_any($style, static fn (array $pair) => $pair[1] instanceof Length && $pair[1]->usesViewport());
-
-        // An empty block can name the first page only if it generates a row.
-        // Its height may depend on the candidate page's dimensions.
-        $resolve = function (string $name) use ($element, $style, $font, $parent, $viewport): int {
-            static $page = null, $content = 0;
-            if ($page !== $name) {
-                $paper = $viewport ? $this->paperFor($name, 0) : $this->defaults;
-                $values = $this->computedProperties($element, $style, $paper, Color::BLACK, new TextAlignment($font));
-                $basis = $parent === null ? null : $parent($name);
-                $content = new BlockHeight($values, $basis)->height ?? 0;
-                $page = $name;
-            }
-
-            return $content;
-        };
-
-        return [$resolve, $font];
-    }
-
-    public function reservesSpace(
-        Element|PseudoElement $element, bool $childMargins = false, ?Closure $parentHeight = null, string $pageName = '',
-    ): bool {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
-        if ($childMargins && self::isFlowRoot($style['display'][1] ?? null)) {
-            return true;
-        }
-        if (isset($style['marker']) && ($style['list-style-position'][1] === 'outside' || $this->hasInsideMarker($element))) {
-            return true;
-        }
-        $percentage = false;
-        $maximum = $style['max-height'][1] ?? null;
-        if ($maximum?->isPercentage() && $parentHeight === null) {
-            $maximum = null;
-        }
-        foreach (['height', 'min-height', 'padding-top', 'padding-bottom'] as $name) {
-            $length = $style[$name][1] ?? null;
-            if ($length === null || $length->isZero() || ($name === 'height' && $maximum?->isZero())) {
-                continue;
-            }
-            if (!$length->isPercentage() && !($name === 'height' && $maximum?->isPercentage())) {
-                return true;
-            }
-            $percentage = true;
-        }
-
-        foreach (['top', 'bottom'] as $side) {
-            $width = $style['border-'.$side.'-width'][1] ?? null;
-            if (self::reservesBorderWidth($style['border-'.$side.'-style'][1] ?? null) && !$width?->isZero()) {
-                return true;
-            }
-        }
-
-        return $percentage && $parentHeight !== null && $parentHeight($pageName) > 0;
+        return new FirstPageHeight($this->paperFor($name, 0)->printableHeightPx, $this->mayHavePageBorder);
     }
 
     public function properties(
@@ -826,7 +810,7 @@ final class Stylesheet
         string $parentColor = Color::BLACK,
         ?TextAlignment $parent = null,
     ): array {
-        $style = $element instanceof PseudoElement ? $element->style : $this->elementStyle($element);
+        $style = $this->elementStyle($element);
 
         return $this->computedProperties($element, $style, $paper, $parentColor, $parent ?? $this->rootDefaults);
     }
@@ -844,7 +828,7 @@ final class Stylesheet
             $width = Declarations::BORDER_WIDTHS[$index];
             if (self::reservesBorderWidth($style[$name][1] ?? null)) {
                 $hasBorder = true;
-                $style[$width] ??= [[], Declarations::MEDIUM_LINE_WIDTH_PX];
+                $style[$width] = [[], $this->lineWidth($font, $style[$width][1] ?? null, $paper)];
             } elseif (isset($style[$width])) {
                 unset($style[$width]);
             }

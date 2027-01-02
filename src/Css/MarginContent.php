@@ -57,6 +57,20 @@ final readonly class MarginContent
         return new self($parts, $names);
     }
 
+    public function needsPagination(?RunningStrings $strings = null): bool
+    {
+        foreach ($this->parts as $part) {
+            if ($part instanceof CounterReference && $part->name === 'pages') {
+                return true;
+            }
+            if (is_array($part) && !$strings?->known($part['string'], $part['position'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function pageStyles(): iterable
     {
         foreach ($this->parts as $part) {
@@ -70,37 +84,59 @@ final readonly class MarginContent
     {
         $text = '';
         $space = false;
-        foreach ($this->fragments($counters, $strings) as $fragment) {
+        foreach ($this->fragments($counters, $strings, false) as $fragment) {
             if ($fragment === '') {
                 continue;
             }
-            $join = $space || $fragment[0] === ' ';
-            $space = str_ends_with($fragment, ' ');
-            $fragment = trim($fragment, ' ');
-            if ($fragment === '') {
-                continue;
-            }
-            $fragment = str_replace("\u{00a0}", ' ', $fragment);
-            $join = $join && $text !== '';
-            if (strlen($fragment) + ($join ? 1 : 0) > $limit - strlen($text)) {
+            $part = self::split($fragment, $limit - strlen($text));
+            if ($part === null) {
                 return null;
             }
-            if ($join) {
-                $text .= ' ';
+            [$leading, $value, $trailing] = $part;
+            $join = $space || $leading;
+            $space = $trailing;
+            if ($value !== '') {
+                if ($join && $text !== '') {
+                    if (strlen($value) === $limit - strlen($text)) {
+                        return null;
+                    }
+                    $text .= ' ';
+                }
+                $text .= $value;
             }
-            $text .= $fragment;
         }
 
         return $text;
     }
 
-    private function fragments(array $counters, ?RunningStrings $strings): iterable
+    public static function split(string $fragment, int $limit): ?array
+    {
+        $start = strspn($fragment, ' ');
+        $end = strlen($fragment);
+        while ($end > $start && $fragment[$end - 1] === ' ') {
+            --$end;
+        }
+        if (intdiv($end - $start + 1, strlen("\u{00a0}")) > $limit) {
+            return null;
+        }
+        $text = str_replace("\u{00a0}", ' ', substr($fragment, $start, $end - $start));
+
+        return strlen($text) > $limit ? null : [$start > 0, $text, str_ends_with($fragment, ' ')];
+    }
+
+    public function fragments(array $counters, ?RunningStrings $strings, bool $deferred): iterable
     {
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 yield $part;
             } elseif (is_array($part)) {
-                yield from $strings?->fragments($part['string'], $part['position']) ?? [];
+                if ($strings !== null) {
+                    yield from $strings->fragments($part['string'], $part['position']);
+                } elseif ($deferred && $part['position'] !== 'first-except') {
+                    yield $part;
+                }
+            } elseif ($deferred && !isset($counters[$part->name])) {
+                yield $part;
             } else {
                 yield $part->format($counters);
             }

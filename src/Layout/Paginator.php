@@ -13,7 +13,7 @@ use PocketArc\Galley\Paper;
 
 final class Paginator
 {
-    private const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
+    public const string NO_FIT = 'The block, including its borders, does not fit in the printable area.';
     private const string WIDTH_CHANGE = 'The printable width cannot change at an automatic page break '
         .'after the second sheet. Force a page break or change the page name.';
 
@@ -24,6 +24,7 @@ final class Paginator
         ?Closure $resume,
         ?int $coverProgress,
         ?SectionPlan $sections,
+        ?Closure $interrupted = null,
     ): Generator {
         if ($coverProgress !== null && $sections?->hasCoverMinimum && ($failure = $sections->failure()) !== null) {
             throw self::sectionError($rows->current()->error ?? $failure);
@@ -37,7 +38,7 @@ final class Paginator
         $added = 0;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
-                $page = self::validated($page);
+                $page = self::validated($page, $interrupted);
                 if (($failure = $sections?->failureForEnd($side)) !== null) {
                     throw self::sectionError($failure);
                 }
@@ -64,7 +65,14 @@ final class Paginator
             if (!$row->retryOnNextPage && $required - $top <= $height) {
                 $added = $extended;
                 $page[] = $row;
-                $rows->next();
+                try {
+                    $rows->next();
+                } catch (InvalidArgumentException $error) {
+                    if ($interrupted !== null) {
+                        $interrupted(self::validated($page, $interrupted));
+                    }
+                    throw $error;
+                }
                 continue;
             }
             if ($page === []) {
@@ -123,7 +131,7 @@ final class Paginator
             }
             // The caller can reject this trial if the first rewrapped page contains only cover text.
             if (!$overLimit || $coverProgress !== null) {
-                $finished = self::validated(array_splice($page, 0, $cut));
+                $finished = self::validated(array_splice($page, 0, $cut), $interrupted);
                 yield $finished;
                 $gaps = ($page[0] ?? $row)->marginGaps;
                 if ($discarded !== [] || $gaps !== []) {
@@ -148,7 +156,7 @@ final class Paginator
             $height = $next->printableHeightPx;
         }
 
-        yield self::validated($page);
+        yield self::validated($page, $interrupted);
     }
 
     private static function remainingMargins(array $discarded, array $page): array
@@ -206,11 +214,14 @@ final class Paginator
         };
     }
 
-    private static function validated(array $page): array
+    private static function validated(array $page, ?Closure $interrupted = null): array
     {
         // A block that's too wide for the first page may fit on a wider page after pagination.
-        foreach ($page as $row) {
+        foreach ($page as $index => $row) {
             if ($row->error !== null) {
+                if ($interrupted !== null) {
+                    $interrupted(array_slice($page, 0, $index));
+                }
                 throw new InvalidArgumentException($row->error);
             }
         }

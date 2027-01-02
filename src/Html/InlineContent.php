@@ -6,10 +6,10 @@ namespace PocketArc\Galley\Html;
 
 use PocketArc\Galley\Css\FirstLetter;
 use PocketArc\Galley\Css\MarginContent;
+use PocketArc\Galley\Layout\TitleRange;
 
 final class InlineContent
 {
-    private array $ranges = [];
     private string $buffer = '';
     private string $initials = '';
     private array $languages = [];
@@ -17,7 +17,7 @@ final class InlineContent
     private int $initialDepth = 0;
     private int $line = 0;
 
-    public function open(ElementStrings $source): void
+    public function open(ElementStrings $source): array
     {
         if ($source->needsText) {
             ++$this->textDepth;
@@ -26,21 +26,26 @@ final class InlineContent
             ++$this->initialDepth;
         }
 
-        $this->ranges[] = [$source, strlen($this->buffer), strlen($this->initials), count($this->languages), $this->line];
+        $start = strlen($this->buffer);
+        $initial = strlen($this->initials);
+        $firstRun = count($this->languages);
+        if (!$source->isComplete()) {
+            $source->bind($this, $start, $initial, $firstRun);
+        }
+
+        return [$source, $start, $initial, $firstRun, $this->line];
     }
 
-    public function close(): bool
+    public function close(array $range): void
     {
-        [$source, $start, $initial, $firstRun, $line] = array_pop($this->ranges);
+        [$source, $start, $initial, $firstRun, $line] = $range;
         if ($source->needsText) {
             --$this->textDepth;
         }
         if ($source->needsInitial && $line === $this->line) {
             --$this->initialDepth;
         }
-        $source->finish($this, $start, strlen($this->buffer), $initial, strlen($this->initials), $firstRun);
-
-        return $this->ranges === [];
+        $source->bind($this, $start, $initial, $firstRun, strlen($this->buffer), strlen($this->initials));
     }
 
     public function append(string $text, ?Language $language, bool $generated): void
@@ -80,13 +85,14 @@ final class InlineContent
         ++$this->line;
     }
 
-    public function text(int $start, int $end): string
+    public function range(int $start, ?int $end): TitleRange
     {
-        return trim(MarginContent::collapseWhitespace(substr($this->buffer, $start, $end - $start)), ' ');
+        return new TitleRange($this->buffer, $start, $end ?? strlen($this->buffer), true);
     }
 
-    public function initial(int $start, int $end, int $firstRun, ?string $language): string
+    public function initial(int $start, ?int $end, int $firstRun, ?string $language): string
     {
+        $end ??= strlen($this->initials);
         $leading = strspn($this->initials, " \r", $start, $end - $start);
         $length = $leading + strcspn($this->initials, "\n\r", $start + $leading, $end - $start - $leading);
         $line = str_repeat(' ', $leading).substr($this->initials, $start + $leading, $length - $leading);

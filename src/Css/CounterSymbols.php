@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Css;
 
+use WeakMap;
+use WeakReference;
+
 final readonly class CounterSymbols
 {
     // CSS Counter Styles allows decimal fallback when a representation exceeds 60 code points.
@@ -122,14 +125,55 @@ final readonly class CounterSymbols
             return $this;
         }
 
-        return new self($this->system, $this->symbols, $this->first, $this->pad, $this->negative,
+        static $bound = new WeakMap();
+        $cached = ($bound[$this] ?? null)?->get();
+        if ($cached !== null && $cached->styles === $styles) {
+            return $cached;
+        }
+        $style = new self($this->system, $this->symbols, $this->first, $this->pad, $this->negative,
             $this->ranges, $this->fallback, $this->affixes, $styles);
+        $bound[$this] = WeakReference::create($style);
+
+        return $style;
     }
 
     public function marker(int $number): GeneratedText
     {
         // The fallback style formats only the number, leaving the chosen style's prefix and suffix intact.
         return GeneratedText::literal($this->affixes['prefix'] ?? '', $this->format($number), $this->affixes['suffix'] ?? '. ');
+    }
+
+    public function decimalFrom(): ?int
+    {
+        if ($this->fallback !== 'decimal' || $this->styles !== []) {
+            return null;
+        }
+
+        return match (true) {
+            $this->system === 'fixed' => $this->first + count($this->symbols),
+            $this->system === 'symbolic' && !in_array('', $this->symbols, true) => self::LIMIT * count($this->symbols) + 1,
+            default => null,
+        };
+    }
+
+    public function isConstantCycle(): bool
+    {
+        return count($this->symbols) === 1 && $this->period() === 1;
+    }
+
+    public function period(): ?int
+    {
+        if ($this->system !== 'cyclic' || $this->ranges !== []) {
+            return null;
+        }
+        $period = count($this->symbols);
+        for ($i = 1; $i <= $period; ++$i) {
+            if ($this->representation($i) === null) {
+                return null;
+            }
+        }
+
+        return $period;
     }
 
     public function format(int $number): string

@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Html;
 
-use Closure;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Text;
 use Generator;
 use InvalidArgumentException;
 use IteratorAggregate;
-use PocketArc\Galley\Css\ComputedFont;
 use PocketArc\Galley\Css\Length;
 use PocketArc\Galley\Css\PageBreak;
 use PocketArc\Galley\Css\PseudoElement;
@@ -21,15 +19,15 @@ use PocketArc\Galley\Css\TextDecoration;
 use PocketArc\Galley\Css\TextTransform;
 use PocketArc\Galley\Font;
 use PocketArc\Galley\Layout\InlineBox;
+use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Layout\StructureGroup;
+use PocketArc\Galley\Layout\TextLayout;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\PdfWriter;
 use SplObjectStorage;
 
 final readonly class Flow implements IteratorAggregate
 {
-    private const string ZERO_WIDTH_SPACE = "\u{200b}";
-
     private SplObjectStorage $inlineStrings;
     public Font $font;
     public int $fontSizePx;
@@ -78,11 +76,16 @@ final readonly class Flow implements IteratorAggregate
             $body = null;
         }
         $name = $body === null ? $rootName : ($styles->pageName($body) ?? $rootName);
-        // A nested block can supply the page name that determines the first sheet's dimensions for viewport units.
         if ($body !== null) {
-            $viewport = fn (string $page) => $styles->paperFor($page, 0)->printableHeightPx;
-            [$height, $font] = $styles->firstPageContext($root, $viewport);
-            $name = self::firstPageName($body, $styles, $name, $height, $font) ?? $name;
+            $trial = static fn (string $candidate, Paper $sheet) =>
+                new self($document, $styles, $sheet, $candidate, $languages, '', null);
+            $resolver = new FirstPageResolver($styles,
+                static fn (string $candidate, Paper $sheet) => TextLayout::checkOpeningRows($trial($candidate, $sheet)),
+                $languages[$root]->tag ?? null,
+                static fn (string $candidate, Paper $sheet) =>
+                    OpeningPagination::measure($trial($candidate, $sheet)),
+            );
+            $name = $resolver->resolve($root, $body, $name);
         }
         $first = $styles->paperFor($name, 0);
         $background = $body === null ? null : ($styles->properties($body, $first, $styles->rootColor)['background-color'] ?? null);
@@ -90,85 +93,14 @@ final readonly class Flow implements IteratorAggregate
         return new self($document, $styles, $first, $name, $languages, $document->title, $background);
     }
 
-    private static function nodes(HTMLDocument|Element|PseudoElement $parent, Stylesheet $styles): iterable
+    public function needsStrings(): bool
     {
-        if ($parent instanceof PseudoElement) {
-            return [$parent->text];
-        }
-
-        $sides = $parent instanceof Element ? $styles->pseudoElements($parent) : [];
-
-        return $sides === [] ? $parent->childNodes : self::withGeneratedText($parent, $sides);
+        return $this->styles->stringNames !== [];
     }
 
-    private static function withGeneratedText(Element $element, array $sides): Generator
+    public function bodyStringCounts(): array
     {
-        if (isset($sides['before'])) {
-            yield PseudoElement::expand($element, $sides['before'], $sides['before::marker'] ?? []);
-        }
-        yield from $element->childNodes;
-        if (isset($sides['after'])) {
-            yield PseudoElement::expand($element, $sides['after'], $sides['after::marker'] ?? []);
-        }
-    }
-
-    private static function firstPageName(
-        Element|PseudoElement $parent,
-        Stylesheet $styles,
-        string $name,
-        ?Closure $parentHeight,
-        ComputedFont $font,
-        string $collapse = 'collapse',
-        bool &$hasMargins = false,
-    ): ?string {
-        $childMargins = false;
-        if ($styles->hasInsideMarker($parent)) {
-            return $name;
-        }
-        $height = null;
-        if ($parent instanceof Element) {
-            [$height, $font] = $styles->firstPageContext($parent, $parentHeight, $font);
-        }
-        $collapse = $styles->whiteSpaceCollapse($parent, $collapse);
-        $content = match ($collapse) {
-            'collapse' => '/\S/',
-            'preserve-breaks' => '/\S|\n/',
-            default => '/./s',
-        };
-        foreach (self::nodes($parent, $styles) as $node) {
-            if ($node instanceof Text || is_string($node)) {
-                $text = is_string($node) ? $node : $node->data;
-                if (preg_match($content, str_replace([self::ZERO_WIDTH_SPACE, TextRun::SOFT_HYPHEN], '', $text))) {
-                    return $name;
-                }
-                continue;
-            }
-            if ($node instanceof Element) {
-                if ($styles->hidesSubtree($node)) {
-                    continue;
-                }
-                if ($node->localName === 'br') {
-                    return $name;
-                }
-                if (!Markup::isInlineText($node->localName) && !Markup::isContentBlock($node->localName)) {
-                    continue;
-                }
-            }
-            if ($node instanceof Element || $node instanceof PseudoElement) {
-                $first = self::firstPageName($node, $styles, $styles->pageName($node) ?? $name,
-                    $height, $font, $collapse, $childMargins);
-                if ($first !== null) {
-                    return $first;
-                }
-            }
-        }
-
-        if ($styles->reservesSpace($parent, $childMargins, $parentHeight, $name)) {
-            return $name;
-        }
-        $hasMargins = $hasMargins || $childMargins || $styles->hasVerticalMargin($parent);
-
-        return null;
+        return $this->styles->bodyStringCounts();
     }
 
     public function metadataStrings(): iterable
@@ -329,7 +261,7 @@ final readonly class Flow implements IteratorAggregate
     ): Generator {
         $empty = true;
         $listGroup = null;
-        foreach (self::nodes($parent, $this->styles) as $node) {
+        foreach (Markup::nodes($parent, $this->styles) as $node) {
             $generated = is_string($node);
             if ($generated || $node instanceof Text) {
                 $text = $generated ? $node : $node->data;
@@ -338,7 +270,7 @@ final readonly class Flow implements IteratorAggregate
                 }
                 $noWrap = $wrapping->noWrap ?? false;
                 $spaces = SpaceMode::forText($collapse, $noWrap);
-                $markers = self::ZERO_WIDTH_SPACE.'|'.TextRun::SOFT_HYPHEN;
+                $markers = TextRun::ZERO_WIDTH_SPACE.'|'.TextRun::SOFT_HYPHEN;
                 $breaks = $collapse === 'collapse' ? '/'.$markers.'/' : '/'.$markers.'|\n/';
                 $start = 0;
                 while ($start < strlen($text)) {
@@ -369,7 +301,7 @@ final readonly class Flow implements IteratorAggregate
                             yield new TextRun($marker, $transform, $color, $inlineLanguage, $inline,
                                 $decoration, $wrapping, $spaces, $tabSize, $generated);
                         }
-                    } elseif ($marker === self::ZERO_WIDTH_SPACE) {
+                    } elseif ($marker === TextRun::ZERO_WIDTH_SPACE) {
                         if (!$noWrap) {
                             yield BreakType::Opportunity;
                         }
