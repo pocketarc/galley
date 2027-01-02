@@ -39,6 +39,10 @@ final readonly class MarginWeight
                 $pattern['glyphs'][] = $pattern['transform'];
             }
             $pattern['empty'] = $length === 0;
+            $pattern['length'] = $length;
+            $pattern['advance'] = $advance - ($length === 0 ? $letter : 0);
+            $align = $box['text-align'];
+            $pattern['word-gap'] = $align->labelShift(2, 0, 1) !== $align->labelShift(2, 1, 1);
             $pattern['occupied'] = isset($box['minimum-advance']);
             $pattern['widths'] = $table;
             $pattern['spacing'] = [$box['font-size'], $letter, $box['word-spacing'] * 1000];
@@ -61,14 +65,14 @@ final readonly class MarginWeight
     public static function sharedTitles(array $weights, array $positions = []): ?MarginTitle
     {
         $patterns = $counts = [];
-        foreach ($weights as $weight) {
+        foreach ($weights as $name => $weight) {
             if (!isset($weight->pattern['glyphs']) && !isset($weight->pattern['gaps'])) {
                 continue;
             }
             $id = spl_object_id($weight);
             $patterns[$id] = $weight->pattern + [
                 'base' => $weight->base, 'floor' => max(0, $weight->edges * 1000), 'advances' => $weight->advances,
-                'endings' => [0], 'limit' => $positions[$id] ?? PHP_INT_MAX,
+                'name' => $name, 'endings' => [0], 'limit' => $positions[$id] ?? PHP_INT_MAX,
             ];
             foreach ($weight->pattern['sources'] as $source => $_) {
                 $counts[$source] = ($counts[$source] ?? 0) + 1;

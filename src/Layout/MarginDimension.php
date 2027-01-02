@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\LengthScale;
@@ -106,6 +107,7 @@ final readonly class MarginDimension
 
     public static function rows(
         array $dimensions, array $bounds, int $origin, int $available, int $sheet, array $indents,
+        ?Closure $place = null,
     ): array {
         $choices = [];
         foreach (['top', 'bottom'] as $edge) {
@@ -134,7 +136,7 @@ final readonly class MarginDimension
         // Even without a percentage indent, neighboring labels limit the title's width.
         $titles = MarginWeight::sharedTitles(array_map(static fn (self $box) => $box->weightBounds, $dimensions), $positions);
         $fits = static fn (array $split, bool $complete = true) => self::fits($dimensions, $limits, $split, $available,
-            $complete ? $titles : null);
+            $complete ? $titles : null, $place);
         do {
             if (MarginSplitIndex::compatible($choices[0](), isset($choices[1]) ? $choices[1]() : null, $fits)) {
                 return $bounds;
@@ -144,8 +146,9 @@ final readonly class MarginDimension
         throw new InvalidArgumentException(MarginLayout::WIDTH_ERROR);
     }
 
-    private static function fits(array $dimensions, array $limits, array $constraints, int $available, ?MarginTitle $titles): bool
-    {
+    private static function fits(
+        array $dimensions, array $limits, array $constraints, int $available, ?MarginTitle $titles, ?Closure $place,
+    ): bool {
         $ranges = [];
         $constraints = self::constrainRatios([...$constraints, ...$limits]);
         if ($constraints === null) {
@@ -161,7 +164,8 @@ final readonly class MarginDimension
                 $ranges[spl_object_id($weight)] = $range;
             }
         }
-        $fits = static fn (array $widths) => self::hasSpace($dimensions, $available, $ranges, $widths);
+        $fits = static fn (array $widths, array $labels = []) => self::hasSpace($dimensions, $available, $ranges, $widths)
+            && ($labels === [] || $place === null || $place($labels));
 
         return $fits([]) && ($titles === null || $titles->fits($ranges, $constraints, $fits));
     }

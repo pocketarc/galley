@@ -130,6 +130,47 @@ final class DeferredLabel
         return $label;
     }
 
+    public static function adjacentSources(array $labels): array
+    {
+        if (!array_any($labels, static fn (self $label) => count($label->sources) > 1)) {
+            return [];
+        }
+        $counts = $pairs = [];
+        foreach ($labels as $label) {
+            foreach ($label->sources as $source => $count) {
+                $counts[$source] = ($counts[$source] ?? 0) + $count;
+            }
+            if (count($label->sources) < 2) {
+                continue;
+            }
+            $previous = null;
+            foreach ($label->parts as $part) {
+                $title = is_string($part) ? $label->titles[$part] : null;
+                if ($title === null || count($title->parts) !== 1 || $title->missing === []) {
+                    $previous = null;
+                    continue;
+                }
+                $source = $title->missing[array_key_first($title->missing)] ?? $label->assignments[$part] ?? $part;
+                if ($previous !== null) {
+                    $pairs[$previous][$source] = ($pairs[$previous][$source] ?? 0) + 1;
+                }
+                $previous = $source;
+            }
+        }
+
+        // Only the combined text matters when two passages always appear together in the same order.
+        $joined = [];
+        foreach ($pairs as $previous => $following) {
+            foreach ($following as $source => $count) {
+                if ($counts[$previous] === $count && $counts[$source] === $count) {
+                    $joined[$source] = true;
+                }
+            }
+        }
+
+        return $joined;
+    }
+
     public function withoutSources(array $empty): self
     {
         if (array_intersect_key($this->sources, $empty) === []) {
@@ -343,13 +384,18 @@ final class DeferredLabel
     {
         $hash = hash_init('sha256');
         $base = $this->breaker->base;
-        hash_update($hash, serialize([$base->face, $base->sizePx, $this->breaker->wordSpacingPx,
-            $this->breaker->letterSpacingPx, $this->transform, $this->language]));
+        hash_update($hash, serialize([$base->face, $this->transform, $this->language]));
         foreach ($this->parts as $part) {
             if (is_string($part)) {
                 $part = $this->assignments[$part] ?? $part;
             } elseif ($part instanceof CounterReference) {
                 $part = [$part->name, spl_object_id($part->style), $part->separator];
+            } elseif (is_array($part)) {
+                $spacing = max(0, $part['length'] - 1) * $this->breaker->letterSpacingPx
+                    + $part['spaces'] * $this->breaker->wordSpacingPx;
+                foreach ($part['widths'] as $context => $width) {
+                    $part['widths'][$context] = intdiv($width - $spacing * 1000, $base->sizePx);
+                }
             }
             hash_update($hash, serialize($part));
         }
@@ -357,16 +403,20 @@ final class DeferredLabel
         return hash_final($hash);
     }
 
-    public static function additionalSpaces(array $pattern, array $kinds): int
+    public static function additionalSpaces(array $pattern, array $kinds, ?array &$pending = null): int
     {
         [$head, $inside, $tail] = $pattern['boundaries'];
         $cache = [];
         foreach ($pattern['pieces'] as $key => [$left, $right]) {
-            $cache[$key] = self::join(self::gapJoins($left, $kinds, $cache), self::gapJoins($right, $kinds, $cache));
+            $cache[$key] = self::joinGaps(self::gapJoins($left, $kinds, $cache), self::gapJoins($right, $kinds, $cache));
         }
         $fixed = [self::CONTINUATIONS['text'], self::CONTINUATIONS['text']];
-        $spaces = static function (string $gap, bool $left, bool $right) use (&$cache, $fixed, $kinds): int {
+        $spaces = static function (string $gap, bool $left, bool $right) use (&$cache, $fixed, $kinds, &$pending): int {
             $joins = self::gapJoins($gap, $kinds, $cache);
+            if (isset($joins[2])) {
+                $pending[] = $joins[2];
+                unset($joins[2]);
+            }
             if ($left) {
                 $joins = self::join($fixed, $joins);
             }
@@ -393,13 +443,29 @@ final class DeferredLabel
         $joins = [self::CONTINUATIONS['empty'], self::CONTINUATIONS['empty']];
         foreach (explode('|', $gap) as $i => $part) {
             if ($i % 2 === 1) {
-                $joins = self::join($joins, [self::CONTINUATIONS['empty'], self::CONTINUATIONS[$kinds[rawurldecode($part)]]]);
+                $kind = $kinds[rawurldecode($part)] ?? null;
+                $value = [self::CONTINUATIONS['empty'], self::CONTINUATIONS[$kind ?? 'empty']];
+                if ($kind === null) {
+                    $value[] = $part;
+                }
+                $joins = self::joinGaps($joins, $value);
             } elseif ($part !== '') {
-                $joins = self::join($joins, [self::CONTINUATIONS['space'], self::CONTINUATIONS['space']]);
+                $joins = self::joinGaps($joins, [self::CONTINUATIONS['space'], self::CONTINUATIONS['space']]);
             }
         }
 
         return $cache[$gap] = $joins;
+    }
+
+    private static function joinGaps(array $left, array $right): array
+    {
+        if (!isset($left[2]) && !isset($right[2])) {
+            return self::join($left, $right);
+        }
+        $key = hash('sha256', serialize([$left[2] ?? $left[1], $right[2] ?? $right[1]]), true);
+        unset($left[2], $right[2]);
+
+        return [...self::join($left, $right), $key];
     }
 
     private static function boundaries(?string $head, array $inside, string $tail): array

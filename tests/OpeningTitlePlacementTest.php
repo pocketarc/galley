@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PocketArc\Galley\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\TestWith;
+use PocketArc\Galley\Html\Flow;
+use PocketArc\Galley\Layout\DeferredLabel;
+use PocketArc\Galley\Layout\MarginLayout;
+use PocketArc\Galley\Paper;
+
+final class OpeningTitlePlacementTest extends OpeningMarginTestCase
+{
+    #[TestWith([128, '', 10, 1, true])]
+    #[TestWith([16, '" "', 10, 1, true])]
+    #[TestWith([16, '" "', 10, 4, false])]
+    #[TestWith([29, '"i"', 1, 1, true])]
+    #[TestWith([30, '"i"', 1, 1, false])]
+    public function testLongSequencesOfTitlesShareTheAvailableWidth(
+        int $count, string $separator, int $size, int $copies, bool $fits,
+    ): void {
+        $titles = '';
+        for ($i = 0; $i < $count; ++$i) {
+            $titles .= 'string(t'.$i.') '.$separator.' ';
+        }
+        $right = '-right {content:'.$titles.'string(b) "X"';
+        $end = ';font:'.$size.'px Courier;text-indent:5%}';
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}@top'.$right.$end
+            .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}@bottom'.$right.str_repeat(' string(b)', $copies).$end;
+        $boxes = Flow::read('<style>@page {'.$rules.'}</style>A', new Paper())->marginsFor('', 0)['boxes'];
+        $layout = new MarginLayout(null);
+        $labels = [];
+        foreach ($boxes as $name => $box) {
+            $label = $layout->openingLabel($box);
+            $labels[$name] = $label->references === [] ? $label
+                : $label->withTitles(array_fill_keys(array_keys($label->references), $layout->openingLabel($box, [null])));
+        }
+        $joined = DeferredLabel::adjacentSources($labels);
+        if ($separator === '') {
+            self::assertCount($count - 1, $joined);
+            self::assertSame(['t0 first' => 1, 'b first' => 2], $labels['bottom-right']->withoutSources($joined)->sources);
+        } else {
+            self::assertSame([], $joined);
+        }
+        $this->assertOpeningMargins($rules, '');
+        $this->assertOpeningMargins($rules, '', complete: true);
+        if (!$fits) {
+            $this->expectException(InvalidArgumentException::class);
+            $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
+        }
+        $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
+    #[TestWith([13, 'right', ''])]
+    #[TestWith([11, 'right', ''])]
+    #[TestWith([10, 'right', 'Cover'])]
+    #[TestWith([9, 'center', ''])]
+    #[TestWith([8, 'center', 'Cover'])]
+    #[TestWith([13, 'right', '', 'bottom', 'top'])]
+    #[TestWith([10, 'right', 'Cover', 'bottom', 'top'])]
+    public function testTheWholeTitleMustStartOnTheSheet(
+        int $length, string $align, string $page, string $first = 'top', string $second = 'bottom',
+    ): void {
+        $rules = '@'.$first.'-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@'.$first.'-right {content:string(title);font:10px Courier;text-indent:5%}'
+            .'@'.$second.'-left {content:string(title);font:10px Courier;text-align:'.$align.';text-indent:-6px}'
+            .'@'.$second.'-right {content:"'.str_repeat('X', $length).'";font:10px Courier}';
+        $section = '<section><div></div><p>i</p><p>i</p><p class="late">AA</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['inter-character', false, 0, ''])]
+    #[TestWith(['inter-character', false, 5, ''])]
+    #[TestWith(['inter-character', false, 6, 'Cover'])]
+    #[TestWith(['inter-word', true, 0, ''])]
+    #[TestWith(['inter-word', true, 6, 'Cover'])]
+    #[TestWith(['auto', true, 0, ''])]
+    #[TestWith(['none', true, 0, 'Cover'])]
+    #[TestWith(['none', false, 0, 'Cover'])]
+    #[TestWith(['inter-word', false, 0, 'Cover', ''])]
+    public function testTheCompletedTitleDeterminesJustification(
+        string $method, bool $space, int $padding, string $page, ?string $complete = null,
+    ): void {
+        $font = $space ? '11px Courier;word-spacing:3px' : '10px Courier';
+        $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
+            .'@top-right {content:string(title);font:'.$font.';text-indent:5%}'
+            .'@bottom-left {content:string(title);font:10px Courier;width:42px;text-indent:-6px;'
+            .'text-align-last:justify;text-justify:'.$method.';padding-left:'.$padding.'px}';
+        $section = str_replace('>A<', $space ? '>AAA<' : '>AAAA<', self::SHORT_TITLE);
+        $this->assertOpeningMargins($rules, $page, section: self::SHORT_TITLE);
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, $complete ?? $page, complete: true, section: $section);
+    }
+
+    #[TestWith(['X', 'XX', ''])]
+    #[TestWith(['XX', 'X', ''])]
+    #[TestWith(['X', 'X', 'Cover'])]
+    #[TestWith(['XX', 'XX', 'Cover'])]
+    public function testBothCapitalizedSuffixesScaleWithTheTitle(string $top, string $bottom, string $page): void
+    {
+        $right = '-right {content:string(title, first) "i " string(title, last) "i";text-transform:capitalize;text-indent:5%;font:';
+        $rules = '@top-left {content:"I Ii I Ii'.$top.'";font:10px Helvetica;text-indent:2%}@top'.$right.'12px Helvetica}'
+            .'@bottom-left {content:"I Ii I Ii'.$bottom.'";font:5px Helvetica;text-indent:2%}@bottom'.$right.'6px Helvetica}';
+        $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
+        $this->assertOpeningMargins($rules, $page, section: $section);
+        $this->assertOpeningMargins($rules, '', complete: true, section: $section);
+    }
+}

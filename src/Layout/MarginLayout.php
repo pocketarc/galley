@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PocketArc\Galley\Layout;
 
+use Closure;
 use Generator;
 use InvalidArgumentException;
 use PocketArc\Galley\Css\Color;
@@ -127,7 +128,11 @@ final class MarginLayout
                     $copies = $case['copies'];
                     $joins = $case['joins'] ?? [0];
                     $offsets = array_unique(array_map(static fn (int $n) => $n % $copies, $joins));
-                    $boxes[$name]['title-pattern'] = $labels[$name]->titlePattern($case);
+                    $pattern = $labels[$name]->titlePattern($case);
+                    if ($pattern !== null) {
+                        $pattern['spaces'] = $measurement[2];
+                    }
+                    $boxes[$name]['title-pattern'] = $pattern;
                     $boxes[$name]['advances'] = $advances[$name][serialize($case)]
                         ??= new MarginAdvances($boxes[$name], $case['repetitions'] ?? [$copies], $case, $offsets);
                 }
@@ -141,7 +146,19 @@ final class MarginLayout
                         $boxes[$name]['minimum-advance'] = max(0, min($space, $glyph));
                     }
                 }
-                iterator_count($this->layout($paper, $boxes, [], $measurements));
+                $place = function (array $titles) use ($paper, $boxes, $measurements): bool {
+                    foreach ($titles as $name => $_) {
+                        unset($boxes[$name]['minimum-advance']);
+                    }
+                    try {
+                        iterator_count($this->layout($paper, $boxes, [], $titles + $measurements));
+                    } catch (InvalidArgumentException) {
+                        return false;
+                    }
+
+                    return true;
+                };
+                iterator_count($this->layout($paper, $boxes, [], $measurements, $place));
 
                 return;
             } catch (InvalidArgumentException $exception) {
@@ -159,7 +176,8 @@ final class MarginLayout
 
     private static function emptySources(Paper $paper, array $boxes, array $labels, array $counters): Generator
     {
-        $empty = $optional = [];
+        $empty = DeferredLabel::adjacentSources($labels);
+        $optional = [];
         foreach ($labels as $name => $label) {
             if ($label->sources === []) {
                 continue;
@@ -232,8 +250,9 @@ final class MarginLayout
         yield from $this->layout($paper, $boxes, $counters, null);
     }
 
-    private function layout(Paper $paper, array $boxes, array $counters, ?array $measurements): Generator
-    {
+    private function layout(
+        Paper $paper, array $boxes, array $counters, ?array $measurements, ?Closure $place = null,
+    ): Generator {
         $rows = [
             'top' => [0, $paper->marginTopPx],
             'bottom' => [$paper->heightPx - $paper->marginBottomPx, $paper->marginBottomPx],
@@ -309,7 +328,7 @@ final class MarginLayout
             }
         }
 
-        $horizontal = MarginDimension::rows($widths, $horizontal, $paper->marginLeftPx, $rowWidth, $paper->widthPx, $indents);
+        $horizontal = MarginDimension::rows($widths, $horizontal, $paper->marginLeftPx, $rowWidth, $paper->widthPx, $indents, $place);
         foreach (['left', 'right'] as $edge) {
             $vertical += MarginDimension::along($heights, [$edge.'-top', $edge.'-middle', $edge.'-bottom'],
                 $paper->marginTopPx, $columnHeight, self::HEIGHT_ERROR, $paper->heightPx);
