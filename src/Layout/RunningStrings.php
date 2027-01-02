@@ -21,6 +21,7 @@ final class RunningStrings
     private array $current = [];
     private array $last = [];
     private array $pendingNames = [];
+    private bool $started = false;
     private ?WeakMap $openingText = null;
     private array $blocks = [];
     private int $textDepth = 0;
@@ -48,8 +49,11 @@ final class RunningStrings
 
     public function collectInterrupted(int $page, array $rows): void
     {
-        // A sheet can retain measured title text after layout fails.
-        if ($page > 0 && $page < PdfWriter::MAX_PAGES && $this->blocks !== []) {
+        // Trial layout of the second sheet can fail before the paginator yields the first.
+        if ($rows === [] || ($page === 0 && $rows[0]->afterCover)) {
+            return;
+        }
+        if ($page < PdfWriter::MAX_PAGES && ($page === 0 || $this->blocks !== [])) {
             $this->collectOpening($page, Paginator::place($rows, $rows[0]->paper));
         }
     }
@@ -61,9 +65,12 @@ final class RunningStrings
         $copy = clone $this;
         $copy->advance(0, $knownCounters, deferMissing: true);
         if ($completedPages === 0) {
-            // A body assignment can override the last metadata value before the first sheet ends.
-            $copy->pendingNames = $this->flow->bodyStringNames();
-            $copy->last = array_diff_key($copy->last, $copy->pendingNames);
+            foreach ($this->flow->bodyStringCounts() as $name => $count) {
+                if (($this->pages[0][$name]['assigned'] ?? 0) < $count) {
+                    $copy->pendingNames[$name] = true;
+                    unset($copy->last[$name]);
+                }
+            }
         }
 
         return $copy;
@@ -105,6 +112,9 @@ final class RunningStrings
                 }
                 yield $item;
             }
+        }
+        if ($page === 0 && !$first) {
+            $this->started = true;
         }
     }
 
@@ -190,7 +200,10 @@ final class RunningStrings
         foreach ($assignments as [$name, $parts]) {
             $value = [$parts, $text, $initial];
             $entry = &$this->pages[$page][$name];
-            if ($entry === null || $order < $entry['firstOrder']) {
+            if ($page === 0 && $order > 0) {
+                $entry['assigned'] = ($entry['assigned'] ?? 0) + 1;
+            }
+            if (!isset($entry['firstOrder']) || $order < $entry['firstOrder']) {
                 $entry['first'] = $value;
                 $entry['firstOrder'] = $order;
                 $entry['atStart'] = $atStart;
@@ -256,7 +269,9 @@ final class RunningStrings
     {
         $value = $this->current[$name][$position] ?? $this->last[$name] ?? [];
 
-        return $value[2] ?? ($position === 'first-except' || !isset($this->pendingNames[$name]));
+        // Titles assigned after the first line do not count toward the sheet's starting title.
+        return $value[2] ?? ($position === 'first-except' || ($position === 'start' && $this->started)
+            || !isset($this->pendingNames[$name]));
     }
 
     public function fragments(string $name, string $position, bool $ranges = false): iterable

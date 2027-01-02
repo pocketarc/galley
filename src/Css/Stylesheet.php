@@ -49,7 +49,7 @@ final class Stylesheet
     public readonly bool $mayHavePageBorder;
     public private(set) bool $needsPageNumbers = false;
     public private(set) array $stringNames = [];
-    private ?array $bodyStringNames = null;
+    private ?array $bodyStringCounts = null;
     public readonly ComputedFont $rootFont;
     private readonly TextTransform $rootTransform;
     private readonly LengthSum|string $rootUnderlineOffset;
@@ -689,20 +689,36 @@ final class Stylesheet
             : ($this->styles[$element]['page'][1] ?? null);
     }
 
-    public function bodyStringNames(): array
+    public function bodyStringCounts(): array
     {
-        if ($this->bodyStringNames === null) {
-            $this->bodyStringNames = [];
-            foreach ($this->styles as $element) {
-                foreach ($this->stringSet($element) as [$name]) {
-                    if ($element->parentElement !== $this->document->head) {
-                        $this->bodyStringNames[$name] = true;
-                    }
-                }
+        if ($this->bodyStringCounts === null) {
+            $this->bodyStringCounts = [];
+            if ($this->document->body !== null) {
+                $this->countBodyStrings($this->document->body);
             }
         }
 
-        return $this->bodyStringNames;
+        return $this->bodyStringCounts;
+    }
+
+    private function countBodyStrings(Element $element): void
+    {
+        $hidden = $this->hidesSubtree($element);
+        $assignments = $this->stringSet($element);
+        if ($assignments !== [] && (!$hidden || $this->display($element) === 'none')
+            && array_all($assignments, static fn (array $set) => $set[1]->hasRequiredAttributes($element))) {
+            foreach ($assignments as [$name]) {
+                if (isset($this->stringNames[$name])) {
+                    $this->bodyStringCounts[$name] = ($this->bodyStringCounts[$name] ?? 0) + 1;
+                }
+            }
+        }
+        if ($hidden) {
+            return;
+        }
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $this->countBodyStrings($child);
+        }
     }
 
     public function stringSet(Element $element): array

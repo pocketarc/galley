@@ -98,9 +98,9 @@ final readonly class Flow implements IteratorAggregate
         return $this->styles->stringNames !== [];
     }
 
-    public function bodyStringNames(): array
+    public function bodyStringCounts(): array
     {
-        return $this->styles->bodyStringNames();
+        return $this->styles->bodyStringCounts();
     }
 
     public function metadataStrings(): iterable

@@ -98,8 +98,9 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
     }
 
-    private static function interleavedTitles(int $spacing, int $extra, int $bottomSpacing, string $suffix): string
-    {
+    private static function interleavedTitles(
+        int $spacing, int $extra, int $bottomSpacing, string $suffix, int $bottomSize = 10, string $bottomSuffix = '"X"',
+    ): string {
         $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
         $interleaved = [];
         for ($i = 0; $i < 64; ++$i) {
@@ -107,13 +108,13 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $interleaved[] = $titles[$index];
         }
         array_push($titles, ...array_fill(0, $extra, $titles[0]));
-        $end = static fn (int $space, string $text = 'X') =>
-            ' "'.$text.'";font:10px Courier;text-indent:5%;word-spacing:'.$space.'px}';
+        $end = static fn (int $space, int $size) =>
+            ';font:'.$size.'px Courier;text-indent:5%;word-spacing:'.$space.'px}';
 
         return '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
-            .'@top-right {content:'.implode(' ', $titles).$end($spacing, $suffix)
+            .'@top-right {content:'.implode(' ', $titles).' "'.$suffix.'"'.$end($spacing, 10)
             .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
-            .'@bottom-right {content:'.implode(' ', $interleaved).$end($bottomSpacing);
+            .'@bottom-right {content:'.implode(' ', $interleaved).' '.$bottomSuffix.$end($bottomSpacing, $bottomSize);
     }
 
     #[TestWith([54, null])]
@@ -128,10 +129,13 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith([24, [0, 0], 0, true, 42])]
     #[TestWith([18, null, 1, false, 12, ' X'])]
     #[TestWith([24, null, 4, false, 6])]
+    #[TestWith([-6, null, 6, false, 0, 'X', 15, '" X" string(t1)'])]
+    #[TestWith([-6, [PHP_INT_MAX, 0], 6, true, 0, 'X', 15, '"X" string(t1)'])]
     public function testInterleavedTitlesMustAllowTheSameCharacterCount(
         int $spacing, ?array $limits, int $extra = 0, bool $fits = true, ?int $bottomSpacing = null, string $suffix = 'X',
+        int $bottomSize = 10, string $bottomSuffix = '"X"',
     ): void {
-        $rules = self::interleavedTitles($spacing, $extra, $bottomSpacing ?? $spacing, $suffix);
+        $rules = self::interleavedTitles($spacing, $extra, $bottomSpacing ?? $spacing, $suffix, $bottomSize, $bottomSuffix);
         [$layout, $boxes, $labels] = self::pendingTitles($rules);
         $weights = $ranges = [];
         foreach (['top-right' => 36000, 'bottom-right' => 54000] as $name => $required) {
@@ -150,6 +154,25 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
         }
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
+    #[TestWith(['string(a) " " string(b) "X"', ['a']])]
+    #[TestWith(['"X" string(a) " " string(b)', ['b']])]
+    #[TestWith(['"X" string(a) " " string(b) " " string(c) "Y"', ['b']])]
+    #[TestWith(['"X " string(a) string(b) " Y"', ['a', 'b']])]
+    #[TestWith(['string(a) " " string(b)', []])]
+    public function testOnlySomePassagesRequireAnExtraSpace(string $content, array $names): void
+    {
+        [, , $labels] = self::pendingTitles('@top-right {content:'.$content.';font:10px Courier}');
+        $label = $labels['top-right'];
+        $pattern = $label->titlePattern($label->measure(1)[4]);
+        $required = DeferredLabel::sourcesRequiringSpace($pattern);
+        self::assertEqualsCanonicalizing(array_map(static fn (string $name) => $name.' first', $names), array_keys($required));
+        $empty = array_fill_keys(array_keys($pattern['sources']), 'empty');
+        foreach ($empty as $key => $_) {
+            $kinds = [$key => 'text'] + $empty;
+            self::assertSame(isset($required[$key]) ? 1 : 0, DeferredLabel::additionalSpaces($pattern, $kinds));
+        }
     }
 
     #[TestWith([' ', 0, 0])]

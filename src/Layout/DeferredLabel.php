@@ -300,7 +300,7 @@ final class DeferredLabel
                 $spaces = $case['spaces'] ?? [];
                 // Matching gaps between unfinished passages give both labels the same number of extra spaces.
                 $continuation['gaps'] = [$case['head'] ?? null, $spaces, $case['gap']];
-                $continuation['pieces'] = $case['pieces'] ?? [];
+                $continuation['pieces'] = isset($case['pieces']) ? $case['pieces']->definitions() : [];
                 if (trim($case['head'] ?? '') !== '' || trim($case['gap']) !== '') {
                     $spaces[] = 1;
                 }
@@ -400,31 +400,56 @@ final class DeferredLabel
         return [$part['leading'], $part['length'] > 0, $part['trailing'], $effects === [] ? '' : serialize($effects)];
     }
 
-    public static function requiresSpace(array $pattern): bool
+    public static function sourcesRequiringSpace(array $pattern): array
     {
         [$head, $inside, $tail] = $pattern['boundaries'];
         if ($head === null) {
-            return false;
+            return [];
         }
 
         // A space between fixed text and a title adds width only when the title contains a glyph.
-        $ends = [];
+        $spaces = [];
         foreach ($pattern['pieces'] as $key => [$left, $right]) {
-            $part = ($ends[$left] ?? $left).($ends[$right] ?? $right);
-            $ends[$key] = $part[0].substr($part, -1);
+            $spaces[$key] = ($spaces[$left] ?? str_contains($left, ' ')) || ($spaces[$right] ?? str_contains($right, ' '));
         }
-        if (($head !== '' && !str_ends_with($ends[$head] ?? $head, ' '))
-            || ($tail !== '' && !str_starts_with($ends[$tail] ?? $tail, ' '))) {
-            return false;
-        }
+        $pending = [[$head, true, false], [$tail, false, true]];
         foreach ($inside as $gap => $_) {
-            $part = $ends[$gap] ?? $gap;
-            if (!str_starts_with($part, ' ') || !str_ends_with($part, ' ')) {
-                return false;
+            $pending[] = [$gap, false, false];
+        }
+        $seen = $required = [];
+        while ($pending !== []) {
+            [$gap, $before, $after] = array_pop($pending);
+            if (isset($seen[$before][$after][$gap])) {
+                continue;
+            }
+            $seen[$before][$after][$gap] = true;
+            if (isset($pattern['pieces'][$gap])) {
+                [$left, $right] = $pattern['pieces'][$gap];
+                $pending[] = [$left, $before, $after || ($spaces[$right] ?? str_contains($right, ' '))];
+                $pending[] = [$right, $before || ($spaces[$left] ?? str_contains($left, ' ')), $after];
+                continue;
+            }
+            if (!$before) {
+                $first = strpos($gap, ' ');
+                if ($first === false) {
+                    continue;
+                }
+                $gap = substr($gap, $first + 1);
+            }
+            if (!$after) {
+                $last = strrpos($gap, ' ');
+                if ($last === false) {
+                    continue;
+                }
+                $gap = substr($gap, 0, $last);
+            }
+            $parts = explode('|', $gap);
+            for ($i = 1; $i < count($parts); $i += 2) {
+                $required[rawurldecode($parts[$i])] = true;
             }
         }
 
-        return true;
+        return $required;
     }
 
     public static function enclosedSources(array $pattern, array $required): array
@@ -721,8 +746,8 @@ final class DeferredLabel
             }
             if (isset($runCase['gap'])) {
                 if (isset($runCase['pieces'])) {
-                    $case['pieces'] ??= [];
-                    $case['pieces'] += $runCase['pieces'];
+                    $case['pieces'] ??= new MarginPieces();
+                    $case['pieces']->append($runCase['pieces']);
                 }
                 self::mergeGaps($case, $runCase['head'] ?? null, $runCase['gap']);
                 foreach ($runCase['spaces'] ?? [] as $key => $count) {
@@ -745,9 +770,11 @@ final class DeferredLabel
         // Each copy of a title can have different leading and trailing spaces.
         $gap = ($case['gap'] ?? '').($head ?? $tail);
         if (strlen($gap) > 64) {
-            $gap = trim($gap) === '' ? ' ' : hash('sha256', $gap);
-            if ($gap !== ' ') {
-                $case['pieces'][$gap] = [$case['gap'] ?? '', $head ?? $tail];
+            if (trim($gap) === '') {
+                $gap = ' ';
+            } else {
+                $case['pieces'] ??= new MarginPieces();
+                $gap = $case['pieces']->join($case['gap'] ?? '', $head ?? $tail);
             }
         }
         if ($head === null) {

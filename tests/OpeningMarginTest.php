@@ -16,6 +16,7 @@ use PocketArc\Galley\Html\FirstPageResolver;
 use PocketArc\Galley\Html\Flow;
 use PocketArc\Galley\Layout\DeferredLabel;
 use PocketArc\Galley\Layout\LineBreaker;
+use PocketArc\Galley\Layout\OpeningPagination;
 use PocketArc\Galley\Paper;
 use PocketArc\Galley\Pdf;
 
@@ -309,6 +310,44 @@ final class OpeningMarginTest extends OpeningMarginTestCase
         if ($page === '') {
             self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
         }
+    }
+
+    #[TestWith(['first', '', ''])]
+    #[TestWith(['start', '', ''])]
+    #[TestWith(['last', '', ''])]
+    #[TestWith(['first-except', '', 'Cover'])]
+    #[TestWith(['first', 'p {string-set:title "i"}', ''])]
+    #[TestWith(['start', 'p {string-set:title "i"}', ''])]
+    #[TestWith(['last', 'p {string-set:title "i"}', 'Cover'])]
+    #[TestWith(['last', 'p {string-set:title attr(data-x raw-string)}', ''])]
+    #[TestWith(['last', 'section {display:none} em {string-set:title "i"}', ''])]
+    #[TestWith(['last', 'section {display:none;string-set:title "i"}', 'Cover'])]
+    #[TestWith(['first', '', 'Cover', 31])]
+    public function testTheFirstSheetKeepsTitlesAssignedBeforeAnError(
+        string $position, string $extra, string $page, int $width = 30,
+    ): void {
+        $css = '@page {size:120px 140px;margin:40px 0 0} @page Cover {size:110px 140px;'
+            .'@top-center {font:16px Helvetica;content:string(title, '.$position.');width:'.$width.'px}}'
+            .'div {page:Cover;border-top:solid calc(12px - 10vw);string-set:title "WW"}'
+            .'p {padding-left:5vw}'.$extra;
+        $html = '<style>'.$css.'</style><div></div><p>A</p><section><em>i</em></section>';
+        self::assertSame($page, Flow::read($html, new Paper())->firstPageName);
+        if ($page === '') {
+            self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+        }
+    }
+
+    public function testALaterTitleCannotChangeTheStartOfAnInterruptedSheet(): void
+    {
+        $html = '<style>@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title, start)}}'
+            .'p {padding-left:5vw;string-set:title "i"}</style><div>i</div><p>A</p>';
+        $opening = OpeningPagination::measure(Flow::read($html, new Paper()));
+        self::assertSame(0, $opening->completedPages);
+        $titles = $opening->titles->openingValues([], 0);
+        self::assertTrue($titles->known('title', 'start'));
+        self::assertSame([], iterator_to_array($titles->fragments('title', 'start')));
+        self::assertFalse($titles->known('title', 'first'));
+        self::assertFalse($titles->known('title', 'last'));
     }
 
     #[TestWith(['section', 'content()', true, '', 'WW'])]

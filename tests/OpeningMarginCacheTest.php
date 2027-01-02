@@ -585,17 +585,23 @@ final class OpeningMarginCacheTest extends PaginationTestCase
     #[TestWith([16384, 1])]
     #[TestWith([1024, 1024])]
     #[TestWith([1024, 1024, true])]
-    public function testCapitalizedTitlesShareRepeatedPendingPassages(int $references, int $copies, bool $mixed = false): void
-    {
+    #[TestWith([1024, 1024, true, true])]
+    public function testCapitalizedTitlesShareRepeatedPendingPassages(
+        int $references, int $copies, bool $mixed = false, bool $second = false,
+    ): void {
         $html = '<style>@page {@top-left {font:10px Helvetica;text-transform:capitalize;content:string(title)}}</style>A';
         $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
         $layout = new MarginLayout(null);
-        $label = static function (int $references, int $copies) use ($layout, $box, $mixed): DeferredLabel {
+        $label = static function (int $references, int $copies) use ($layout, $box, $mixed, $second): DeferredLabel {
             $parts = array_fill(0, $references, ['string' => 'title', 'position' => 'first']);
             $passages = $mixed ? array_merge(...array_fill(0, $copies, [null, ' ', null])) : array_fill(0, $copies, null);
-            $title = $layout->openingLabel($box, $passages);
+            $titles = ['title first' => $layout->openingLabel($box, $passages)];
+            if ($second) {
+                $parts[] = ['string' => 'other', 'position' => 'first'];
+                $titles['other first'] = $layout->openingLabel($box, [null]);
+            }
 
-            return $layout->openingLabel($box, $parts)->withTitles(['title first' => $title]);
+            return $layout->openingLabel($box, $parts)->withTitles($titles);
         };
 
         $pending = $label($references, $copies);
@@ -603,9 +609,36 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
         $key = $pending->measure(1)[4]['label'];
-        self::assertLessThan(($mixed ? 2 : 1) * 1024 * 1024, memory_get_peak_usage() - $before);
+        $limit = match (true) {
+            $second => 5,
+            $mixed => 2,
+            default => 1,
+        };
+        self::assertLessThan($limit * 1024 * 1024, memory_get_peak_usage() - $before);
         self::assertSame($key, $label(intdiv($references, 2), 2 * $copies)->measure(1)[4]['label']);
         self::assertNotSame($key, $label($references - 1, $copies)->measure(1)[4]['label']);
+    }
+
+    #[TestWith([128])]
+    #[TestWith([1024])]
+    #[TestWith([4096])]
+    public function testMixedSeparatorsShareDefinitionsAcrossTwoUnfinishedTitles(int $count): void
+    {
+        $html = '<style>@page {@top-left {font:10px Helvetica;content:string(title)}}</style>A';
+        $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout(null);
+        $parts = array_fill(0, $count, ['string' => 'title', 'position' => 'first']);
+        $parts[] = ['string' => 'other', 'position' => 'first'];
+        $label = $layout->openingLabel($box, $parts)->withTitles([
+            'title first' => $layout->openingLabel($box, array_merge(...array_fill(0, $count, [null, ' ', null]))),
+            'other first' => $layout->openingLabel($box, [null]),
+        ]);
+
+        $pattern = $label->titlePattern($label->measure(1)[4]);
+        self::assertSame(['title first' => 2 * $count * $count, 'other first' => 1], $pattern['sources']);
+        self::assertLessThan(5 * $count, count($pattern['pieces']));
+        self::assertSame($count * $count, DeferredLabel::additionalSpaces($pattern, ['title first' => 'text', 'other first' => 'empty']));
+        self::assertSame(0, DeferredLabel::additionalSpaces($pattern, ['title first' => 'space', 'other first' => 'text']));
     }
 
     public function testARepeatedTitleKeepsItsContextAndPageCount(): void
