@@ -337,6 +337,23 @@ final class OpeningMarginTest extends OpeningMarginTestCase
         }
     }
 
+    public function testTheFirstSheetKeepsTitlesBeforeARecordedRowError(): void
+    {
+        $html = <<<'HTML'
+            <style>
+                @page {size:120px 140px;margin:40px 0 0}
+                @page Cover {size:110px 140px;@top-center {font:16px Helvetica;content:string(title, first);width:30px}}
+                div {page:Cover;border-top:solid calc(12px - 10vw)}
+                .first {string-set:title "WW"}
+                .second {width:115px}
+            </style>
+            <div class="first"></div><div class="second"></div><p>A</p>
+            HTML;
+
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
     public function testALaterTitleCannotChangeTheStartOfAnInterruptedSheet(): void
     {
         $html = '<style>@page {size:110px 140px;margin:40px 0 0;@top-center {content:string(title, start)}}'

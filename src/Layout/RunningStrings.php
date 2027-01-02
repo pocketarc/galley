@@ -66,8 +66,9 @@ final class RunningStrings
         $copy->advance(0, $knownCounters, deferMissing: true);
         if ($completedPages === 0) {
             foreach ($this->flow->bodyStringCounts() as $name => $count) {
-                if (($this->pages[0][$name]['assigned'] ?? 0) < $count) {
-                    $copy->pendingNames[$name] = true;
+                $remaining = $count - ($this->pages[0][$name]['assigned'] ?? 0);
+                if ($remaining > 0) {
+                    $copy->pendingNames[$name] = $remaining;
                     unset($copy->last[$name]);
                 }
             }
@@ -86,7 +87,10 @@ final class RunningStrings
             $assignments[$name.' first'] = $key;
             $assignments[$name.' start'] = $first !== [] && ($copy->current[$name]['start'] ?? []) === $first
                 ? $key : $capture($copy->fragments($name, 'start', ranges: true));
-            $assignments[$name.' last'] = $first !== [] && ($copy->last[$name] ?? []) === $first
+            $sameLast = $first === []
+                ? ($copy->pendingNames[$name] ?? 0) === 1
+                : ($copy->last[$name] ?? []) === $first;
+            $assignments[$name.' last'] = $sameLast
                 ? $key : $capture($copy->fragments($name, 'last', ranges: true));
         }
 

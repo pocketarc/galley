@@ -92,9 +92,13 @@ final class MarginTitle
                     continue;
                 }
                 $key = $x.':'.$y.':'.$gaps;
-                $unique = !isset($increments[$key]) || isset($increments[$key][2][$source]);
-                $increments[$key] = [$x, $y, $unique ? [$source => true] : [], $gaps];
+                $increments[$key] ??= [$x, $y, [], $gaps];
+                $increments[$key][2][$source] = true;
             }
+        }
+        foreach ($increments as $key => [, , $members]) {
+            ksort($members);
+            $increments[$key][2] = [serialize(array_keys($members)) => $members];
         }
         $this->pairs[] = [$id, $other, array_values($increments), $unit, $otherUnit];
     }
@@ -435,8 +439,23 @@ final class MarginTitle
                 $options[$source] = $this->options[$source] ??= $this->boundaryOptions($source, $labels);
             }
         }
-        $fixed = $this->fixedGaps($options, $spaceLimits, $required) + $this->ignoreGaps;
+        $singletons = $memberships = $pending = $priority = [];
+        foreach ($required as $key => $members) {
+            if (count($members) === 1) {
+                $singletons += $members;
+                continue;
+            }
+            $pending[$key] = count($members);
+            foreach ($members as $member => $_) {
+                $memberships[$member][] = $key;
+                $priority[$member] = min($priority[$member] ?? PHP_INT_MAX, count($members));
+            }
+        }
+        $fixed = $this->fixedGaps($options, $spaceLimits, $singletons) + $this->ignoreGaps;
         $sources = $this->order;
+        if ($priority !== []) {
+            usort($sources, static fn ($left, $right) => ($priority[$left] ?? PHP_INT_MAX) <=> ($priority[$right] ?? PHP_INT_MAX));
+        }
         // Each gap in a margin box needs at most one passage of ordinary spaces.
         $remaining = 0;
         foreach ($this->patterns as $id => $pattern) {
@@ -450,10 +469,10 @@ final class MarginTitle
             $remaining += min(count($sources), $spaceLimits[$id]);
         }
         $kinds = $seen = [];
-        $states = [[0, [], [], [], [], $remaining]];
+        $states = [[0, [], [], [], [], $remaining, $pending]];
         for ($i = 0; $i >= 0;) {
             $source = $sources[$i];
-            [$index, $minimum, $spaces, $active, $coupled, $remaining] = $states[$i];
+            [$index, $minimum, $spaces, $active, $coupled, $remaining, $pending] = $states[$i];
             $option = $options[$source][$index] ?? null;
             if ($option === null) {
                 unset($states[$i], $kinds[$source]);
@@ -464,8 +483,15 @@ final class MarginTitle
             [$kind, $extra] = $option;
             $kinds[$source] = $kind;
             [$leading, $text] = DeferredLabel::CONTINUATIONS[$kind];
-            if (!$text && (isset($required[$source]) || ($kind === 'space' && --$remaining < 0))) {
+            if (!$text && (isset($singletons[$source]) || ($kind === 'space' && --$remaining < 0))) {
                 continue;
+            }
+            foreach ($memberships[$source] ?? [] as $group) {
+                if ($text) {
+                    unset($pending[$group]);
+                } elseif (isset($pending[$group]) && --$pending[$group] === 0) {
+                    continue 2;
+                }
             }
             $capitalize = false;
             foreach ($this->sources[$source] as $id => $copies) {
@@ -495,7 +521,7 @@ final class MarginTitle
                 $profile = serialize([$this->sources[$source], $capitalize && $leading]);
                 $active[$profile] = ($active[$profile] ?? 0) + 1;
             }
-            $key = hash('sha256', serialize([$i, $spaces, $active, $coupled]), true);
+            $key = hash('sha256', serialize([$i, $spaces, $active, $coupled, $pending]), true);
             if (($seen[$key] ?? -1) >= $remaining) {
                 continue;
             }
@@ -504,7 +530,7 @@ final class MarginTitle
             }
             $seen[$key] = $remaining;
             if (isset($sources[$i + 1])) {
-                $states[++$i] = [0, $minimum, $spaces, $active, $coupled, $remaining];
+                $states[++$i] = [0, $minimum, $spaces, $active, $coupled, $remaining, $pending];
             } else {
                 yield $kinds;
             }

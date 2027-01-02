@@ -241,6 +241,26 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
         $this->assertOpeningMargins($rules, '', complete: true);
     }
 
+    public function testFirstAndLastShareTheOnlyUnseenAssignment(): void
+    {
+        $html = <<<'HTML'
+            <style>
+                @page {size:120px 140px;margin:40px 0 0}
+                @page Cover {
+                    size:110px 140px;
+                    @top-left {content:"X" string(title, first);font:10px Courier;text-indent:2%}
+                    @top-right {content:"X" string(title, last);font:10px Courier;text-indent:5%}
+                }
+                div {page:Cover;border-top:solid calc(12px - 10vw)}
+                p {string-set:title content();padding-left:5vw}
+            </style>
+            <div></div><p>A</p>
+            HTML;
+
+        self::assertSame('', Flow::read($html, new Paper())->firstPageName);
+        self::assertSame(Pdf::html(str_replace('page:Cover;', '', $html))->output(), Pdf::html($html)->output());
+    }
+
     #[TestWith(['first', 'last'])]
     #[TestWith(['start', 'last'])]
     #[TestWith(['first', 'start'])]

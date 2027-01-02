@@ -156,6 +156,26 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
     }
 
+    public function testInterchangeableTitlesMustSupplyTheExtraGlyphBeforeZeroWidthSpaces(): void
+    {
+        $titles = array_map(static fn (int $index) => 'string(t'.$index.')', range(1, 64));
+        $interleaved = [];
+        foreach (range(0, 63) as $index) {
+            $interleaved[] = $titles[bindec(strrev(sprintf('%06b', $index)))];
+        }
+        $top = implode(' ', $titles);
+        $bottom = implode(' ', $interleaved);
+        $rules = <<<CSS
+            @top-left {content:"XXXXX";font:10px Courier;text-indent:2%}
+            @top-right {content:string(a) string(b) $top string(b) string(a) "X";font:10px Courier;text-indent:5%;word-spacing:-6px;text-align-last:justify}
+            @bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}
+            @bottom-right {content:string(a) string(b) $bottom "XXXXX";font:10px Courier;text-indent:5%;word-spacing:-6px;text-align-last:justify}
+            CSS;
+        [$layout, $boxes, $labels] = self::pendingTitles($rules);
+        $this->expectNotToPerformAssertions();
+        $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
     #[TestWith(['string(a) " " string(b) "X"', ['a']])]
     #[TestWith(['"X" string(a) " " string(b)', ['b']])]
     #[TestWith(['"X" string(a) " " string(b) " " string(c) "Y"', ['b']])]

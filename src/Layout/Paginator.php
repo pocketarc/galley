@@ -38,7 +38,7 @@ final class Paginator
         $added = 0;
         while (($row = $rows->current()) !== null) {
             if ($row === PageBreak::Forced) {
-                $page = self::validated($page);
+                $page = self::validated($page, $interrupted);
                 if (($failure = $sections?->failureForEnd($side)) !== null) {
                     throw self::sectionError($failure);
                 }
@@ -69,7 +69,7 @@ final class Paginator
                     $rows->next();
                 } catch (InvalidArgumentException $error) {
                     if ($interrupted !== null) {
-                        $interrupted(self::validated($page));
+                        $interrupted(self::validated($page, $interrupted));
                     }
                     throw $error;
                 }
@@ -131,7 +131,7 @@ final class Paginator
             }
             // The caller can reject this trial if the first rewrapped page contains only cover text.
             if (!$overLimit || $coverProgress !== null) {
-                $finished = self::validated(array_splice($page, 0, $cut));
+                $finished = self::validated(array_splice($page, 0, $cut), $interrupted);
                 yield $finished;
                 $gaps = ($page[0] ?? $row)->marginGaps;
                 if ($discarded !== [] || $gaps !== []) {
@@ -156,7 +156,7 @@ final class Paginator
             $height = $next->printableHeightPx;
         }
 
-        yield self::validated($page);
+        yield self::validated($page, $interrupted);
     }
 
     private static function remainingMargins(array $discarded, array $page): array
@@ -214,11 +214,14 @@ final class Paginator
         };
     }
 
-    private static function validated(array $page): array
+    private static function validated(array $page, ?Closure $interrupted = null): array
     {
         // A block that's too wide for the first page may fit on a wider page after pagination.
-        foreach ($page as $row) {
+        foreach ($page as $index => $row) {
             if ($row->error !== null) {
+                if ($interrupted !== null) {
+                    $interrupted(array_slice($page, 0, $index));
+                }
                 throw new InvalidArgumentException($row->error);
             }
         }
