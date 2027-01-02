@@ -89,7 +89,7 @@ final readonly class MarginWeight
     {
         // Both copies of the label depend on the same unfinished text for capitalization.
         if (isset($this->pattern['label']) && $this->pattern['label'] === ($other->pattern['label'] ?? null)) {
-            return true;
+            return $this->pattern['widths'] === $other->pattern['widths'];
         }
         if (isset($this->pattern['gaps'], $other->pattern['gaps'])) {
             return $this->pattern['gaps'] === $other->pattern['gaps']

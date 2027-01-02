@@ -101,14 +101,16 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
     #[TestWith([54, null])]
     #[TestWith([18, null])]
     #[TestWith([12, [1, 2]])]
-    #[TestWith([0, [5, 8]])]
+    #[TestWith([0, [1, 4]])]
     #[TestWith([18, [0, 1], 1, false])]
     #[TestWith([18, null, 3])]
     #[TestWith([18, null, 4])]
     #[TestWith([12, [1, 2], 4])]
     #[TestWith([18, null, 8])]
+    #[TestWith([24, null, 0, false, 42])]
+    #[TestWith([24, null, 4, false, 6])]
     public function testInterleavedTitlesMustAllowTheSameCharacterCount(
-        int $spacing, ?array $limits, int $extra = 0, bool $fits = true,
+        int $spacing, ?array $limits, int $extra = 0, bool $fits = true, ?int $bottomSpacing = null,
     ): void {
         $titles = array_map(static fn (int $i) => 'string(t'.$i.')', range(1, 64));
         $interleaved = [];
@@ -117,11 +119,11 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $interleaved[] = $titles[$index];
         }
         array_push($titles, ...array_fill(0, $extra, $titles[0]));
-        $end = ' "X";font:10px Courier;text-indent:5%;word-spacing:'.$spacing.'px}';
+        $end = static fn (int $space) => ' "X";font:10px Courier;text-indent:5%;word-spacing:'.$space.'px}';
         $rules = '@top-left {content:"XXXXX";font:10px Courier;text-indent:2%}'
-            .'@top-right {content:'.implode(' ', $titles).$end
+            .'@top-right {content:'.implode(' ', $titles).$end($spacing)
             .'@bottom-left {content:"XXXXX";font:15px Courier;text-indent:2%}'
-            .'@bottom-right {content:'.implode(' ', $interleaved).$end;
+            .'@bottom-right {content:'.implode(' ', $interleaved).$end($bottomSpacing ?? $spacing);
         [$layout, $boxes, $labels] = self::pendingTitles($rules);
         $weights = $ranges = [];
         foreach (['top-right' => 36000, 'bottom-right' => 54000] as $name => $required) {
@@ -140,6 +142,35 @@ final class OpeningTitlePlacementTest extends OpeningMarginTestCase
             $this->expectExceptionMessage(MarginLayout::WIDTH_ERROR);
         }
         $layout->checkOpening(new Paper(110, 180, 0, 40, 0, 40), $boxes, 0, $labels, [], false);
+    }
+
+    #[TestWith([0, 1, false])]
+    #[TestWith([1, 1, false])]
+    #[TestWith([2, 1, true])]
+    #[TestWith([3, 2, true])]
+    #[TestWith([3, 3, false])]
+    #[TestWith([0, 1, true, '"A" string(title) "B"'])]
+    #[TestWith([1, 2, true, '"A" string(title) "B"'])]
+    #[TestWith([1, 3, false, '"A" string(title) "B"'])]
+    public function testSpacesMustSeparateCharacters(
+        int $letters, int $spaces, bool $fits, string $content = 'string(title)',
+    ): void {
+        $start = '-right {content:'.$content.';font:10px Courier;word-spacing:';
+        [, $boxes, $labels] = self::pendingTitles('@top'.$start.'24px}@bottom'.$start.'42px}');
+        $weights = $ranges = [];
+        foreach ($labels as $name => $label) {
+            $box = $boxes[$name];
+            [$advance, $length, , , $case] = $label->measure(1);
+            $box['title-pattern'] = $label->titlePattern($case);
+            $weights[$name] = MarginWeight::label($box, $advance, $length, 240);
+            $required = $advance + 6000 * $letters + (6000 + 1000 * $box['word-spacing']) * $spaces;
+            $ranges[spl_object_id($weights[$name])] = [$required, $required];
+        }
+        $titles = MarginWeight::unfinishedTitles($weights);
+        do {
+            $actual = $titles->fits($ranges, [], static fn () => true);
+        } while (!$actual && $titles->retryDeferredSplits());
+        self::assertSame($fits, $actual);
     }
 
     #[TestWith(['right', 14, 1, ''])]

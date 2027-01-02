@@ -913,14 +913,17 @@ final class SharedMarginTitleTest extends OpeningMarginTestCase
     #[TestWith(['XX', 'XX', 'Cover'])]
     #[TestWith(['X', 'XX', '', 'start'])]
     #[TestWith(['X', 'X', 'Cover', 'start'])]
+    #[TestWith(['X', 'XX', '', 'first', 'oblique '])]
+    #[TestWith(['X', 'X', 'Cover', 'first', 'oblique '])]
     public function testIdenticalLabelsCapitalizeBothSuffixesTheSameWay(
-        string $top, string $bottom, string $page, string $position = 'first',
+        string $top, string $bottom, string $page, string $position = 'first', string $style = '',
     ): void {
-        $right = static fn (string $source) => '-right {content:string(title, '.$source.') "i " string(title, last) "i";'
-            .'font:12px Helvetica;text-transform:capitalize;text-indent:5%}';
+        $right = static fn (string $source, string $face = '') =>
+            '-right {content:string(title, '.$source.') "i " string(title, last) "i";'
+            .'font:'.$face.'12px Helvetica;text-transform:capitalize;text-indent:5%}';
         $left = ';font:10px Helvetica;text-indent:2%}';
         $rules = '@top-left {content:"I Ii I Ii'.$top.'"'.$left.'@top'.$right('first')
-            .'@bottom-left {content:"I Ii I Ii'.$bottom.'"'.$left.'@bottom'.$right($position);
+            .'@bottom-left {content:"I Ii I Ii'.$bottom.'"'.$left.'@bottom'.$right($position, $style);
         $section = '<section><section><div></div><p>i</p><p>i</p><p class="late">A</p></section><p>B</p></section>';
         $this->assertOpeningMargins($rules, $page, section: $section);
         $this->assertOpeningMargins($rules, '', complete: true, section: $section);

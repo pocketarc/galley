@@ -28,8 +28,6 @@ final class DeferredLabel
         'both' => [true, true, true, 0],
     ];
 
-    private const array EMPTY_SPAN = [false, false, false, ''];
-
     public private(set) array $counterNames = [];
     public private(set) array $references = [];
     public readonly int $minimumAdvance;
@@ -326,7 +324,7 @@ final class DeferredLabel
                 }
             }
             if (isset($case['context']) && (!$uniform || isset($continuation['changes']))) {
-                $continuation['label'] = $this->contextKey($case['context']);
+                $continuation['label'] = $case['context']->key($this->language);
             }
             $measurement[] = $continuation;
         }
@@ -381,41 +379,6 @@ final class DeferredLabel
             'copies' => $case['copies'],
             'endings' => $case['suffix'] ?? [0],
         ];
-    }
-
-    private static function mergeContext(array &$case, ?array $head, string $events, array $tail): void
-    {
-        // Fixed text can span several cached runs.
-        [$first, $previous, $left] = $case['context'] ?? [null, '', self::EMPTY_SPAN];
-        $right = $head ?? $tail;
-        $span = [
-            $left[0] || (!$left[1] && $right[0]),
-            $left[1] || $right[1],
-            $right[2] || (!$right[1] && $left[2]),
-            $left[3].$right[3],
-        ];
-        if ($head === null) {
-            $case['context'] = [$first, $previous, $span];
-            return;
-        }
-        if ($first !== null) {
-            $previous .= serialize($span);
-        }
-        $case['context'] = [$first ?? $span, $previous.$events, $tail];
-    }
-
-    private function contextKey(array $context): string
-    {
-        [$head, $events, $tail] = $context;
-        $head[0] = $tail[2] = false;
-        if (!$head[1]) {
-            $head[2] = false;
-        }
-        if (!$tail[1]) {
-            $tail[0] = false;
-        }
-
-        return hash('sha256', serialize([$this->breaker->base->face, $this->language, $head, $events, $tail]), true);
     }
 
     private function fixedSpan(array $part, ?string $before): array
@@ -740,7 +703,7 @@ final class DeferredLabel
                 }
             }
             if (isset($runCase['context'])) {
-                self::mergeContext($case, ...$runCase['context']);
+                $case['context']->append($runCase['context']);
             }
             if (isset($runCase['changes'])) {
                 $case['changes'] = ($case['changes'] ?? []) + $runCase['changes'];
@@ -780,6 +743,9 @@ final class DeferredLabel
         $multiple = $ending === null && count($this->sources) > 1;
         $capitalize = ($track || $multiple) && $this->transform === TextTransform::Capitalize
             && GlyphWidths::table($this->breaker->base->face) !== null;
+        if ($capitalize) {
+            $case['context'] = new MarginContext();
+        }
         foreach ($parts as $part) {
             if ($part instanceof Closure) {
                 [$width, $length, $spaces, $space, $before, $case] = $part($this,
@@ -798,7 +764,7 @@ final class DeferredLabel
                 if ($capitalize) {
                     $context = $before === null ? 'unknown' : ($space ? '' : $before);
                     $case['starts'][$context] = ($case['starts'][$context] ?? 0) + 1;
-                    self::mergeContext($case, self::EMPTY_SPAN, serialize([$part['pending'], $context]), self::EMPTY_SPAN);
+                    $case['context']->pending(serialize([$part['pending'], $context]));
                 }
                 $before = null;
                 continue;
@@ -812,7 +778,7 @@ final class DeferredLabel
             }
             if ($capitalize) {
                 // A missing title or an empty counter can bring two passages together.
-                self::mergeContext($case, null, '', $this->fixedSpan($part, $before));
+                $case['context']->fixed($this->fixedSpan($part, $before));
             }
             // The page counter can determine whether a word boundary falls between copies of a title.
             if ($track) {

@@ -548,6 +548,31 @@ final class OpeningMarginCacheTest extends PaginationTestCase
         self::assertSame([9600, 1, 0, false], $result);
     }
 
+    #[TestWith([1024, 1])]
+    #[TestWith([16384, 1])]
+    #[TestWith([1024, 1024])]
+    public function testCapitalizedTitlesShareRepeatedPendingPassages(int $references, int $copies): void
+    {
+        $html = '<style>@page {@top-left {font:10px Helvetica;text-transform:capitalize;content:string(title)}}</style>A';
+        $box = Flow::read($html, new Paper())->marginsFor('', 0)['boxes']['top-left'];
+        $layout = new MarginLayout(null);
+        $label = static function (int $references, int $copies) use ($layout, $box): DeferredLabel {
+            $parts = array_fill(0, $references, ['string' => 'title', 'position' => 'first']);
+            $title = $layout->openingLabel($box, array_fill(0, $copies, null));
+
+            return $layout->openingLabel($box, $parts)->withTitles(['title first' => $title]);
+        };
+
+        $pending = $label($references, $copies);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $key = $pending->measure(1)[4]['label'];
+        self::assertLessThan(1024 * 1024, memory_get_peak_usage() - $before);
+        self::assertSame($key, $label(intdiv($references, 2), 2 * $copies)->measure(1)[4]['label']);
+        self::assertNotSame($key, $label($references - 1, $copies)->measure(1)[4]['label']);
+    }
+
     public function testARepeatedTitleKeepsItsContextAndPageCount(): void
     {
         $html = '<style>@page {size:200px 140px;margin:40px 0 0;@top-left {content:"a" string(title) " " string(title);'
